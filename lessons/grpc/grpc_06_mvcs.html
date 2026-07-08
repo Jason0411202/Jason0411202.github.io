@@ -1,0 +1,819 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Lesson 05｜gRPC × MVCS 分層架構 — gRPC 課程</title>
+<meta name="description" content="把 Unary handler 從單檔塞滿邏輯重構為 MVCS(Model / View / Controller / Service)四層,並追蹤一個 GetUser 請求自 Controller、Service、Repository 直到 MariaDB 的完整往返,含 database/sql 連線、connection pool 與參數化查詢。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;500;600;700;800&family=Noto+Sans+TC:wght@300;400;500;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../_shared.css">
+</head>
+<body>
+<div class="reading-progress"></div>
+
+<header class="lesson-hero">
+  <div class="hero-inner">
+    <a class="hero-back" href="../../index.html">← 回到文章入口</a>
+    <div class="hero-eyebrow">Lesson 05 · 後端分層架構</div>
+    <h1 class="hero-title">gRPC 與 <span>MVCS</span> 分層架構</h1>
+    <p class="hero-desc">把第 3 課的 Unary handler 從「單一檔案塞滿邏輯」重構為 MVCS 四層，並追蹤一個 <code>GetUser</code> 請求自 Controller、Service、Repository 直到 MariaDB 的完整往返。<strong>完成本課後，即具備以分層架構組織 gRPC 後端服務、並以 <code>database/sql</code> 連接 MariaDB 的能力。</strong></p>
+    <div class="hero-badges">
+      <span class="hero-badge"><span class="dot"></span>第 5 / 10 堂</span>
+      <span class="hero-badge"><span class="dot"></span>約 22 分鐘</span>
+      <span class="hero-badge"><span class="dot"></span>中階 · 架構</span>
+    </div>
+  </div>
+</header>
+
+<nav class="sticky-nav">
+  <div class="sticky-nav-inner">
+    <span class="toc-label">章節</span>
+    <ul class="toc-list">
+      <li><a class="toc-link" href="#why">為什麼分層</a></li>
+      <li><a class="toc-link" href="#mvcs">MVCS 四層</a></li>
+      <li><a class="toc-link" href="#mapping">gRPC 對應</a></li>
+      <li><a class="toc-link" href="#flow">請求往返</a></li>
+      <li><a class="toc-link" href="#build">逐層實作</a></li>
+      <li><a class="toc-link" href="#run">跑起來</a></li>
+      <li><a class="toc-link" href="#pitfalls">常見陷阱</a></li>
+    </ul>
+  </div>
+</nav>
+
+<main class="lesson-main">
+  <article class="lesson-article">
+
+    <section id="why">
+      <span class="section-eyebrow">01 — 為什麼分層</span>
+      <h2>問題:所有邏輯都塞在 handler 裡</h2>
+      <p>第 3、4 課已能寫出可跑的 gRPC handler。若一支服務持續成長，最容易發生的走向是：request 解析、輸入驗證、商業規則、SQL 查詢、結果組裝、錯誤轉換全部堆在同一個 handler method 裡。單一 method 動輒上百行，換資料庫、加一條驗證、或替某段邏輯補測試，都得改動這一整團彼此糾纏的程式碼。</p>
+
+      <p>MVCS 的作法是把這些關注點拆到不同層，各司其職。兩種寫法的差異：</p>
+
+      <div class="compare-grid">
+        <div class="compare-card compare-bad">
+          <div class="compare-label"><span class="compare-icon">✗</span>單層 handler</div>
+          <div class="compare-body">
+            收送、驗證、SQL、組裝全擠在 handler：
+            <code>func GetUser(ctx, req) {
+  row := db.Query(
+    "SELECT ... WHERE id=" + id)
+  // 掃 row、組 proto、包 status…
+}</code>
+            換 DB、加驗證、寫測試都得動這團程式碼。
+          </div>
+        </div>
+        <div class="compare-card compare-good">
+          <div class="compare-label"><span class="compare-icon">✓</span>MVCS 分層</div>
+          <div class="compare-body">
+            handler 只負責收送與轉呼叫：
+            <code>func GetUser(ctx, req) {
+  u, err := svc.GetUser(ctx, req.GetId())
+  // …錯誤轉 status
+  return toProto(u), nil
+}</code>
+            商業邏輯在 service、SQL 在 repository，各層可獨立替換與測試。
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="mvcs">
+      <span class="section-eyebrow">02 — MVCS 四層</span>
+      <h2>MVCS 是什麼:MVC 加上一層 Service</h2>
+      <p>MVCS = <strong>Model、View、Controller、Service</strong>。它在傳統 MVC 之上插入一層 <strong>Service</strong>，用來承載商業邏輯，使 Controller 保持輕薄、Model 保持單純。四層職責如下：</p>
+
+      <div class="diagram">
+        <svg viewBox="0 0 720 340" xmlns="http://www.w3.org/2000/svg" aria-label="MVCS 四層架構與依賴方向">
+          <defs>
+            <marker id="dep05" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+              <path d="M0,0 L10,5 L0,10 Z" fill="#ff3d1f"/>
+            </marker>
+          </defs>
+          <g font-family="JetBrains Mono, monospace" font-size="13">
+            <text x="370" y="30" text-anchor="middle" font-family="Syne, sans-serif" font-size="18" font-weight="700" fill="#0a0a0f">MVCS 四層與依賴方向</text>
+
+            <rect x="150" y="56" width="440" height="56" rx="10" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.5"/>
+            <text x="170" y="80" font-weight="700" fill="#4c1d95">Controller</text>
+            <text x="170" y="99" fill="#6b6b7e" font-size="11">gRPC handler：收 request、驗證、轉呼叫、回 status</text>
+            <text x="570" y="82" text-anchor="end" fill="#7c3aed" font-size="10">＋ View：domain → proto</text>
+
+            <rect x="150" y="124" width="440" height="56" rx="10" fill="#fafaf8" stroke="#7c3aed" stroke-width="1.5"/>
+            <text x="170" y="148" font-weight="700" fill="#0a0a0f">Service</text>
+            <text x="170" y="167" fill="#6b6b7e" font-size="11">商業邏輯、驗證、交易邊界、跨 repository 協調</text>
+
+            <rect x="150" y="192" width="440" height="56" rx="10" fill="#fafaf8" stroke="#7c3aed" stroke-width="1.5"/>
+            <text x="170" y="216" font-weight="700" fill="#0a0a0f">Model（含 Repository）</text>
+            <text x="170" y="235" fill="#6b6b7e" font-size="11">領域實體 + 對 MariaDB 的存取</text>
+
+            <ellipse cx="370" cy="284" rx="66" ry="12" fill="#ccfbf1" stroke="#0f766e" stroke-width="1.5"/>
+            <path d="M304,284 v20 a66,12 0 0 0 132,0 v-20" fill="#ccfbf1" stroke="#0f766e" stroke-width="1.5"/>
+            <text x="370" y="304" text-anchor="middle" font-weight="700" fill="#134e4a" font-size="12">MariaDB</text>
+            <line x1="370" y1="248" x2="370" y2="270" stroke="#0f766e" stroke-width="1.6" stroke-dasharray="4 3"/>
+
+            <line x1="112" y1="60" x2="112" y2="244" stroke="#ff3d1f" stroke-width="1.8" marker-end="url(#dep05)"/>
+            <text x="100" y="152" text-anchor="middle" fill="#ff3d1f" font-size="11" transform="rotate(-90 100 152)">依賴方向：外層 → 內層</text>
+          </g>
+        </svg>
+        <div class="diagram-caption">圖 5.1 — 外層依賴內層，內層對外層一無所知</div>
+      </div>
+
+      <table>
+        <thead>
+          <tr><th>層</th><th>職責</th><th>不該做的事</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><strong>Model</strong></td><td>定義領域實體（一個 user 是什麼），並封裝對資料來源的存取（Repository）。</td><td>不含商業流程判斷。</td></tr>
+          <tr><td><strong>View</strong></td><td>資料對外的呈現。gRPC 後端即「領域實體 → proto response」的映射。</td><td>不含資料查詢或商業規則。</td></tr>
+          <tr><td><strong>Controller</strong></td><td>接收 request、驗證外部輸入、呼叫 Service、將結果交給 View、回傳 status。</td><td>不寫商業邏輯與 SQL。</td></tr>
+          <tr><td><strong>Service</strong></td><td>商業邏輯、規則驗證、交易邊界、協調多個 Repository。</td><td>不認得 gRPC 或 HTTP。</td></tr>
+        </tbody>
+      </table>
+
+      <div class="callout callout-tip">
+        <div class="callout-icon">i</div>
+        <div class="callout-body">
+          <strong>一條貫穿全課的規則:依賴由外向內</strong>
+          Controller 依賴 Service、Service 依賴 Model，反向則否——內層對外層一無所知。因此商業邏輯（Service）與資料存取（Model）都不 import gRPC 套件，gRPC 只存在於最外層的 Controller。掌握這條規則，後續各層的邊界與職責都能對應回來：底層邏輯得以脫離 gRPC 與 MariaDB 獨立演進與測試。
+        </div>
+      </div>
+    </section>
+
+    <section id="mapping">
+      <span class="section-eyebrow">03 — gRPC 對應</span>
+      <h2>gRPC 專案如何對應 MVCS</h2>
+      <p>將四層落到 Go 專案，以功能／領域分資料夾（而非以檔案類型）。本課實作一支 <code>UserService</code>，目錄如下：</p>
+
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-block-lang">tree</span>
+          <button class="code-copy-btn" type="button">複製</button>
+        </div>
+<pre><code>userservice/
+├── go.mod
+├── db/
+│   └── schema.sql              <span class="tk-cm"># MariaDB 建表</span>
+├── proto/
+│   ├── user.proto
+│   ├── user.pb.go              <span class="tk-cm"># 自動生成</span>
+│   └── user_grpc.pb.go         <span class="tk-cm"># 自動生成</span>
+├── internal/
+│   ├── model/
+│   │   └── user.go             <span class="tk-cm"># Model：領域實體</span>
+│   ├── repository/
+│   │   └── user_repo.go        <span class="tk-cm"># Model：MariaDB 存取</span>
+│   ├── service/
+│   │   └── user_service.go     <span class="tk-cm"># Service：商業邏輯</span>
+│   └── controller/
+│       └── user_controller.go  <span class="tk-cm"># Controller + View（domain → proto）</span>
+└── cmd/
+    └── server/
+        └── main.go             <span class="tk-cm"># 組裝各層並啟動 gRPC server</span></code></pre>
+      </div>
+
+      <table>
+        <thead>
+          <tr><th>MVCS 層</th><th>專案位置</th><th>依賴</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><strong>Controller</strong></td><td><code>internal/controller</code></td><td>Service</td></tr>
+          <tr><td><strong>View</strong></td><td>Controller 內的 <code>toProto()</code> mapper</td><td>（被 Controller 使用）</td></tr>
+          <tr><td><strong>Service</strong></td><td><code>internal/service</code></td><td>Repository 抽象</td></tr>
+          <tr><td><strong>Model</strong></td><td><code>internal/model</code> + <code>internal/repository</code></td><td><code>database/sql</code></td></tr>
+        </tbody>
+      </table>
+
+      <div class="callout callout-info">
+        <div class="callout-icon">i</div>
+        <div class="callout-body">
+          <strong>View 在 gRPC 後端對應什麼</strong>
+          傳統 MVC 的 View 負責產生 HTML 畫面；gRPC 後端沒有畫面，對外的「呈現」就是回傳給 client 的 proto message。因此 View 的職責濃縮為「將領域實體（<code>model.User</code>）映射為 proto（<code>pb.User</code>）」這道轉換——本課放在 controller 的 <code>toProto()</code>；專案變大時可獨立成 <code>dto</code>／<code>mapper</code> 套件。
+        </div>
+      </div>
+    </section>
+
+    <section id="flow">
+      <span class="section-eyebrow">04 — 請求往返</span>
+      <h2>一個 GetUser 請求的完整往返</h2>
+      <p>以 client 呼叫 <code>GetUser(id=1)</code> 為例，request 由最外層進入、逐層下沉到 MariaDB，再把結果逐層帶回。gRPC 型別（<code>*pb.GetUserRequest</code>）只停留在 Controller，往下改傳原生型別與領域實體，是分層能維持的關鍵。</p>
+
+      <div class="diagram">
+        <svg viewBox="0 0 760 250" xmlns="http://www.w3.org/2000/svg" aria-label="GetUser 請求往返流程圖">
+          <defs>
+            <marker id="rq05" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 Z" fill="#7c3aed"/></marker>
+            <marker id="rs05" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 Z" fill="#ff3d1f"/></marker>
+          </defs>
+          <g font-family="JetBrains Mono, monospace" font-size="12">
+            <text x="380" y="28" text-anchor="middle" font-family="Syne, sans-serif" font-size="17" font-weight="700" fill="#0a0a0f">請求下沉、結果回程</text>
+
+            <rect x="16"  y="98" width="94"  height="78" rx="9" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.4"/>
+            <text x="63" y="132" text-anchor="middle" font-weight="700" fill="#0a0a0f" font-size="12">Client</text>
+            <text x="63" y="150" text-anchor="middle" fill="#6b6b7e" font-size="10">stub.GetUser</text>
+
+            <rect x="140" y="98" width="120" height="78" rx="9" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.5"/>
+            <text x="200" y="126" text-anchor="middle" font-weight="700" fill="#4c1d95" font-size="12">Controller</text>
+            <text x="200" y="144" text-anchor="middle" fill="#4c1d95" font-size="9.5">req → id</text>
+            <text x="200" y="158" text-anchor="middle" fill="#4c1d95" font-size="9.5">domain → proto</text>
+
+            <rect x="290" y="98" width="112" height="78" rx="9" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.5"/>
+            <text x="346" y="132" text-anchor="middle" font-weight="700" fill="#4c1d95" font-size="12">Service</text>
+            <text x="346" y="150" text-anchor="middle" fill="#4c1d95" font-size="9.5">商業邏輯 / 驗證</text>
+
+            <rect x="432" y="98" width="124" height="78" rx="9" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.5"/>
+            <text x="494" y="126" text-anchor="middle" font-weight="700" fill="#4c1d95" font-size="12">Repository</text>
+            <text x="494" y="144" text-anchor="middle" fill="#4c1d95" font-size="9.5">參數化 SQL</text>
+            <text x="494" y="158" text-anchor="middle" fill="#4c1d95" font-size="9.5">rows → domain</text>
+
+            <ellipse cx="672" cy="106" rx="52" ry="11" fill="#ccfbf1" stroke="#0f766e" stroke-width="1.5"/>
+            <path d="M620,106 v52 a52,11 0 0 0 104,0 v-52" fill="#ccfbf1" stroke="#0f766e" stroke-width="1.5"/>
+            <text x="672" y="140" text-anchor="middle" font-weight="700" fill="#134e4a" font-size="11">MariaDB</text>
+
+            <line x1="110" y1="124" x2="140" y2="124" stroke="#7c3aed" stroke-width="1.6" marker-end="url(#rq05)"/>
+            <text x="125" y="116" text-anchor="middle" fill="#7c3aed" font-size="11">①</text>
+            <line x1="260" y1="124" x2="290" y2="124" stroke="#7c3aed" stroke-width="1.6" marker-end="url(#rq05)"/>
+            <text x="275" y="116" text-anchor="middle" fill="#7c3aed" font-size="11">②</text>
+            <line x1="402" y1="124" x2="432" y2="124" stroke="#7c3aed" stroke-width="1.6" marker-end="url(#rq05)"/>
+            <text x="417" y="116" text-anchor="middle" fill="#7c3aed" font-size="11">③</text>
+            <line x1="556" y1="124" x2="618" y2="124" stroke="#7c3aed" stroke-width="1.6" marker-end="url(#rq05)"/>
+            <text x="587" y="116" text-anchor="middle" fill="#7c3aed" font-size="11">④</text>
+
+            <line x1="618" y1="152" x2="556" y2="152" stroke="#ff3d1f" stroke-width="1.6" marker-end="url(#rs05)"/>
+            <text x="587" y="168" text-anchor="middle" fill="#ff3d1f" font-size="11">⑤</text>
+            <line x1="432" y1="152" x2="402" y2="152" stroke="#ff3d1f" stroke-width="1.6" marker-end="url(#rs05)"/>
+            <text x="417" y="168" text-anchor="middle" fill="#ff3d1f" font-size="11">⑥</text>
+            <line x1="290" y1="152" x2="260" y2="152" stroke="#ff3d1f" stroke-width="1.6" marker-end="url(#rs05)"/>
+            <text x="275" y="168" text-anchor="middle" fill="#ff3d1f" font-size="11">⑦</text>
+            <line x1="140" y1="152" x2="110" y2="152" stroke="#ff3d1f" stroke-width="1.6" marker-end="url(#rs05)"/>
+            <text x="125" y="168" text-anchor="middle" fill="#ff3d1f" font-size="11">⑧</text>
+          </g>
+        </svg>
+        <div class="diagram-caption">圖 5.2 — 紫色為請求下沉（①–④），紅色為結果回程（⑤–⑧）</div>
+      </div>
+
+      <div class="timeline">
+        <div class="timeline-step">
+          <div class="timeline-num">1</div>
+          <div class="timeline-content">
+            <div class="timeline-title">gRPC runtime → Controller</div>
+            <div class="timeline-desc">runtime 收下 request、反序列化為 <code>*pb.GetUserRequest</code>，呼叫 <code>Controller.GetUser(ctx, req)</code>。</div>
+          </div>
+        </div>
+        <div class="timeline-step">
+          <div class="timeline-num">2</div>
+          <div class="timeline-content">
+            <div class="timeline-title">Controller → Service</div>
+            <div class="timeline-desc">取出 <code>req.GetId()</code>，呼叫 <code>svc.GetUser(ctx, id)</code>。gRPC 型別留在此層，往下只傳原生型別。</div>
+          </div>
+        </div>
+        <div class="timeline-step">
+          <div class="timeline-num">3</div>
+          <div class="timeline-content">
+            <div class="timeline-title">Service → Repository</div>
+            <div class="timeline-desc">執行商業邏輯（驗證 <code>id &gt; 0</code>），再呼叫 <code>repo.FindByID(ctx, id)</code>。</div>
+          </div>
+        </div>
+        <div class="timeline-step">
+          <div class="timeline-num">4</div>
+          <div class="timeline-content">
+            <div class="timeline-title">Repository → MariaDB</div>
+            <div class="timeline-desc">以參數化 SQL 透過 <code>QueryRowContext(ctx, ...)</code> 查詢；<code>ctx</code> 一併帶入，deadline／cancel 連動至這次查詢。</div>
+          </div>
+        </div>
+        <div class="timeline-step">
+          <div class="timeline-num">5</div>
+          <div class="timeline-content">
+            <div class="timeline-title">MariaDB → Repository</div>
+            <div class="timeline-desc">回傳資料列；Repository 以 <code>Scan</code> 填入 <code>model.User</code>。查無資料則回傳領域錯誤 <code>ErrNotFound</code>。</div>
+          </div>
+        </div>
+        <div class="timeline-step">
+          <div class="timeline-num">6</div>
+          <div class="timeline-content">
+            <div class="timeline-title">Repository → Service</div>
+            <div class="timeline-desc">Service 收到 <code>*model.User</code> 或 error，套用後續規則後回傳給 Controller。</div>
+          </div>
+        </div>
+        <div class="timeline-step">
+          <div class="timeline-num">7</div>
+          <div class="timeline-content">
+            <div class="timeline-title">Controller：domain → proto（View）</div>
+            <div class="timeline-desc"><code>toProto()</code> 把 <code>model.User</code> 映射為 <code>*pb.User</code>，包成 <code>GetUserResponse</code>；領域錯誤則轉為 gRPC status code。</div>
+          </div>
+        </div>
+        <div class="timeline-step">
+          <div class="timeline-num">8</div>
+          <div class="timeline-content">
+            <div class="timeline-title">Controller → Client</div>
+            <div class="timeline-desc">gRPC runtime 序列化 response，回傳 client，一次往返結束。</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="build">
+      <span class="section-eyebrow">05 — 逐層實作</span>
+      <h2>逐層實作:proto、Model、Repository、Service、Controller</h2>
+      <p>以下由內而外逐層落地。順序刻意由裡到外：先定義最穩定的契約與領域資料，再往外包上邏輯與傳輸。</p>
+
+      <h3>Step 1 — <code>db/schema.sql</code>（MariaDB 建表）</h3>
+      <p>先定義 <code>users</code> table，對應稍後的領域實體：</p>
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-block-lang">db/schema.sql</span>
+          <button class="code-copy-btn" type="button">複製</button>
+        </div>
+<pre><code><span class="tk-cm">-- users table（對應 model.User）</span>
+<span class="tk-kw">CREATE</span> <span class="tk-kw">TABLE</span> <span class="tk-kw">IF NOT EXISTS</span> users (
+  id         <span class="tk-kw">BIGINT</span>       <span class="tk-kw">NOT NULL</span> <span class="tk-kw">AUTO_INCREMENT</span>,
+  name       <span class="tk-kw">VARCHAR</span>(<span class="tk-num">100</span>) <span class="tk-kw">NOT NULL</span>,
+  email      <span class="tk-kw">VARCHAR</span>(<span class="tk-num">255</span>) <span class="tk-kw">NOT NULL</span>,
+  created_at <span class="tk-kw">DATETIME</span>     <span class="tk-kw">NOT NULL</span> <span class="tk-kw">DEFAULT</span> <span class="tk-kw">CURRENT_TIMESTAMP</span>,
+  <span class="tk-kw">PRIMARY KEY</span> (id),
+  <span class="tk-kw">UNIQUE KEY</span> uk_users_email (email)
+) <span class="tk-kw">ENGINE</span>=InnoDB <span class="tk-kw">DEFAULT CHARSET</span>=utf8mb4;</code></pre>
+      </div>
+
+      <h3>Step 2 — <code>proto/user.proto</code>（契約）</h3>
+      <p>定義兩支 unary method：<code>GetUser</code>（讀）與 <code>CreateUser</code>（寫）。生成步驟與第 3、4 課相同（<code>protoc</code> + 兩個 plugin）。</p>
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-block-lang">proto/user.proto</span>
+          <button class="code-copy-btn" type="button">複製</button>
+        </div>
+<pre><code><span class="tk-kw">syntax</span> = <span class="tk-st">"proto3"</span>;
+<span class="tk-kw">package</span> user.v1;
+<span class="tk-kw">option</span> go_package = <span class="tk-st">"example.com/userservice/proto;userpb"</span>;
+
+<span class="tk-kw">service</span> UserService {
+  <span class="tk-cm">// Unary:依 id 查詢單一 user</span>
+  <span class="tk-kw">rpc</span> GetUser (GetUserRequest) <span class="tk-kw">returns</span> (GetUserResponse);
+  <span class="tk-cm">// Unary:建立 user,回傳建立後的完整資料</span>
+  <span class="tk-kw">rpc</span> CreateUser (CreateUserRequest) <span class="tk-kw">returns</span> (GetUserResponse);
+}
+
+<span class="tk-cm">// 對外的 user 呈現（View 的目標型別）</span>
+<span class="tk-kw">message</span> User {
+  <span class="tk-kw">int64</span>  id         = <span class="tk-num">1</span>;
+  <span class="tk-kw">string</span> name       = <span class="tk-num">2</span>;
+  <span class="tk-kw">string</span> email      = <span class="tk-num">3</span>;
+  <span class="tk-kw">string</span> created_at = <span class="tk-num">4</span>;  <span class="tk-cm">// RFC3339 字串</span>
+}
+
+<span class="tk-kw">message</span> GetUserRequest    { <span class="tk-kw">int64</span>  id    = <span class="tk-num">1</span>; }
+<span class="tk-kw">message</span> CreateUserRequest { <span class="tk-kw">string</span> name  = <span class="tk-num">1</span>; <span class="tk-kw">string</span> email = <span class="tk-num">2</span>; }
+<span class="tk-kw">message</span> GetUserResponse   { User   user  = <span class="tk-num">1</span>; }</code></pre>
+      </div>
+
+      <h3>Step 3 — <code>internal/model/user.go</code>（Model）</h3>
+      <p>領域實體只描述「一個 user 是什麼」，不含任何 gRPC 或 SQL 細節：</p>
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-block-lang">go (model)</span>
+          <button class="code-copy-btn" type="button">複製</button>
+        </div>
+<pre><code><span class="tk-kw">package</span> model
+
+<span class="tk-kw">import</span> <span class="tk-st">"time"</span>
+
+<span class="tk-cm">// User 是領域實體(domain entity)。它不 import gRPC 或 database/sql,</span>
+<span class="tk-cm">// 因此可被任何一層安全共用,也能脫離傳輸與儲存獨立測試。</span>
+<span class="tk-kw">type</span> User <span class="tk-kw">struct</span> {
+    ID        int64
+    Name      <span class="tk-kw">string</span>
+    Email     <span class="tk-kw">string</span>
+    CreatedAt time.Time
+}</code></pre>
+      </div>
+
+      <h3>Step 4 — <code>internal/repository/user_repo.go</code>（Model：MariaDB 存取）</h3>
+      <p>Repository 封裝所有 SQL，持有一個 <code>*sql.DB</code>（connection pool）。它只回傳領域實體與領域錯誤，不把 <code>database/sql</code> 的型別洩漏給上層：</p>
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-block-lang">go (repository)</span>
+          <button class="code-copy-btn" type="button">複製</button>
+        </div>
+<pre><code><span class="tk-kw">package</span> repository
+
+<span class="tk-kw">import</span> (
+    <span class="tk-st">"context"</span>
+    <span class="tk-st">"database/sql"</span>
+    <span class="tk-st">"errors"</span>
+
+    <span class="tk-st">"example.com/userservice/internal/model"</span>
+)
+
+<span class="tk-cm">// ErrNotFound 是領域語意的錯誤,交由上層決定如何回應(不綁 gRPC)。</span>
+<span class="tk-kw">var</span> ErrNotFound = errors.New(<span class="tk-st">"user not found"</span>)
+
+<span class="tk-cm">// UserRepo 是 Model 層的持久化實作,持有 connection pool。</span>
+<span class="tk-kw">type</span> UserRepo <span class="tk-kw">struct</span> {
+    db *sql.DB
+}
+
+<span class="tk-kw">func</span> NewUserRepo(db *sql.DB) *UserRepo {
+    <span class="tk-kw">return</span> &amp;UserRepo{db: db}
+}
+
+<span class="tk-cm">// FindByID 依 id 查詢單一 user。</span>
+<span class="tk-cm">// ctx 由上層一路傳入,deadline / cancel 會連動到這次 DB 查詢。</span>
+<span class="tk-kw">func</span> (r *UserRepo) FindByID(ctx context.Context, id int64) (*model.User, <span class="tk-kw">error</span>) {
+    <span class="tk-cm">// 一律使用參數化查詢(? placeholder),絕不用字串拼接組 SQL</span>
+    <span class="tk-kw">const</span> q = <span class="tk-st">`SELECT id, name, email, created_at FROM users WHERE id = ?`</span>
+
+    <span class="tk-kw">var</span> u model.User
+    <span class="tk-cm">// QueryRowContext 取單列,Scan 進 model.User 的欄位</span>
+    err := r.db.QueryRowContext(ctx, q, id).
+        Scan(&amp;u.ID, &amp;u.Name, &amp;u.Email, &amp;u.CreatedAt)
+    <span class="tk-kw">if</span> errors.Is(err, sql.ErrNoRows) {
+        <span class="tk-kw">return</span> <span class="tk-kw">nil</span>, ErrNotFound  <span class="tk-cm">// 查無資料 → 轉為領域錯誤</span>
+    }
+    <span class="tk-kw">if</span> err != <span class="tk-kw">nil</span> {
+        <span class="tk-kw">return</span> <span class="tk-kw">nil</span>, err        <span class="tk-cm">// 連線 / 掃描等真錯誤</span>
+    }
+    <span class="tk-kw">return</span> &amp;u, <span class="tk-kw">nil</span>
+}
+
+<span class="tk-cm">// Insert 寫入一筆 user,回傳 auto-increment 產生的新 id。</span>
+<span class="tk-kw">func</span> (r *UserRepo) Insert(ctx context.Context, u *model.User) (int64, <span class="tk-kw">error</span>) {
+    <span class="tk-kw">const</span> q = <span class="tk-st">`INSERT INTO users (name, email) VALUES (?, ?)`</span>
+
+    res, err := r.db.ExecContext(ctx, q, u.Name, u.Email)
+    <span class="tk-kw">if</span> err != <span class="tk-kw">nil</span> {
+        <span class="tk-kw">return</span> <span class="tk-num">0</span>, err
+    }
+    <span class="tk-kw">return</span> res.LastInsertId()
+}</code></pre>
+      </div>
+
+      <div class="callout callout-danger">
+        <div class="callout-icon">!</div>
+        <div class="callout-body">
+          <strong>一律使用參數化查詢，絕不字串拼接 SQL</strong>
+          以 <code>QueryRowContext(ctx, "... WHERE id = ?", id)</code> 交給 driver 綁定參數；<strong>絕不可</strong>寫成 <code>"... WHERE id = " + id</code>。字串拼接會讓惡意輸入注入 SQL（SQL injection），是最嚴重且常見的後端漏洞之一。參數化查詢同時省去手動轉義與型別轉換的錯誤。
+        </div>
+      </div>
+
+      <div class="callout callout-info">
+        <div class="callout-icon">i</div>
+        <div class="callout-body">
+          <strong>MariaDB 與 <code>go-sql-driver/mysql</code> 的關係</strong>
+          MariaDB 與 MySQL 的 wire protocol 相容，Go 生態最通用的 <code>github.com/go-sql-driver/mysql</code> driver 可直接連 MariaDB。程式以標準函式庫 <code>database/sql</code> 操作，driver 只需以 <code>_ "..."</code>（blank import）註冊；<code>sql.Open("mysql", dsn)</code> 中的 <code>"mysql"</code> 即對應此 driver。DSN 加上 <code>parseTime=true</code>，<code>DATETIME</code> 才能掃描進 <code>time.Time</code>。
+        </div>
+      </div>
+
+      <h3>Step 5 — <code>internal/service/user_service.go</code>（Service）</h3>
+      <p>Service 承載商業邏輯，並<strong>依賴抽象而非具體實作</strong>：它定義自己需要的 <code>UserRepository</code> interface，不在意背後是 MariaDB、Postgres 還是測試用 mock。</p>
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-block-lang">go (service)</span>
+          <button class="code-copy-btn" type="button">複製</button>
+        </div>
+<pre><code><span class="tk-kw">package</span> service
+
+<span class="tk-kw">import</span> (
+    <span class="tk-st">"context"</span>
+    <span class="tk-st">"fmt"</span>
+    <span class="tk-st">"strings"</span>
+
+    <span class="tk-st">"example.com/userservice/internal/model"</span>
+)
+
+<span class="tk-cm">// UserRepository 是 Service 依賴的抽象(在使用端定義 interface)。</span>
+<span class="tk-cm">// Service 只認得這組 method,不在意背後的具體儲存實作。</span>
+<span class="tk-kw">type</span> UserRepository <span class="tk-kw">interface</span> {
+    FindByID(ctx context.Context, id int64) (*model.User, <span class="tk-kw">error</span>)
+    Insert(ctx context.Context, u *model.User) (int64, <span class="tk-kw">error</span>)
+}
+
+<span class="tk-cm">// UserService 承載商業邏輯,依賴 UserRepository 抽象。</span>
+<span class="tk-kw">type</span> UserService <span class="tk-kw">struct</span> {
+    repo UserRepository
+}
+
+<span class="tk-kw">func</span> NewUserService(repo UserRepository) *UserService {
+    <span class="tk-kw">return</span> &amp;UserService{repo: repo}
+}
+
+<span class="tk-cm">// GetUser:讀取路徑(此例僅驗證與轉呼叫,實務可加快取、權限判斷)。</span>
+<span class="tk-kw">func</span> (s *UserService) GetUser(ctx context.Context, id int64) (*model.User, <span class="tk-kw">error</span>) {
+    <span class="tk-kw">if</span> id &lt;= <span class="tk-num">0</span> {
+        <span class="tk-kw">return</span> <span class="tk-kw">nil</span>, fmt.Errorf(<span class="tk-st">"invalid id: %d"</span>, id)  <span class="tk-cm">// 業務規則:id 必為正</span>
+    }
+    <span class="tk-kw">return</span> s.repo.FindByID(ctx, id)
+}
+
+<span class="tk-cm">// CreateUser:寫入路徑 — 先驗證與正規化,再寫入,最後讀回完整資料。</span>
+<span class="tk-kw">func</span> (s *UserService) CreateUser(ctx context.Context, name, email <span class="tk-kw">string</span>) (*model.User, <span class="tk-kw">error</span>) {
+    name = strings.TrimSpace(name)
+    email = strings.TrimSpace(strings.ToLower(email))
+    <span class="tk-kw">if</span> name == <span class="tk-st">""</span> || !strings.Contains(email, <span class="tk-st">"@"</span>) {
+        <span class="tk-kw">return</span> <span class="tk-kw">nil</span>, fmt.Errorf(<span class="tk-st">"invalid name or email"</span>)  <span class="tk-cm">// 邊界驗證</span>
+    }
+
+    id, err := s.repo.Insert(ctx, &amp;model.User{Name: name, Email: email})
+    <span class="tk-kw">if</span> err != <span class="tk-kw">nil</span> {
+        <span class="tk-kw">return</span> <span class="tk-kw">nil</span>, err
+    }
+    <span class="tk-cm">// 讀回剛寫入的資料,取得 DB 產生的 created_at</span>
+    <span class="tk-kw">return</span> s.repo.FindByID(ctx, id)
+}</code></pre>
+      </div>
+
+      <div class="callout callout-success">
+        <div class="callout-icon">✓</div>
+        <div class="callout-body">
+          <strong>依賴反轉:interface 定義在使用端</strong>
+          <code>UserRepository</code> interface 定義在 <strong>service</strong>（使用者），具體 <code>UserRepo</code> 實作在 <strong>repository</strong>。Service 因而只依賴抽象，測試時可注入 mock、上線時注入 MariaDB 實作，兩者互換不需改動 Service。這正是「外層依賴內層」在程式碼上的落實。
+        </div>
+      </div>
+
+      <h3>Step 6 — <code>internal/controller/user_controller.go</code>（Controller + View）</h3>
+      <p>Controller 是 gRPC handler，embed <code>UnimplementedUserServiceServer</code>（第 4 課的固定寫法）。它把 request 轉呼叫 Service，再由 <code>toProto()</code>（View）把領域實體映射為 proto response，並在此邊界把領域錯誤轉成 gRPC status code：</p>
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-block-lang">go (controller)</span>
+          <button class="code-copy-btn" type="button">複製</button>
+        </div>
+<pre><code><span class="tk-kw">package</span> controller
+
+<span class="tk-kw">import</span> (
+    <span class="tk-st">"context"</span>
+    <span class="tk-st">"errors"</span>
+    <span class="tk-st">"time"</span>
+
+    <span class="tk-st">"google.golang.org/grpc/codes"</span>
+    <span class="tk-st">"google.golang.org/grpc/status"</span>
+
+    <span class="tk-st">"example.com/userservice/internal/model"</span>
+    <span class="tk-st">"example.com/userservice/internal/repository"</span>
+    <span class="tk-st">"example.com/userservice/internal/service"</span>
+    pb <span class="tk-st">"example.com/userservice/proto"</span>
+)
+
+<span class="tk-cm">// UserController 是 gRPC handler,對應 MVCS 的 Controller。</span>
+<span class="tk-kw">type</span> UserController <span class="tk-kw">struct</span> {
+    pb.UnimplementedUserServiceServer
+    svc *service.UserService
+}
+
+<span class="tk-kw">func</span> NewUserController(svc *service.UserService) *UserController {
+    <span class="tk-kw">return</span> &amp;UserController{svc: svc}
+}
+
+<span class="tk-cm">// GetUser:接收 request → 呼叫 service → 把 domain 轉成 proto response。</span>
+<span class="tk-kw">func</span> (c *UserController) GetUser(ctx context.Context, req *pb.GetUserRequest) (*pb.GetUserResponse, <span class="tk-kw">error</span>) {
+    u, err := c.svc.GetUser(ctx, req.GetId())
+    <span class="tk-kw">if</span> errors.Is(err, repository.ErrNotFound) {
+        <span class="tk-cm">// 領域錯誤 → 對應 gRPC status code(第 7 課詳述)</span>
+        <span class="tk-kw">return</span> <span class="tk-kw">nil</span>, status.Errorf(codes.NotFound, <span class="tk-st">"user %d not found"</span>, req.GetId())
+    }
+    <span class="tk-kw">if</span> err != <span class="tk-kw">nil</span> {
+        <span class="tk-kw">return</span> <span class="tk-kw">nil</span>, status.Errorf(codes.Internal, <span class="tk-st">"get user: %v"</span>, err)
+    }
+    <span class="tk-kw">return</span> &amp;pb.GetUserResponse{User: toProto(u)}, <span class="tk-kw">nil</span>
+}
+
+<span class="tk-kw">func</span> (c *UserController) CreateUser(ctx context.Context, req *pb.CreateUserRequest) (*pb.GetUserResponse, <span class="tk-kw">error</span>) {
+    u, err := c.svc.CreateUser(ctx, req.GetName(), req.GetEmail())
+    <span class="tk-kw">if</span> err != <span class="tk-kw">nil</span> {
+        <span class="tk-kw">return</span> <span class="tk-kw">nil</span>, status.Errorf(codes.InvalidArgument, <span class="tk-st">"create user: %v"</span>, err)
+    }
+    <span class="tk-kw">return</span> &amp;pb.GetUserResponse{User: toProto(u)}, <span class="tk-kw">nil</span>
+}
+
+<span class="tk-cm">// toProto 是 View 的職責:把領域實體轉為對外的 proto message。</span>
+<span class="tk-kw">func</span> toProto(u *model.User) *pb.User {
+    <span class="tk-kw">return</span> &amp;pb.User{
+        Id:        u.ID,
+        Name:      u.Name,
+        Email:     u.Email,
+        CreatedAt: u.CreatedAt.Format(time.RFC3339),
+    }
+}</code></pre>
+      </div>
+
+      <h3>Step 7 — <code>cmd/server/main.go</code>（組裝各層）</h3>
+      <p>最後在 <code>main()</code> 開啟 MariaDB pool、由內而外注入依賴（repo → service → controller），再啟動 gRPC server：</p>
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-block-lang">go (main)</span>
+          <button class="code-copy-btn" type="button">複製</button>
+        </div>
+<pre><code><span class="tk-kw">package</span> main
+
+<span class="tk-kw">import</span> (
+    <span class="tk-st">"context"</span>
+    <span class="tk-st">"database/sql"</span>
+    <span class="tk-st">"log"</span>
+    <span class="tk-st">"net"</span>
+    <span class="tk-st">"time"</span>
+
+    _ <span class="tk-st">"github.com/go-sql-driver/mysql"</span>  <span class="tk-cm">// 註冊 mysql/MariaDB driver(blank import,只取 side effect)</span>
+    <span class="tk-st">"google.golang.org/grpc"</span>
+    <span class="tk-st">"google.golang.org/grpc/reflection"</span>
+
+    <span class="tk-st">"example.com/userservice/internal/controller"</span>
+    <span class="tk-st">"example.com/userservice/internal/repository"</span>
+    <span class="tk-st">"example.com/userservice/internal/service"</span>
+    pb <span class="tk-st">"example.com/userservice/proto"</span>
+)
+
+<span class="tk-kw">func</span> main() {
+    <span class="tk-cm">// ── 1. 開啟 MariaDB connection pool ──</span>
+    <span class="tk-cm">// sql.Open 不會馬上連線,只建立 pool;DSN 指向 MariaDB</span>
+    dsn := <span class="tk-st">"app:secret@tcp(127.0.0.1:3306)/appdb?parseTime=true&amp;charset=utf8mb4&amp;loc=Local"</span>
+    db, err := sql.Open(<span class="tk-st">"mysql"</span>, dsn)
+    <span class="tk-kw">if</span> err != <span class="tk-kw">nil</span> {
+        log.Fatalf(<span class="tk-st">"open db: %v"</span>, err)
+    }
+    <span class="tk-kw">defer</span> db.Close()
+
+    <span class="tk-cm">// 設定 pool 參數(避免連線暴增或使用過期連線)</span>
+    db.SetMaxOpenConns(<span class="tk-num">25</span>)
+    db.SetMaxIdleConns(<span class="tk-num">25</span>)
+    db.SetConnMaxLifetime(<span class="tk-num">5</span> * time.Minute)
+
+    <span class="tk-cm">// 以帶 timeout 的 ctx 實際 ping 一次,確認連得上</span>
+    ctx, cancel := context.WithTimeout(context.Background(), <span class="tk-num">3</span>*time.Second)
+    <span class="tk-kw">defer</span> cancel()
+    <span class="tk-kw">if</span> err := db.PingContext(ctx); err != <span class="tk-kw">nil</span> {
+        log.Fatalf(<span class="tk-st">"ping db: %v"</span>, err)
+    }
+
+    <span class="tk-cm">// ── 2. 由內而外組裝各層(dependency injection)──</span>
+    repo := repository.NewUserRepo(db)         <span class="tk-cm">// Model</span>
+    svc := service.NewUserService(repo)        <span class="tk-cm">// Service（依賴 repo 抽象）</span>
+    ctrl := controller.NewUserController(svc)  <span class="tk-cm">// Controller（依賴 service）</span>
+
+    <span class="tk-cm">// ── 3. 啟動 gRPC server,註冊 controller ──</span>
+    lis, err := net.Listen(<span class="tk-st">"tcp"</span>, <span class="tk-st">":50051"</span>)
+    <span class="tk-kw">if</span> err != <span class="tk-kw">nil</span> {
+        log.Fatalf(<span class="tk-st">"listen: %v"</span>, err)
+    }
+    grpcServer := grpc.NewServer()
+    pb.RegisterUserServiceServer(grpcServer, ctrl)
+    reflection.Register(grpcServer)  <span class="tk-cm">// 讓 grpcurl 等工具可自我探索(開發期用)</span>
+
+    log.Printf(<span class="tk-st">"user service listening on %v"</span>, lis.Addr())
+    <span class="tk-kw">if</span> err := grpcServer.Serve(lis); err != <span class="tk-kw">nil</span> {
+        log.Fatalf(<span class="tk-st">"serve: %v"</span>, err)
+    }
+}</code></pre>
+      </div>
+
+      <div class="callout callout-warn">
+        <div class="callout-icon">!</div>
+        <div class="callout-body">
+          <strong><code>ctx</code> 要一路往下傳到 DB 查詢</strong>
+          gRPC handler 收到的 <code>ctx</code> 帶有這次呼叫的 deadline 與 cancel 訊號。務必層層傳入 service、repository，最終交給 <code>QueryRowContext</code>／<code>ExecContext</code>。若中途改用 <code>context.Background()</code>，client 取消或 deadline 到期時，底層 DB 查詢不會被中止，形成資源浪費。<code>ctx</code> 的傳播機制於第 6 課詳述。
+        </div>
+      </div>
+    </section>
+
+    <section id="run">
+      <span class="section-eyebrow">06 — 跑起來</span>
+      <h2>啟動 MariaDB 與 server,發一支 request</h2>
+
+      <h3>Step 1 — 用 Docker 起一個 MariaDB</h3>
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-block-lang">bash</span>
+          <button class="code-copy-btn" type="button">複製</button>
+        </div>
+<pre><code><span class="tk-cm"># 啟動 MariaDB 容器(帳密與 DB 名對應 main.go 的 DSN)</span>
+<span class="tk-pn">$</span> <span class="tk-fn">docker</span> run <span class="tk-op">-d</span> <span class="tk-op">--name</span> mariadb <span class="tk-op">\</span>
+    <span class="tk-op">-e</span> MARIADB_ROOT_PASSWORD=root <span class="tk-op">\</span>
+    <span class="tk-op">-e</span> MARIADB_DATABASE=appdb <span class="tk-op">\</span>
+    <span class="tk-op">-e</span> MARIADB_USER=app <span class="tk-op">-e</span> MARIADB_PASSWORD=secret <span class="tk-op">\</span>
+    <span class="tk-op">-p</span> <span class="tk-num">3306</span>:<span class="tk-num">3306</span> mariadb:<span class="tk-num">11</span>
+
+<span class="tk-cm"># 建立 users table(把 schema.sql 餵給容器內的 mariadb client)</span>
+<span class="tk-pn">$</span> <span class="tk-fn">docker</span> exec <span class="tk-op">-i</span> mariadb mariadb <span class="tk-op">-uroot</span> <span class="tk-op">-proot</span> appdb <span class="tk-op">&lt;</span> db/schema.sql</code></pre>
+      </div>
+
+      <h3>Step 2 — 補齊相依並啟動 server</h3>
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-block-lang">bash</span>
+          <button class="code-copy-btn" type="button">複製</button>
+        </div>
+<pre><code><span class="tk-pn">$</span> <span class="tk-fn">go</span> get github.com/go-sql-driver/mysql@latest
+<span class="tk-pn">$</span> <span class="tk-fn">go</span> mod tidy
+<span class="tk-pn">$</span> <span class="tk-fn">go</span> run ./cmd/server
+<span class="tk-num">2026</span>/04/27 11:00:00 user service listening on [::]:50051</code></pre>
+      </div>
+
+      <h3>Step 3 — 用 grpcurl 打一輪 Create → Get</h3>
+      <p>另開一個 terminal，先建立 user，再依 id 查回（<code>reflection</code> 已註冊，grpcurl 可直接探索服務）：</p>
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-block-lang">bash</span>
+          <button class="code-copy-btn" type="button">複製</button>
+        </div>
+<pre><code><span class="tk-cm"># 建立一個 user(CreateUser 走驗證 → Insert → 讀回)</span>
+<span class="tk-pn">$</span> <span class="tk-fn">grpcurl</span> <span class="tk-op">-plaintext</span> <span class="tk-op">-d</span> <span class="tk-st">'{"name":"Jason","email":"jason@example.com"}'</span> <span class="tk-op">\</span>
+    localhost:<span class="tk-num">50051</span> user.v1.UserService/CreateUser
+{
+  <span class="tk-st">"user"</span>: {
+    <span class="tk-st">"id"</span>: <span class="tk-st">"1"</span>,
+    <span class="tk-st">"name"</span>: <span class="tk-st">"Jason"</span>,
+    <span class="tk-st">"email"</span>: <span class="tk-st">"jason@example.com"</span>,
+    <span class="tk-st">"createdAt"</span>: <span class="tk-st">"2026-04-27T11:00:05+08:00"</span>
+  }
+}
+
+<span class="tk-cm"># 依 id 查詢(GetUser 走 controller → service → repository → MariaDB)</span>
+<span class="tk-pn">$</span> <span class="tk-fn">grpcurl</span> <span class="tk-op">-plaintext</span> <span class="tk-op">-d</span> <span class="tk-st">'{"id":1}'</span> localhost:<span class="tk-num">50051</span> user.v1.UserService/GetUser
+{
+  <span class="tk-st">"user"</span>: { <span class="tk-st">"id"</span>: <span class="tk-st">"1"</span>, <span class="tk-st">"name"</span>: <span class="tk-st">"Jason"</span>, <span class="tk-st">"email"</span>: <span class="tk-st">"jason@example.com"</span>, <span class="tk-st">"createdAt"</span>: <span class="tk-st">"..."</span> }
+}
+
+<span class="tk-cm"># 查一個不存在的 id → 領域 ErrNotFound 被轉成 gRPC NotFound</span>
+<span class="tk-pn">$</span> <span class="tk-fn">grpcurl</span> <span class="tk-op">-plaintext</span> <span class="tk-op">-d</span> <span class="tk-st">'{"id":999}'</span> localhost:<span class="tk-num">50051</span> user.v1.UserService/GetUser
+ERROR:
+  Code: NotFound
+  Message: user 999 not found</code></pre>
+      </div>
+
+      <div class="callout callout-success">
+        <div class="callout-icon">✓</div>
+        <div class="callout-body">
+          <strong>一個 gRPC 請求已完整貫穿 MVCS 到 MariaDB</strong>
+          request 自 Controller 進入、經 Service 驗證、由 Repository 以參數化查詢存取 MariaDB，結果再逐層帶回並映射為 proto。錯誤在最外層才轉為 gRPC status code——各層職責清楚且互相解耦。下一課說明 <code>ctx</code>、metadata、deadline 如何在這條鏈上傳播。
+        </div>
+      </div>
+    </section>
+
+    <section id="pitfalls">
+      <span class="section-eyebrow">07 — 常見陷阱</span>
+      <h2>分層落地時容易忽略的細節</h2>
+
+      <details class="collapse">
+        <summary>1. 商業邏輯滲進 Controller <span class="collapse-tag">高頻</span></summary>
+        <div class="collapse-body">
+          <p>handler 只該負責收送與轉呼叫。一旦在 handler 內寫驗證、迴圈、交易，Controller 便逐漸肥大，且因綁著 gRPC 型別而難以單獨測試。判準很簡單：handler 內若出現 <code>if</code> 條件的業務判斷或 SQL，就該把它下沉到 Service 或 Repository。</p>
+        </div>
+      </details>
+
+      <details class="collapse">
+        <summary>2. Repository 對外洩漏 DB 細節 <span class="collapse-tag">設計</span></summary>
+        <div class="collapse-body">
+          <p>Repository 不應回傳 <code>*sql.Rows</code>、driver-specific error 或 SQL 字串給上層；只回傳領域實體與領域錯誤（如 <code>ErrNotFound</code>）。如此上層才不會被特定資料庫綁死，日後換 DB 或加快取，改動都能收斂在 Repository 內。</p>
+        </div>
+      </details>
+
+      <details class="collapse">
+        <summary>3. 忘了設定 connection pool 或關閉資源 <span class="collapse-tag">資源洩漏</span></summary>
+        <div class="collapse-body">
+          <p><code>sql.Open</code> 回傳的是一個 pool，而非單一連線。未設定 <code>SetMaxOpenConns</code>／<code>SetConnMaxLifetime</code>，高併發時連線數可能失控或使用到已被 DB 端關閉的過期連線。此外，多列查詢 <code>Query</code>／<code>QueryContext</code> 後務必 <code>defer rows.Close()</code>，否則連線無法歸還 pool。</p>
+        </div>
+      </details>
+
+      <details class="collapse">
+        <summary>4. 直接把 proto message 當領域模型往下傳 <span class="collapse-tag">耦合</span></summary>
+        <div class="collapse-body">
+          <p>若 Service 或 Repository 直接接收 <code>*pb.XxxRequest</code>，gRPC 就滲透到了底層；日後要更換傳輸層（改 REST、加一支 CLI）便得全面重寫。轉呼叫時只往下傳原生型別或領域實體，讓 <code>pb.*</code> 型別止步於 Controller。</p>
+        </div>
+      </details>
+    </section>
+
+    <nav class="lesson-nav" aria-label="上一課/下一課">
+      <a class="lesson-nav-card lesson-nav-prev" href="grpc_04_streaming_rpc.html">
+        <div class="lesson-nav-eyebrow">← 上一課</div>
+        <div class="lesson-nav-title">Lesson 04 · 三種 Streaming RPC</div>
+      </a>
+      <a class="lesson-nav-card lesson-nav-next" href="grpc_06_context_metadata.html">
+        <div class="lesson-nav-eyebrow">下一課 →</div>
+        <div class="lesson-nav-title">Lesson 06 · Context、Metadata、Deadline</div>
+      </a>
+    </nav>
+
+  </article>
+
+  <aside class="lesson-aside">
+    <div class="aside-card">
+      <div class="aside-title">10 堂 gRPC 系列 <span class="progress-pill">5 / 10</span></div>
+      <ul class="course-nav">
+        <li><a class="course-nav-item" href="grpc_01_intro.html"><span class="course-nav-num">01</span><span>gRPC 是什麼</span></a></li>
+        <li><a class="course-nav-item" href="grpc_02_protobuf_syntax.html"><span class="course-nav-num">02</span><span>Protobuf 語法</span></a></li>
+        <li><a class="course-nav-item" href="grpc_03_unary_rpc.html"><span class="course-nav-num">03</span><span>Unary RPC 實戰</span></a></li>
+        <li><a class="course-nav-item" href="grpc_04_streaming_rpc.html"><span class="course-nav-num">04</span><span>三種 Streaming</span></a></li>
+        <li><a class="course-nav-item current" href="grpc_05_mvcs.html"><span class="course-nav-num">05</span><span>MVCS 分層架構</span></a></li>
+        <li><a class="course-nav-item" href="grpc_06_context_metadata.html"><span class="course-nav-num">06</span><span>Context / Metadata</span></a></li>
+        <li><a class="course-nav-item" href="grpc_07_error_handling.html"><span class="course-nav-num">07</span><span>錯誤處理</span></a></li>
+        <li><a class="course-nav-item" href="grpc_08_interceptors.html"><span class="course-nav-num">08</span><span>Interceptors</span></a></li>
+        <li><a class="course-nav-item" href="grpc_09_tls_auth.html"><span class="course-nav-num">09</span><span>TLS / Auth</span></a></li>
+        <li><a class="course-nav-item" href="grpc_10_connection_lifecycle.html"><span class="course-nav-num">10</span><span>connection 生命週期</span></a></li>
+      </ul>
+    </div>
+  </aside>
+</main>
+
+<footer class="lesson-footer">
+  Jason 的 gRPC 課程系列 · Lesson 05
+</footer>
+
+<script src="../_shared.js"></script>
+</body>
+</html>
