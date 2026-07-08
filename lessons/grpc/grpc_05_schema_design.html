@@ -1,0 +1,475 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Lesson 05｜Protobuf Schema 設計:契約思維、演進技巧與實際範例 — gRPC 課程</title>
+<meta name="description" content="把 .proto 當成長期 API 契約來設計:field number 紀律、向後相容的演進規則、命名與封裝慣例、enum / oneof / well-known types 建模技巧,並以一個完整 OrderService 範例收束。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;500;600;700;800&family=Noto+Sans+TC:wght@300;400;500;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../_shared.css">
+</head>
+<body>
+<div class="reading-progress"></div>
+
+<header class="lesson-hero">
+  <div class="hero-inner">
+    <a class="hero-back" href="../../index.html">← 回到文章入口</a>
+    <div class="hero-eyebrow">Lesson 05 · 契約設計</div>
+    <h1 class="hero-title">Schema 設計:<span>把 .proto 當成長期契約</span></h1>
+    <p class="hero-desc">語法會了不代表 schema 設計得好。<code>.proto</code> 一旦發布並被 client 依賴,便成為跨語言、跨團隊、跨版本的長期契約。<strong>完成此堂後,即可寫出可安全演進、不會在未來自食其果的 schema。</strong></p>
+    <div class="hero-badges">
+      <span class="hero-badge"><span class="dot"></span>第 5 / 11 堂</span>
+      <span class="hero-badge"><span class="dot"></span>約 18 分鐘</span>
+      <span class="hero-badge"><span class="dot"></span>中階</span>
+    </div>
+  </div>
+</header>
+
+<nav class="sticky-nav">
+  <div class="sticky-nav-inner">
+    <span class="toc-label">章節</span>
+    <ul class="toc-list">
+      <li><a class="toc-link" href="#contract">Schema 即契約</a></li>
+      <li><a class="toc-link" href="#field-number">Field number 紀律</a></li>
+      <li><a class="toc-link" href="#evolution">相容性演進</a></li>
+      <li><a class="toc-link" href="#naming">命名與封裝</a></li>
+      <li><a class="toc-link" href="#modeling">建模技巧</a></li>
+      <li><a class="toc-link" href="#rpc-shape">Request / Response</a></li>
+      <li><a class="toc-link" href="#example">實際範例</a></li>
+      <li><a class="toc-link" href="#antipattern">反模式速查</a></li>
+    </ul>
+  </div>
+</nav>
+
+<main class="lesson-main">
+  <article class="lesson-article">
+
+    <section id="contract">
+      <span class="section-eyebrow">01 — Schema 即契約</span>
+      <h2>為什麼 schema 設計值得獨立一章</h2>
+      <p>第 2 章示範了 Protobuf 的<strong>語法</strong>——如何寫出合法的 <code>message</code>、<code>enum</code>、<code>oneof</code>。本章談的是<strong>設計</strong>:在語法都正確的前提下,如何做出經得起時間考驗的取捨。</p>
+      <p>差別在於作用範圍。一段程式的內部實作可隨時重構;<code>.proto</code> 卻不同——它一旦編譯成各語言的 stub 並被下游服務依賴,便升級為<strong>公開契約</strong>。任何破壞性修改都會同時波及所有已部署的 client,而這些 client 往往不在同一次發版的掌控範圍內。</p>
+
+      <div class="diagram">
+        <svg viewBox="0 0 720 210" xmlns="http://www.w3.org/2000/svg" aria-label="schema 作為跨界契約">
+          <g font-family="JetBrains Mono, monospace" font-size="12">
+            <text x="360" y="28" text-anchor="middle" font-family="Syne, sans-serif" font-size="15" font-weight="700" fill="#0a0a0f">一份 .proto,三個方向都要相容</text>
+
+            <rect x="280" y="80" width="160" height="60" rx="10" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.5"/>
+            <text x="360" y="105" text-anchor="middle" font-weight="700" fill="#4c1d95">order.proto</text>
+            <text x="360" y="126" text-anchor="middle" fill="#6b6b7e" font-size="10">single source of truth</text>
+
+            <rect x="30"  y="90" width="150" height="44" rx="8" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.4"/>
+            <text x="105" y="117" text-anchor="middle" font-weight="700">跨語言</text>
+            <rect x="540" y="90" width="150" height="44" rx="8" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.4"/>
+            <text x="615" y="117" text-anchor="middle" font-weight="700">跨團隊</text>
+            <rect x="285" y="165" width="150" height="38" rx="8" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.4"/>
+            <text x="360" y="189" text-anchor="middle" font-weight="700">跨版本</text>
+
+            <line x1="180" y1="112" x2="280" y2="112" stroke="#7c3aed" stroke-width="1.5"/>
+            <line x1="440" y1="112" x2="540" y2="112" stroke="#7c3aed" stroke-width="1.5"/>
+            <line x1="360" y1="140" x2="360" y2="165" stroke="#7c3aed" stroke-width="1.5"/>
+          </g>
+        </svg>
+        <div class="diagram-caption">圖 5.1 — schema 同時面向不同語言、不同團隊、以及「未來的自己」</div>
+      </div>
+
+      <div class="callout callout-tip">
+        <div class="callout-icon">i</div>
+        <div class="callout-body">
+          <strong>設計 schema 的黃金前提:假設它永遠無法破壞性修改</strong>
+          在寫下第一個欄位前,先以「這個決定十年後仍會生效」的心態自我檢查。多數 schema 的痛苦,源於當初把「暫時夠用」誤當成「永久正確」。
+        </div>
+      </div>
+    </section>
+
+    <section id="field-number">
+      <span class="section-eyebrow">02 — Field number 紀律</span>
+      <h2>Field number 是 wire format 的真正主鍵</h2>
+      <p>序列化後的 bytes 裡<strong>不存在欄位名稱</strong>,只有 field number。反序列化端完全依賴 number 對應欄位。因此 number 的分配不是流水編號,而是需要刻意規劃的資源。</p>
+
+      <table>
+        <thead>
+          <tr><th>Field number 範圍</th><th>tag 佔用</th><th>建議用途</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><strong>1 – 15</strong></td><td>1 byte</td><td>高頻、必填、每筆都會出現的欄位</td></tr>
+          <tr><td><strong>16 – 2047</strong></td><td>2 bytes</td><td>次要或選填欄位</td></tr>
+          <tr><td>19000 – 19999</td><td>—</td><td>protobuf 保留,不可使用</td></tr>
+        </tbody>
+      </table>
+      <p>tag 會隨每一筆訊息重複出現。將最常填入的欄位放進 1–15,可在高吞吐場景省下可觀的頻寬。</p>
+
+      <h3>三條不可違反的規則</h3>
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-block-lang">protobuf</span>
+          <button class="code-copy-btn" type="button">複製</button>
+        </div>
+<pre><code><span class="tk-kw">message</span> User {
+  <span class="tk-cm">// 1) 已使用的 number 永久綁定,絕不更動、絕不重用</span>
+  <span class="tk-kw">string</span> id    = <span class="tk-num">1</span>;
+  <span class="tk-kw">string</span> email = <span class="tk-num">2</span>;
+
+  <span class="tk-cm">// 2) 刪除欄位時,用 reserved 封存它的 number 與 name</span>
+  <span class="tk-kw">reserved</span> <span class="tk-num">3</span>, <span class="tk-num">4</span>;
+  <span class="tk-kw">reserved</span> <span class="tk-st">"phone"</span>, <span class="tk-st">"legacy_address"</span>;
+
+  <span class="tk-cm">// 3) 新欄位一律往後追加,不插隊進舊區段</span>
+  <span class="tk-kw">string</span> display_name = <span class="tk-num">5</span>;
+}</code></pre>
+      </div>
+
+      <div class="callout callout-danger">
+        <div class="callout-icon">!</div>
+        <div class="callout-body">
+          <strong>重用 field number 會造成資料默默錯亂</strong>
+          若把已刪除的 <code>3</code> 拿給新欄位,舊 client 送來的舊資料仍帶著 number <code>3</code>,新 server 會將其反序列化到新欄位——型別可能對得上、語意卻完全錯誤,而且<strong>不會拋出任何錯誤</strong>。這類 bug 極難追查,務必以 <code>reserved</code> 從源頭杜絕。
+        </div>
+      </div>
+    </section>
+
+    <section id="evolution">
+      <span class="section-eyebrow">03 — 相容性演進</span>
+      <h2>哪些改動安全,哪些會破壞契約</h2>
+      <p>Schema 幾乎必然會演進。關鍵在於分辨「向後相容」與「破壞性」的改動。Protobuf 的容錯機制是:反序列化端遇到<strong>不認得的 field number 會保留為 unknown fields</strong>,遇到缺席的欄位則填入型別預設值。理解這兩點,即可推導出多數規則。</p>
+
+      <table>
+        <thead>
+          <tr><th>改動</th><th>是否安全</th><th>說明</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>新增欄位(給新 number)</td><td>✓ 安全</td><td>舊端視為 unknown field,忽略但保留</td></tr>
+          <tr><td>刪除欄位(加 <code>reserved</code>)</td><td>✓ 安全</td><td>缺席欄位在對端變預設值</td></tr>
+          <tr><td>更改欄位<strong>名稱</strong></td><td>△ 視情況</td><td>不影響 binary wire,但會破壞 JSON 對應與既有程式碼</td></tr>
+          <tr><td>更改 field <strong>number</strong></td><td>✗ 破壞</td><td>等同刪一個欄位、加一個新欄位</td></tr>
+          <tr><td>更改欄位<strong>型別</strong></td><td>✗ 多半破壞</td><td>僅少數同 wire-type 家族可互換</td></tr>
+          <tr><td>把單一欄位改成 <code>repeated</code></td><td>△ 視情況</td><td>部分 scalar 相容,message 型別需驗證</td></tr>
+        </tbody>
+      </table>
+
+      <div class="callout callout-warn">
+        <div class="callout-icon">!</div>
+        <div class="callout-body">
+          <strong>兩個最常見的誤解</strong>
+          <ul style="margin:0.4rem 0 0 1rem;">
+            <li>「改欄位名稱是安全的」——對 binary 成立,但 JSON / gRPC-Gateway 以名稱對應,改名會讓 REST client 的欄位突然消失。</li>
+            <li>「刪欄位直接刪掉就好」——刪掉但不 <code>reserved</code>,日後極可能有人重用該 number,埋下第 2 節所述的資料錯亂。</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="callout callout-info">
+        <div class="callout-icon">i</div>
+        <div class="callout-body">
+          <strong>用 <code>optional</code> 區分「未設定」與「零值」</strong>
+          proto3 的 scalar 欄位預設無法分辨「client 沒填」與「client 填了 0 / 空字串」。若此差異對業務有意義(例如 PATCH 更新),將欄位標為 <code>optional</code>,即可透過 <code>HasField</code> 精確判斷是否曾被設定。
+        </div>
+      </div>
+    </section>
+
+    <section id="naming">
+      <span class="section-eyebrow">04 — 命名與封裝</span>
+      <h2>package、版本與命名慣例</h2>
+      <p>命名慣例不是美學偏好,而是讓 schema 在跨語言生成時保持一致、並為未來的破壞性改版預留空間。</p>
+
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-block-lang">protobuf</span>
+          <button class="code-copy-btn" type="button">複製</button>
+        </div>
+<pre><code><span class="tk-kw">syntax</span> = <span class="tk-st">"proto3"</span>;
+
+<span class="tk-cm">// package 帶上組織 + 領域 + 主版本號</span>
+<span class="tk-kw">package</span> mycompany.order.v1;
+
+<span class="tk-cm">// 各語言的落地路徑,獨立於 proto package</span>
+<span class="tk-kw">option</span> go_package = <span class="tk-st">"github.com/mycompany/order/gen/orderpb;orderpb"</span>;</code></pre>
+      </div>
+
+      <p>把主版本號放進 package(<code>v1</code>),是為了因應無可避免的破壞性改版:屆時可新增 <code>mycompany.order.v2</code> 與 v1 並存,讓 client 依自身節奏遷移,而非強迫所有人同一天升級。</p>
+
+      <div class="callout callout-success">
+        <div class="callout-icon">✓</div>
+        <div class="callout-body">
+          <strong>推薦命名慣例</strong>
+          <ul style="margin:0.4rem 0 0 1rem;">
+            <li>Message、Enum、RPC 方法:<code>PascalCase</code>(<code>CreateOrderRequest</code>)</li>
+            <li>Field:<code>snake_case</code>(<code>shipping_address</code>)——生成端會自動轉為各語言慣用大小寫</li>
+            <li>Enum 值:<code>SCREAMING_SNAKE_CASE</code> 並加上型別前綴(<code>ORDER_STATUS_PAID</code>),避免同 package 內衝突</li>
+            <li>每個資源的 RPC 依 <code>CreateX</code> / <code>GetX</code> / <code>ListX</code> / <code>UpdateX</code> / <code>DeleteX</code> 命名,對外呈現一致的 API 形狀</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <section id="modeling">
+      <span class="section-eyebrow">05 — 建模技巧</span>
+      <h2>選對型別,勝過事後補救</h2>
+
+      <h3>Enum:第一個值必為 0 = UNSPECIFIED</h3>
+      <p>proto3 的 enum 預設值固定為 0。保留 <code>_UNSPECIFIED = 0</code> 作為「未指定」的哨兵,可將它與任何具體狀態區隔,避免「沒填」被誤讀成第一個具體值。</p>
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-block-lang">protobuf</span>
+          <button class="code-copy-btn" type="button">複製</button>
+        </div>
+<pre><code><span class="tk-kw">enum</span> OrderStatus {
+  ORDER_STATUS_UNSPECIFIED = <span class="tk-num">0</span>;  <span class="tk-cm">// 哨兵,永遠是 0</span>
+  ORDER_STATUS_PENDING     = <span class="tk-num">1</span>;
+  ORDER_STATUS_PAID        = <span class="tk-num">2</span>;
+  ORDER_STATUS_SHIPPED     = <span class="tk-num">3</span>;
+  ORDER_STATUS_CANCELLED   = <span class="tk-num">4</span>;
+}</code></pre>
+      </div>
+
+      <h3>oneof:互斥欄位只填一個</h3>
+      <p>當一組欄位在語意上互斥(付款方式只會是其中一種),用 <code>oneof</code> 表達比多個獨立欄位更精確,反序列化端亦能得知究竟填了哪一個。</p>
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-block-lang">protobuf</span>
+          <button class="code-copy-btn" type="button">複製</button>
+        </div>
+<pre><code><span class="tk-kw">message</span> Payment {
+  <span class="tk-kw">oneof</span> method {
+    CreditCard credit_card = <span class="tk-num">1</span>;
+    BankTransfer transfer  = <span class="tk-num">2</span>;
+    string      voucher    = <span class="tk-num">3</span>;
+  }
+}</code></pre>
+      </div>
+
+      <h3>善用 well-known types</h3>
+      <p>時間、時長、可空數值等常見概念,protobuf 已提供標準型別。採用它們可讓跨語言與工具鏈的處理一致,不必自行約定格式。</p>
+      <table>
+        <thead>
+          <tr><th>型別</th><th>用途</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><code>google.protobuf.Timestamp</code></td><td>絕對時間點,取代自行約定的 unix 秒數欄位</td></tr>
+          <tr><td><code>google.protobuf.Duration</code></td><td>時間長度</td></tr>
+          <tr><td><code>google.protobuf.StringValue</code> 等 wrappers</td><td>需區分「未設定」與「零值」的 scalar</td></tr>
+          <tr><td><code>google.protobuf.FieldMask</code></td><td>局部更新時指定要動哪些欄位</td></tr>
+        </tbody>
+      </table>
+
+      <div class="callout callout-info">
+        <div class="callout-icon">i</div>
+        <div class="callout-body">
+          <strong>避免 primitive obsession</strong>
+          金額不要用一個裸 <code>double</code>——浮點誤差加上缺少幣別,是經典的線上事故來源。將它封裝成 <code>Money { string currency_code; int64 units; int32 nanos; }</code> 這類 message,把「概念」而非「原始型別」放進 schema。
+        </div>
+      </div>
+    </section>
+
+    <section id="rpc-shape">
+      <span class="section-eyebrow">06 — Request / Response</span>
+      <h2>每個 RPC 都用專屬 message 包裝</h2>
+      <p>即使某個 RPC 目前只需要單一參數,也應為它定義專屬的 request / response message,而非直接收送 scalar 或共用的 domain model。原因是:方法簽名一旦發布便固定,唯有藉由 message 才能在<strong>不改簽名</strong>的前提下追加欄位。</p>
+
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-block-lang">protobuf</span>
+          <button class="code-copy-btn" type="button">複製</button>
+        </div>
+<pre><code><span class="tk-cm">// ✗ 反模式:直接收送 domain entity 與 scalar</span>
+<span class="tk-kw">rpc</span> GetOrder(OrderId) <span class="tk-kw">returns</span> (Order);
+
+<span class="tk-cm">// ✓ 推薦:專屬 request / response,未來可自由擴充</span>
+<span class="tk-kw">rpc</span> GetOrder(GetOrderRequest) <span class="tk-kw">returns</span> (GetOrderResponse);
+
+<span class="tk-kw">message</span> GetOrderRequest {
+  <span class="tk-kw">string</span> order_id = <span class="tk-num">1</span>;
+}
+<span class="tk-kw">message</span> GetOrderResponse {
+  Order order = <span class="tk-num">1</span>;  <span class="tk-cm">// 日後可加 etag、關聯資源等而不動簽名</span>
+}</code></pre>
+      </div>
+
+      <h3>分頁:用 page_token 而非 offset</h3>
+      <p>清單型 RPC 應以 <code>page_size</code> 搭配不透明的 <code>page_token</code> 分頁。相較於 offset,token 對底層資料的增刪更穩健,亦不會隨資料量放大掃描成本。</p>
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-block-lang">protobuf</span>
+          <button class="code-copy-btn" type="button">複製</button>
+        </div>
+<pre><code><span class="tk-kw">message</span> ListOrdersRequest {
+  <span class="tk-kw">int32</span>  page_size  = <span class="tk-num">1</span>;  <span class="tk-cm">// 單頁筆數上限</span>
+  <span class="tk-kw">string</span> page_token = <span class="tk-num">2</span>;  <span class="tk-cm">// 上一頁回傳的游標,首頁留空</span>
+  <span class="tk-kw">string</span> filter     = <span class="tk-num">3</span>;
+}
+<span class="tk-kw">message</span> ListOrdersResponse {
+  <span class="tk-kw">repeated</span> Order orders    = <span class="tk-num">1</span>;
+  <span class="tk-kw">string</span> next_page_token   = <span class="tk-num">2</span>;  <span class="tk-cm">// 空字串代表已到最後一頁</span>
+}</code></pre>
+      </div>
+
+      <div class="callout callout-success">
+        <div class="callout-icon">✓</div>
+        <div class="callout-body">
+          <strong>局部更新交給 FieldMask</strong>
+          Update 型 RPC 帶上 <code>google.protobuf.FieldMask update_mask</code>,由 client 明確指出要更新哪些欄位。這解決了「送出的 message 中,零值到底代表清空還是不變」的長年歧義。
+        </div>
+      </div>
+    </section>
+
+    <section id="example">
+      <span class="section-eyebrow">07 — 實際範例</span>
+      <h2>OrderService:把技巧集中示範</h2>
+      <p>以下 <code>order.proto</code> 綜合前述所有原則:版本化 package、專屬 request / response、enum 哨兵、well-known types、封裝的 <code>Money</code>、page_token 分頁,以及 FieldMask 局部更新。</p>
+
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-block-lang">protobuf · order/v1/order.proto</span>
+          <button class="code-copy-btn" type="button">複製</button>
+        </div>
+<pre><code><span class="tk-kw">syntax</span> = <span class="tk-st">"proto3"</span>;
+<span class="tk-kw">package</span> mycompany.order.v1;
+
+<span class="tk-kw">import</span> <span class="tk-st">"google/protobuf/timestamp.proto"</span>;
+<span class="tk-kw">import</span> <span class="tk-st">"google/protobuf/field_mask.proto"</span>;
+
+<span class="tk-kw">option</span> go_package = <span class="tk-st">"github.com/mycompany/order/gen/orderpb;orderpb"</span>;
+
+<span class="tk-kw">service</span> OrderService {
+  <span class="tk-kw">rpc</span> CreateOrder(CreateOrderRequest) <span class="tk-kw">returns</span> (CreateOrderResponse);
+  <span class="tk-kw">rpc</span> GetOrder(GetOrderRequest)       <span class="tk-kw">returns</span> (GetOrderResponse);
+  <span class="tk-kw">rpc</span> ListOrders(ListOrdersRequest)   <span class="tk-kw">returns</span> (ListOrdersResponse);
+  <span class="tk-kw">rpc</span> UpdateOrder(UpdateOrderRequest) <span class="tk-kw">returns</span> (UpdateOrderResponse);
+}
+
+<span class="tk-cm">// ---- 核心資源 ----</span>
+<span class="tk-kw">message</span> Order {
+  <span class="tk-kw">string</span> id                          = <span class="tk-num">1</span>;
+  <span class="tk-kw">string</span> customer_id                 = <span class="tk-num">2</span>;
+  <span class="tk-kw">repeated</span> LineItem line_items       = <span class="tk-num">3</span>;
+  OrderStatus status                  = <span class="tk-num">4</span>;
+  Money total                         = <span class="tk-num">5</span>;
+  google.protobuf.Timestamp created_at = <span class="tk-num">6</span>;
+
+  <span class="tk-kw">reserved</span> <span class="tk-num">7</span>;             <span class="tk-cm">// 曾有 legacy_coupon,已下線</span>
+  <span class="tk-kw">reserved</span> <span class="tk-st">"legacy_coupon"</span>;
+}
+
+<span class="tk-kw">message</span> LineItem {
+  <span class="tk-kw">string</span> sku      = <span class="tk-num">1</span>;
+  <span class="tk-kw">int32</span>  quantity = <span class="tk-num">2</span>;
+  Money  unit_price = <span class="tk-num">3</span>;
+}
+
+<span class="tk-cm">// 封裝金額,避免 primitive obsession</span>
+<span class="tk-kw">message</span> Money {
+  <span class="tk-kw">string</span> currency_code = <span class="tk-num">1</span>;  <span class="tk-cm">// ISO 4217,如 "TWD"</span>
+  <span class="tk-kw">int64</span>  units         = <span class="tk-num">2</span>;  <span class="tk-cm">// 整數部分</span>
+  <span class="tk-kw">int32</span>  nanos         = <span class="tk-num">3</span>;  <span class="tk-cm">// 小數部分(10 億分之一)</span>
+}
+
+<span class="tk-kw">enum</span> OrderStatus {
+  ORDER_STATUS_UNSPECIFIED = <span class="tk-num">0</span>;
+  ORDER_STATUS_PENDING     = <span class="tk-num">1</span>;
+  ORDER_STATUS_PAID        = <span class="tk-num">2</span>;
+  ORDER_STATUS_SHIPPED     = <span class="tk-num">3</span>;
+  ORDER_STATUS_CANCELLED   = <span class="tk-num">4</span>;
+}
+
+<span class="tk-cm">// ---- 每個 RPC 的專屬 request / response ----</span>
+<span class="tk-kw">message</span> CreateOrderRequest  { Order order = <span class="tk-num">1</span>; }
+<span class="tk-kw">message</span> CreateOrderResponse { Order order = <span class="tk-num">1</span>; }
+
+<span class="tk-kw">message</span> GetOrderRequest  { <span class="tk-kw">string</span> order_id = <span class="tk-num">1</span>; }
+<span class="tk-kw">message</span> GetOrderResponse { Order order = <span class="tk-num">1</span>; }
+
+<span class="tk-kw">message</span> ListOrdersRequest {
+  <span class="tk-kw">int32</span>  page_size  = <span class="tk-num">1</span>;
+  <span class="tk-kw">string</span> page_token = <span class="tk-num">2</span>;
+  <span class="tk-kw">string</span> filter     = <span class="tk-num">3</span>;
+}
+<span class="tk-kw">message</span> ListOrdersResponse {
+  <span class="tk-kw">repeated</span> Order orders  = <span class="tk-num">1</span>;
+  <span class="tk-kw">string</span> next_page_token = <span class="tk-num">2</span>;
+}
+
+<span class="tk-kw">message</span> UpdateOrderRequest {
+  Order order = <span class="tk-num">1</span>;
+  google.protobuf.FieldMask update_mask = <span class="tk-num">2</span>;  <span class="tk-cm">// 只更新指定欄位</span>
+}
+<span class="tk-kw">message</span> UpdateOrderResponse { Order order = <span class="tk-num">1</span>; }</code></pre>
+      </div>
+
+      <div class="callout callout-info">
+        <div class="callout-icon">i</div>
+        <div class="callout-body">
+          <strong>檔案佈局也是設計的一部分</strong>
+          將 proto 依 <code>領域/版本/檔名</code> 分層(如 <code>order/v1/order.proto</code>),既對應 package 的版本號,也讓 v2 能以獨立目錄並存。跨領域引用時,以 import 明確表達依賴方向,避免所有訊息擠在單一巨大檔案。
+        </div>
+      </div>
+    </section>
+
+    <section id="antipattern">
+      <span class="section-eyebrow">08 — 反模式速查</span>
+      <h2>設計 review 時逐項自問</h2>
+      <table>
+        <thead>
+          <tr><th>反模式</th><th>後果</th><th>正解</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>重用已刪除的 field number</td><td>資料默默錯亂</td><td>一律 <code>reserved</code> 封存</td></tr>
+          <tr><td>RPC 直接收送 domain entity</td><td>無法擴充參數而不破壞簽名</td><td>專屬 request / response message</td></tr>
+          <tr><td>enum 第一個值是具體狀態</td><td>「未設定」被誤讀為該狀態</td><td><code>_UNSPECIFIED = 0</code> 哨兵</td></tr>
+          <tr><td>時間用裸 int64 秒數</td><td>時區/精度跨語言不一致</td><td><code>google.protobuf.Timestamp</code></td></tr>
+          <tr><td>金額用裸 double</td><td>浮點誤差、缺幣別</td><td>封裝成 <code>Money</code> message</td></tr>
+          <tr><td>清單用 offset 分頁</td><td>資料增刪時跳頁、掃描成本放大</td><td><code>page_token</code> 游標分頁</td></tr>
+          <tr><td>把所有 message 塞進一個檔案</td><td>依賴糾纏、難以版本化</td><td>依領域/版本分層,以 import 表達依賴</td></tr>
+        </tbody>
+      </table>
+
+      <div class="callout callout-success">
+        <div class="callout-icon">✓</div>
+        <div class="callout-body">
+          <strong>結業心法</strong>
+          好的 gRPC schema 不追求一次到位的完美,而是保留「安全地變得更好」的空間。掌握本章的 field number 紀律、向後相容規則與建模慣例後,即可讓 schema 隨業務成長而演進,而非成為每次改版都得繞開的地雷。下一課示範 gRPC 如何與 MVCS 分層架構結合,將 handler 組織為可維護的後端服務。
+        </div>
+      </div>
+    </section>
+
+    <nav class="lesson-nav" aria-label="上一課/下一課">
+      <a class="lesson-nav-card lesson-nav-prev" href="grpc_04_streaming_rpc.html">
+        <div class="lesson-nav-eyebrow">← 上一課</div>
+        <div class="lesson-nav-title">Lesson 04 · 三種 Streaming RPC</div>
+      </a>
+      <a class="lesson-nav-card lesson-nav-next" href="grpc_06_mvcs.html">
+        <div class="lesson-nav-eyebrow">下一課 →</div>
+        <div class="lesson-nav-title">Lesson 06 · gRPC × MVCS 分層架構</div>
+      </a>
+    </nav>
+
+  </article>
+
+  <aside class="lesson-aside">
+    <div class="aside-card">
+      <div class="aside-title">11 堂 gRPC 系列 <span class="progress-pill">5 / 11</span></div>
+      <ul class="course-nav">
+        <li><a class="course-nav-item" href="grpc_01_intro.html"><span class="course-nav-num">01</span><span>gRPC 是什麼</span></a></li>
+        <li><a class="course-nav-item" href="grpc_02_protobuf_syntax.html"><span class="course-nav-num">02</span><span>Protobuf 語法</span></a></li>
+        <li><a class="course-nav-item" href="grpc_03_unary_rpc.html"><span class="course-nav-num">03</span><span>Unary RPC 實戰</span></a></li>
+        <li><a class="course-nav-item" href="grpc_04_streaming_rpc.html"><span class="course-nav-num">04</span><span>三種 Streaming</span></a></li>
+        <li><a class="course-nav-item current" href="grpc_05_schema_design.html"><span class="course-nav-num">05</span><span>Schema 設計</span></a></li>
+        <li><a class="course-nav-item" href="grpc_06_mvcs.html"><span class="course-nav-num">06</span><span>MVCS 分層架構</span></a></li>
+        <li><a class="course-nav-item" href="grpc_07_context_metadata.html"><span class="course-nav-num">07</span><span>Context / Metadata</span></a></li>
+        <li><a class="course-nav-item" href="grpc_08_error_handling.html"><span class="course-nav-num">08</span><span>錯誤處理</span></a></li>
+        <li><a class="course-nav-item" href="grpc_09_interceptors.html"><span class="course-nav-num">09</span><span>Interceptors</span></a></li>
+        <li><a class="course-nav-item" href="grpc_10_tls_auth.html"><span class="course-nav-num">10</span><span>TLS / Auth</span></a></li>
+        <li><a class="course-nav-item" href="grpc_11_connection_lifecycle.html"><span class="course-nav-num">11</span><span>connection 生命週期</span></a></li>
+      </ul>
+    </div>
+  </aside>
+</main>
+
+<footer class="lesson-footer">
+  Jason 的 gRPC 課程系列 · Lesson 05
+</footer>
+
+<script src="../_shared.js"></script>
+</body>
+</html>

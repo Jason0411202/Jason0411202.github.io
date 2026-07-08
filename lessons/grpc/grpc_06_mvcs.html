@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Lesson 05｜gRPC × MVCS 分層架構 — gRPC 課程</title>
+<title>Lesson 06｜gRPC × MVCS 分層架構 — gRPC 課程</title>
 <meta name="description" content="把 Unary handler 從單檔塞滿邏輯重構為 MVCS(Model / View / Controller / Service)四層,並追蹤一個 GetUser 請求自 Controller、Service、Repository 直到 MariaDB 的完整往返,含 database/sql 連線、connection pool 與參數化查詢。">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;500;600;700;800&family=Noto+Sans+TC:wght@300;400;500;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
@@ -15,11 +15,11 @@
 <header class="lesson-hero">
   <div class="hero-inner">
     <a class="hero-back" href="../../index.html">← 回到文章入口</a>
-    <div class="hero-eyebrow">Lesson 05 · 後端分層架構</div>
+    <div class="hero-eyebrow">Lesson 06 · 後端分層架構</div>
     <h1 class="hero-title">gRPC 與 <span>MVCS</span> 分層架構</h1>
     <p class="hero-desc">把第 3 課的 Unary handler 從「單一檔案塞滿邏輯」重構為 MVCS 四層，並追蹤一個 <code>GetUser</code> 請求自 Controller、Service、Repository 直到 MariaDB 的完整往返。<strong>完成本課後，即具備以分層架構組織 gRPC 後端服務、並以 <code>database/sql</code> 連接 MariaDB 的能力。</strong></p>
     <div class="hero-badges">
-      <span class="hero-badge"><span class="dot"></span>第 5 / 10 堂</span>
+      <span class="hero-badge"><span class="dot"></span>第 6 / 11 堂</span>
       <span class="hero-badge"><span class="dot"></span>約 22 分鐘</span>
       <span class="hero-badge"><span class="dot"></span>中階 · 架構</span>
     </div>
@@ -49,34 +49,7 @@
       <h2>問題:所有邏輯都塞在 handler 裡</h2>
       <p>第 3、4 課已能寫出可跑的 gRPC handler。若一支服務持續成長，最容易發生的走向是：request 解析、輸入驗證、商業規則、SQL 查詢、結果組裝、錯誤轉換全部堆在同一個 handler method 裡。單一 method 動輒上百行，換資料庫、加一條驗證、或替某段邏輯補測試，都得改動這一整團彼此糾纏的程式碼。</p>
 
-      <p>MVCS 的作法是把這些關注點拆到不同層，各司其職。兩種寫法的差異：</p>
-
-      <div class="compare-grid">
-        <div class="compare-card compare-bad">
-          <div class="compare-label"><span class="compare-icon">✗</span>單層 handler</div>
-          <div class="compare-body">
-            收送、驗證、SQL、組裝全擠在 handler：
-            <code>func GetUser(ctx, req) {
-  row := db.Query(
-    "SELECT ... WHERE id=" + id)
-  // 掃 row、組 proto、包 status…
-}</code>
-            換 DB、加驗證、寫測試都得動這團程式碼。
-          </div>
-        </div>
-        <div class="compare-card compare-good">
-          <div class="compare-label"><span class="compare-icon">✓</span>MVCS 分層</div>
-          <div class="compare-body">
-            handler 只負責收送與轉呼叫：
-            <code>func GetUser(ctx, req) {
-  u, err := svc.GetUser(ctx, req.GetId())
-  // …錯誤轉 status
-  return toProto(u), nil
-}</code>
-            商業邏輯在 service、SQL 在 repository，各層可獨立替換與測試。
-          </div>
-        </div>
-      </div>
+      <p>MVCS 的作法是把這些關注點拆到不同層，各司其職，使 handler 只負責收送與轉呼叫，商業邏輯落在 service、SQL 落在 repository，各層得以獨立替換與測試。</p>
     </section>
 
     <section id="mvcs">
@@ -130,6 +103,19 @@
           <tr><td><strong>Service</strong></td><td>商業邏輯、規則驗證、交易邊界、協調多個 Repository。</td><td>不認得 gRPC 或 HTTP。</td></tr>
         </tbody>
       </table>
+
+      <h3>Repository：Model 層的資料存取入口</h3>
+      <p>上表未單獨列出 Repository，因為它並非 MVCS 的第五層，而是 <strong>Model 層內的一個模式</strong>。Model 涵蓋兩件事：領域實體（<code>User</code> 這個結構本身）與領域實體的取得方式（如何從 MariaDB 讀寫一筆 user）。後者即由 Repository 承擔——它把「一句一句的 SQL」收攏到一組語意化方法（<code>FindByID</code>、<code>Save</code>、<code>Delete</code>）之後，讓上層只需表達「取第 1 號 user」，而不必知道背後是 <code>SELECT</code>、哪張表、哪個資料庫。</p>
+
+      <p>關鍵在於 Repository 對 Service 是以<strong>介面</strong>形式存在：Service 依賴 <code>UserRepository</code> 這個抽象，不依賴其 MariaDB 實作。因此更換資料來源（改用 PostgreSQL、加一層快取）或撰寫測試（以 in-memory 假實作替換）時，只需替換 Repository 的實作，Service 與其上各層皆不受影響。本課的 Repository 落在 <code>internal/repository</code>，其領域實體則落在 <code>internal/model</code>——兩者同屬 Model 層職責。</p>
+
+      <div class="callout callout-info">
+        <div class="callout-icon">i</div>
+        <div class="callout-body">
+          <strong>Repository 與 DAO 的差別</strong>
+          兩者都封裝資料存取，界線常被混用。慣例上 <strong>DAO</strong> 貼著資料表，方法對應單表的增刪改查；<strong>Repository</strong> 貼著領域實體，回傳的是完整的領域物件，內部可跨多張表組裝。本課因單一 <code>users</code> 表對應單一 <code>User</code> 實體，兩者恰好重合；領域模型變複雜後，差異才會顯現。
+        </div>
+      </div>
 
       <div class="callout callout-tip">
         <div class="callout-icon">i</div>
@@ -335,7 +321,7 @@
       </div>
 
       <h3>Step 2 — <code>proto/user.proto</code>（契約）</h3>
-      <p>定義兩支 unary method：<code>GetUser</code>（讀）與 <code>CreateUser</code>（寫）。生成步驟與第 3、4 課相同（<code>protoc</code> + 兩個 plugin）。</p>
+      <p>定義一支 unary method <code>GetUser</code>（讀）。單一 method 已足以貫穿全部四層，寫入路徑留待後續課程延伸。生成步驟與第 3、4 課相同（<code>protoc</code> + 兩個 plugin）。</p>
       <div class="code-block">
         <div class="code-block-header">
           <span class="code-block-lang">proto/user.proto</span>
@@ -348,8 +334,6 @@
 <span class="tk-kw">service</span> UserService {
   <span class="tk-cm">// Unary:依 id 查詢單一 user</span>
   <span class="tk-kw">rpc</span> GetUser (GetUserRequest) <span class="tk-kw">returns</span> (GetUserResponse);
-  <span class="tk-cm">// Unary:建立 user,回傳建立後的完整資料</span>
-  <span class="tk-kw">rpc</span> CreateUser (CreateUserRequest) <span class="tk-kw">returns</span> (GetUserResponse);
 }
 
 <span class="tk-cm">// 對外的 user 呈現（View 的目標型別）</span>
@@ -360,9 +344,8 @@
   <span class="tk-kw">string</span> created_at = <span class="tk-num">4</span>;  <span class="tk-cm">// RFC3339 字串</span>
 }
 
-<span class="tk-kw">message</span> GetUserRequest    { <span class="tk-kw">int64</span>  id    = <span class="tk-num">1</span>; }
-<span class="tk-kw">message</span> CreateUserRequest { <span class="tk-kw">string</span> name  = <span class="tk-num">1</span>; <span class="tk-kw">string</span> email = <span class="tk-num">2</span>; }
-<span class="tk-kw">message</span> GetUserResponse   { User   user  = <span class="tk-num">1</span>; }</code></pre>
+<span class="tk-kw">message</span> GetUserRequest  { <span class="tk-kw">int64</span> id   = <span class="tk-num">1</span>; }
+<span class="tk-kw">message</span> GetUserResponse { User  user = <span class="tk-num">1</span>; }</code></pre>
       </div>
 
       <h3>Step 3 — <code>internal/model/user.go</code>（Model）</h3>
@@ -432,17 +415,6 @@
         <span class="tk-kw">return</span> <span class="tk-kw">nil</span>, err        <span class="tk-cm">// 連線 / 掃描等真錯誤</span>
     }
     <span class="tk-kw">return</span> &amp;u, <span class="tk-kw">nil</span>
-}
-
-<span class="tk-cm">// Insert 寫入一筆 user,回傳 auto-increment 產生的新 id。</span>
-<span class="tk-kw">func</span> (r *UserRepo) Insert(ctx context.Context, u *model.User) (int64, <span class="tk-kw">error</span>) {
-    <span class="tk-kw">const</span> q = <span class="tk-st">`INSERT INTO users (name, email) VALUES (?, ?)`</span>
-
-    res, err := r.db.ExecContext(ctx, q, u.Name, u.Email)
-    <span class="tk-kw">if</span> err != <span class="tk-kw">nil</span> {
-        <span class="tk-kw">return</span> <span class="tk-num">0</span>, err
-    }
-    <span class="tk-kw">return</span> res.LastInsertId()
 }</code></pre>
       </div>
 
@@ -474,7 +446,6 @@
 <span class="tk-kw">import</span> (
     <span class="tk-st">"context"</span>
     <span class="tk-st">"fmt"</span>
-    <span class="tk-st">"strings"</span>
 
     <span class="tk-st">"example.com/userservice/internal/model"</span>
 )
@@ -483,7 +454,6 @@
 <span class="tk-cm">// Service 只認得這組 method,不在意背後的具體儲存實作。</span>
 <span class="tk-kw">type</span> UserRepository <span class="tk-kw">interface</span> {
     FindByID(ctx context.Context, id int64) (*model.User, <span class="tk-kw">error</span>)
-    Insert(ctx context.Context, u *model.User) (int64, <span class="tk-kw">error</span>)
 }
 
 <span class="tk-cm">// UserService 承載商業邏輯,依賴 UserRepository 抽象。</span>
@@ -495,27 +465,12 @@
     <span class="tk-kw">return</span> &amp;UserService{repo: repo}
 }
 
-<span class="tk-cm">// GetUser:讀取路徑(此例僅驗證與轉呼叫,實務可加快取、權限判斷)。</span>
+<span class="tk-cm">// GetUser:讀取路徑 — 先套用業務規則驗證,再委派 Repository 查詢。</span>
+<span class="tk-cm">// 此例僅驗證 id,實務可在此加入快取、權限判斷等邏輯。</span>
 <span class="tk-kw">func</span> (s *UserService) GetUser(ctx context.Context, id int64) (*model.User, <span class="tk-kw">error</span>) {
     <span class="tk-kw">if</span> id &lt;= <span class="tk-num">0</span> {
         <span class="tk-kw">return</span> <span class="tk-kw">nil</span>, fmt.Errorf(<span class="tk-st">"invalid id: %d"</span>, id)  <span class="tk-cm">// 業務規則:id 必為正</span>
     }
-    <span class="tk-kw">return</span> s.repo.FindByID(ctx, id)
-}
-
-<span class="tk-cm">// CreateUser:寫入路徑 — 先驗證與正規化,再寫入,最後讀回完整資料。</span>
-<span class="tk-kw">func</span> (s *UserService) CreateUser(ctx context.Context, name, email <span class="tk-kw">string</span>) (*model.User, <span class="tk-kw">error</span>) {
-    name = strings.TrimSpace(name)
-    email = strings.TrimSpace(strings.ToLower(email))
-    <span class="tk-kw">if</span> name == <span class="tk-st">""</span> || !strings.Contains(email, <span class="tk-st">"@"</span>) {
-        <span class="tk-kw">return</span> <span class="tk-kw">nil</span>, fmt.Errorf(<span class="tk-st">"invalid name or email"</span>)  <span class="tk-cm">// 邊界驗證</span>
-    }
-
-    id, err := s.repo.Insert(ctx, &amp;model.User{Name: name, Email: email})
-    <span class="tk-kw">if</span> err != <span class="tk-kw">nil</span> {
-        <span class="tk-kw">return</span> <span class="tk-kw">nil</span>, err
-    }
-    <span class="tk-cm">// 讀回剛寫入的資料,取得 DB 產生的 created_at</span>
     <span class="tk-kw">return</span> s.repo.FindByID(ctx, id)
 }</code></pre>
       </div>
@@ -565,19 +520,11 @@
 <span class="tk-kw">func</span> (c *UserController) GetUser(ctx context.Context, req *pb.GetUserRequest) (*pb.GetUserResponse, <span class="tk-kw">error</span>) {
     u, err := c.svc.GetUser(ctx, req.GetId())
     <span class="tk-kw">if</span> errors.Is(err, repository.ErrNotFound) {
-        <span class="tk-cm">// 領域錯誤 → 對應 gRPC status code(第 7 課詳述)</span>
+        <span class="tk-cm">// 領域錯誤 → 對應 gRPC status code(第 8 課詳述)</span>
         <span class="tk-kw">return</span> <span class="tk-kw">nil</span>, status.Errorf(codes.NotFound, <span class="tk-st">"user %d not found"</span>, req.GetId())
     }
     <span class="tk-kw">if</span> err != <span class="tk-kw">nil</span> {
         <span class="tk-kw">return</span> <span class="tk-kw">nil</span>, status.Errorf(codes.Internal, <span class="tk-st">"get user: %v"</span>, err)
-    }
-    <span class="tk-kw">return</span> &amp;pb.GetUserResponse{User: toProto(u)}, <span class="tk-kw">nil</span>
-}
-
-<span class="tk-kw">func</span> (c *UserController) CreateUser(ctx context.Context, req *pb.CreateUserRequest) (*pb.GetUserResponse, <span class="tk-kw">error</span>) {
-    u, err := c.svc.CreateUser(ctx, req.GetName(), req.GetEmail())
-    <span class="tk-kw">if</span> err != <span class="tk-kw">nil</span> {
-        <span class="tk-kw">return</span> <span class="tk-kw">nil</span>, status.Errorf(codes.InvalidArgument, <span class="tk-st">"create user: %v"</span>, err)
     }
     <span class="tk-kw">return</span> &amp;pb.GetUserResponse{User: toProto(u)}, <span class="tk-kw">nil</span>
 }
@@ -666,7 +613,7 @@
         <div class="callout-icon">!</div>
         <div class="callout-body">
           <strong><code>ctx</code> 要一路往下傳到 DB 查詢</strong>
-          gRPC handler 收到的 <code>ctx</code> 帶有這次呼叫的 deadline 與 cancel 訊號。務必層層傳入 service、repository，最終交給 <code>QueryRowContext</code>／<code>ExecContext</code>。若中途改用 <code>context.Background()</code>，client 取消或 deadline 到期時，底層 DB 查詢不會被中止，形成資源浪費。<code>ctx</code> 的傳播機制於第 6 課詳述。
+          gRPC handler 收到的 <code>ctx</code> 帶有這次呼叫的 deadline 與 cancel 訊號。務必層層傳入 service、repository，最終交給 <code>QueryRowContext</code> 這類 context-aware 的 DB 呼叫。若中途改用 <code>context.Background()</code>，client 取消或 deadline 到期時，底層 DB 查詢不會被中止，形成資源浪費。<code>ctx</code> 的傳播機制於第 7 課詳述。
         </div>
       </div>
     </section>
@@ -689,7 +636,11 @@
     <span class="tk-op">-p</span> <span class="tk-num">3306</span>:<span class="tk-num">3306</span> mariadb:<span class="tk-num">11</span>
 
 <span class="tk-cm"># 建立 users table(把 schema.sql 餵給容器內的 mariadb client)</span>
-<span class="tk-pn">$</span> <span class="tk-fn">docker</span> exec <span class="tk-op">-i</span> mariadb mariadb <span class="tk-op">-uroot</span> <span class="tk-op">-proot</span> appdb <span class="tk-op">&lt;</span> db/schema.sql</code></pre>
+<span class="tk-pn">$</span> <span class="tk-fn">docker</span> exec <span class="tk-op">-i</span> mariadb mariadb <span class="tk-op">-uroot</span> <span class="tk-op">-proot</span> appdb <span class="tk-op">&lt;</span> db/schema.sql
+
+<span class="tk-cm"># 插入一筆種子資料,供稍後 GetUser 查詢</span>
+<span class="tk-pn">$</span> <span class="tk-fn">docker</span> exec <span class="tk-op">-i</span> mariadb mariadb <span class="tk-op">-uroot</span> <span class="tk-op">-proot</span> appdb <span class="tk-op">\</span>
+    <span class="tk-op">-e</span> <span class="tk-st">"INSERT INTO users (name, email) VALUES ('Jason', 'jason@example.com')"</span></code></pre>
       </div>
 
       <h3>Step 2 — 補齊相依並啟動 server</h3>
@@ -704,16 +655,15 @@
 <span class="tk-num">2026</span>/04/27 11:00:00 user service listening on [::]:50051</code></pre>
       </div>
 
-      <h3>Step 3 — 用 grpcurl 打一輪 Create → Get</h3>
-      <p>另開一個 terminal，先建立 user，再依 id 查回（<code>reflection</code> 已註冊，grpcurl 可直接探索服務）：</p>
+      <h3>Step 3 — 用 grpcurl 依 id 查詢 user</h3>
+      <p>另開一個 terminal，依 id 查回種子資料（<code>reflection</code> 已註冊，grpcurl 可直接探索服務）：</p>
       <div class="code-block">
         <div class="code-block-header">
           <span class="code-block-lang">bash</span>
           <button class="code-copy-btn" type="button">複製</button>
         </div>
-<pre><code><span class="tk-cm"># 建立一個 user(CreateUser 走驗證 → Insert → 讀回)</span>
-<span class="tk-pn">$</span> <span class="tk-fn">grpcurl</span> <span class="tk-op">-plaintext</span> <span class="tk-op">-d</span> <span class="tk-st">'{"name":"Jason","email":"jason@example.com"}'</span> <span class="tk-op">\</span>
-    localhost:<span class="tk-num">50051</span> user.v1.UserService/CreateUser
+<pre><code><span class="tk-cm"># 依 id 查詢(GetUser 走 controller → service → repository → MariaDB)</span>
+<span class="tk-pn">$</span> <span class="tk-fn">grpcurl</span> <span class="tk-op">-plaintext</span> <span class="tk-op">-d</span> <span class="tk-st">'{"id":1}'</span> localhost:<span class="tk-num">50051</span> user.v1.UserService/GetUser
 {
   <span class="tk-st">"user"</span>: {
     <span class="tk-st">"id"</span>: <span class="tk-st">"1"</span>,
@@ -721,12 +671,6 @@
     <span class="tk-st">"email"</span>: <span class="tk-st">"jason@example.com"</span>,
     <span class="tk-st">"createdAt"</span>: <span class="tk-st">"2026-04-27T11:00:05+08:00"</span>
   }
-}
-
-<span class="tk-cm"># 依 id 查詢(GetUser 走 controller → service → repository → MariaDB)</span>
-<span class="tk-pn">$</span> <span class="tk-fn">grpcurl</span> <span class="tk-op">-plaintext</span> <span class="tk-op">-d</span> <span class="tk-st">'{"id":1}'</span> localhost:<span class="tk-num">50051</span> user.v1.UserService/GetUser
-{
-  <span class="tk-st">"user"</span>: { <span class="tk-st">"id"</span>: <span class="tk-st">"1"</span>, <span class="tk-st">"name"</span>: <span class="tk-st">"Jason"</span>, <span class="tk-st">"email"</span>: <span class="tk-st">"jason@example.com"</span>, <span class="tk-st">"createdAt"</span>: <span class="tk-st">"..."</span> }
 }
 
 <span class="tk-cm"># 查一個不存在的 id → 領域 ErrNotFound 被轉成 gRPC NotFound</span>
@@ -779,13 +723,13 @@ ERROR:
     </section>
 
     <nav class="lesson-nav" aria-label="上一課/下一課">
-      <a class="lesson-nav-card lesson-nav-prev" href="grpc_04_streaming_rpc.html">
+      <a class="lesson-nav-card lesson-nav-prev" href="grpc_05_schema_design.html">
         <div class="lesson-nav-eyebrow">← 上一課</div>
-        <div class="lesson-nav-title">Lesson 04 · 三種 Streaming RPC</div>
+        <div class="lesson-nav-title">Lesson 05 · Protobuf Schema 設計</div>
       </a>
-      <a class="lesson-nav-card lesson-nav-next" href="grpc_06_context_metadata.html">
+      <a class="lesson-nav-card lesson-nav-next" href="grpc_07_context_metadata.html">
         <div class="lesson-nav-eyebrow">下一課 →</div>
-        <div class="lesson-nav-title">Lesson 06 · Context、Metadata、Deadline</div>
+        <div class="lesson-nav-title">Lesson 07 · Context、Metadata、Deadline</div>
       </a>
     </nav>
 
@@ -793,25 +737,26 @@ ERROR:
 
   <aside class="lesson-aside">
     <div class="aside-card">
-      <div class="aside-title">10 堂 gRPC 系列 <span class="progress-pill">5 / 10</span></div>
+      <div class="aside-title">11 堂 gRPC 系列 <span class="progress-pill">6 / 11</span></div>
       <ul class="course-nav">
         <li><a class="course-nav-item" href="grpc_01_intro.html"><span class="course-nav-num">01</span><span>gRPC 是什麼</span></a></li>
         <li><a class="course-nav-item" href="grpc_02_protobuf_syntax.html"><span class="course-nav-num">02</span><span>Protobuf 語法</span></a></li>
         <li><a class="course-nav-item" href="grpc_03_unary_rpc.html"><span class="course-nav-num">03</span><span>Unary RPC 實戰</span></a></li>
         <li><a class="course-nav-item" href="grpc_04_streaming_rpc.html"><span class="course-nav-num">04</span><span>三種 Streaming</span></a></li>
-        <li><a class="course-nav-item current" href="grpc_05_mvcs.html"><span class="course-nav-num">05</span><span>MVCS 分層架構</span></a></li>
-        <li><a class="course-nav-item" href="grpc_06_context_metadata.html"><span class="course-nav-num">06</span><span>Context / Metadata</span></a></li>
-        <li><a class="course-nav-item" href="grpc_07_error_handling.html"><span class="course-nav-num">07</span><span>錯誤處理</span></a></li>
-        <li><a class="course-nav-item" href="grpc_08_interceptors.html"><span class="course-nav-num">08</span><span>Interceptors</span></a></li>
-        <li><a class="course-nav-item" href="grpc_09_tls_auth.html"><span class="course-nav-num">09</span><span>TLS / Auth</span></a></li>
-        <li><a class="course-nav-item" href="grpc_10_connection_lifecycle.html"><span class="course-nav-num">10</span><span>connection 生命週期</span></a></li>
+        <li><a class="course-nav-item" href="grpc_05_schema_design.html"><span class="course-nav-num">05</span><span>Schema 設計</span></a></li>
+        <li><a class="course-nav-item current" href="grpc_06_mvcs.html"><span class="course-nav-num">06</span><span>MVCS 分層架構</span></a></li>
+        <li><a class="course-nav-item" href="grpc_07_context_metadata.html"><span class="course-nav-num">07</span><span>Context / Metadata</span></a></li>
+        <li><a class="course-nav-item" href="grpc_08_error_handling.html"><span class="course-nav-num">08</span><span>錯誤處理</span></a></li>
+        <li><a class="course-nav-item" href="grpc_09_interceptors.html"><span class="course-nav-num">09</span><span>Interceptors</span></a></li>
+        <li><a class="course-nav-item" href="grpc_10_tls_auth.html"><span class="course-nav-num">10</span><span>TLS / Auth</span></a></li>
+        <li><a class="course-nav-item" href="grpc_11_connection_lifecycle.html"><span class="course-nav-num">11</span><span>connection 生命週期</span></a></li>
       </ul>
     </div>
   </aside>
 </main>
 
 <footer class="lesson-footer">
-  Jason 的 gRPC 課程系列 · Lesson 05
+  Jason 的 gRPC 課程系列 · Lesson 06
 </footer>
 
 <script src="../_shared.js"></script>

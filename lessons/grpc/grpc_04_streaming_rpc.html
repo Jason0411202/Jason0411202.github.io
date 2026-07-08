@@ -19,7 +19,7 @@
     <h1 class="hero-title">三種 <span>Streaming RPC</span></h1>
     <p class="hero-desc">從建立專案、撰寫 proto，一路到 server 與 client 完整實作並實際跑通三種 streaming：Server streaming、Client streaming 與 Bidirectional。<strong>完成本課後，即具備實作即時推送、批次上傳與雙向協商的能力，並理解 <code>io.EOF</code> 於 stream 收尾的角色。</strong></p>
     <div class="hero-badges">
-      <span class="hero-badge"><span class="dot"></span>第 4 / 9 堂</span>
+      <span class="hero-badge"><span class="dot"></span>第 4 / 11 堂</span>
       <span class="hero-badge"><span class="dot"></span>約 28 分鐘</span>
       <span class="hero-badge"><span class="dot"></span>中階 · 動手</span>
     </div>
@@ -143,8 +143,6 @@
     proto/mychat.proto</code></pre>
       </div>
 
-      <p><code>protoc</code> 本身僅負責解析 <code>.proto</code>,實際生成程式碼則委派給各 <code>--xxx_out</code> 對應的 plugin — 此運作機制已於<a href="grpc_03_unary_rpc.html#generate">第 3 課</a>圖解說明,此處不再重複。</p>
-
       <p>執行後,proto 資料夾內應出現兩個生成檔:</p>
       <div class="code-block">
         <div class="code-block-header">
@@ -156,17 +154,6 @@ mychat.proto
 mychat.pb.go        <span class="tk-cm"># message 生成的 Go struct</span>
 mychat_grpc.pb.go   <span class="tk-cm"># service 生成的 gRPC stub</span></code></pre>
       </div>
-
-      <h4>生成檔提供哪些內容</h4>
-      <p><code>mychat_grpc.pb.go</code> 會包含:</p>
-      <ul>
-        <li><code>MyChatServer</code> — server 端須實作的 interface(含 MySubscribe / MyUploadLogs / MyChatRoom 三個 method)</li>
-        <li><code>MyChatClient</code> — client 呼叫用的 interface</li>
-        <li><code>RegisterMyChatServer(s *grpc.Server, srv MyChatServer)</code> — server 註冊</li>
-        <li><code>NewMyChatClient(cc *grpc.ClientConn) MyChatClient</code> — client 建構</li>
-        <li><code>MyChat_MySubscribeServer</code>、<code>MyChat_MyUploadLogsServer</code>、<code>MyChat_MyChatRoomServer</code> 等 stream type — handler 收送 message 用</li>
-        <li><code>UnimplementedMyChatServer</code> — 必須 embed 進 server struct(處理 forward compatibility)</li>
-      </ul>
 
       <div class="callout callout-info">
         <div class="callout-icon">i</div>
@@ -180,11 +167,11 @@ mychat_grpc.pb.go   <span class="tk-cm"># service 生成的 gRPC stub</span></co
     <section id="server">
       <span class="section-eyebrow">04 — 寫 Server</span>
       <h3>Step 3 — <code>server/main.go</code></h3>
-      <p>server 須 embed <code>UnimplementedMyChatServer</code>，實作三個 streaming method，再於 <code>main()</code> 啟動 listener。以下先看共用骨架，再逐一補上三個 handler。</p>
+      <p>完整的 <code>server/main.go</code>：embed <code>UnimplementedMyChatServer</code> 後，依序實作 <code>MySubscribe</code>（server streaming）、<code>MyUploadLogs</code>（client streaming）、<code>MyChatRoom</code>（bidirectional）三個 method，最後於 <code>main()</code> 啟動 listener。</p>
 
       <div class="code-block">
         <div class="code-block-header">
-          <span class="code-block-lang">go (server) · 骨架</span>
+          <span class="code-block-lang">go (server)</span>
           <button class="code-copy-btn" type="button">複製</button>
         </div>
 <pre><code><span class="tk-kw">package</span> main
@@ -207,7 +194,86 @@ mychat_grpc.pb.go   <span class="tk-cm"># service 生成的 gRPC stub</span></co
     pb.UnimplementedMyChatServer
 }
 
-<span class="tk-cm">// 三個 streaming handler(MySubscribe / MyUploadLogs / MyChatRoom)於下方逐一實作</span>
+<span class="tk-cm">// Server streaming(1 req → N resp)server 端:依 request 條件邊產生邊送出</span>
+<span class="tk-cm">// 多筆 response(分頁查詢逐批回傳、log 事件持續推送),送畢後關閉 stream。</span>
+<span class="tk-cm">// 實作 .proto 中定義的 MySubscribe(server streaming):</span>
+<span class="tk-cm">//   - 接收者 (s *server):把 method 掛在 server type 上</span>
+<span class="tk-cm">//   - req:client 的 request(指定要訂閱的 my_channel)</span>
+<span class="tk-cm">//   - stream:server 端 stream 物件,以 stream.Send() 持續推送 message</span>
+<span class="tk-cm">//   - 回傳:error;return nil 表示正常結束 stream</span>
+<span class="tk-kw">func</span> (s *server) MySubscribe(req *pb.MySubscribeRequest, stream pb.MyChat_MySubscribeServer) <span class="tk-kw">error</span> {
+    <span class="tk-cm">// stream 物件已帶呼叫 context,必要時可用 stream.Context() 取得</span>
+    <span class="tk-kw">for</span> i := <span class="tk-num">1</span>; i &lt;= <span class="tk-num">5</span>; i++ {
+        <span class="tk-cm">// 組出一則 message(MyFrom = "server",MyText 帶上 my_channel 與序號)</span>
+        msg := &amp;pb.MyMessage{
+            MyFrom: <span class="tk-st">"server"</span>,
+            MyText: fmt.Sprintf(<span class="tk-st">"#%s msg %d"</span>, req.GetMyChannel(), i),
+        }
+        <span class="tk-cm">// 呼叫 stream.Send() 推送一則 message,client 斷線時此處會 return error</span>
+        <span class="tk-kw">if</span> err := stream.Send(msg); err != <span class="tk-kw">nil</span> {
+            <span class="tk-kw">return</span> err
+        }
+        time.Sleep(time.Second)
+    }
+    <span class="tk-kw">return</span> <span class="tk-kw">nil</span>  <span class="tk-cm">// return nil = 結束 stream(client 端會收到 io.EOF)</span>
+}
+
+<span class="tk-cm">// Client streaming(N req → 1 resp)server 端:持續累積收到的多筆 request,</span>
+<span class="tk-cm">// 全部收齊後彙整,回傳單一 response(統計總和、寫入筆數)。</span>
+<span class="tk-cm">// 實作 .proto 中定義的 MyUploadLogs(client streaming):</span>
+<span class="tk-cm">//   - 接收者 (s *server):把 method 掛在 server type 上</span>
+<span class="tk-cm">//   - stream:server 端 stream 物件;沒有獨立 req 參數,</span>
+<span class="tk-cm">//     request 改由 stream.Recv() 逐筆取出</span>
+<span class="tk-cm">//   - 回傳:error;以 stream.SendAndClose() 回傳總結並結束</span>
+<span class="tk-kw">func</span> (s *server) MyUploadLogs(stream pb.MyChat_MyUploadLogsServer) <span class="tk-kw">error</span> {
+    <span class="tk-kw">var</span> count int32
+    <span class="tk-kw">var</span> bytes int64
+    <span class="tk-kw">for</span> {
+        <span class="tk-cm">// 呼叫 stream.Recv() 取出一筆 client 上傳的 log line</span>
+        line, err := stream.Recv()
+        <span class="tk-kw">if</span> err == io.EOF {
+            <span class="tk-cm">// client 結束 stream → 用 SendAndClose() 回傳總結並關閉</span>
+            <span class="tk-kw">return</span> stream.SendAndClose(&amp;pb.MyUploadSummary{
+                MyCount: count,
+                MyBytes: bytes,
+            })
+        }
+        <span class="tk-kw">if</span> err != <span class="tk-kw">nil</span> {
+            <span class="tk-kw">return</span> err  <span class="tk-cm">// 非 EOF 的真錯誤</span>
+        }
+        <span class="tk-cm">// 累計筆數與位元組數</span>
+        count++
+        bytes += int64(len(line.GetMyLine()))
+    }
+}
+
+<span class="tk-cm">// Bidirectional(N req ↔ N resp)server 端:與 client 同時雙向收送,</span>
+<span class="tk-cm">// 依業務邏輯非同步回應(廣播訊息、對戰狀態同步)。</span>
+<span class="tk-cm">// 實作 .proto 中定義的 MyChatRoom(bidirectional):</span>
+<span class="tk-cm">//   - 接收者 (s *server):把 method 掛在 server type 上</span>
+<span class="tk-cm">//   - stream:server 端 stream 物件,可同時 Recv() 與 Send()</span>
+<span class="tk-cm">//   - 回傳:error;收到 io.EOF 後 return nil 結束</span>
+<span class="tk-kw">func</span> (s *server) MyChatRoom(stream pb.MyChat_MyChatRoomServer) <span class="tk-kw">error</span> {
+    <span class="tk-kw">for</span> {
+        <span class="tk-cm">// 呼叫 stream.Recv() 取出 client 送來的一則 message</span>
+        in, err := stream.Recv()
+        <span class="tk-kw">if</span> err == io.EOF {
+            <span class="tk-kw">return</span> <span class="tk-kw">nil</span>  <span class="tk-cm">// client 已不再傳送,正常結束</span>
+        }
+        <span class="tk-kw">if</span> err != <span class="tk-kw">nil</span> {
+            <span class="tk-kw">return</span> err  <span class="tk-cm">// 非 EOF 的真錯誤</span>
+        }
+
+        <span class="tk-cm">// 組出 echo response 並回送(實務上可從 broker 廣播給其他 client)</span>
+        out := &amp;pb.MyMessage{
+            MyFrom: <span class="tk-st">"server"</span>,
+            MyText: <span class="tk-st">"echo: "</span> + in.GetMyText(),
+        }
+        <span class="tk-kw">if</span> err := stream.Send(out); err != <span class="tk-kw">nil</span> {
+            <span class="tk-kw">return</span> err
+        }
+    }
+}
 
 <span class="tk-kw">func</span> main() {
     <span class="tk-cm">// 呼叫 net 套件的 Listen() function,</span>
@@ -247,105 +313,6 @@ mychat_grpc.pb.go   <span class="tk-cm"># service 生成的 gRPC stub</span></co
         </div>
       </div>
 
-      <h4>Server streaming — <code>MySubscribe</code></h4>
-      <p>client 訂閱一個頻道,server 持續向其推送 message。</p>
-      <div class="code-block">
-        <div class="code-block-header">
-          <span class="code-block-lang">go (server)</span>
-          <button class="code-copy-btn" type="button">複製</button>
-        </div>
-<pre><code><span class="tk-cm">// 實作 .proto 中定義的 MySubscribe(server streaming):</span>
-<span class="tk-cm">//   - 接收者 (s *server):把 method 掛在 server type 上</span>
-<span class="tk-cm">//   - req:client 的 request(指定要訂閱的 my_channel)</span>
-<span class="tk-cm">//   - stream:server 端 stream 物件,以 stream.Send() 持續推送 message</span>
-<span class="tk-cm">//   - 回傳:error;return nil 表示正常結束 stream</span>
-<span class="tk-kw">func</span> (s *server) MySubscribe(req *pb.MySubscribeRequest, stream pb.MyChat_MySubscribeServer) <span class="tk-kw">error</span> {
-    <span class="tk-cm">// stream 物件已帶呼叫 context,必要時可用 stream.Context() 取得</span>
-    <span class="tk-kw">for</span> i := <span class="tk-num">1</span>; i &lt;= <span class="tk-num">5</span>; i++ {
-        <span class="tk-cm">// 組出一則 message(MyFrom = "server",MyText 帶上 my_channel 與序號)</span>
-        msg := &amp;pb.MyMessage{
-            MyFrom: <span class="tk-st">"server"</span>,
-            MyText: fmt.Sprintf(<span class="tk-st">"#%s msg %d"</span>, req.GetMyChannel(), i),
-        }
-        <span class="tk-cm">// 呼叫 stream.Send() 推送一則 message,client 斷線時此處會 return error</span>
-        <span class="tk-kw">if</span> err := stream.Send(msg); err != <span class="tk-kw">nil</span> {
-            <span class="tk-kw">return</span> err
-        }
-        time.Sleep(time.Second)
-    }
-    <span class="tk-kw">return</span> <span class="tk-kw">nil</span>  <span class="tk-cm">// return nil = 結束 stream(client 端會收到 io.EOF)</span>
-}</code></pre>
-      </div>
-
-      <h4>Client streaming — <code>MyUploadLogs</code></h4>
-      <p>client 將多筆 log line 上傳,server 統計後回傳一份總結。</p>
-      <div class="code-block">
-        <div class="code-block-header">
-          <span class="code-block-lang">go (server)</span>
-          <button class="code-copy-btn" type="button">複製</button>
-        </div>
-<pre><code><span class="tk-cm">// 實作 .proto 中定義的 MyUploadLogs(client streaming):</span>
-<span class="tk-cm">//   - 接收者 (s *server):把 method 掛在 server type 上</span>
-<span class="tk-cm">//   - stream:server 端 stream 物件;沒有獨立 req 參數,</span>
-<span class="tk-cm">//     request 改由 stream.Recv() 逐筆取出</span>
-<span class="tk-cm">//   - 回傳:error;以 stream.SendAndClose() 回傳總結並結束</span>
-<span class="tk-kw">func</span> (s *server) MyUploadLogs(stream pb.MyChat_MyUploadLogsServer) <span class="tk-kw">error</span> {
-    <span class="tk-kw">var</span> count int32
-    <span class="tk-kw">var</span> bytes int64
-    <span class="tk-kw">for</span> {
-        <span class="tk-cm">// 呼叫 stream.Recv() 取出一筆 client 上傳的 log line</span>
-        line, err := stream.Recv()
-        <span class="tk-kw">if</span> err == io.EOF {
-            <span class="tk-cm">// client 結束 stream → 用 SendAndClose() 回傳總結並關閉</span>
-            <span class="tk-kw">return</span> stream.SendAndClose(&amp;pb.MyUploadSummary{
-                MyCount: count,
-                MyBytes: bytes,
-            })
-        }
-        <span class="tk-kw">if</span> err != <span class="tk-kw">nil</span> {
-            <span class="tk-kw">return</span> err  <span class="tk-cm">// 非 EOF 的真錯誤</span>
-        }
-        <span class="tk-cm">// 累計筆數與位元組數</span>
-        count++
-        bytes += int64(len(line.GetMyLine()))
-    }
-}</code></pre>
-      </div>
-
-      <h4>Bidirectional — <code>MyChatRoom</code></h4>
-      <p>雙方獨立決定何時 send、何時 close,message 交錯傳輸。</p>
-      <div class="code-block">
-        <div class="code-block-header">
-          <span class="code-block-lang">go (server)</span>
-          <button class="code-copy-btn" type="button">複製</button>
-        </div>
-<pre><code><span class="tk-cm">// 實作 .proto 中定義的 MyChatRoom(bidirectional):</span>
-<span class="tk-cm">//   - 接收者 (s *server):把 method 掛在 server type 上</span>
-<span class="tk-cm">//   - stream:server 端 stream 物件,可同時 Recv() 與 Send()</span>
-<span class="tk-cm">//   - 回傳:error;收到 io.EOF 後 return nil 結束</span>
-<span class="tk-kw">func</span> (s *server) MyChatRoom(stream pb.MyChat_MyChatRoomServer) <span class="tk-kw">error</span> {
-    <span class="tk-kw">for</span> {
-        <span class="tk-cm">// 呼叫 stream.Recv() 取出 client 送來的一則 message</span>
-        in, err := stream.Recv()
-        <span class="tk-kw">if</span> err == io.EOF {
-            <span class="tk-kw">return</span> <span class="tk-kw">nil</span>  <span class="tk-cm">// client 已不再傳送,正常結束</span>
-        }
-        <span class="tk-kw">if</span> err != <span class="tk-kw">nil</span> {
-            <span class="tk-kw">return</span> err  <span class="tk-cm">// 非 EOF 的真錯誤</span>
-        }
-
-        <span class="tk-cm">// 組出 echo response 並回送(實務上可從 broker 廣播給其他 client)</span>
-        out := &amp;pb.MyMessage{
-            MyFrom: <span class="tk-st">"server"</span>,
-            MyText: <span class="tk-st">"echo: "</span> + in.GetMyText(),
-        }
-        <span class="tk-kw">if</span> err := stream.Send(out); err != <span class="tk-kw">nil</span> {
-            <span class="tk-kw">return</span> err
-        }
-    }
-}</code></pre>
-      </div>
-
       <div class="callout callout-warn">
         <div class="callout-icon">!</div>
         <div class="callout-body">
@@ -362,11 +329,11 @@ mychat_grpc.pb.go   <span class="tk-cm"># service 生成的 gRPC stub</span></co
     <section id="client">
       <span class="section-eyebrow">05 — 寫 Client</span>
       <h3>Step 4 — <code>client/main.go</code></h3>
-      <p>client 建立 connection、取得 stub 後,依序示範三種 RPC。先看 connection 骨架,再逐一呼叫。</p>
+      <p>完整的 <code>client/main.go</code>：建立 connection、取得 client stub 後，於 <code>main()</code> 依序呼叫 <code>runSubscribe</code>、<code>runUploadLogs</code>、<code>runChatRoom</code> 三個函式，分別示範 server streaming、client streaming 與 bidirectional。</p>
 
       <div class="code-block">
         <div class="code-block-header">
-          <span class="code-block-lang">go (client) · 骨架</span>
+          <span class="code-block-lang">go (client)</span>
           <button class="code-copy-btn" type="button">複製</button>
         </div>
 <pre><code><span class="tk-kw">package</span> main
@@ -404,18 +371,13 @@ mychat_grpc.pb.go   <span class="tk-cm"># service 生成的 gRPC stub</span></co
     runSubscribe(ctx, client)   <span class="tk-cm">// Server streaming</span>
     runUploadLogs(ctx, client)  <span class="tk-cm">// Client streaming</span>
     runChatRoom(ctx, client)    <span class="tk-cm">// Bidirectional</span>
-}</code></pre>
-      </div>
+}
 
-      <h4>Server streaming — 呼叫 <code>MySubscribe</code></h4>
-      <div class="code-block">
-        <div class="code-block-header">
-          <span class="code-block-lang">go (client)</span>
-          <button class="code-copy-btn" type="button">複製</button>
-        </div>
-<pre><code><span class="tk-cm">// Server streaming:呼叫一次,之後持續以 stream.Recv() 接收 server 推送</span>
+<span class="tk-cm">// Server streaming(1 req → N resp)client 端:送出單一 request 後,以迴圈</span>
+<span class="tk-cm">// 持續接收陸續回傳的多筆 response 直到 stream 關閉;</span>
+<span class="tk-cm">// 適合訂閱股價、接收即時通知、下載大型結果集。</span>
 <span class="tk-kw">func</span> runSubscribe(ctx context.Context, client pb.MyChatClient) {
-    <span class="tk-cm">// 呼叫 MySubscribe() 取得 stream,request 指定要訂閱的 channel</span>
+    <span class="tk-cm">// 呼叫 MySubscribe() 取得 stream,request 指定要訂閱的 my_channel</span>
     stream, err := client.MySubscribe(ctx, &amp;pb.MySubscribeRequest{MyChannel: <span class="tk-st">"general"</span>})
     <span class="tk-kw">if</span> err != <span class="tk-kw">nil</span> {
         log.Fatal(err)
@@ -431,16 +393,11 @@ mychat_grpc.pb.go   <span class="tk-cm"># service 生成的 gRPC stub</span></co
         }
         log.Printf(<span class="tk-st">"got: %s"</span>, msg.GetMyText())
     }
-}</code></pre>
-      </div>
+}
 
-      <h4>Client streaming — 呼叫 <code>MyUploadLogs</code></h4>
-      <div class="code-block">
-        <div class="code-block-header">
-          <span class="code-block-lang">go (client)</span>
-          <button class="code-copy-btn" type="button">複製</button>
-        </div>
-<pre><code><span class="tk-cm">// Client streaming:連續 Send() 多筆,最後以 CloseAndRecv() 取回總結</span>
+<span class="tk-cm">// Client streaming(N req → 1 resp)client 端:分多次持續送出 request,</span>
+<span class="tk-cm">// 送畢後關閉送出方向,等待單一彙總 response;</span>
+<span class="tk-cm">// 適合檔案分塊上傳、感測器資料批次回報。</span>
 <span class="tk-kw">func</span> runUploadLogs(ctx context.Context, client pb.MyChatClient) {
     <span class="tk-cm">// 呼叫 MyUploadLogs() 取得 stream(client 端負責 Send)</span>
     stream, err := client.MyUploadLogs(ctx)
@@ -459,16 +416,10 @@ mychat_grpc.pb.go   <span class="tk-cm"># service 生成的 gRPC stub</span></co
         log.Fatal(err)
     }
     log.Printf(<span class="tk-st">"uploaded %d lines, %d bytes"</span>, summary.GetMyCount(), summary.GetMyBytes())
-}</code></pre>
-      </div>
+}
 
-      <h4>Bidirectional — 呼叫 <code>MyChatRoom</code>(goroutine 同時 send 與 recv)</h4>
-      <div class="code-block">
-        <div class="code-block-header">
-          <span class="code-block-lang">go (client)</span>
-          <button class="code-copy-btn" type="button">複製</button>
-        </div>
-<pre><code><span class="tk-cm">// Bidirectional:一個 goroutine 收、主 goroutine 送,兩個方向同時進行</span>
+<span class="tk-cm">// Bidirectional(N req ↔ N resp)client 端:收、送兩條 stream 各自獨立,</span>
+<span class="tk-cm">// 可一邊送一邊收、交錯進行;適合即時聊天、多人協作編輯。</span>
 <span class="tk-kw">func</span> runChatRoom(ctx context.Context, client pb.MyChatClient) {
     <span class="tk-cm">// 呼叫 MyChatRoom() 取得雙向 stream</span>
     stream, err := client.MyChatRoom(ctx)
@@ -511,7 +462,7 @@ mychat_grpc.pb.go   <span class="tk-cm"># service 生成的 gRPC stub</span></co
         <div class="callout-icon">i</div>
         <div class="callout-body">
           <strong>insecure.NewCredentials() 是什麼</strong>
-          用於告知 gRPC「此 connection 不加密」 — 純明文 HTTP/2(h2c)。<strong>僅適用於 localhost 開發、或 service mesh 內部已具備 mTLS</strong> 的情境。production 對外 connection 務必使用 TLS,第 8 課將詳述。
+          用於告知 gRPC「此 connection 不加密」 — 純明文 HTTP/2(h2c)。<strong>僅適用於 localhost 開發、或 service mesh 內部已具備 mTLS</strong> 的情境。production 對外 connection 務必使用 TLS,第 10 課將詳述。
         </div>
       </div>
 
@@ -568,7 +519,7 @@ mychat_grpc.pb.go   <span class="tk-cm"># service 生成的 gRPC stub</span></co
         <div class="callout-icon">✓</div>
         <div class="callout-body">
           <strong>三種 streaming 已成功跑通!</strong>
-          同一個專案內,MySubscribe(server streaming)、MyUploadLogs(client streaming)與 MyChatRoom(bidirectional)皆已運作。下一課說明 deadline、metadata、cancellation 的運作方式。
+          同一個專案內,MySubscribe(server streaming)、MyUploadLogs(client streaming)與 MyChatRoom(bidirectional)皆已運作。下一課說明 Protobuf schema 的設計原則、演進技巧與實際範例。
         </div>
       </div>
     </section>
@@ -647,9 +598,9 @@ mychat_grpc.pb.go   <span class="tk-cm"># service 生成的 gRPC stub</span></co
         <div class="lesson-nav-eyebrow">← 上一課</div>
         <div class="lesson-nav-title">Lesson 03 · 第一支 gRPC 服務:Unary RPC</div>
       </a>
-      <a class="lesson-nav-card lesson-nav-next" href="grpc_05_context_metadata.html">
+      <a class="lesson-nav-card lesson-nav-next" href="grpc_05_schema_design.html">
         <div class="lesson-nav-eyebrow">下一課 →</div>
-        <div class="lesson-nav-title">Lesson 05 · Context、Metadata、Deadline</div>
+        <div class="lesson-nav-title">Lesson 05 · Protobuf Schema 設計</div>
       </a>
     </nav>
 
@@ -657,17 +608,19 @@ mychat_grpc.pb.go   <span class="tk-cm"># service 生成的 gRPC stub</span></co
 
   <aside class="lesson-aside">
     <div class="aside-card">
-      <div class="aside-title">9 堂 gRPC 系列 <span class="progress-pill">4 / 9</span></div>
+      <div class="aside-title">11 堂 gRPC 系列 <span class="progress-pill">4 / 11</span></div>
       <ul class="course-nav">
         <li><a class="course-nav-item" href="grpc_01_intro.html"><span class="course-nav-num">01</span><span>gRPC 是什麼</span></a></li>
         <li><a class="course-nav-item" href="grpc_02_protobuf_syntax.html"><span class="course-nav-num">02</span><span>Protobuf 語法</span></a></li>
         <li><a class="course-nav-item" href="grpc_03_unary_rpc.html"><span class="course-nav-num">03</span><span>Unary RPC 實戰</span></a></li>
         <li><a class="course-nav-item current" href="grpc_04_streaming_rpc.html"><span class="course-nav-num">04</span><span>三種 Streaming</span></a></li>
-        <li><a class="course-nav-item" href="grpc_05_context_metadata.html"><span class="course-nav-num">05</span><span>Context / Metadata</span></a></li>
-        <li><a class="course-nav-item" href="grpc_06_error_handling.html"><span class="course-nav-num">06</span><span>錯誤處理</span></a></li>
-        <li><a class="course-nav-item" href="grpc_07_interceptors.html"><span class="course-nav-num">07</span><span>Interceptors</span></a></li>
-        <li><a class="course-nav-item" href="grpc_08_tls_auth.html"><span class="course-nav-num">08</span><span>TLS / Auth</span></a></li>
-        <li><a class="course-nav-item" href="grpc_09_connection_lifecycle.html"><span class="course-nav-num">09</span><span>connection 生命週期</span></a></li>
+        <li><a class="course-nav-item" href="grpc_05_schema_design.html"><span class="course-nav-num">05</span><span>Schema 設計</span></a></li>
+        <li><a class="course-nav-item" href="grpc_06_mvcs.html"><span class="course-nav-num">06</span><span>MVCS 分層架構</span></a></li>
+        <li><a class="course-nav-item" href="grpc_07_context_metadata.html"><span class="course-nav-num">07</span><span>Context / Metadata</span></a></li>
+        <li><a class="course-nav-item" href="grpc_08_error_handling.html"><span class="course-nav-num">08</span><span>錯誤處理</span></a></li>
+        <li><a class="course-nav-item" href="grpc_09_interceptors.html"><span class="course-nav-num">09</span><span>Interceptors</span></a></li>
+        <li><a class="course-nav-item" href="grpc_10_tls_auth.html"><span class="course-nav-num">10</span><span>TLS / Auth</span></a></li>
+        <li><a class="course-nav-item" href="grpc_11_connection_lifecycle.html"><span class="course-nav-num">11</span><span>connection 生命週期</span></a></li>
       </ul>
     </div>
   </aside>

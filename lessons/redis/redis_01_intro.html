@@ -3,8 +3,8 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Redis 01｜Redis 是什麼、何時用 — Redis 課程</title>
-<meta name="description" content="Redis 不是「只是 cache」，是個資料結構服務。從 single-threaded event loop 出發，理解它為什麼簡單卻快，並比較 Memcached / Valkey / DragonflyDB / KeyDB。含 Docker 動手玩。">
+<title>Redis 01｜Redis 如何跨節點 — Redis 課程</title>
+<meta name="description" content="Redis 是網路另一端的資料結構服務。從單節點的三道牆（容量、可用性、吞吐）出發，理解 Redis 跨節點的三種型態：Replication、Sentinel、Cluster，以及它們共同支付的一致性代價。含 Docker 單節點動手玩。">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;500;600;700;800&family=Noto+Sans+TC:wght@300;400;500;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="../_shared.css">
@@ -16,11 +16,11 @@
   <div class="hero-inner">
     <a class="hero-back" href="../../index.html">← 回到文章入口</a>
     <div class="hero-eyebrow">Redis 01 · 概念入門</div>
-    <h1 class="hero-title">Redis 是<span>資料結構服務</span>，不是「只是 cache」</h1>
-    <p class="hero-desc">用 single-threaded event loop 當主線，把 Redis 為什麼簡單卻快、五大基礎資料結構、與 Memcached / Valkey / DragonflyDB 怎麼分一次說清楚。<strong>所有版本資訊以 Redis 8.6（2026/03 GA）為準。</strong></p>
+    <h1 class="hero-title">Redis 如何<span>跨節點</span>：從一台到一群</h1>
+    <p class="hero-desc">先確立 Redis 的本質——網路另一端的資料結構服務，再回答本系列的主軸問題：<strong>當一台 Redis 不夠用，資料與流量如何分布到多個節點？</strong>本堂鋪陳 Replication、Sentinel、Cluster 三種跨節點型態的心智地圖，以及它們共同支付的一致性代價。<strong>所有版本資訊以 Redis 8.6（2026/03 GA）為準。</strong></p>
     <div class="hero-badges">
       <span class="hero-badge"><span class="dot"></span>第 1 / 6 堂</span>
-      <span class="hero-badge"><span class="dot"></span>約 13 分鐘</span>
+      <span class="hero-badge"><span class="dot"></span>約 14 分鐘</span>
       <span class="hero-badge"><span class="dot"></span>初階 · 概念 + 實作</span>
     </div>
   </div>
@@ -30,12 +30,12 @@
   <div class="sticky-nav-inner">
     <span class="toc-label">章節</span>
     <ul class="toc-list">
-      <li><a class="toc-link" href="#why">為何記憶體 DB</a></li>
-      <li><a class="toc-link" href="#position">資料結構服務</a></li>
-      <li><a class="toc-link" href="#single-thread">單緒事件迴圈</a></li>
-      <li><a class="toc-link" href="#five-ds">五大資料結構</a></li>
-      <li><a class="toc-link" href="#compare">vs 同類專案</a></li>
-      <li><a class="toc-link" href="#fit">何時該用 / 不該用</a></li>
+      <li><a class="toc-link" href="#identity">Redis 的本質</a></li>
+      <li><a class="toc-link" href="#walls">單節點的三道牆</a></li>
+      <li><a class="toc-link" href="#map">跨節點三型態</a></li>
+      <li><a class="toc-link" href="#replication">Replication</a></li>
+      <li><a class="toc-link" href="#cluster">Cluster 分片</a></li>
+      <li><a class="toc-link" href="#tax">一致性的代價</a></li>
       <li><a class="toc-link" href="#hands-on">Docker 動手玩</a></li>
     </ul>
   </div>
@@ -44,220 +44,273 @@
 <main class="lesson-main">
   <article class="lesson-article">
 
-    <section id="why">
+    <section id="identity">
       <span class="section-eyebrow">01 — 起點</span>
-      <h2>為什麼會出現記憶體型資料庫</h2>
-      <p>在 Redis 出現以前（2009 年），網站要做以下事情都很痛：</p>
-      <ul>
-        <li><strong>cache 一個熱資料</strong>：要嘛自己包 Memcached（純 KV、沒結構），要嘛去 hit 資料庫，每次 5–50ms。</li>
-        <li><strong>排行榜</strong>：MySQL 排序 1000 萬筆每秒幾百次？硬碟跟 index 都會冒煙。</li>
-        <li><strong>輕量級訊息佇列</strong>：用 RabbitMQ 太重、用 MySQL polling 太慢。</li>
-        <li><strong>分散式 lock</strong>：以 DB 的 row lock 自行實作，效能與正確性皆不佳。</li>
-      </ul>
-      <p>Redis（<strong>RE</strong>mote <strong>DI</strong>ctionary <strong>S</strong>erver）由 Salvatore Sanfilippo 創造、Antirez 為其代名。它的「驚人」之處不是「把資料放在記憶體」（這個 Memcached 早就做了），而是 — </p>
-
-      <div class="callout callout-tip">
-        <div class="callout-icon">i</div>
-        <div class="callout-body">
-          <strong>一句話定位</strong>
-          Redis = <em>把資料結構當 server 開出來</em>。它不只給你 KV，還給你 List、Hash、Set、Sorted Set、Stream、HLL、Bitmap、Geo、Vector Set，全部以原生指令操作，<strong>亞毫秒延遲</strong>。它是「在網路另一端的 std::map / std::set」。
-        </div>
-      </div>
-    </section>
-
-    <section id="position">
-      <span class="section-eyebrow">02 — 心智模型</span>
-      <h2>「資料結構服務」這個說法的真正意思</h2>
-      <p>大多數人第一次聽到 Redis 都被告知「Redis 是 cache」。這不是錯，但只說對 30%。Cache 只是 Redis 最常用的場景，它真正的能力是：</p>
+      <h2>先講清楚：Redis 是什麼</h2>
+      <p>要理解 Redis 如何跨節點，得先知道單台 Redis 是什麼。Redis（<strong>RE</strong>mote <strong>DI</strong>ctionary <strong>S</strong>erver）由 Salvatore Sanfilippo 於 2009 年創造。它的核心價值不是「把資料放在記憶體」（Memcached 早已如此），而是——<strong>把記憶體中的資料結構當成 server 開在網路另一端，供多個進程、多台機器共享</strong>。</p>
 
       <div class="diagram">
-        <svg viewBox="0 0 720 280" xmlns="http://www.w3.org/2000/svg" aria-label="Redis 資料結構服務概念">
+        <svg viewBox="0 0 720 250" xmlns="http://www.w3.org/2000/svg" aria-label="Redis 是網路另一端的資料結構服務">
           <g font-family="JetBrains Mono, monospace" font-size="13">
             <text x="360" y="30" text-anchor="middle" font-family="Syne, sans-serif" font-size="18" font-weight="700" fill="#0a0a0f">Redis 是「網路另一端的 std::map」</text>
 
-            <rect x="40" y="60" width="280" height="200" rx="14" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.5"/>
-            <text x="180" y="90" text-anchor="middle" font-weight="700" fill="#0a0a0f">App Server (Go / Python / JS)</text>
-            <text x="180" y="115" text-anchor="middle" fill="#6b6b7e" font-size="11">myMap[key] = value</text>
-            <text x="180" y="135" text-anchor="middle" fill="#6b6b7e" font-size="11">mySet.add(item)</text>
-            <text x="180" y="155" text-anchor="middle" fill="#6b6b7e" font-size="11">myZSet.zadd(score, item)</text>
-            <text x="180" y="175" text-anchor="middle" fill="#6b6b7e" font-size="11">myList.lpush(value)</text>
-            <text x="180" y="200" text-anchor="middle" fill="#3a3a4a" font-size="12">↑ 你在程式裡常做的事</text>
-            <text x="180" y="225" text-anchor="middle" fill="#3a3a4a" font-size="12">但只在「這台機器」內</text>
+            <rect x="40" y="60" width="270" height="170" rx="14" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.5"/>
+            <text x="175" y="90" text-anchor="middle" font-weight="700" fill="#0a0a0f">App Server</text>
+            <text x="175" y="115" text-anchor="middle" fill="#6b6b7e" font-size="11">myMap[key] = value</text>
+            <text x="175" y="135" text-anchor="middle" fill="#6b6b7e" font-size="11">mySet.add(item)</text>
+            <text x="175" y="155" text-anchor="middle" fill="#6b6b7e" font-size="11">myZSet.zadd(score, item)</text>
+            <text x="175" y="188" text-anchor="middle" fill="#3a3a4a" font-size="12">程式內的資料結構</text>
+            <text x="175" y="208" text-anchor="middle" fill="#6b6b7e" font-size="11">僅活在「這台機器」的進程內</text>
 
-            <rect x="400" y="60" width="280" height="200" rx="14" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.5"/>
-            <text x="540" y="90" text-anchor="middle" font-weight="700" fill="#4c1d95">Redis Server</text>
-            <text x="540" y="115" text-anchor="middle" fill="#7c3aed" font-size="11">SET key value</text>
-            <text x="540" y="135" text-anchor="middle" fill="#7c3aed" font-size="11">SADD set item</text>
-            <text x="540" y="155" text-anchor="middle" fill="#7c3aed" font-size="11">ZADD zset score item</text>
-            <text x="540" y="175" text-anchor="middle" fill="#7c3aed" font-size="11">LPUSH list value</text>
-            <text x="540" y="200" text-anchor="middle" fill="#3a3a4a" font-size="12">↑ 完全一樣的概念</text>
-            <text x="540" y="225" text-anchor="middle" fill="#3a3a4a" font-size="12"><strong>但跨進程 / 跨節點共享</strong></text>
+            <rect x="410" y="60" width="270" height="170" rx="14" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.5"/>
+            <text x="545" y="90" text-anchor="middle" font-weight="700" fill="#4c1d95">Redis Server</text>
+            <text x="545" y="115" text-anchor="middle" fill="#7c3aed" font-size="11">SET key value</text>
+            <text x="545" y="135" text-anchor="middle" fill="#7c3aed" font-size="11">SADD set item</text>
+            <text x="545" y="155" text-anchor="middle" fill="#7c3aed" font-size="11">ZADD zset score item</text>
+            <text x="545" y="188" text-anchor="middle" fill="#3a3a4a" font-size="12">相同的資料結構概念</text>
+            <text x="545" y="208" text-anchor="middle" fill="#4c1d95" font-size="11">但可跨進程、跨節點共享</text>
 
-            <line x1="320" y1="130" x2="400" y2="130" stroke="#ff3d1f" stroke-width="2" stroke-dasharray="4 4"/>
-            <text x="360" y="125" text-anchor="middle" fill="#ff3d1f" font-size="10">TCP</text>
+            <line x1="310" y1="130" x2="410" y2="130" stroke="#ff3d1f" stroke-width="2" stroke-dasharray="4 4"/>
+            <text x="360" y="122" text-anchor="middle" fill="#ff3d1f" font-size="10">TCP</text>
           </g>
         </svg>
-        <div class="diagram-caption">圖 R1.1 — Redis 把記憶體中的資料結構搬到網路另一端，多進程共享</div>
+        <div class="diagram-caption">圖 R1.1 — Redis 把記憶體中的資料結構搬到網路另一端，讓多個進程共享同一份狀態</div>
       </div>
 
-      <p>因此「快取 user object」僅為 Redis 最基礎的應用之一。遇到「排行榜」採用 Sorted Set；遇到「最近 100 筆事件」採用 Stream；遇到「附近 1km 的店家」採用 Geo；遇到「使用者連續 30 天簽到」採用 Bitmap——皆可<strong>透過原生指令直接處理，無須將資料拉回應用層自行計算</strong>。</p>
-    </section>
-
-    <section id="single-thread">
-      <span class="section-eyebrow">03 — 為何快</span>
-      <h2>單緒事件迴圈：簡單卻快的祕密</h2>
-      <p>Redis 處理使用者指令的部分是 <strong>single-threaded</strong>（單一執行緒）。這是 Redis 從第一天就決定的設計，至今沒變（雖然 6.0+ 已加 I/O threads 處理網路收送、8.x 持續優化，但<strong>命令的執行</strong>仍是單緒）。為什麼選這個反直覺的設計？</p>
-
-      <ul>
-        <li><strong>沒有 lock 競爭</strong>：所有指令依序執行，每個指令都是原子的。你要做一個原子計數器？<code>INCR counter</code>。要原子地拿出最舊的訊息？<code>LPOP list</code>。完全不需要自己處理 race condition。</li>
-        <li><strong>記憶體存取速度遠低於 CPU</strong>：對 KV 操作而言，瓶頸在於 RAM access 而非 CPU。多執行緒能帶來多少效益？實測增加 4 倍 thread 僅提升 1.5 倍效能，但複雜度顯著上升。</li>
-        <li><strong>I/O multiplexing</strong>：用 epoll / kqueue 在單一 thread 處理數萬條連線。網路是非同步的，CPU 永遠不會閒著。</li>
-      </ul>
-
-      <div class="callout callout-warn">
-        <div class="callout-icon">!</div>
-        <div class="callout-body">
-          <strong>單緒的代價：慢指令會卡住所有人</strong>
-          因為命令是依序執行，<strong>一個 <code>KEYS *</code> 跑 10 秒，就是<em>所有 client</em> 卡 10 秒</strong>。Lua script 跑太久也一樣。這是 Redis 最常見的生產事故，R-06 會專門講。先記住一句：<em>「Redis 的指令必須是 sub-ms。」</em>
-        </div>
-      </div>
-    </section>
-
-    <section id="five-ds">
-      <span class="section-eyebrow">04 — 五大資料結構</span>
-      <h2>必背的五個資料結構（基礎）</h2>
-      <p>八成的 Redis 用法都繞著這五個。R-02 會展開到 Streams、HLL、Geo、Bitmap、Vector Set。</p>
+      <p>單台 Redis 有兩個奠定其性格的設計。其一，資料常駐<strong>記憶體</strong>，故單筆操作為<strong>亞毫秒延遲</strong>。其二，命令的執行是 <strong>single-threaded</strong>（單一執行緒依序處理）：沒有 lock 競爭，每個指令天然是原子的，<code>INCR</code> 即原子計數，<code>LPOP</code> 即原子取值。以下五個基礎資料結構承擔了多數用法：</p>
 
       <table>
         <thead>
-          <tr><th>結構</th><th>類比</th><th>常用指令</th><th>典型場景</th></tr>
+          <tr><th>結構</th><th>類比</th><th>典型場景</th></tr>
         </thead>
         <tbody>
-          <tr>
-            <td><strong>String</strong></td>
-            <td><code>str / int / bytes</code></td>
-            <td><code>SET</code>, <code>GET</code>, <code>INCR</code>, <code>EXPIRE</code></td>
-            <td>cache、計數器、SESSION token</td>
-          </tr>
-          <tr>
-            <td><strong>List</strong></td>
-            <td><code>deque</code></td>
-            <td><code>LPUSH</code>, <code>RPUSH</code>, <code>LPOP</code>, <code>BLPOP</code></td>
-            <td>輕量訊息佇列、最新 N 筆</td>
-          </tr>
-          <tr>
-            <td><strong>Hash</strong></td>
-            <td><code>map&lt;str, str&gt;</code></td>
-            <td><code>HSET</code>, <code>HGET</code>, <code>HGETALL</code>, <code>HINCRBY</code></td>
-            <td>儲存物件（user / product）</td>
-          </tr>
-          <tr>
-            <td><strong>Set</strong></td>
-            <td><code>set&lt;str&gt;</code></td>
-            <td><code>SADD</code>, <code>SISMEMBER</code>, <code>SUNION</code>, <code>SINTER</code></td>
-            <td>tag、好友、IP 黑名單</td>
-          </tr>
-          <tr>
-            <td><strong>Sorted Set</strong></td>
-            <td><code>map&lt;str, score&gt;</code> 排序</td>
-            <td><code>ZADD</code>, <code>ZRANGE</code>, <code>ZINCRBY</code>, <code>ZRANGEBYSCORE</code></td>
-            <td><strong>排行榜、延遲佇列、滑動窗口 rate limiter</strong></td>
-          </tr>
-        </tbody>
-      </table>
-
-      <div class="callout callout-tip">
-        <div class="callout-icon">i</div>
-        <div class="callout-body">
-          <strong>Sorted Set 是 Redis 最被低估的結構</strong>
-          多數初學者只用前四個。實際上 Sorted Set 解決了 <em>排行榜</em>、<em>滑動視窗 rate limiter</em>、<em>延遲佇列</em>、<em>有序事件流</em> 等一拖拉庫進階場景。R-02 + R-06 會展開。
-        </div>
-      </div>
-    </section>
-
-    <section id="compare">
-      <span class="section-eyebrow">05 — 跟同類比較</span>
-      <h2>Redis 旁邊有哪些選項</h2>
-
-      <table>
-        <thead>
-          <tr><th>專案</th><th>定位</th><th>Redis 比較</th><th>取捨</th></tr>
-        </thead>
-        <tbody>
-          <tr>
-            <td><strong>Memcached</strong></td>
-            <td>純 KV cache</td>
-            <td>沒有資料結構、沒有持久化、沒有複寫</td>
-            <td>更簡單，記憶體用得稍少；其餘輸 Redis</td>
-          </tr>
-          <tr>
-            <td><strong>Valkey</strong></td>
-            <td>Redis 7.2 fork（Linux Foundation）</td>
-            <td>API 100% 相容到 7.2，由 AWS / Google / Oracle 主導</td>
-            <td>Redis 7.4 改 license 後的「OSS 版本」；很多雲商正在移轉</td>
-          </tr>
-          <tr>
-            <td><strong>DragonflyDB</strong></td>
-            <td>多緒重寫的 Redis 替代</td>
-            <td>API 大致相容；單機吞吐宣稱 25× Redis</td>
-            <td>授權商業友好；少數高階指令仍未支援</td>
-          </tr>
-          <tr>
-            <td><strong>KeyDB</strong></td>
-            <td>多緒 Redis fork（已被 Snap 收購）</td>
-            <td>API 相容，多 thread</td>
-            <td>社群活躍度走低，慎選</td>
-          </tr>
+          <tr><td><strong>String</strong></td><td><code>str / int</code></td><td>cache、計數器、session token</td></tr>
+          <tr><td><strong>List</strong></td><td><code>deque</code></td><td>輕量訊息佇列、最新 N 筆</td></tr>
+          <tr><td><strong>Hash</strong></td><td><code>map&lt;str, str&gt;</code></td><td>儲存物件（user / product）</td></tr>
+          <tr><td><strong>Set</strong></td><td><code>set&lt;str&gt;</code></td><td>tag、好友、IP 黑名單</td></tr>
+          <tr><td><strong>Sorted Set</strong></td><td><code>map&lt;str, score&gt;</code> 排序</td><td>排行榜、滑動窗 rate limiter、延遲佇列</td></tr>
         </tbody>
       </table>
 
       <div class="callout callout-info">
         <div class="callout-icon">i</div>
         <div class="callout-body">
-          <strong>關於 license 與 Valkey</strong>
-          Redis 7.4 開始改成 RSALv2 / SSPL（限制雲廠商重打包）。Linux Foundation 因此 fork 了 Valkey，採 BSD license。目前 Redis 仍是主流且 Redis 8.x 的新模組（Search / Vector Sets）功能領先；本系列以 Redis 8.6 為準，但 API 大致也適用於 Valkey。
+          <strong>資料結構的細節留待 R-02</strong>
+          Streams、HyperLogLog、Geo、Bitmap、Vector Set 等進階結構，以及每個結構的完整指令集，於 R-02 展開。本堂聚焦於一個更根本的問題：這些資料，如何從一台機器延伸到一群機器。
         </div>
       </div>
     </section>
 
-    <section id="fit">
-      <span class="section-eyebrow">06 — 適用判斷</span>
-      <h2>什麼時候該用 Redis？什麼時候別用？</h2>
+    <section id="walls">
+      <span class="section-eyebrow">02 — 為何需要跨節點</span>
+      <h2>單一節點的三道牆</h2>
+      <p>單台 Redis 簡單且快，但終究受限於一台實體機。當規模成長，會先後撞上三道牆，而三道牆分別對應不同的跨節點手段：</p>
 
-      <div class="compare-grid">
-        <div class="compare-card compare-good">
-          <div class="compare-label"><span class="compare-icon">✓</span>適合</div>
-          <div class="compare-body">
-            <ul>
-              <li><strong>快取</strong>：DB 查詢結果、HTML 片段、API response。</li>
-              <li><strong>session / token store</strong>：分散式 web app 的 session。</li>
-              <li><strong>排行榜</strong>：Sorted Set 一條指令。</li>
-              <li><strong>rate limiter / 限流</strong>：滑動窗、token bucket。</li>
-              <li><strong>輕量訊息佇列</strong>：Stream（reliable）或 Pub/Sub（fire-and-forget）。</li>
-              <li><strong>分散式 lock</strong>：`SET NX PX`。</li>
-              <li><strong>計數 / 統計</strong>：INCR、HyperLogLog 算 UV。</li>
-              <li><strong>向量相似度搜尋（小規模）</strong>：8.x 的 Vector Sets。</li>
-            </ul>
-          </div>
+      <div class="diagram">
+        <svg viewBox="0 0 720 250" xmlns="http://www.w3.org/2000/svg" aria-label="單節點的三道牆">
+          <g font-family="JetBrains Mono, monospace" font-size="12">
+            <text x="360" y="28" text-anchor="middle" font-family="Syne, sans-serif" font-size="16" font-weight="700" fill="#0a0a0f">一台 Redis 會先後撞上三道牆</text>
+
+            <rect x="30"  y="60" width="200" height="160" rx="14" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.5"/>
+            <text x="130" y="92" text-anchor="middle" font-weight="700" fill="#0a0a0f" font-size="14">① 容量牆</text>
+            <text x="130" y="120" text-anchor="middle" fill="#6b6b7e" font-size="11">資料量 &gt; 單機 RAM</text>
+            <text x="130" y="150" text-anchor="middle" fill="#3a3a4a" font-size="11">單機記憶體有上限，</text>
+            <text x="130" y="168" text-anchor="middle" fill="#3a3a4a" font-size="11">塞不下就得切分。</text>
+            <text x="130" y="200" text-anchor="middle" fill="#7c3aed" font-size="11" font-weight="700">→ Cluster 分片</text>
+
+            <rect x="260" y="60" width="200" height="160" rx="14" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.5"/>
+            <text x="360" y="92" text-anchor="middle" font-weight="700" fill="#0a0a0f" font-size="14">② 可用性牆</text>
+            <text x="360" y="120" text-anchor="middle" fill="#6b6b7e" font-size="11">單機掛掉 = 全服務停</text>
+            <text x="360" y="150" text-anchor="middle" fill="#3a3a4a" font-size="11">單點故障不可接受，</text>
+            <text x="360" y="168" text-anchor="middle" fill="#3a3a4a" font-size="11">需要備援與接手。</text>
+            <text x="360" y="200" text-anchor="middle" fill="#7c3aed" font-size="11" font-weight="700">→ Replication + Sentinel</text>
+
+            <rect x="490" y="60" width="200" height="160" rx="14" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.5"/>
+            <text x="590" y="92" text-anchor="middle" font-weight="700" fill="#0a0a0f" font-size="14">③ 吞吐牆</text>
+            <text x="590" y="120" text-anchor="middle" fill="#6b6b7e" font-size="11">QPS 超過單機負荷</text>
+            <text x="590" y="150" text-anchor="middle" fill="#3a3a4a" font-size="11">單緒執行的算力有限，</text>
+            <text x="590" y="168" text-anchor="middle" fill="#3a3a4a" font-size="11">需分流至多節點。</text>
+            <text x="590" y="200" text-anchor="middle" fill="#7c3aed" font-size="11" font-weight="700">→ 讀擴展 / 分片</text>
+          </g>
+        </svg>
+        <div class="diagram-caption">圖 R1.2 — 三道牆對應三類需求：容量（分片）、可用性（備援與 failover）、吞吐（分流）</div>
+      </div>
+
+      <ul>
+        <li><strong>容量牆</strong>：資料量超過單機記憶體。無論機器多大都有上限，唯一解是把 keyspace 切成多份，分散到多個節點。</li>
+        <li><strong>可用性牆</strong>：單台即單點故障。機器一旦當機或重啟，整個服務中斷。需要至少一份備援，並在主節點失效時自動接手。</li>
+        <li><strong>吞吐牆</strong>：請求量超過單一執行緒的處理能力。讀取可交給多個副本分擔；寫入則需靠分片橫向擴展。</li>
+      </ul>
+
+      <div class="callout callout-info">
+        <div class="callout-icon">i</div>
+        <div class="callout-body">
+          <strong>先辨識撞的是哪道牆</strong>
+          跨節點方案的選擇，取決於眼前的瓶頸為何。只缺可用性（資料量不大）用 Replication + Sentinel 即可；撞到容量或寫入吞吐才需要 Cluster。錯把「要備援」當成「要分片」，會平白引入不必要的運維複雜度。
         </div>
-        <div class="compare-card compare-bad">
-          <div class="compare-label"><span class="compare-icon">✗</span>不適合</div>
-          <div class="compare-body">
-            <ul>
-              <li><strong>當主要資料庫</strong>：記憶體成本貴。雖能持久化但複雜場景仍不如 PostgreSQL。</li>
-              <li><strong>儲存大物件（單一 value &gt; 100KB）</strong>：阻塞單緒、複寫變慢。</li>
-              <li><strong>需要強一致 + 高可用</strong>：Redis 主從是非同步複製，failover 可能掉資料（R-03 會講）。</li>
-              <li><strong>需要複雜查詢 / 全文搜尋（大規模）</strong>：可用 RediSearch，但 ElasticSearch 仍是更好的選項。</li>
-              <li><strong>超大規模 dataset</strong>（&gt; 100GB）：記憶體成本將大幅攀升，建議改用 KV on-disk 方案（如 RocksDB）或導入 Cluster。</li>
-            </ul>
-          </div>
+      </div>
+    </section>
+
+    <section id="map">
+      <span class="section-eyebrow">03 — 心智地圖</span>
+      <h2>跨節點的三種型態</h2>
+      <p>Redis 的跨節點能力由三個機制構成。三者解決不同問題，且可層層疊加：</p>
+
+      <table>
+        <thead>
+          <tr><th>機制</th><th>解決哪道牆</th><th>資料分布</th><th>白話</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>Replication</strong><br>（主從複寫）</td>
+            <td>可用性、讀吞吐</td>
+            <td><strong>整份複製</strong>：每個 replica 都是完整副本</td>
+            <td>同一份資料存多份，讀可分流，主掛了有備援可接手</td>
+          </tr>
+          <tr>
+            <td><strong>Sentinel</strong><br>（哨兵）</td>
+            <td>可用性</td>
+            <td>不存資料，只監控</td>
+            <td>獨立進程監控主從，主節點失效時自動選一個 replica 升為新主</td>
+          </tr>
+          <tr>
+            <td><strong>Cluster</strong><br>（叢集分片）</td>
+            <td>容量、寫吞吐</td>
+            <td><strong>分片</strong>：每個 shard 只持有 1/N 資料</td>
+            <td>把 keyspace 切成 16384 段分散到多個 shard，並自帶備援與 failover</td>
+          </tr>
+        </tbody>
+      </table>
+
+      <p>三者的關係可以這樣理解：<strong>Replication 是地基</strong>——它讓資料有多份副本；<strong>Sentinel 是地基之上的自動化</strong>——它讓 failover 不需人工介入；<strong>Cluster 則同時解決分片與備援</strong>——每個 shard 內部本身就是一組主從，且內建 sentinel-like 的自動 failover。</p>
+
+      <div class="callout callout-tip">
+        <div class="callout-icon">i</div>
+        <div class="callout-body">
+          <strong>一句話記住整張地圖</strong>
+          <em>Replication 管「複製幾份」，Sentinel 管「主掛了誰接手」，Cluster 管「資料切成幾段」。</em> 三者組合即涵蓋所有跨節點需求；R-03 專講 Replication，R-04 專講 Sentinel 與 Cluster。
+        </div>
+      </div>
+    </section>
+
+    <section id="replication">
+      <span class="section-eyebrow">04 — 型態一</span>
+      <h2>Replication：一份資料，多個副本</h2>
+      <p>最基礎的跨節點型態是<strong>主從複寫（master–replica replication）</strong>。指定一個 master 與若干 replica，master 接受寫入後，把變更以 stream 形式非同步推送給每個 replica；replica 保有一份完整副本，並可承接讀取請求。</p>
+
+      <p>它同時緩解兩道牆：</p>
+      <ul>
+        <li><strong>可用性</strong>：master 失效時，某個 replica 可升為新 master 繼續服務（升主的自動化由 Sentinel 或 Cluster 負責）。</li>
+        <li><strong>讀吞吐</strong>：把讀取分散到多個 replica，主節點僅專責寫入，形成讀寫分離。</li>
+      </ul>
+
+      <p>值得注意的是，Replication <strong>不解決容量牆</strong>——每個 replica 都存<em>完整</em>資料，總容量仍等於單機容量。它增加的是「份數」而非「切分」。</p>
+
+      <div class="callout callout-warn">
+        <div class="callout-icon">!</div>
+        <div class="callout-body">
+          <strong>非同步複寫意味著 failover 可能掉資料</strong>
+          master 回覆 client「寫入成功」後，才把變更推給 replica。若 master 在推送前當機，這段尚未複寫的資料會隨新主上任而遺失。這是 Redis 主從架構的固有取捨：<em>優先低延遲，而非零丟失</em>。需要更強保證時可搭配 <code>WAIT</code> 指令或改用其他機制，R-03 詳述。
+        </div>
+      </div>
+
+      <p>而「主節點失效由誰判定、由誰指派新主」這件事，正是 <strong>Sentinel</strong> 的職責。Sentinel 是獨立於 redis-server 的監控進程，持續 ping 主從節點；當足夠數量的 Sentinel（<strong>quorum</strong>）一致認定 master 已失效，才發起 failover 並選出新主。至少部署 3 個 Sentinel，是為了在網路分區時仍能取得多數決、避免<strong>腦裂（split brain）</strong>。這部分於 R-04 完整展開。</p>
+    </section>
+
+    <section id="cluster">
+      <span class="section-eyebrow">05 — 型態二</span>
+      <h2>Cluster：把 keyspace 切成 16384 段</h2>
+      <p>當資料量或寫入量超過單機，就需要真正的<strong>分片（sharding）</strong>——把 keyspace 拆開，讓每個節點只持有其中一部分。Redis Cluster 的作法是把整個 keyspace 劃分為固定的 <strong>16384 個 hash slot</strong>，每個 master 負責其中一段。</p>
+
+      <p>一個 key 屬於哪個 slot，由一條確定性公式決定：</p>
+
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-block-lang">概念</span>
+          <button class="code-copy-btn">複製</button>
+        </div>
+<pre><code>slot = CRC16(key) <span class="tk-op">mod</span> 16384   <span class="tk-cm">// 每個 key 對應固定 slot</span>
+                            <span class="tk-cm">// 再查「slot → node」對照表得知在哪個 master</span></code></pre>
+      </div>
+
+      <div class="diagram">
+        <svg viewBox="0 0 720 220" xmlns="http://www.w3.org/2000/svg" aria-label="Redis Cluster hash slot 分片">
+          <g font-family="JetBrains Mono, monospace" font-size="12">
+            <text x="360" y="26" text-anchor="middle" font-family="Syne, sans-serif" font-size="15" font-weight="700" fill="#0a0a0f">16384 個 slot 分給 3 個 shard</text>
+
+            <rect x="40"  y="60" width="190" height="120" rx="12" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.5"/>
+            <text x="135" y="88" text-anchor="middle" font-weight="700" fill="#4c1d95">Shard A</text>
+            <text x="135" y="112" text-anchor="middle" fill="#7c3aed" font-size="11">slot 0 – 5460</text>
+            <text x="135" y="150" text-anchor="middle" fill="#6b6b7e" font-size="10">master + replica</text>
+            <text x="135" y="167" text-anchor="middle" fill="#6b6b7e" font-size="10">內建 failover</text>
+
+            <rect x="265" y="60" width="190" height="120" rx="12" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.5"/>
+            <text x="360" y="88" text-anchor="middle" font-weight="700" fill="#4c1d95">Shard B</text>
+            <text x="360" y="112" text-anchor="middle" fill="#7c3aed" font-size="11">slot 5461 – 10922</text>
+            <text x="360" y="150" text-anchor="middle" fill="#6b6b7e" font-size="10">master + replica</text>
+            <text x="360" y="167" text-anchor="middle" fill="#6b6b7e" font-size="10">內建 failover</text>
+
+            <rect x="490" y="60" width="190" height="120" rx="12" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.5"/>
+            <text x="585" y="88" text-anchor="middle" font-weight="700" fill="#4c1d95">Shard C</text>
+            <text x="585" y="112" text-anchor="middle" fill="#7c3aed" font-size="11">slot 10923 – 16383</text>
+            <text x="585" y="150" text-anchor="middle" fill="#6b6b7e" font-size="10">master + replica</text>
+            <text x="585" y="167" text-anchor="middle" fill="#6b6b7e" font-size="10">內建 failover</text>
+          </g>
+        </svg>
+        <div class="diagram-caption">圖 R1.3 — 每個 shard 負責一段 slot，且各自是一組主從，故 Cluster 同時涵蓋分片與備援</div>
+      </div>
+
+      <p>Cluster 沒有中央路由節點；每個節點透過 <strong>gossip 協定</strong>互相交換「誰負責哪些 slot」的資訊，形成去中心的一致視圖。當 client 連到的節點並非該 key 的持有者，會收到重導：</p>
+      <ul>
+        <li><code>MOVED</code>：永久重導——「此 slot 已在另一節點，往後直接連該處」，client 據此更新自己的 slot 對照表。</li>
+        <li><code>ASK</code>：臨時重導——用於 slot 搬遷途中，「這次去別處問，下次仍連原節點」。</li>
+      </ul>
+      <p>因此 Cluster 需要 <strong>cluster-aware 的 client</strong>（如 <code>go-redis</code>、<code>lettuce</code>、<code>ioredis</code>），由 client 維護 slot 映射並處理重導。分片機制的另一個代價，是<strong>跨 slot 的 multi-key 操作預設不被允許</strong>（因其可能跨節點，違反單節點原子執行的前提），需以 hash tag 將相關 key 綁定至同一 slot。這些於 R-04 完整說明。</p>
+    </section>
+
+    <section id="tax">
+      <span class="section-eyebrow">06 — 共同代價</span>
+      <h2>跨節點必付的「一致性稅」</h2>
+      <p>把資料鋪到多個節點，換來容量、可用性與吞吐，但無可避免地要在<strong>一致性</strong>上讓步。這不是 Redis 的缺陷，而是所有分散式系統的共同稅：</p>
+
+      <table>
+        <thead>
+          <tr><th>取捨</th><th>來源</th><th>後果</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>可能丟失最新寫入</strong></td>
+            <td>非同步複寫</td>
+            <td>failover 時，尚未複寫到新主的資料會遺失</td>
+          </tr>
+          <tr>
+            <td><strong>讀到舊值</strong></td>
+            <td>讀寫分離</td>
+            <td>replica 落後於 master 時，從 replica 讀可能看到過期資料</td>
+          </tr>
+          <tr>
+            <td><strong>失去跨 key 原子性</strong></td>
+            <td>分片</td>
+            <td>不同 key 可能落在不同節點，multi-key 指令與交易受限</td>
+          </tr>
+        </tbody>
+      </table>
+
+      <p>這正是分散式系統的 <strong>CAP</strong> 取捨在 Redis 上的具體展現：當網路分區發生，系統無法同時兼顧「強一致」與「持續可用」。Redis 的預設立場偏向<strong>低延遲與可用性</strong>，把「不丟一筆資料」的強保證交給呼叫端在需要時額外處理。</p>
+
+      <div class="callout callout-success">
+        <div class="callout-icon">✓</div>
+        <div class="callout-body">
+          <strong>設計時把跨節點視為前提，而非事後補丁</strong>
+          從第一天就假設「資料會有多份副本、且可能短暫不一致」，據此設計 key 命名、讀寫路徑與冪等性，遠比事後遷移單機架構省事。若能預期未來 1～2 年資料量將超過單機，建議直接規劃 Cluster，避免日後痛苦的資料重灌。
         </div>
       </div>
     </section>
 
     <section id="hands-on">
-      <span class="section-eyebrow">07 — 動手玩</span>
-      <h2>3 分鐘起一個 Redis 並敲指令</h2>
+      <span class="section-eyebrow">07 — 環境架設</span>
+      <h2>先起一個單節點，敲熟基本指令</h2>
+      <p>理解跨節點的地圖後，實作仍從最小單位起步：一個單節點 Redis。多節點的 Replication 與 Cluster 部署，分別於 R-03、R-04 動手。</p>
 
       <h3>終端 ① 起 Redis 8.6</h3>
       <div class="code-block">
@@ -270,10 +323,10 @@
     redis:8.6
 
 <span class="tk-cm"># 看到 "Ready to accept connections tcp" 即可
-# Redis 開機 1 秒以內，幾乎沒有等待</span></code></pre>
+# Redis 開機約 1 秒</span></code></pre>
       </div>
 
-      <h3>終端 ② 用 redis-cli</h3>
+      <h3>終端 ② 用 redis-cli 敲五大結構</h3>
       <div class="code-block">
         <div class="code-block-header">
           <span class="code-block-lang">bash</span>
@@ -284,32 +337,21 @@
 127.0.0.1:6379&gt; <span class="tk-fn">PING</span>
 PONG
 
-<span class="tk-cm"># 五大結構各一範例</span>
+<span class="tk-cm"># String：cache 與原子計數器</span>
 127.0.0.1:6379&gt; <span class="tk-fn">SET</span> user:1:name <span class="tk-st">"Jason"</span>
 OK
-127.0.0.1:6379&gt; <span class="tk-fn">GET</span> user:1:name
-<span class="tk-st">"Jason"</span>
-
 127.0.0.1:6379&gt; <span class="tk-fn">INCR</span> page:home:views
 <span class="tk-num">(integer) 1</span>
-127.0.0.1:6379&gt; <span class="tk-fn">INCR</span> page:home:views
-<span class="tk-num">(integer) 2</span>
 
+<span class="tk-cm"># Hash：儲存物件</span>
 127.0.0.1:6379&gt; <span class="tk-fn">HSET</span> user:1 name <span class="tk-st">"Jason"</span> age <span class="tk-num">28</span> city <span class="tk-st">"Taipei"</span>
 <span class="tk-num">(integer) 3</span>
-127.0.0.1:6379&gt; <span class="tk-fn">HGETALL</span> user:1
-1) <span class="tk-st">"name"</span>
-2) <span class="tk-st">"Jason"</span>
-3) <span class="tk-st">"age"</span>
-4) <span class="tk-st">"28"</span>
 
+<span class="tk-cm"># List：最新事件</span>
 127.0.0.1:6379&gt; <span class="tk-fn">LPUSH</span> events <span class="tk-st">"login"</span> <span class="tk-st">"view-product"</span> <span class="tk-st">"add-cart"</span>
 <span class="tk-num">(integer) 3</span>
-127.0.0.1:6379&gt; <span class="tk-fn">LRANGE</span> events <span class="tk-num">0</span> <span class="tk-num">-1</span>
-1) <span class="tk-st">"add-cart"</span>
-2) <span class="tk-st">"view-product"</span>
-3) <span class="tk-st">"login"</span>
 
+<span class="tk-cm"># Sorted Set：排行榜</span>
 127.0.0.1:6379&gt; <span class="tk-fn">ZADD</span> leaderboard <span class="tk-num">1500</span> <span class="tk-st">"alice"</span> <span class="tk-num">2300</span> <span class="tk-st">"bob"</span> <span class="tk-num">1800</span> <span class="tk-st">"carol"</span>
 <span class="tk-num">(integer) 3</span>
 127.0.0.1:6379&gt; <span class="tk-fn">ZREVRANGE</span> leaderboard <span class="tk-num">0</span> <span class="tk-num">-1</span> <span class="tk-op">WITHSCORES</span>
@@ -319,33 +361,32 @@ OK
 
 <span class="tk-cm"># EXPIRE：5 秒後自動消失</span>
 127.0.0.1:6379&gt; <span class="tk-fn">SET</span> short:msg <span class="tk-st">"hi"</span> EX <span class="tk-num">5</span>
-OK
-127.0.0.1:6379&gt; <span class="tk-fn">TTL</span> short:msg
-<span class="tk-num">(integer) 4</span>
-
-<span class="tk-cm"># 觀察延遲</span>
-127.0.0.1:6379&gt; <span class="tk-fn">DEBUG</span> SLEEP <span class="tk-num">0</span>
 OK</code></pre>
       </div>
 
-      <h3>看一筆指令的真實延遲</h3>
+      <h3>觀察單筆指令的真實延遲</h3>
       <div class="code-block">
         <div class="code-block-header">
           <span class="code-block-lang">bash</span>
           <button class="code-copy-btn">複製</button>
         </div>
 <pre><code><span class="tk-pn">$</span> <span class="tk-fn">docker</span> exec -it redis8 redis-cli --latency
-min: 0, max: 1, avg: 0.18 (1245 samples)  <span class="tk-cm"># 0.18 ms 平均延遲</span>
-
-<span class="tk-pn">$</span> <span class="tk-fn">docker</span> exec -it redis8 redis-cli MONITOR
-<span class="tk-cm"># 看到所有指令即時印出 — 但 production 千萬不要開,會慢死</span></code></pre>
+min: 0, max: 1, avg: 0.18 (1245 samples)  <span class="tk-cm"># 平均 0.18 ms</span></code></pre>
       </div>
 
-      <div class="callout callout-tip">
+      <div class="callout callout-warn">
+        <div class="callout-icon">!</div>
+        <div class="callout-body">
+          <strong>單緒的代價：慢指令會卡住所有 client</strong>
+          命令依序執行，故一條 <code>KEYS *</code> 跑 10 秒，等於<em>所有 client</em> 卡 10 秒。跨節點無法消解此問題——分片只是把慢指令的影響侷限在單一 shard。務必記住：<em>Redis 的每條指令都應為亞毫秒級</em>。R-06 專門討論此類生產事故。
+        </div>
+      </div>
+
+      <div class="callout callout-info">
         <div class="callout-icon">i</div>
         <div class="callout-body">
-          <strong>所有指令都是同步阻塞的</strong>
-          Redis 沒有「async 指令」這種東西（除了 client 端的 pipeline）。你發一個指令、收到回應，這之間 server 一定處理完。簡單到不可思議。
+          <strong>關於 Valkey 與其他同類</strong>
+          Redis 7.4 起改採 RSALv2 / SSPL 授權，Linux Foundation 因此 fork 出 BSD 授權的 <strong>Valkey</strong>（相容至 7.2）。此外尚有多緒重寫的 DragonflyDB 等替代方案。本系列以 Redis 8.6 為準，多數 API 與本堂的跨節點概念同樣適用於 Valkey。
         </div>
       </div>
     </section>
