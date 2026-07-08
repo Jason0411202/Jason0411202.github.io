@@ -1,0 +1,904 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Lesson 02｜Codex CLI 弱模型實戰指南 — AI 工具系列</title>
+<meta name="description" content="公司環境只能使用能力受限的內部模型時，如何以 AGENTS.md、config.toml、工作流 SOP 與 prompt 模板庫，把 Codex CLI 的產出穩定在可用水準。所有範本皆可直接複製使用。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;500;600;700;800&family=Noto+Sans+TC:wght@300;400;500;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../_shared.css">
+</head>
+<body>
+<div class="reading-progress"></div>
+
+<header class="lesson-hero">
+  <div class="hero-inner">
+    <a class="hero-back" href="../../index.html">← 回到文章入口</a>
+    <div class="hero-eyebrow">Lesson 02 · AI 工具系列</div>
+    <h1 class="hero-title">Codex CLI <span>弱模型實戰指南</span></h1>
+    <p class="hero-desc">工作環境限定只能透過 Codex CLI 使用能力受限的內部模型時，回覆簡短、指令照字面執行、工作做一半、從不檢查產出等問題會反覆出現。<strong>本課將這些行為的成因、對應的設定檔、工作流 SOP 與 prompt 模板一次整理完畢，所有範本皆可直接複製使用。</strong></p>
+    <div class="hero-badges">
+      <span class="hero-badge"><span class="dot"></span>第 2 / 2 堂</span>
+      <span class="hero-badge"><span class="dot"></span>約 28 分鐘</span>
+      <span class="hero-badge"><span class="dot"></span>實戰</span>
+    </div>
+  </div>
+</header>
+
+<nav class="sticky-nav">
+  <div class="sticky-nav-inner">
+    <span class="toc-label">章節</span>
+    <ul class="toc-list">
+      <li><a class="toc-link" href="#overview">總覽</a></li>
+      <li><a class="toc-link" href="#principles">心法</a></li>
+      <li><a class="toc-link" href="#agents-md">AGENTS.md</a></li>
+      <li><a class="toc-link" href="#config">設定與模式</a></li>
+      <li><a class="toc-link" href="#sop">工作流 SOP</a></li>
+      <li><a class="toc-link" href="#templates">模板庫</a></li>
+      <li><a class="toc-link" href="#cheatsheet">速查表</a></li>
+      <li><a class="toc-link" href="#references">參考資料</a></li>
+    </ul>
+  </div>
+</nav>
+
+<main class="lesson-main">
+  <article class="lesson-article">
+
+    <section id="overview">
+      <span class="section-eyebrow">01 — 總覽</span>
+      <h2>弱模型的四種典型行為與成因</h2>
+      <p>Codex CLI 是 agent 框架：它負責讀寫檔案、執行指令、管理 session 與注入指令，實際的推理則由背後的模型決定。當背後接的是能力受限的模型（例如公司內部 API 提供的小型模型）時，框架的能力不變，<strong>但模型端會出現一組非常固定的行為模式</strong>：</p>
+
+      <table>
+        <thead>
+          <tr><th>症狀</th><th>背後機制</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>回覆簡短、不詳細</strong></td>
+            <td>模型服務端通常以成本最佳化配置（較低的 reasoning effort、較短的輸出上限），且研究顯示模型對「輸出長度指令」的遵循能力普遍偏弱——傾向<strong>假設自己已達標，而非實際檢查輸出是否完整</strong>。</td>
+          </tr>
+          <tr>
+            <td><strong>說什麼只做什麼</strong></td>
+            <td>「補全未明說的需求」（例如順手處理邊界情況、加上錯誤處理）屬於高能力模型的後訓練行為。弱模型只會回應 prompt 的字面內容；<strong>沒有寫出來的要求，等同於不存在</strong>。</td>
+          </tr>
+          <tr>
+            <td><strong>事情做半套</strong></td>
+            <td>研究將此現象稱為「效果截斷」（effort truncation）：當任務包含多個子項時，模型只處理其中一部分就結束。prompt 內同時給的指令越多，<strong>全部被滿足的機率呈指數式下降</strong>，弱模型的「指令預算」遠小於強模型。</td>
+          </tr>
+          <tr>
+            <td><strong>從不檢查產出</strong></td>
+            <td>自我檢查（重讀自己的 diff、跑測試、質疑自己的結論）是需要額外推理容量的行為。弱模型在單一回合內幾乎不會自發執行，<strong>必須由外部流程強制觸發</strong>。</td>
+          </tr>
+          <tr>
+            <td><strong>session 越長越失控</strong></td>
+            <td>指令遵循能力隨輸入長度增加而顯著衰減；置於長對話開頭的指令特別容易被遺忘。長 session 對弱模型是持續劣化的過程。</td>
+          </tr>
+        </tbody>
+      </table>
+
+      <p>理解機制之後，解法的方向就清楚了：這些行為<strong>無法靠「講一次要求」根治</strong>，因為問題不在模型不知道，而在模型的指令遵循容量與自主性不足。可行的做法是把要求變成<strong>每次自動生效的結構</strong>——設定檔、流程與模板。</p>
+
+      <div class="callout callout-tip">
+        <div class="callout-icon">i</div>
+        <div class="callout-body">
+          <strong>核心觀念：弱模型缺的不是知識，而是自主性</strong>
+          強模型內建的行為——想深想廣、自主規劃、double check、把事情做完整——弱模型不會自發執行，但<strong>多數可以由外部結構補上</strong>：AGENTS.md 負責「每個 session 自動重申紀律」、工作流 SOP 負責「把驗證變成必經步驟」、prompt 模板負責「把隱含期待寫成明確指令」。本課全部內容都是這一句話的展開。
+        </div>
+      </div>
+    </section>
+
+    <section id="principles">
+      <span class="section-eyebrow">02 — 心法</span>
+      <h2>把智慧外移到流程</h2>
+      <p>與弱模型協作的總原則：<strong>模型越弱，使用者提供的結構要越多</strong>。強模型允許模糊輸入，因為它會在內部自行補全「規劃 → 實作 → 檢查」的迴圈；弱模型則需要把這個迴圈搬到模型外部，由設定檔與流程代為執行。</p>
+
+      <div class="diagram">
+        <svg viewBox="0 0 760 330" xmlns="http://www.w3.org/2000/svg" aria-label="強模型內部迴圈與弱模型外部迴圈對照圖">
+          <defs>
+            <marker id="arrP" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto">
+              <path d="M0,0 L10,5 L0,10 Z" fill="#7c3aed"/>
+            </marker>
+            <marker id="arrK" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto">
+              <path d="M0,0 L10,5 L0,10 Z" fill="#0a0a0f"/>
+            </marker>
+          </defs>
+          <g font-family="JetBrains Mono, monospace" font-size="12">
+            <!-- 標題 -->
+            <text x="380" y="28" text-anchor="middle" font-family="Syne, sans-serif" font-size="17" font-weight="700" fill="#0a0a0f">同一個迴圈，兩種位置</text>
+
+            <!-- Row 1: 強模型 -->
+            <text x="20" y="80" font-weight="700" fill="#0a0a0f" font-size="13">強模型</text>
+            <rect x="90" y="55" width="96" height="44" rx="9" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.5"/>
+            <text x="138" y="81" text-anchor="middle" fill="#0a0a0f">一句話需求</text>
+
+            <line x1="186" y1="77" x2="222" y2="77" stroke="#0a0a0f" stroke-width="1.6" marker-end="url(#arrK)"/>
+
+            <rect x="226" y="46" width="378" height="62" rx="9" fill="#fafaf8" stroke="#7c3aed" stroke-width="1.5" stroke-dasharray="6 4"/>
+            <text x="415" y="70" text-anchor="middle" fill="#4c1d95" font-size="11">模型內部（自發行為）</text>
+            <text x="415" y="92" text-anchor="middle" fill="#0a0a0f" font-size="12">規劃 → 補全需求 → 實作 → 自我檢查</text>
+
+            <line x1="604" y1="77" x2="640" y2="77" stroke="#0a0a0f" stroke-width="1.6" marker-end="url(#arrK)"/>
+            <rect x="644" y="55" width="96" height="44" rx="9" fill="#0a0a0f"/>
+            <text x="692" y="81" text-anchor="middle" fill="#fafaf8">可用產出</text>
+
+            <!-- Row 2: 弱模型 -->
+            <text x="20" y="215" font-weight="700" fill="#0a0a0f" font-size="13">弱模型</text>
+            <rect x="90" y="190" width="96" height="44" rx="9" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.5"/>
+            <text x="138" y="216" text-anchor="middle" fill="#0a0a0f">一句話需求</text>
+
+            <line x1="186" y1="212" x2="212" y2="212" stroke="#7c3aed" stroke-width="1.6" marker-end="url(#arrP)"/>
+
+            <rect x="216" y="160" width="128" height="44" rx="9" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.5"/>
+            <text x="280" y="179" text-anchor="middle" fill="#4c1d95" font-size="11">模板＋驗收條件</text>
+            <text x="280" y="196" text-anchor="middle" fill="#6b6b7e" font-size="10">§06</text>
+
+            <rect x="216" y="220" width="128" height="44" rx="9" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.5"/>
+            <text x="280" y="239" text-anchor="middle" fill="#4c1d95" font-size="11">AGENTS.md 紀律</text>
+            <text x="280" y="256" text-anchor="middle" fill="#6b6b7e" font-size="10">§03</text>
+
+            <line x1="344" y1="212" x2="380" y2="212" stroke="#7c3aed" stroke-width="1.6" marker-end="url(#arrP)"/>
+
+            <rect x="384" y="190" width="110" height="44" rx="9" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.5"/>
+            <text x="439" y="209" text-anchor="middle" fill="#0a0a0f" font-size="11">小步實作</text>
+            <text x="439" y="226" text-anchor="middle" fill="#6b6b7e" font-size="10">模型執行</text>
+
+            <line x1="494" y1="212" x2="530" y2="212" stroke="#7c3aed" stroke-width="1.6" marker-end="url(#arrP)"/>
+
+            <rect x="534" y="160" width="128" height="44" rx="9" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.5"/>
+            <text x="598" y="179" text-anchor="middle" fill="#4c1d95" font-size="11">驗證證據</text>
+            <text x="598" y="196" text-anchor="middle" fill="#6b6b7e" font-size="10">§05</text>
+
+            <rect x="534" y="220" width="128" height="44" rx="9" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.5"/>
+            <text x="598" y="239" text-anchor="middle" fill="#4c1d95" font-size="11">第二回合批判</text>
+            <text x="598" y="256" text-anchor="middle" fill="#6b6b7e" font-size="10">§06</text>
+
+            <line x1="662" y1="212" x2="688" y2="212" stroke="#7c3aed" stroke-width="1.6" marker-end="url(#arrP)"/>
+            <rect x="644" y="285" width="96" height="34" rx="9" fill="#0a0a0f"/>
+            <text x="692" y="307" text-anchor="middle" fill="#fafaf8" font-size="11">可用產出</text>
+            <line x1="692" y1="234" x2="692" y2="281" stroke="#7c3aed" stroke-width="1.6" marker-end="url(#arrP)"/>
+
+            <text x="380" y="146" text-anchor="middle" fill="#6b6b7e" font-size="11">紫色方塊 = 原本由強模型內部完成、現在由使用者外部提供的結構</text>
+          </g>
+        </svg>
+        <div class="diagram-caption">圖 2.1 — 強模型把迴圈跑在模型內部；弱模型需要把同一個迴圈外部化</div>
+      </div>
+
+      <h3>五大原則</h3>
+      <div class="timeline">
+        <div class="timeline-step">
+          <div class="timeline-num">1</div>
+          <div class="timeline-content">
+            <div class="timeline-title">明確優於暗示（Explicit over implicit）</div>
+            <div class="timeline-desc">驗收條件、輸出格式、邊界情況、不准動的範圍——全部寫進 prompt。弱模型不會補全未明說的期待，沒寫的要求等同不存在。</div>
+          </div>
+        </div>
+        <div class="timeline-step">
+          <div class="timeline-num">2</div>
+          <div class="timeline-content">
+            <div class="timeline-title">任務拆小（One small task at a time）</div>
+            <div class="timeline-desc">指令遵循成功率隨指令數量呈指數下降。一個 prompt 只交付一個可獨立驗證的子任務，遠比一次交付整個功能可靠。</div>
+          </div>
+        </div>
+        <div class="timeline-step">
+          <div class="timeline-num">3</div>
+          <div class="timeline-content">
+            <div class="timeline-title">驗收先行（Acceptance criteria first）</div>
+            <div class="timeline-desc">動工前先定義「怎樣才算完成」，並要求模型結束時逐項自報 PASS／FAIL。沒有驗收條件，「做完了」只是模型的宣稱。</div>
+          </div>
+        </div>
+        <div class="timeline-step">
+          <div class="timeline-num">4</div>
+          <div class="timeline-content">
+            <div class="timeline-title">要證據不要宣稱（Evidence, not claims）</div>
+            <div class="timeline-desc">要求貼出測試輸出、指令結果、diff 內容。檢視證據的成本，遠低於事後發現工作做半套的成本。</div>
+          </div>
+        </div>
+        <div class="timeline-step">
+          <div class="timeline-num">5</div>
+          <div class="timeline-content">
+            <div class="timeline-title">批判分離（Separate critique pass）</div>
+            <div class="timeline-desc">不要期待弱模型「邊做邊檢查」——生成與批判擠在同一回合，兩者都做不好。實作完成後，用獨立的第二回合專門挑錯與修正。</div>
+          </div>
+        </div>
+      </div>
+
+      <h3>同一個需求，兩種說法</h3>
+      <div class="compare-grid">
+        <div class="compare-card compare-bad">
+          <div class="compare-label"><span class="compare-icon">✗</span>對強模型的說法（弱模型會失敗）</div>
+          <div class="compare-body">
+            <code>幫 API 加上 rate limiting</code>
+            弱模型收到後：挑一個路由加上最簡單的計數器、不處理 proxy 後的真實 IP、不排除 health check、不寫測試、不跑測試，然後回覆「已完成」。每一項缺漏都符合它的行為機制——沒被要求的事就不會發生。
+          </div>
+        </div>
+        <div class="compare-card compare-good">
+          <div class="compare-label"><span class="compare-icon">✓</span>對弱模型的說法</div>
+          <div class="compare-body">
+            <code>TASK / REQUIREMENTS（含邊界情況）/ ACCEPTANCE CRITERIA / CONSTRAINTS / PROCESS（含驗證與自報）</code>
+            把需求展開成結構化區塊：要求列出假設、限制可修改的檔案、指定測試指令、要求逐項回報驗收結果。完整模板見 §06 模板一。
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="agents-md">
+      <span class="section-eyebrow">03 — AGENTS.md</span>
+      <h2>AGENTS.md：讓每個 session 自帶紀律</h2>
+      <p>對抗「指令記不住、session 越長越失控」最重要的機制是 <strong>AGENTS.md</strong>——一個開放標準（Codex、Cursor、Copilot、Zed 等 20 餘個工具皆支援）的 Markdown 檔案，性質相當於「寫給 agent 看的 README」。Codex 在<strong>每次 session 啟動時自動讀取並注入</strong>，因此寫進 AGENTS.md 的紀律不需要每次重打，也不會隨對話變長而被稀釋位置——這正是弱模型最需要的特性。</p>
+
+      <h3>Codex 的探索鏈與合併順序</h3>
+      <p>Codex 啟動時依下列順序蒐集指令檔，全部串接後注入對話開頭：</p>
+
+      <table>
+        <thead>
+          <tr><th>層級</th><th>位置</th><th>規則</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>全域</strong></td>
+            <td><code>~/.codex/AGENTS.md</code></td>
+            <td>個人通用紀律，跨專案生效。同層若存在 <code>AGENTS.override.md</code> 則優先採用（僅取第一個非空檔案）。</td>
+          </tr>
+          <tr>
+            <td><strong>專案根目錄</strong></td>
+            <td><code>&lt;repo root&gt;/AGENTS.md</code></td>
+            <td>專案層規範：建置指令、測試指令、code style、流程要求。</td>
+          </tr>
+          <tr>
+            <td><strong>子目錄</strong></td>
+            <td><code>&lt;repo root&gt;/.../AGENTS.md</code></td>
+            <td>從 repo root 一路走到當前工作目錄，逐層蒐集。<strong>越接近當前目錄的檔案越晚注入、優先權越高</strong>（monorepo 子專案可覆蓋全域規則）。</td>
+          </tr>
+        </tbody>
+      </table>
+
+      <p>合併後的總量上限預設為 <strong>32 KiB</strong>（<code>project_doc_max_bytes</code>），超過即停止加入。若專案使用其他檔名，可透過 <code>project_doc_fallback_filenames</code> 追加候選檔名。</p>
+
+      <h3>弱模型專用的撰寫原則</h3>
+      <ul>
+        <li><strong>命令式、逐條列點</strong>：每條規則獨立一個 bullet，使用 MUST／NEVER 開頭，不寫成散文段落。</li>
+        <li><strong>可執行、可查核</strong>：規則要具體到能判斷有沒有被遵守——「MUST run <code>npm test</code> and paste the output」優於「請注重品質」。</li>
+        <li><strong>少而精</strong>：指令遵循容量有限，20 條精準規則的效果優於 60 條面面俱到的規則——條數越多，每一條被遵守的機率越低。</li>
+        <li><strong>英文撰寫</strong>：多數模型（含小型模型）對英文指令的遵循度較高；本課所有範本一律採英文。</li>
+      </ul>
+
+      <h3>完整範本（可直接複製）</h3>
+      <p>下方範本針對弱模型的四大症狀逐一設防，放到 repo root 的 <code>AGENTS.md</code>（或個人全域的 <code>~/.codex/AGENTS.md</code>）後，將 <code>&lt;...&gt;</code> 佔位符換成專案實際指令即可：</p>
+
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-block-lang">markdown — AGENTS.md</span>
+          <button class="code-copy-btn" type="button">複製</button>
+        </div>
+<pre><code><span class="tk-fn"># Working Agreement</span>
+
+<span class="tk-fn">## Scope</span>
+- Do exactly what the task says. If a requirement is ambiguous, state your
+  assumptions explicitly at the top of your reply, then proceed.
+- Work on ONE task at a time. If the request contains multiple tasks,
+  finish the first completely before starting the next.
+
+<span class="tk-fn">## Before coding</span>
+- For any change touching more than one file, output a numbered plan first:
+  files to modify, steps, and how the change will be verified.
+- Read the relevant files before editing them. Never guess file contents.
+
+<span class="tk-fn">## While coding</span>
+- Make the smallest change that satisfies the requirement.
+- Do not refactor, rename, or "clean up" code outside the task scope.
+- Follow the existing code style of each file you touch.
+
+<span class="tk-fn">## Before you claim you are done (MOST IMPORTANT)</span>
+- Run: <span class="tk-st">&lt;test command, e.g. `npm test` / `go test ./...`&gt;</span>
+- Run: <span class="tk-st">&lt;lint / build command, e.g. `npm run lint`&gt;</span>
+- Paste the actual command output into your reply. Do not summarize it.
+- Go through every acceptance criterion in the task one by one and mark
+  each PASS or FAIL with one line of evidence.
+- If anything is FAIL or untested, say "NOT DONE" and keep working.
+  Never present partially finished work as finished.
+
+<span class="tk-fn">## Reply format</span>
+- Every reply must contain: (1) what was done, (2) files changed,
+  (3) verification evidence, (4) remaining TODOs or "none".
+- Be complete rather than brief. Do not omit steps to save space.</code></pre>
+      </div>
+
+      <div class="callout callout-info">
+        <div class="callout-icon">i</div>
+        <div class="callout-body">
+          <strong>驗證設定是否生效</strong>
+          在 repo root 執行 <code>codex "Summarize the current instructions."</code>，模型會複述它實際收到的指令組合。若範本內容出現在回覆中，代表探索鏈與合併運作正常；也可藉此確認全域與專案層的規則是否如預期疊加。
+        </div>
+      </div>
+
+      <div class="callout callout-warn">
+        <div class="callout-icon">!</div>
+        <div class="callout-body">
+          <strong>AGENTS.md 降低失敗率，但不是保證</strong>
+          弱模型仍可能在長對話後段忽略部分規則——這是機率問題而非設定問題。AGENTS.md 的定位是「把底線行為的觸發率拉高」，需搭配 §05 的小任務切分與 §06 的驗收模板才能形成完整防線。另外注意 32 KiB 上限：把規則塞好塞滿反而讓每一條都被稀釋。
+        </div>
+      </div>
+    </section>
+
+    <section id="config">
+      <span class="section-eyebrow">04 — 設定與模式</span>
+      <h2>config.toml、collaboration mode 與可重用指令</h2>
+
+      <h3>config.toml 關鍵設定</h3>
+      <p>Codex 的主設定檔位於 <code>~/.codex/config.toml</code>（TOML 格式）。與弱模型最相關的鍵值如下：</p>
+
+      <table>
+        <thead>
+          <tr><th>鍵</th><th>可選值</th><th>弱模型場景的意義</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><code>model</code></td>
+            <td>字串</td>
+            <td>內部 API 提供的 model 名稱。</td>
+          </tr>
+          <tr>
+            <td><code>model_provider</code></td>
+            <td>字串</td>
+            <td>指向 <code>[model_providers.&lt;id&gt;]</code> 定義的 provider（公司內部 gateway 即在此設定）。</td>
+          </tr>
+          <tr>
+            <td><code>model_reasoning_effort</code></td>
+            <td><code>minimal</code>｜<code>low</code>｜<code>medium</code>｜<code>high</code>｜<code>xhigh</code></td>
+            <td><strong>盡量調高</strong>。內部 gateway 常以低 effort 配置省成本；若模型支援 reasoning，此鍵直接影響「想多深」。不支援時會被忽略，調高沒有損失。</td>
+          </tr>
+          <tr>
+            <td><code>model_verbosity</code></td>
+            <td><code>low</code>｜<code>medium</code>｜<code>high</code></td>
+            <td><strong>對抗回覆過短的第一道防線</strong>（Responses API 支援時生效），從服務端直接提高輸出詳細度。</td>
+          </tr>
+          <tr>
+            <td><code>approval_policy</code></td>
+            <td><code>untrusted</code>｜<code>on-request</code>｜<code>never</code></td>
+            <td>弱模型建議 <code>on-request</code>：關鍵操作前經過確認，攔截明顯偏題的動作。</td>
+          </tr>
+          <tr>
+            <td><code>sandbox_mode</code></td>
+            <td><code>read-only</code>｜<code>workspace-write</code>｜<code>danger-full-access</code></td>
+            <td>日常使用 <code>workspace-write</code>；調查、review 類任務可用 <code>read-only</code> 徹底杜絕誤改。</td>
+          </tr>
+          <tr>
+            <td><code>--profile &lt;name&gt;</code></td>
+            <td>CLI 參數</td>
+            <td>載入 <code>~/.codex/&lt;name&gt;.config.toml</code> 疊加於主設定之上，可為不同任務型態準備不同配置（例如 review 專用的唯讀 profile）。</td>
+          </tr>
+        </tbody>
+      </table>
+
+      <p>對接公司內部 API 的完整設定範例：</p>
+
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-block-lang">toml — ~/.codex/config.toml</span>
+          <button class="code-copy-btn" type="button">複製</button>
+        </div>
+<pre><code><span class="tk-cm"># 模型與 provider</span>
+<span class="tk-fn">model</span> = <span class="tk-st">"internal-coder-v2"</span>            <span class="tk-cm"># 內部 API 的 model 名稱</span>
+<span class="tk-fn">model_provider</span> = <span class="tk-st">"company"</span>
+
+<span class="tk-cm"># 弱模型建議值</span>
+<span class="tk-fn">model_reasoning_effort</span> = <span class="tk-st">"high"</span>       <span class="tk-cm"># 模型支援 reasoning 時盡量拉高</span>
+<span class="tk-fn">model_verbosity</span> = <span class="tk-st">"high"</span>              <span class="tk-cm"># 對抗過短回覆 (Responses API)</span>
+<span class="tk-fn">approval_policy</span> = <span class="tk-st">"on-request"</span>
+<span class="tk-fn">sandbox_mode</span> = <span class="tk-st">"workspace-write"</span>
+
+[<span class="tk-fn">model_providers.company</span>]
+<span class="tk-fn">name</span> = <span class="tk-st">"Company internal gateway"</span>
+<span class="tk-fn">base_url</span> = <span class="tk-st">"https://llm-gateway.internal.example.com/v1"</span>
+<span class="tk-fn">env_key</span> = <span class="tk-st">"COMPANY_LLM_API_KEY"</span>       <span class="tk-cm"># API key 由環境變數提供，不落地設定檔</span>
+<span class="tk-fn">wire_api</span> = <span class="tk-st">"chat"</span>                     <span class="tk-cm"># 內部 API 為 Chat Completions 相容時用 "chat"</span>
+                                       <span class="tk-cm"># 支援 Responses API 則改 "responses"</span></code></pre>
+      </div>
+
+      <div class="callout callout-danger">
+        <div class="callout-icon">!</div>
+        <div class="callout-body">
+          <strong>不要以 <code>danger-full-access</code> 搭配 <code>approval_policy = "never"</code> 執行弱模型</strong>
+          這個組合等於讓一個不自我檢查的模型在無沙箱、無確認的狀態下任意執行指令與改檔。弱模型誤解任務的機率本來就高，防護層是唯一的攔截點；省下的確認時間遠不及一次誤刪或誤改所付出的代價。
+        </div>
+      </div>
+
+      <h3>三種 collaboration mode：把「先計畫」變成內建功能</h3>
+      <p>較新版本的 Codex CLI（v0.96 起預設啟用）提供三種協作模式，以 <kbd>Shift</kbd>+<kbd>Tab</kbd> 循環切換：</p>
+
+      <table>
+        <thead>
+          <tr><th>模式</th><th>行為</th><th>弱模型場景的用法</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>Plan</strong></td>
+            <td>唯讀。模型閱讀程式碼並提出實作計畫，不寫任何檔案。</td>
+            <td>每個非平凡任務的起點：先產出計畫供人工審核（§05 步驟 3）。</td>
+          </tr>
+          <tr>
+            <td><strong>Pair</strong></td>
+            <td>可讀寫，但每個變更需經確認。</td>
+            <td>弱模型的日常主力模式：逐步實作、逐步把關。</td>
+          </tr>
+          <tr>
+            <td><strong>Execute</strong></td>
+            <td>自主執行，不逐項確認。</td>
+            <td>僅用於已審核過計畫、範圍明確的機械性工作。</td>
+          </tr>
+        </tbody>
+      </table>
+
+      <div class="callout callout-info">
+        <div class="callout-icon">i</div>
+        <div class="callout-body">
+          <strong>公司內版本較舊、沒有 Plan mode？</strong>
+          Plan mode 的約束本質上是 prompt 層的（指示模型不要改檔），因此舊版可以直接用 prompt 模擬：在訊息開頭寫上「PLAN ONLY — do not write or modify any files in this turn.」（完整範本見 §06 模板二），必要時搭配 <code>read-only</code> sandbox 從機制上保證唯讀。
+        </div>
+      </div>
+
+      <h3>把模板變成 slash 指令：custom prompts 與 skills</h3>
+      <p>§06 的模板每次手動貼上並不方便。Codex 提供兩種把模板收納成可重用指令的機制：</p>
+
+      <p><strong>Custom prompts</strong>（適用多數版本）：把 Markdown 檔放進 <code>~/.codex/prompts/</code>，檔名即指令名——<code>verify.md</code> 會成為 <code>/prompts:verify</code>。支援參數佔位符：</p>
+
+      <table>
+        <thead>
+          <tr><th>語法</th><th>意義</th><th>呼叫範例</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><code>$1</code> ～ <code>$9</code></td><td>位置參數（空白分隔）</td><td><code>/prompts:fix 429</code> → <code>$1</code> = <code>429</code></td></tr>
+          <tr><td><code>$ARGUMENTS</code></td><td>全部參數</td><td>參數原樣展開</td></tr>
+          <tr><td><code>$大寫名稱</code></td><td>具名參數（<code>KEY=value</code> 形式）</td><td><code>/prompts:verify TEST_CMD="npm test"</code></td></tr>
+          <tr><td><code>$$</code></td><td>跳脫為字面 <code>$</code></td><td>—</td></tr>
+        </tbody>
+      </table>
+
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-block-lang">markdown — ~/.codex/prompts/verify.md</span>
+          <button class="code-copy-btn" type="button">複製</button>
+        </div>
+<pre><code>---
+<span class="tk-fn">description</span>: Force verification with evidence before finishing
+<span class="tk-fn">argument-hint</span>: [TEST_CMD=&lt;command&gt;]
+---
+
+Stop. Before finishing this task:
+1. Run <span class="tk-st">$TEST_CMD</span> and paste the COMPLETE output.
+2. List every acceptance criterion from the original task;
+   mark each PASS or FAIL with one line of evidence.
+3. If any item is FAIL, continue working.
+   Only reply "DONE" when all items pass.</code></pre>
+      </div>
+
+      <p><strong>Skills</strong>（較新版本的建議機制）：一個含 <code>SKILL.md</code> 的資料夾，個人層放在 <code>~/.codex/skills/</code>、專案層放在 repo 的 <code>.codex/skills/</code>（後者可隨 repo 分享給團隊）。<code>SKILL.md</code> 需要 YAML frontmatter 的 <code>name</code> 與 <code>description</code>，其後接指令內容，結構與 custom prompt 大致相同。公司內版本較舊時，custom prompts 即已足夠。</p>
+    </section>
+
+    <section id="sop">
+      <span class="section-eyebrow">05 — 工作流 SOP</span>
+      <h2>標準迴圈：Scope → Plan → Implement → Verify → Review</h2>
+      <p>設定檔解決「紀律注入」，工作流解決「流程強制」。以下 SOP 把強模型的內部行為展開成七個外部步驟，每一步都對應弱模型的一種失效模式：</p>
+
+      <div class="timeline">
+        <div class="timeline-step">
+          <div class="timeline-num">1</div>
+          <div class="timeline-content">
+            <div class="timeline-title">Scope：人工把任務拆小</div>
+            <div class="timeline-desc">把需求拆成「30～60 分鐘可完成、可獨立驗證」的子任務。拆分由人負責——這一步需要的全局判斷正是弱模型最缺的能力。一個子任務 = 一個 session。</div>
+          </div>
+        </div>
+        <div class="timeline-step">
+          <div class="timeline-num">2</div>
+          <div class="timeline-content">
+            <div class="timeline-title">Explore：唯讀調查</div>
+            <div class="timeline-desc">要求模型先閱讀相關程式碼，輸出「涉及檔案清單＋現況摘要」，不做任何修改。避免模型在錯誤的假設上直接動工。</div>
+          </div>
+        </div>
+        <div class="timeline-step">
+          <div class="timeline-num">3</div>
+          <div class="timeline-content">
+            <div class="timeline-title">Plan：產出計畫，人工審核</div>
+            <div class="timeline-desc">切到 Plan mode（或使用 §06 模板二）要求 step-by-step 計畫與驗收條件。<strong>審計畫是整條流程中成本最低、攔截價值最高的一步</strong>——改一行計畫遠比改一片錯誤實作便宜。</div>
+          </div>
+        </div>
+        <div class="timeline-step">
+          <div class="timeline-num">4</div>
+          <div class="timeline-content">
+            <div class="timeline-title">Implement：一次執行一步</div>
+            <div class="timeline-desc">按已審核的計畫逐步實作，限制每步的 diff 範圍。發現模型偏離計畫時立即中斷，而非等它完成後重做。</div>
+          </div>
+        </div>
+        <div class="timeline-step">
+          <div class="timeline-num">5</div>
+          <div class="timeline-content">
+            <div class="timeline-title">Verify：強制產出證據</div>
+            <div class="timeline-desc">要求執行測試／lint／build 並<strong>貼出完整輸出</strong>。「宣稱完成」與「證明完成」的差距，就是弱模型做半套的空間。</div>
+          </div>
+        </div>
+        <div class="timeline-step">
+          <div class="timeline-num">6</div>
+          <div class="timeline-content">
+            <div class="timeline-title">Review：第二回合批判</div>
+            <div class="timeline-desc">以獨立訊息執行 §06 模板五：列出最可能出錯的五個點 → 逐項對照實際程式碼查證 → 修正。把「自我檢查」從期待變成流程節點。</div>
+          </div>
+        </div>
+        <div class="timeline-step">
+          <div class="timeline-num">7</div>
+          <div class="timeline-content">
+            <div class="timeline-title">Commit → 開新 session</div>
+            <div class="timeline-desc">通過驗收即 commit，然後以 <code>/new</code> 開啟全新 session 進行下一個子任務，把 context 劣化歸零。AGENTS.md 會在新 session 自動重新注入紀律。</div>
+          </div>
+        </div>
+      </div>
+
+      <h3>發現做半套時的補救節奏</h3>
+      <p>即使流程完整，弱模型仍可能在某一步只完成部分工作。此時<strong>不要籠統地說「請繼續」</strong>——籠統的指令只會得到籠統的補救。正確做法是 checklist 驅動：把應完成項目列成清單，要求模型逐項比對現狀、標注 DONE／NOT DONE 與證據，再逐項補完（完整範本見 §06 模板四）。</p>
+
+      <div class="callout callout-success">
+        <div class="callout-icon">✓</div>
+        <div class="callout-body">
+          <strong>建議養成「一個 session 只做一件事」的習慣</strong>
+          指令遵循能力隨對話長度衰減，是弱模型所有症狀中最無法靠 prompt 補救的一項。每完成一個子任務就 <code>/new</code>，讓 AGENTS.md 重新注入、context 重新歸零——這個零成本的習慣，對產出穩定度的貢獻常大於任何單一模板。
+        </div>
+      </div>
+    </section>
+
+    <section id="templates">
+      <span class="section-eyebrow">06 — Prompt 模板庫</span>
+      <h2>八個可直接複製的模板</h2>
+      <p>使用方式：複製後將 <code>&lt;...&gt;</code> 佔位符換成實際內容；高頻模板建議依 §04 收納為 <code>/prompts:</code> 指令。模板一律英文——多數模型對英文指令的遵循度較高；與模型對話的其餘內容仍可使用中文。</p>
+
+      <h3>模板一：Task Kickoff（功能實作主模板）</h3>
+      <p>用於交付任何實作任務。針對「說什麼只做什麼」與「做半套」設防：需求與邊界情況逐條展開、驗收條件先行、結尾強制逐項自報。</p>
+
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-block-lang">prompt</span>
+          <button class="code-copy-btn" type="button">複製</button>
+        </div>
+<pre><code><span class="tk-fn">TASK</span>
+Implement <span class="tk-st">&lt;one specific feature, one sentence&gt;</span>.
+
+<span class="tk-fn">CONTEXT</span>
+- Codebase area: <span class="tk-st">&lt;paths or modules involved&gt;</span>
+- Current behavior: <span class="tk-st">&lt;1-3 lines about how things work today&gt;</span>
+
+<span class="tk-fn">REQUIREMENTS</span>
+1. <span class="tk-st">&lt;requirement 1&gt;</span>
+2. <span class="tk-st">&lt;requirement 2&gt;</span>
+3. Edge cases: <span class="tk-st">&lt;empty input / error path / concurrency / ...&gt;</span>
+
+<span class="tk-fn">ACCEPTANCE CRITERIA</span> (all must pass)
+- [ ] <span class="tk-st">&lt;observable behavior 1&gt;</span>
+- [ ] <span class="tk-st">&lt;observable behavior 2&gt;</span>
+- [ ] All existing tests still pass: <span class="tk-st">&lt;test command&gt;</span>
+- [ ] New behavior covered by at least one test
+
+<span class="tk-fn">CONSTRAINTS</span>
+- Touch only: <span class="tk-st">&lt;allowed paths&gt;</span>. Do not modify anything else.
+- Make the smallest change that satisfies the requirements.
+- If any requirement is ambiguous, list your assumptions FIRST, then proceed.
+
+<span class="tk-fn">PROCESS</span>
+1. Output a short numbered plan (files + steps).
+2. Implement step by step.
+3. Run <span class="tk-st">&lt;test command&gt;</span> and paste the full output.
+4. Go through each acceptance criterion: PASS / FAIL + one line of evidence.
+5. If any FAIL, keep working. Do not report the task as done until all PASS.</code></pre>
+      </div>
+
+      <p>實際填寫後的樣子（為 Express API 加上 rate limiter）：</p>
+
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-block-lang">prompt — 填寫範例</span>
+          <button class="code-copy-btn" type="button">複製</button>
+        </div>
+<pre><code><span class="tk-fn">TASK</span>
+Implement a per-IP rate limiter middleware for the Express API.
+
+<span class="tk-fn">CONTEXT</span>
+- Codebase area: src/middleware/, wired up in src/app.ts
+- Current behavior: no rate limiting; all routes are open.
+
+<span class="tk-fn">REQUIREMENTS</span>
+1. Limit each IP to 100 requests per 15 minutes on /api/*.
+2. Return HTTP 429 with JSON {"error":"rate_limited"} when exceeded.
+3. Edge cases: respect X-Forwarded-For behind the proxy;
+   /healthz must never be rate limited.
+
+<span class="tk-fn">ACCEPTANCE CRITERIA</span> (all must pass)
+- [ ] The 101st request from the same IP within the window gets 429.
+- [ ] /healthz is never rate limited.
+- [ ] All existing tests still pass: npm test
+- [ ] New behavior covered by at least one test
+
+<span class="tk-fn">CONSTRAINTS</span>
+- Touch only: src/middleware/rateLimit.ts, src/app.ts, tests/.
+- Make the smallest change that satisfies the requirements.
+- If any requirement is ambiguous, list your assumptions FIRST, then proceed.
+
+<span class="tk-fn">PROCESS</span>
+1. Output a short numbered plan (files + steps).
+2. Implement step by step.
+3. Run npm test and paste the full output.
+4. Go through each acceptance criterion: PASS / FAIL + one line of evidence.
+5. If any FAIL, keep working. Do not report the task as done until all PASS.</code></pre>
+      </div>
+
+      <h3>模板二：Plan-Only（計畫先行）</h3>
+      <p>對應 SOP 步驟 3。舊版 Codex 沒有 Plan mode 時，以此模板在 prompt 層達成同樣效果。</p>
+
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-block-lang">prompt</span>
+          <button class="code-copy-btn" type="button">複製</button>
+        </div>
+<pre><code><span class="tk-fn">PLAN ONLY</span> — do not write or modify any files in this turn.
+
+Task: <span class="tk-st">&lt;describe the change&gt;</span>
+
+Produce:
+1. The list of files to read / modify, with one line on the role of each.
+2. Numbered implementation steps, in the smallest reasonable increments.
+3. What could break, and how each risk will be checked.
+4. The exact commands that will be used to verify the change.
+
+Keep each step small enough to be verified independently.
+I will review this plan before you implement anything.</code></pre>
+      </div>
+
+      <h3>模板三：Bug Fix（先重現、再修、後證明）</h3>
+      <p>弱模型修 bug 的常見失敗是「跳過重現、直接猜原因、修到症狀而非根因」。此模板以嚴格順序鎖住流程，並要求修正前後各一次證據。</p>
+
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-block-lang">prompt</span>
+          <button class="code-copy-btn" type="button">複製</button>
+        </div>
+<pre><code><span class="tk-fn">BUG REPORT</span>
+- Expected: <span class="tk-st">&lt;expected behavior&gt;</span>
+- Actual: <span class="tk-st">&lt;actual behavior&gt;</span>
+- Repro: <span class="tk-st">&lt;steps or failing command&gt;</span>
+
+<span class="tk-fn">PROCESS</span> (follow strictly, in this order)
+1. REPRODUCE: run <span class="tk-st">&lt;repro command&gt;</span> and paste the output showing the bug.
+   If you cannot reproduce it, STOP and report what you tried.
+2. LOCATE: identify the root cause. Quote the exact lines of code
+   responsible and explain the mechanism in 2-4 sentences.
+3. FIX: make the smallest change that fixes the root cause,
+   not just the symptom.
+4. PROVE: re-run the repro from step 1 and paste the passing output.
+   Then run <span class="tk-st">&lt;full test command&gt;</span> and paste the output.
+5. GUARD: add one regression test that fails before the fix
+   and passes after it.</code></pre>
+      </div>
+
+      <h3>模板四：Continue Unfinished Work（半套補救）</h3>
+      <p>發現工作做一半時使用。核心設計：不說「請繼續」，而是給出 checklist 要求逐項比對現狀——把「繼續」轉換成可查核的具體缺口。</p>
+
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-block-lang">prompt</span>
+          <button class="code-copy-btn" type="button">複製</button>
+        </div>
+<pre><code>The previous work is <span class="tk-fn">INCOMPLETE</span>. Do not start over; continue from the
+current state of the code.
+
+1. Compare the current code against this checklist:
+   - [ ] <span class="tk-st">&lt;item 1&gt;</span>
+   - [ ] <span class="tk-st">&lt;item 2&gt;</span>
+   - [ ] <span class="tk-st">&lt;item 3&gt;</span>
+2. For each item, output DONE or NOT DONE with one line of evidence
+   (file path + what actually exists there).
+3. Finish every NOT DONE item, one at a time.
+4. After each item, re-run <span class="tk-st">&lt;test command&gt;</span> and show the result.
+5. Repeat until every item is DONE. Do not stop before that.</code></pre>
+      </div>
+
+      <h3>模板五：Self-Review（第二回合批判）</h3>
+      <p>對應 SOP 步驟 6，源自 Chain-of-Verification（CoVe）的實務化：先產生「驗證問題」、逐一對照實際程式碼查證、再修正。批判與生成分離成兩個回合，是弱模型也能穩定執行的形式。</p>
+
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-block-lang">prompt</span>
+          <button class="code-copy-btn" type="button">複製</button>
+        </div>
+<pre><code>Review the change you just made. Do not assume it is correct.
+
+1. List the 5 most likely ways this change could be wrong or incomplete
+   (logic error, missed edge case, broken caller, missing test,
+   requirement not actually met).
+2. For each item, verify it against the ACTUAL code: open the file,
+   quote the relevant lines, and conclude OK or PROBLEM.
+3. Fix every PROBLEM found, then re-run <span class="tk-st">&lt;test command&gt;</span> and paste
+   the output.
+4. Finish with a table: check | verdict | evidence.</code></pre>
+      </div>
+
+      <div class="callout callout-tip">
+        <div class="callout-icon">i</div>
+        <div class="callout-body">
+          <strong>第二回合批判是整套方法中報酬率最高的一步</strong>
+          「產出後自我檢查」是強模型與弱模型差距最大的行為，而此模板恰好把它變成不依賴模型自覺的流程節點。實務上，僅僅固定加上這一個回合（例如收納成 <code>/prompts:review</code>），就能攔下相當比例的做半套與邏輯錯誤。
+        </div>
+      </div>
+
+      <h3>模板六：Detailed Explanation（對抗簡短回覆）</h3>
+      <p>要求說明、教學、分析類輸出時使用。原理：弱模型對「請詳細一點」這類程度副詞不敏感，但對<strong>明確的結構要求</strong>（幾個區塊、每塊至少含什麼）遵循度顯著較高。</p>
+
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-block-lang">prompt</span>
+          <button class="code-copy-btn" type="button">複製</button>
+        </div>
+<pre><code>Explain <span class="tk-st">&lt;topic / code&gt;</span> in depth. Do not compress the answer.
+
+Structure the reply EXACTLY as:
+1. OVERVIEW  — what it is and why it exists (at least 3 sentences).
+2. MECHANISM — how it works, step by step, in execution order.
+3. EXAMPLE   — one concrete, complete, runnable example with code.
+4. PITFALLS  — at least 3 mistakes people commonly make with it.
+5. CHECKLIST — what to confirm before using this in production.
+
+Each section must be substantive. If a section would be short,
+expand it with specifics instead of omitting it.</code></pre>
+      </div>
+
+      <h3>模板七：Refactor（行為不變的重構）</h3>
+      <p>重構最怕「順手改壞行為」。此模板以「基準證據 → 重構 → 對照證據」夾住整個過程，並在基準測試失敗時直接停止。</p>
+
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-block-lang">prompt</span>
+          <button class="code-copy-btn" type="button">複製</button>
+        </div>
+<pre><code><span class="tk-fn">REFACTOR TASK</span> — behavior must not change.
+
+Target: <span class="tk-st">&lt;file / function&gt;</span>
+Goal: <span class="tk-st">&lt;e.g. extract X / reduce nesting / remove duplication&gt;</span>
+
+<span class="tk-fn">PROCESS</span>
+1. Run <span class="tk-st">&lt;test command&gt;</span> first and paste the output (baseline evidence).
+   If tests fail, STOP and report; never refactor on a broken baseline.
+2. State the observable behaviors that must be preserved.
+3. Refactor in small steps. After each step the code must still compile.
+4. Run <span class="tk-st">&lt;test command&gt;</span> again and paste the output.
+5. Reply with: what changed structurally, what stayed the same,
+   and the before / after evidence.</code></pre>
+      </div>
+
+      <h3>模板八：Verification Gate（萬用收尾關卡）</h3>
+      <p>可附加在任何任務結尾，或收納成 <code>/prompts:verify</code>（§04 已示範）。作用是把「結案」的定義從模型的宣稱，改為一組可查核的條件。</p>
+
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-block-lang">prompt</span>
+          <button class="code-copy-btn" type="button">複製</button>
+        </div>
+<pre><code>Before you finish, run this gate:
+
+1. Run: <span class="tk-st">&lt;test command&gt;</span> — paste the COMPLETE output.
+2. Run: <span class="tk-st">&lt;lint / build command&gt;</span> — paste the COMPLETE output.
+3. Restate each acceptance criterion; mark PASS or FAIL with evidence.
+4. List anything you changed that was NOT asked for.
+5. If any FAIL, or any unrequested change exists: fix or revert it,
+   then run this gate again.
+
+Reply "DONE" only when steps 1-4 are all clean.</code></pre>
+      </div>
+    </section>
+
+    <section id="cheatsheet">
+      <span class="section-eyebrow">07 — 速查表</span>
+      <h2>症狀 → 對策</h2>
+      <p>日常遇到問題時，由症狀反查本課對應段落與工具：</p>
+
+      <table>
+        <thead>
+          <tr><th>症狀</th><th>機制成因</th><th>對策</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>回覆簡短、不詳細</strong></td>
+            <td>長度遵循能力弱＋服務端偏向短輸出</td>
+            <td><code>model_verbosity = "high"</code>（§04）；結構化輸出要求（§06 模板六）；AGENTS.md 的 Reply format 區塊（§03）</td>
+          </tr>
+          <tr>
+            <td><strong>說什麼只做什麼</strong></td>
+            <td>不會補全未明說的需求</td>
+            <td>需求與邊界情況逐條展開＋要求列出 assumptions（§06 模板一）；驗收先行（§02 原則 3）</td>
+          </tr>
+          <tr>
+            <td><strong>事情做半套</strong></td>
+            <td>效果截斷＋自認完成不驗證</td>
+            <td>任務拆小（§05 步驟 1）；checklist 驅動補救（§06 模板四）；AGENTS.md 的 completion 區塊（§03）</td>
+          </tr>
+          <tr>
+            <td><strong>從不檢查產出</strong></td>
+            <td>自我驗證不是弱模型的自發行為</td>
+            <td>Verification Gate（§06 模板八）；第二回合批判（§06 模板五）；SOP 步驟 5～6 的證據要求（§05）</td>
+          </tr>
+          <tr>
+            <td><strong>指令記不住、越聊越偏</strong></td>
+            <td>context 劣化、長輸入開頭指令被遺忘</td>
+            <td>一 session 一任務＋<code>/new</code>（§05 步驟 7）；AGENTS.md 每 session 自動重注入（§03）；關鍵約束放 prompt 結尾</td>
+          </tr>
+          <tr>
+            <td><strong>亂動不相關的程式碼</strong></td>
+            <td>範圍界定能力弱</td>
+            <td>Plan mode 先審計畫（§04、§05 步驟 3）；CONSTRAINTS 限定可改路徑（§06 模板一）；「smallest change」規則（§03）</td>
+          </tr>
+        </tbody>
+      </table>
+
+      <div class="callout callout-success">
+        <div class="callout-icon">✓</div>
+        <div class="callout-body">
+          <strong>結業提醒：三件套一次到位</strong>
+          ① <strong>AGENTS.md</strong> 範本放進 repo root（§03）——一次設定，每個 session 自動生效；② <strong>高頻模板</strong>收納成 <code>/prompts:</code> 指令（§04）——把好習慣的成本降到一個 slash；③ 按 <strong>SOP 七步</strong>走完第一個任務（§05）——跑過一輪後，其餘都是重複。弱模型不會因此變聰明，但產出會從「不可預期」變成「可預期地可用」。
+        </div>
+      </div>
+    </section>
+
+    <section id="references" class="references">
+      <h2>參考資料</h2>
+      <p>本課內容已完整內嵌於本頁，以下來源供另行延伸閱讀（公司內網環境無法開啟亦不影響使用本課）：</p>
+      <ul class="ref-list">
+        <li><a href="https://developers.openai.com/codex/guides/agents-md" target="_blank" rel="noopener">Custom instructions with AGENTS.md — OpenAI Codex Docs</a><span class="ref-meta">探索鏈、合併順序、32 KiB 上限</span></li>
+        <li><a href="https://developers.openai.com/codex/config-reference" target="_blank" rel="noopener">Configuration Reference — OpenAI Codex Docs</a><span class="ref-meta">config.toml 全部鍵值</span></li>
+        <li><a href="https://developers.openai.com/codex/custom-prompts" target="_blank" rel="noopener">Custom Prompts — OpenAI Codex Docs</a><span class="ref-meta">/prompts: 指令與佔位符語法</span></li>
+        <li><a href="https://developers.openai.com/codex/skills" target="_blank" rel="noopener">Agent Skills — OpenAI Codex Docs</a><span class="ref-meta">SKILL.md 與 skills 目錄結構</span></li>
+        <li><a href="https://agents.md/" target="_blank" rel="noopener">AGENTS.md — 開放標準官網</a><span class="ref-meta">格式定義與支援工具清單</span></li>
+        <li><a href="https://code.claude.com/docs/en/best-practices" target="_blank" rel="noopener">Best practices for agentic coding — Anthropic</a><span class="ref-meta">Explore → Plan → Code → Commit 工作流與驗證原則</span></li>
+        <li><a href="https://arxiv.org/abs/2309.11495" target="_blank" rel="noopener">Chain-of-Verification Reduces Hallucination in LLMs (arXiv:2309.11495)</a><span class="ref-meta">模板五的理論依據</span></li>
+        <li><a href="https://arxiv.org/abs/2505.16234" target="_blank" rel="noopener">LIFEBench: Evaluating Length Instruction Following (arXiv:2505.16234)</a><span class="ref-meta">長度指令遵循能力的量測</span></li>
+        <li><a href="https://arxiv.org/abs/2411.07037" target="_blank" rel="noopener">LIFBench: Instruction Following in Long-Context Scenarios (arXiv:2411.07037)</a><span class="ref-meta">長 context 下指令遵循衰減</span></li>
+        <li><a href="https://arxiv.org/abs/2512.20662" target="_blank" rel="noopener">Quantifying Laziness and Context Degradation in LLMs (arXiv:2512.20662)</a><span class="ref-meta">效果截斷與 context 劣化</span></li>
+      </ul>
+    </section>
+
+    <nav class="lesson-nav" aria-label="上一課/下一課">
+      <a class="lesson-nav-card lesson-nav-prev" href="../claude_code/01_claude_code_intro.html">
+        <div class="lesson-nav-eyebrow">← 上一課</div>
+        <div class="lesson-nav-title">Lesson 01 · Claude Code 使用指南</div>
+      </a>
+      <a class="lesson-nav-card lesson-nav-next disabled" aria-disabled="true">
+        <div class="lesson-nav-eyebrow">下一課 →</div>
+        <div class="lesson-nav-title">這是最後一堂</div>
+      </a>
+    </nav>
+
+  </article>
+
+  <aside class="lesson-aside">
+    <div class="aside-card">
+      <div class="aside-title">AI 工具系列 <span class="progress-pill">2 / 2</span></div>
+      <ul class="course-nav">
+        <li><a class="course-nav-item" href="../claude_code/01_claude_code_intro.html"><span class="course-nav-num">01</span><span>Claude Code 使用指南</span></a></li>
+        <li><a class="course-nav-item current" href="01_codex_cli_weak_model.html"><span class="course-nav-num">02</span><span>Codex CLI 弱模型實戰指南</span></a></li>
+      </ul>
+    </div>
+    <div class="aside-card">
+      <div class="aside-title">本課核心資產</div>
+      <ul class="course-nav">
+        <li><a class="course-nav-item" href="#agents-md"><span class="course-nav-num">A</span><span>AGENTS.md 完整範本</span></a></li>
+        <li><a class="course-nav-item" href="#config"><span class="course-nav-num">B</span><span>config.toml 建議值</span></a></li>
+        <li><a class="course-nav-item" href="#sop"><span class="course-nav-num">C</span><span>七步工作流 SOP</span></a></li>
+        <li><a class="course-nav-item" href="#templates"><span class="course-nav-num">D</span><span>八個 prompt 模板</span></a></li>
+        <li><a class="course-nav-item" href="#cheatsheet"><span class="course-nav-num">E</span><span>症狀對策速查表</span></a></li>
+      </ul>
+    </div>
+  </aside>
+</main>
+
+<footer class="lesson-footer">
+  Jason 的 AI 工具課程系列 · Lesson 02
+</footer>
+
+<script src="../_shared.js"></script>
+</body>
+</html>
