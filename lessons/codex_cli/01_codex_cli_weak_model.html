@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Lesson 02｜Codex CLI 弱模型實戰指南 — AI 工具系列</title>
-<meta name="description" content="公司環境只能使用能力受限的內部模型時，如何以 AGENTS.md、config.toml、工作流 SOP 與 prompt 模板庫，把 Codex CLI 的產出穩定在可用水準。所有範本皆可直接複製使用。">
+<meta name="description" content="當 Codex CLI 背後接的是能力受限的模型（自架小模型、低成本 API）時，如何以 AGENTS.md、config.toml、工作流 SOP 與 prompt 模板庫，把產出穩定在可用水準。所有範本皆可直接複製使用。">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;500;600;700;800&family=Noto+Sans+TC:wght@300;400;500;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="../_shared.css">
@@ -17,7 +17,7 @@
     <a class="hero-back" href="../../index.html">← 回到文章入口</a>
     <div class="hero-eyebrow">Lesson 02 · AI 工具系列</div>
     <h1 class="hero-title">Codex CLI <span>弱模型實戰指南</span></h1>
-    <p class="hero-desc">工作環境限定只能透過 Codex CLI 使用能力受限的內部模型時，回覆簡短、指令照字面執行、工作做一半、從不檢查產出等問題會反覆出現。<strong>本課將這些行為的成因、對應的設定檔、工作流 SOP 與 prompt 模板一次整理完畢，所有範本皆可直接複製使用。</strong></p>
+    <p class="hero-desc">當 Codex CLI 背後接的是能力受限的模型——自架的開源小模型、成本考量下的低階 API，或其他資源受限的環境——回覆簡短、指令照字面執行、工作做一半、從不檢查產出等問題會反覆出現。<strong>本課將這些行為的成因、對應的設定檔、工作流 SOP 與 prompt 模板一次整理完畢，所有範本皆可直接複製使用。</strong></p>
     <div class="hero-badges">
       <span class="hero-badge"><span class="dot"></span>第 2 / 2 堂</span>
       <span class="hero-badge"><span class="dot"></span>約 28 分鐘</span>
@@ -48,7 +48,7 @@
     <section id="overview">
       <span class="section-eyebrow">01 — 總覽</span>
       <h2>弱模型的四種典型行為與成因</h2>
-      <p>Codex CLI 是 agent 框架：它負責讀寫檔案、執行指令、管理 session 與注入指令，實際的推理則由背後的模型決定。當背後接的是能力受限的模型（例如公司內部 API 提供的小型模型）時，框架的能力不變，<strong>但模型端會出現一組非常固定的行為模式</strong>：</p>
+      <p>Codex CLI 是 agent 框架：它負責讀寫檔案、執行指令、管理 session 與注入指令，實際的推理則由背後的模型決定。當背後接的是能力受限的模型（例如自架的開源小模型，或成本受限環境提供的小型模型）時，框架的能力不變，<strong>但模型端會出現一組非常固定的行為模式</strong>：</p>
 
       <table>
         <thead>
@@ -337,17 +337,17 @@
           <tr>
             <td><code>model</code></td>
             <td>字串</td>
-            <td>內部 API 提供的 model 名稱。</td>
+            <td>實際要使用的 model 名稱。</td>
           </tr>
           <tr>
             <td><code>model_provider</code></td>
             <td>字串</td>
-            <td>指向 <code>[model_providers.&lt;id&gt;]</code> 定義的 provider（公司內部 gateway 即在此設定）。</td>
+            <td>指向 <code>[model_providers.&lt;id&gt;]</code> 定義的 provider（自架或第三方 gateway 即在此設定）。</td>
           </tr>
           <tr>
             <td><code>model_reasoning_effort</code></td>
             <td><code>minimal</code>｜<code>low</code>｜<code>medium</code>｜<code>high</code>｜<code>xhigh</code></td>
-            <td><strong>盡量調高</strong>。內部 gateway 常以低 effort 配置省成本；若模型支援 reasoning，此鍵直接影響「想多深」。不支援時會被忽略，調高沒有損失。</td>
+            <td><strong>盡量調高</strong>。服務端常以低 effort 配置省成本；若模型支援 reasoning，此鍵直接影響「想多深」。不支援時會被忽略，調高沒有損失。</td>
           </tr>
           <tr>
             <td><code>model_verbosity</code></td>
@@ -372,7 +372,7 @@
         </tbody>
       </table>
 
-      <p>對接公司內部 API 的完整設定範例：</p>
+      <p>對接自訂 API gateway 的完整設定範例：</p>
 
       <div class="code-block">
         <div class="code-block-header">
@@ -380,8 +380,8 @@
           <button class="code-copy-btn" type="button">複製</button>
         </div>
 <pre><code><span class="tk-cm"># 模型與 provider</span>
-<span class="tk-fn">model</span> = <span class="tk-st">"internal-coder-v2"</span>            <span class="tk-cm"># 內部 API 的 model 名稱</span>
-<span class="tk-fn">model_provider</span> = <span class="tk-st">"company"</span>
+<span class="tk-fn">model</span> = <span class="tk-st">"my-small-coder"</span>              <span class="tk-cm"># gateway 提供的 model 名稱</span>
+<span class="tk-fn">model_provider</span> = <span class="tk-st">"custom"</span>
 
 <span class="tk-cm"># 弱模型建議值</span>
 <span class="tk-fn">model_reasoning_effort</span> = <span class="tk-st">"high"</span>       <span class="tk-cm"># 模型支援 reasoning 時盡量拉高</span>
@@ -389,11 +389,11 @@
 <span class="tk-fn">approval_policy</span> = <span class="tk-st">"on-request"</span>
 <span class="tk-fn">sandbox_mode</span> = <span class="tk-st">"workspace-write"</span>
 
-[<span class="tk-fn">model_providers.company</span>]
-<span class="tk-fn">name</span> = <span class="tk-st">"Company internal gateway"</span>
-<span class="tk-fn">base_url</span> = <span class="tk-st">"https://llm-gateway.internal.example.com/v1"</span>
-<span class="tk-fn">env_key</span> = <span class="tk-st">"COMPANY_LLM_API_KEY"</span>       <span class="tk-cm"># API key 由環境變數提供，不落地設定檔</span>
-<span class="tk-fn">wire_api</span> = <span class="tk-st">"chat"</span>                     <span class="tk-cm"># 內部 API 為 Chat Completions 相容時用 "chat"</span>
+[<span class="tk-fn">model_providers.custom</span>]
+<span class="tk-fn">name</span> = <span class="tk-st">"Custom LLM gateway"</span>
+<span class="tk-fn">base_url</span> = <span class="tk-st">"https://llm-gateway.example.com/v1"</span>
+<span class="tk-fn">env_key</span> = <span class="tk-st">"CUSTOM_LLM_API_KEY"</span>        <span class="tk-cm"># API key 由環境變數提供，不落地設定檔</span>
+<span class="tk-fn">wire_api</span> = <span class="tk-st">"chat"</span>                     <span class="tk-cm"># gateway 為 Chat Completions 相容時用 "chat"</span>
                                        <span class="tk-cm"># 支援 Responses API 則改 "responses"</span></code></pre>
       </div>
 
@@ -434,7 +434,7 @@
       <div class="callout callout-info">
         <div class="callout-icon">i</div>
         <div class="callout-body">
-          <strong>公司內版本較舊、沒有 Plan mode？</strong>
+          <strong>使用的版本較舊、沒有 Plan mode？</strong>
           Plan mode 的約束本質上是 prompt 層的（指示模型不要改檔），因此舊版可以直接用 prompt 模擬：在訊息開頭寫上「PLAN ONLY — do not write or modify any files in this turn.」（完整範本見 §06 模板二），必要時搭配 <code>read-only</code> sandbox 從機制上保證唯讀。
         </div>
       </div>
@@ -474,7 +474,7 @@ Stop. Before finishing this task:
    Only reply "DONE" when all items pass.</code></pre>
       </div>
 
-      <p><strong>Skills</strong>（較新版本的建議機制）：一個含 <code>SKILL.md</code> 的資料夾，個人層放在 <code>~/.codex/skills/</code>、專案層放在 repo 的 <code>.codex/skills/</code>（後者可隨 repo 分享給團隊）。<code>SKILL.md</code> 需要 YAML frontmatter 的 <code>name</code> 與 <code>description</code>，其後接指令內容，結構與 custom prompt 大致相同。公司內版本較舊時，custom prompts 即已足夠。</p>
+      <p><strong>Skills</strong>（較新版本的建議機制）：一個含 <code>SKILL.md</code> 的資料夾，個人層放在 <code>~/.codex/skills/</code>、專案層放在 repo 的 <code>.codex/skills/</code>（後者可隨 repo 分享給團隊）。<code>SKILL.md</code> 需要 YAML frontmatter 的 <code>name</code> 與 <code>description</code>，其後接指令內容，結構與 custom prompt 大致相同。若使用的 Codex 版本較舊，custom prompts 即已足夠。</p>
     </section>
 
     <section id="sop">
@@ -846,7 +846,7 @@ Reply "DONE" only when steps 1-4 are all clean.</code></pre>
 
     <section id="references" class="references">
       <h2>參考資料</h2>
-      <p>本課內容已完整內嵌於本頁，以下來源供另行延伸閱讀（公司內網環境無法開啟亦不影響使用本課）：</p>
+      <p>本課內容已完整內嵌於本頁，以下來源供另行延伸閱讀（離線環境無法開啟亦不影響使用本課）：</p>
       <ul class="ref-list">
         <li><a href="https://developers.openai.com/codex/guides/agents-md" target="_blank" rel="noopener">Custom instructions with AGENTS.md — OpenAI Codex Docs</a><span class="ref-meta">探索鏈、合併順序、32 KiB 上限</span></li>
         <li><a href="https://developers.openai.com/codex/config-reference" target="_blank" rel="noopener">Configuration Reference — OpenAI Codex Docs</a><span class="ref-meta">config.toml 全部鍵值</span></li>
