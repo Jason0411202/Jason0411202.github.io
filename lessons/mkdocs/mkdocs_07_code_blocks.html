@@ -1,0 +1,575 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Lesson 07｜程式碼區塊：highlight、複製按鈕與 snippets — MkDocs 文件網站實戰課程</title>
+<meta name="description" content="比較 highlight.js 與 Pygments 兩條程式碼上色路線的取捨，實作行號與行 highlight、手工複製按鈕，並以 pymdownx.snippets 建立內容重用機制。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;500;600;700;800&family=Noto+Sans+TC:wght@300;400;500;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../_shared.css">
+</head>
+<body>
+<div class="reading-progress"></div>
+
+<header class="lesson-hero">
+  <div class="hero-inner">
+    <a class="hero-back" href="../../index.html">← 回到文章入口</a>
+    <div class="hero-eyebrow">Lesson 07 · 內容篇</div>
+    <h1 class="hero-title">程式碼區塊：<span>highlight、複製按鈕與 snippets</span></h1>
+    <p class="hero-desc">技術文件的核心資產是程式碼範例。本章比較 <strong>highlight.js（client-side）與 Pygments（build-time）兩條上色路線</strong>的取捨，補上原生 theme 缺少的行號、行 highlight 與複製按鈕，最後以 pymdownx.snippets 建立跨頁內容重用機制。</p>
+    <div class="hero-badges">
+      <span class="hero-badge"><span class="dot"></span>第 7 / 16 堂</span>
+      <span class="hero-badge"><span class="dot"></span>約 18 分鐘</span>
+      <span class="hero-badge"><span class="dot"></span>中階</span>
+    </div>
+  </div>
+</header>
+
+<nav class="sticky-nav">
+  <div class="sticky-nav-inner">
+    <span class="toc-label">章節</span>
+    <ul class="toc-list">
+      <li><a class="toc-link" href="#two-routes">兩條路線</a></li>
+      <li><a class="toc-link" href="#route-hljs">路線 A：hljs</a></li>
+      <li><a class="toc-link" href="#route-pygments">路線 B：Pygments</a></li>
+      <li><a class="toc-link" href="#lines">行號與 hl_lines</a></li>
+      <li><a class="toc-link" href="#copy-button">複製按鈕</a></li>
+      <li><a class="toc-link" href="#snippets">snippets 重用</a></li>
+      <li><a class="toc-link" href="#recap">設定總覽</a></li>
+      <li><a class="toc-link" href="#references">參考資料</a></li>
+    </ul>
+  </div>
+</nav>
+
+<main class="lesson-main">
+  <article class="lesson-article">
+
+    <section id="two-routes">
+      <span class="section-eyebrow">01 — 兩條路線</span>
+      <h2>程式碼上色發生在哪一層</h2>
+      <p>Markdown 的 fenced code block（<code>```python</code>）經 MkDocs 建置後，預設輸出的是<strong>帶有語言標記、但尚未上色的 HTML</strong>——上色（syntax highlighting）由誰完成、在哪個階段完成，存在兩條路線：</p>
+
+      <ul>
+        <li><strong>路線 A（client-side）</strong>：build 產物僅含 <code>language-*</code> class 標記，讀者的瀏覽器載入 <strong>highlight.js</strong>，由 JS 在頁面載入後掃描所有程式碼區塊並上色。這是原生 theme 的預設行為。</li>
+        <li><strong>路線 B（build-time）</strong>：改用 <code>pymdownx.highlight</code> 擴充，在 build 階段由 Python 生態的 <strong>Pygments</strong> 直接產出帶樣式標記的 HTML，瀏覽器只需套用一份 CSS，不執行任何上色 JS。</li>
+      </ul>
+
+      <div class="diagram">
+        <svg viewBox="0 0 720 330" xmlns="http://www.w3.org/2000/svg" aria-label="兩條 highlight 路線比較圖">
+          <defs>
+            <marker id="arr7" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto">
+              <path d="M0,0 L10,5 L0,10 Z" fill="#7c3aed"/>
+            </marker>
+          </defs>
+          <g font-family="JetBrains Mono, monospace" font-size="13">
+            <text x="360" y="34" text-anchor="middle" font-family="Syne, sans-serif" font-size="18" font-weight="700" fill="#0a0a0f">上色責任的兩種分配方式</text>
+            <text x="360" y="56" text-anchor="middle" fill="#6b6b7e" font-size="12">差別在「上色」發生於 build 階段或讀者的瀏覽器</text>
+
+            <text x="20" y="100" fill="#6b6b7e" font-size="12" font-weight="700">路線 A（預設）</text>
+            <rect x="20" y="110" width="140" height="66" rx="10" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.5"/>
+            <text x="90" y="139" text-anchor="middle" font-weight="700" fill="#0a0a0f">Markdown</text>
+            <text x="90" y="158" text-anchor="middle" fill="#6b6b7e" font-size="11">```python</text>
+
+            <rect x="230" y="110" width="190" height="66" rx="10" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.5"/>
+            <text x="325" y="139" text-anchor="middle" font-weight="700" fill="#0a0a0f">mkdocs build</text>
+            <text x="325" y="158" text-anchor="middle" fill="#6b6b7e" font-size="11">只輸出 language class</text>
+
+            <rect x="490" y="110" width="210" height="66" rx="10" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.5"/>
+            <text x="595" y="139" text-anchor="middle" font-weight="700" fill="#4c1d95">瀏覽器 + highlight.js</text>
+            <text x="595" y="158" text-anchor="middle" fill="#6b6b7e" font-size="11">讀者端 JS 上色</text>
+
+            <line x1="160" y1="143" x2="230" y2="143" stroke="#7c3aed" stroke-width="1.8" marker-end="url(#arr7)"/>
+            <line x1="420" y1="143" x2="490" y2="143" stroke="#7c3aed" stroke-width="1.8" marker-end="url(#arr7)"/>
+
+            <text x="20" y="230" fill="#6b6b7e" font-size="12" font-weight="700">路線 B（本章主線）</text>
+            <rect x="20" y="240" width="140" height="66" rx="10" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.5"/>
+            <text x="90" y="269" text-anchor="middle" font-weight="700" fill="#0a0a0f">Markdown</text>
+            <text x="90" y="288" text-anchor="middle" fill="#6b6b7e" font-size="11">```python</text>
+
+            <rect x="230" y="240" width="190" height="66" rx="10" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.5"/>
+            <text x="325" y="269" text-anchor="middle" font-weight="700" fill="#4c1d95">build + Pygments</text>
+            <text x="325" y="288" text-anchor="middle" fill="#6b6b7e" font-size="11">build 階段完成上色</text>
+
+            <rect x="490" y="240" width="210" height="66" rx="10" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.5"/>
+            <text x="595" y="269" text-anchor="middle" font-weight="700" fill="#0a0a0f">瀏覽器</text>
+            <text x="595" y="288" text-anchor="middle" fill="#6b6b7e" font-size="11">純 HTML + CSS，零 JS</text>
+
+            <line x1="160" y1="273" x2="230" y2="273" stroke="#7c3aed" stroke-width="1.8" marker-end="url(#arr7)"/>
+            <line x1="420" y1="273" x2="490" y2="273" stroke="#7c3aed" stroke-width="1.8" marker-end="url(#arr7)"/>
+          </g>
+        </svg>
+        <div class="diagram-caption">圖 7.1 — 路線 A 把上色交給讀者的瀏覽器；路線 B 在 build 階段就完成</div>
+      </div>
+
+      <p>兩條路線各有明確的適用場景，逐項比較：</p>
+
+      <table>
+        <thead>
+          <tr><th></th><th>路線 A：highlight.js</th><th>路線 B：Pygments</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>上色時機</td><td>頁面載入後（client-side）</td><td><strong>build 階段（build-time）</strong></td></tr>
+          <tr><td>產物形式</td><td>HTML + 上色 JS + 樣式 CSS</td><td><strong>純 HTML + 一份 CSS</strong></td></tr>
+          <tr><td>行號 / hl_lines</td><td>無內建（需另掛第三方擴充）</td><td><strong>內建（linenums、hl_lines）</strong></td></tr>
+          <tr><td>語言支援</td><td>常用語言（common bundle），其餘需以 <code>hljs_languages</code> 補列</td><td><strong>數百種 lexer，無需逐一宣告</strong></td></tr>
+          <tr><td>無 JS / 離線環境</td><td>JS 被禁用時不上色</td><td><strong>不依賴 JS，任何環境皆完整顯示</strong></td></tr>
+          <tr><td>大量程式碼的頁面</td><td>區塊越多，讀者端上色耗時越長</td><td><strong>讀者端零成本（build 稍慢）</strong></td></tr>
+          <tr><td>dark mode 配合</td><td>內建 <code>hljs_style_dark</code>，零設定</td><td>需自行產出兩份 Pygments CSS</td></tr>
+          <tr><td>設定成本</td><td><strong>零（theme 預設）</strong></td><td>需加擴充、關閉 hljs、產 CSS</td></tr>
+        </tbody>
+      </table>
+
+      <div class="callout callout-tip">
+        <div class="callout-icon">i</div>
+        <div class="callout-body">
+          <strong>選擇準則：看文件的「程式碼密度」</strong>
+          內容以敘述為主、只有零星短範例的站，維持路線 A 的零設定即可。程式碼範例密集的技術手冊，選路線 B——行號、行 highlight、離線可讀與讀者端零成本，都是這類文件的剛需。orbit-docs 屬於後者，本章主線採路線 B；但兩條路線都會完整說明，且下一節的複製按鈕在兩條路線上皆可用。
+        </div>
+      </div>
+    </section>
+
+    <section id="route-hljs">
+      <span class="section-eyebrow">02 — 路線 A</span>
+      <h2>路線 A：highlight.js 的 theme 設定</h2>
+      <p>路線 A 完全由 theme options 控制，不涉及 markdown_extensions。第 3 章的 theme 設定全表中已出現過這三個選項，此處整理其行為：</p>
+
+      <table>
+        <thead>
+          <tr><th>選項</th><th>預設值</th><th>作用</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><code>highlightjs</code></td><td><code>true</code></td><td>是否載入 highlight.js 與其樣式表</td></tr>
+          <tr><td><code>hljs_style</code></td><td><code>github</code></td><td>light 模式使用的 highlight.js 配色</td></tr>
+          <tr><td><code>hljs_style_dark</code></td><td><code>github_dark</code></td><td>dark 模式使用的配色（配合第 5 章的 color mode 自動切換）</td></tr>
+          <tr><td><code>hljs_languages</code></td><td><code>[]</code></td><td>額外載入的語言定義清單</td></tr>
+        </tbody>
+      </table>
+
+      <p>highlight.js 預設只附帶常用語言的定義（common bundle，涵蓋 python、bash、yaml、json、javascript 等），文件若使用其外的語言，需以 <code>hljs_languages</code> 逐一補列：</p>
+
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-block-lang">mkdocs.yml（路線 A 的增量）</span>
+          <button class="code-copy-btn" type="button">複製</button>
+        </div>
+<pre><code><span class="tk-fn">theme</span>:
+  <span class="tk-fn">name</span>: mkdocs
+  <span class="tk-fn">hljs_style</span>: github            <span class="tk-cm"># 預設值，列出僅為示意</span>
+  <span class="tk-fn">hljs_style_dark</span>: github_dark  <span class="tk-cm"># dark mode 自動改用此配色</span>
+  <span class="tk-fn">hljs_languages</span>:               <span class="tk-cm"># common bundle 之外的語言</span>
+    - dockerfile
+    - nginx</code></pre>
+      </div>
+
+      <div class="callout callout-warn">
+        <div class="callout-icon">!</div>
+        <div class="callout-body">
+          <strong>未列出的語言「靜默不上色」</strong>
+          程式碼區塊使用了 common bundle 與 <code>hljs_languages</code> 之外的語言時，highlight.js 不會報錯，區塊只是以純文字顯示。這類問題不會出現在 build log，只能靠人工瀏覽發現。文件涉及較冷門語言時，請在導入之初就確認語言清單；或直接採用路線 B，讓 Pygments 的完整 lexer 覆蓋消除這個問題。
+        </div>
+      </div>
+    </section>
+
+    <section id="route-pygments">
+      <span class="section-eyebrow">03 — 路線 B</span>
+      <h2>路線 B：pymdownx.highlight 與 Pygments</h2>
+      <p>路線 B 把上色前移到 build 階段，由三個部分組成：<code>pymdownx.highlight</code> 擴充（負責調用 Pygments）、關閉 theme 的 highlight.js（避免重複處理），以及一份 Pygments 產生的樣式 CSS。Pygments 是 Python 套件，先納入依賴：</p>
+
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-block-lang">requirements.txt（增量）</span>
+          <button class="code-copy-btn" type="button">複製</button>
+        </div>
+<pre><code><span class="tk-cm"># 第 6 章已加入 pymdown-extensions，本章再加 Pygments</span>
+Pygments==2.18.0</code></pre>
+      </div>
+
+      <p>mkdocs.yml 的增量如下。<code>pymdownx.inlinehilite</code> 讓行內程式碼也能上色；<code>pymdownx.superfences</code> 是 pymdown 生態的 fenced code 基礎設施，本節的區塊屬性語法與第 8 章的 Mermaid custom fence 都建立在它之上：</p>
+
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-block-lang">mkdocs.yml（路線 B 的增量）</span>
+          <button class="code-copy-btn" type="button">複製</button>
+        </div>
+<pre><code><span class="tk-fn">theme</span>:
+  <span class="tk-fn">name</span>: mkdocs
+  <span class="tk-fn">highlightjs</span>: false           <span class="tk-cm"># 關閉 client-side 上色，改由 Pygments 負責</span>
+
+<span class="tk-fn">markdown_extensions</span>:
+  <span class="tk-cm"># ……沿用第 6 章的既有擴充……</span>
+  - <span class="tk-fn">pymdownx.highlight</span>:
+      <span class="tk-fn">use_pygments</span>: true
+      <span class="tk-fn">pygments_lang_class</span>: true  <span class="tk-cm"># 輸出保留 language-* class，便於 JS 辨識語言</span>
+  - <span class="tk-fn">pymdownx.inlinehilite</span>       <span class="tk-cm"># 行內程式碼上色</span>
+  - <span class="tk-fn">pymdownx.superfences</span>        <span class="tk-cm"># 區塊屬性語法與第 8 章 custom fence 的基礎</span>
+
+<span class="tk-fn">extra_css</span>:
+  - css/pygments.css            <span class="tk-cm"># light 模式配色（下方指令產生）</span>
+  - css/pygments-dark.css       <span class="tk-cm"># dark 模式配色</span></code></pre>
+      </div>
+
+      <h3>產生 Pygments 樣式 CSS</h3>
+      <p>Pygments 上色後的 HTML 只帶 class 標記（外層是 <code>&lt;div class="highlight"&gt;</code>，每個 token 是 <code>&lt;span class="k"&gt;</code> 這類短代號），顏色由 CSS 決定。<code>pygmentize</code> CLI 可將任一內建 style 輸出為 CSS，<code>-a</code> 參數指定 selector 前綴——配合第 5 章的 <code>[data-bs-theme="dark"]</code> 機制，即可產出自動切換的雙主題配色：</p>
+
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-block-lang">bash</span>
+          <button class="code-copy-btn" type="button">複製</button>
+        </div>
+<pre><code><span class="tk-cm"># 檢視可用的 style 清單</span>
+<span class="tk-pn">$</span> <span class="tk-fn">pygmentize</span> <span class="tk-op">-L</span> styles
+
+<span class="tk-cm"># light 模式：default style，作用於 .highlight 容器</span>
+<span class="tk-pn">$</span> <span class="tk-fn">pygmentize</span> <span class="tk-op">-S</span> default <span class="tk-op">-f</span> html <span class="tk-op">-a</span> .highlight &gt; docs/css/pygments.css
+
+<span class="tk-cm"># dark 模式：selector 前綴掛上 data-bs-theme，僅 dark 模式生效</span>
+<span class="tk-pn">$</span> <span class="tk-fn">pygmentize</span> <span class="tk-op">-S</span> monokai <span class="tk-op">-f</span> html <span class="tk-op">-a</span> <span class="tk-st">'[data-bs-theme="dark"] .highlight'</span> &gt; docs/css/pygments-dark.css</code></pre>
+      </div>
+
+      <p>設定完成後，行內程式碼可用 <code>#!語言</code> 前綴指定 lexer：</p>
+
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-block-lang">markdown</span>
+          <button class="code-copy-btn" type="button">複製</button>
+        </div>
+<pre><code>清單推導式 <span class="tk-st">`#!python [x * 2 for x in items]`</span> 會以 Python lexer 上色。</code></pre>
+      </div>
+
+      <div class="callout callout-warn">
+        <div class="callout-icon">!</div>
+        <div class="callout-body">
+          <strong>務必同時設定 <code>highlightjs: false</code></strong>
+          只加 <code>pymdownx.highlight</code> 而忘記關閉 theme 的 highlight.js，會讓兩套機制疊加：Pygments 已在 build 階段產出上色標記，highlight.js 又在瀏覽器端重新處理同一個區塊，結果是樣式互相覆蓋、顏色錯亂。切換路線時，這兩個設定必須在同一個 commit 內一起修改。
+        </div>
+      </div>
+    </section>
+
+    <section id="lines">
+      <span class="section-eyebrow">04 — 行號與 hl_lines</span>
+      <h2>行號與行 highlight</h2>
+      <p>行號與「強調特定行」是路線 B 才有的能力，兩者都以 fence 屬性表達。<code>linenums="1"</code> 開啟行號並指定起始行；<code>hl_lines="4 5"</code> 以底色標出指定行，適合在長範例中引導讀者聚焦本次變更：</p>
+
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-block-lang">markdown</span>
+          <button class="code-copy-btn" type="button">複製</button>
+        </div>
+<pre><code>```python linenums="1" hl_lines="4 5"
+import tomllib
+
+def load_config(path: str) -&gt; dict:
+    with open(path, "rb") as f:        <span class="tk-cm"># 這兩行會被底色標出</span>
+        return tomllib.load(f)
+```</code></pre>
+      </div>
+
+      <p>若整個站的程式碼區塊都需要行號，可改在 <code>pymdownx.highlight</code> 上全域開啟，個別區塊不必再逐一標註：</p>
+
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-block-lang">mkdocs.yml（全域行號，可選）</span>
+          <button class="code-copy-btn" type="button">複製</button>
+        </div>
+<pre><code><span class="tk-fn">markdown_extensions</span>:
+  - <span class="tk-fn">pymdownx.highlight</span>:
+      <span class="tk-fn">use_pygments</span>: true
+      <span class="tk-fn">pygments_lang_class</span>: true
+      <span class="tk-fn">linenums</span>: true              <span class="tk-cm"># 全站程式碼區塊一律顯示行號</span></code></pre>
+      </div>
+
+      <div class="callout callout-info">
+        <div class="callout-icon">i</div>
+        <div class="callout-body">
+          <strong><code>hl_lines</code> 使用區塊內的相對行號</strong>
+          <code>hl_lines</code> 的行號永遠從該區塊的第一行（視為第 1 行）起算，與 <code>linenums</code> 設定的起始值無關。例如 <code>linenums="10"</code> 讓顯示行號從 10 開始，此時 <code>hl_lines="1"</code> 標出的仍是區塊的第一行（顯示為第 10 行）。連續範圍可寫成 <code>hl_lines="3-5"</code>。
+        </div>
+      </div>
+    </section>
+
+    <section id="copy-button">
+      <span class="section-eyebrow">05 — 複製按鈕</span>
+      <h2>手工實作複製按鈕</h2>
+      <p>「一鍵複製程式碼」是 Material 的內建功能，原生 theme 沒有——但實作它只需要一段標準的 DOM 操作：為每個 <code>pre &gt; code</code> 元素附加一顆按鈕，點擊時以 Clipboard API 寫入剪貼簿。這段程式不依賴任何上色機制，<strong>路線 A 與路線 B 皆適用</strong>。建立 <code>docs/js/copy-code.js</code>：</p>
+
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-block-lang">docs/js/copy-code.js</span>
+          <button class="code-copy-btn" type="button">複製</button>
+        </div>
+<pre><code><span class="tk-cm">// 為每個程式碼區塊附加複製按鈕（完整可抄）</span>
+document.addEventListener(<span class="tk-st">"DOMContentLoaded"</span>, () =&gt; {
+  document.querySelectorAll(<span class="tk-st">"pre &gt; code"</span>).forEach((codeEl) =&gt; {
+    <span class="tk-kw">const</span> pre = codeEl.parentElement;
+    <span class="tk-kw">const</span> btn = document.createElement(<span class="tk-st">"button"</span>);
+    btn.type = <span class="tk-st">"button"</span>;
+    btn.className = <span class="tk-st">"copy-code-btn"</span>;
+    btn.textContent = <span class="tk-st">"Copy"</span>;
+
+    btn.addEventListener(<span class="tk-st">"click"</span>, <span class="tk-kw">async</span> () =&gt; {
+      <span class="tk-kw">try</span> {
+        <span class="tk-cm">// innerText 取的是渲染後文字，不含行號欄（Pygments 的 table 模式除外）</span>
+        <span class="tk-kw">await</span> navigator.clipboard.writeText(codeEl.innerText);
+        btn.textContent = <span class="tk-st">"Copied!"</span>;
+        btn.classList.add(<span class="tk-st">"copied"</span>);
+      } <span class="tk-kw">catch</span> {
+        btn.textContent = <span class="tk-st">"Failed"</span>;   <span class="tk-cm">// 非 secure context 或權限被拒</span>
+      }
+      setTimeout(() =&gt; {
+        btn.textContent = <span class="tk-st">"Copy"</span>;
+        btn.classList.remove(<span class="tk-st">"copied"</span>);
+      }, <span class="tk-num">2000</span>);
+    });
+
+    pre.classList.add(<span class="tk-st">"has-copy-btn"</span>);
+    pre.appendChild(btn);
+  });
+});</code></pre>
+      </div>
+
+      <p>樣式放在 <code>docs/css/copy-code.css</code>。顏色刻意全部取用 Bootstrap 5 的 CSS variables（<code>--bs-*</code>），按鈕便會隨第 5 章的 color mode 自動切換明暗，無需另寫 dark 規則：</p>
+
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-block-lang">docs/css/copy-code.css</span>
+          <button class="code-copy-btn" type="button">複製</button>
+        </div>
+<pre><code><span class="tk-fn">pre.has-copy-btn</span> {
+  <span class="tk-kw">position</span>: relative;
+}
+
+<span class="tk-fn">.copy-code-btn</span> {
+  <span class="tk-kw">position</span>: absolute;
+  <span class="tk-kw">top</span>: .5rem;
+  <span class="tk-kw">right</span>: .5rem;
+  <span class="tk-kw">padding</span>: .15rem .6rem;
+  <span class="tk-kw">font-size</span>: .75rem;
+  <span class="tk-kw">border</span>: 1px solid <span class="tk-st">var(--bs-border-color)</span>;
+  <span class="tk-kw">border-radius</span>: .25rem;
+  <span class="tk-kw">background</span>: <span class="tk-st">var(--bs-body-bg)</span>;   <span class="tk-cm">/* 隨 color mode 自動切換 */</span>
+  <span class="tk-kw">color</span>: <span class="tk-st">var(--bs-body-color)</span>;
+  <span class="tk-kw">opacity</span>: 0;
+  <span class="tk-kw">transition</span>: opacity .15s ease;
+  <span class="tk-kw">cursor</span>: pointer;
+}
+
+<span class="tk-cm">/* 游標移入區塊或按鈕取得焦點時才顯示 */</span>
+<span class="tk-fn">pre.has-copy-btn:hover .copy-code-btn</span>,
+<span class="tk-fn">.copy-code-btn:focus</span> {
+  <span class="tk-kw">opacity</span>: 1;
+}
+
+<span class="tk-fn">.copy-code-btn.copied</span> {
+  <span class="tk-kw">border-color</span>: <span class="tk-st">var(--bs-success)</span>;
+  <span class="tk-kw">color</span>: <span class="tk-st">var(--bs-success)</span>;
+}</code></pre>
+      </div>
+
+      <p>最後在 mkdocs.yml 註冊兩個檔案（<code>extra_css</code> / <code>extra_javascript</code> 的機制見第 3 章）：</p>
+
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-block-lang">mkdocs.yml（增量）</span>
+          <button class="code-copy-btn" type="button">複製</button>
+        </div>
+<pre><code><span class="tk-fn">extra_css</span>:
+  - css/copy-code.css
+
+<span class="tk-fn">extra_javascript</span>:
+  - js/copy-code.js</code></pre>
+      </div>
+
+      <div class="callout callout-warn">
+        <div class="callout-icon">!</div>
+        <div class="callout-body">
+          <strong>Clipboard API 只在 secure context 可用</strong>
+          <code>navigator.clipboard</code> 僅存在於 HTTPS 頁面與 <code>localhost</code>／<code>127.0.0.1</code>。<code>mkdocs serve</code> 的本機預覽屬於 secure context，開發時一切正常；但若正式站以純 HTTP 服務，按鈕會落入 <code>catch</code> 分支而失效。GitLab Pages 預設即為 HTTPS（第 14 章），自架部署（第 16 章）則務必啟用 TLS。
+        </div>
+      </div>
+    </section>
+
+    <section id="snippets">
+      <span class="section-eyebrow">06 — snippets 重用</span>
+      <h2>pymdownx.snippets：內容重用</h2>
+      <p>同一段內容出現在多個頁面——安裝前置需求、支援政策聲明、常用指令表——複製貼上會在日後更新時遺漏其中幾份。<code>pymdownx.snippets</code>（隨 pymdown-extensions 安裝，無需新依賴）提供 include 機制：<strong>片段只維護一份，build 時注入所有引用處</strong>。慣例是在專案根目錄建立 <code>includes/</code> 資料夾存放片段——刻意不放在 <code>docs/</code> 內，避免片段本身被 MkDocs 當成獨立頁面建置：</p>
+
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-block-lang">mkdocs.yml（增量）</span>
+          <button class="code-copy-btn" type="button">複製</button>
+        </div>
+<pre><code><span class="tk-fn">markdown_extensions</span>:
+  - <span class="tk-fn">pymdownx.snippets</span>:
+      <span class="tk-fn">base_path</span>:
+        - includes              <span class="tk-cm"># 片段統一放專案根目錄的 includes/</span>
+      <span class="tk-fn">check_paths</span>: true         <span class="tk-cm"># 引用的片段不存在時，build 直接失敗</span></code></pre>
+      </div>
+
+      <p>引用語法是獨立成行的 <code>--8&lt;--</code>（形似一把剪刀，代表「從這裡剪入」）。單檔與多檔兩種寫法：</p>
+
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-block-lang">markdown</span>
+          <button class="code-copy-btn" type="button">複製</button>
+        </div>
+<pre><code><span class="tk-cm">&lt;!-- 單檔：引用 includes/support-notice.md --&gt;</span>
+--8&lt;-- "support-notice.md"
+
+<span class="tk-cm">&lt;!-- 多檔：區塊形式，依序注入 --&gt;</span>
+--8&lt;--
+support-notice.md
+cli-install.md
+--8&lt;--</code></pre>
+      </div>
+
+      <p>實際範例：Orbit 的每個安裝相關頁面都需要同一段版本支援聲明。建立一份片段，之後所有頁面引用它，政策變更時只需修改一個檔案：</p>
+
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-block-lang">includes/support-notice.md</span>
+          <button class="code-copy-btn" type="button">複製</button>
+        </div>
+<pre><code>!!! info "版本支援政策"
+    Orbit 僅支援最新兩個 minor 版本；更早的版本仍可下載，
+    但不再提供安全性修補。升級指南見 Release Notes。</code></pre>
+      </div>
+
+      <h3>auto_append：全站注入</h3>
+      <p>snippets 還有一個 <code>auto_append</code> 選項，可將指定檔案自動附加到<strong>每一頁</strong>的結尾。最典型的用途是搭配第 6 章啟用的 <code>abbr</code> 擴充：把全站的縮寫定義集中在一份 <code>abbreviations.md</code>，所有頁面中出現的縮寫便自動獲得游標 tooltip：</p>
+
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-block-lang">mkdocs.yml + includes/abbreviations.md</span>
+          <button class="code-copy-btn" type="button">複製</button>
+        </div>
+<pre><code><span class="tk-cm"># mkdocs.yml——snippets 選項再加一行</span>
+  - <span class="tk-fn">pymdownx.snippets</span>:
+      <span class="tk-fn">base_path</span>:
+        - includes
+      <span class="tk-fn">check_paths</span>: true
+      <span class="tk-fn">auto_append</span>:
+        - abbreviations.md      <span class="tk-cm"># 每一頁結尾自動注入</span>
+
+<span class="tk-cm"># includes/abbreviations.md——全站共用的縮寫定義</span>
+*[SSG]: Static Site Generator
+*[CI]: Continuous Integration
+*[MR]: Merge Request</code></pre>
+      </div>
+
+      <p>這個「集中定義、全站生效」的模式，在第 12 章文件治理會擴展成完整的全站詞彙表機制。</p>
+
+      <div class="callout callout-success">
+        <div class="callout-icon">✓</div>
+        <div class="callout-body">
+          <strong>永遠開啟 <code>check_paths: true</code></strong>
+          預設情況下，引用不存在的片段只會靜默留下原始的 <code>--8&lt;--</code> 文字，錯誤要等人工瀏覽才會被發現。開啟 <code>check_paths</code> 後，路徑錯誤在 build 階段立即失敗——與 <code>--strict</code>（第 15 章品質關卡）相同的 fail-fast 精神：問題在 pipeline 內暴露，而不是在讀者眼前。
+        </div>
+      </div>
+    </section>
+
+    <section id="recap">
+      <span class="section-eyebrow">07 — 設定總覽</span>
+      <h2>本章增量總覽</h2>
+      <p>彙整本章對 <code>orbit-docs</code> 的全部增量（採路線 B 主線）。新增檔案共四個：<code>docs/css/pygments.css</code>、<code>docs/css/pygments-dark.css</code>（pygmentize 產生）、<code>docs/css/copy-code.css</code> 與 <code>docs/js/copy-code.js</code>（手工撰寫），以及片段資料夾 <code>includes/</code>：</p>
+
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-block-lang">mkdocs.yml（本章完整增量）</span>
+          <button class="code-copy-btn" type="button">複製</button>
+        </div>
+<pre><code><span class="tk-fn">theme</span>:
+  <span class="tk-fn">name</span>: mkdocs
+  <span class="tk-fn">highlightjs</span>: false
+
+<span class="tk-fn">markdown_extensions</span>:
+  <span class="tk-cm"># ……沿用第 6 章的既有擴充……</span>
+  - <span class="tk-fn">pymdownx.highlight</span>:
+      <span class="tk-fn">use_pygments</span>: true
+      <span class="tk-fn">pygments_lang_class</span>: true
+  - <span class="tk-fn">pymdownx.inlinehilite</span>
+  - <span class="tk-fn">pymdownx.superfences</span>
+  - <span class="tk-fn">pymdownx.snippets</span>:
+      <span class="tk-fn">base_path</span>:
+        - includes
+      <span class="tk-fn">check_paths</span>: true
+      <span class="tk-fn">auto_append</span>:
+        - abbreviations.md
+
+<span class="tk-fn">extra_css</span>:
+  - css/pygments.css
+  - css/pygments-dark.css
+  - css/copy-code.css
+
+<span class="tk-fn">extra_javascript</span>:
+  - js/copy-code.js</code></pre>
+      </div>
+
+      <div class="callout callout-success">
+        <div class="callout-icon">✓</div>
+        <div class="callout-body">
+          <strong>本章結束時的狀態</strong>
+          程式碼區塊改由 Pygments 在 build 階段上色，支援行號與 <code>hl_lines</code>，雙主題配色隨 color mode 切換；每個區塊附有複製按鈕；重複內容以 snippets 集中維護，且片段路徑錯誤會讓 build 失敗。下一章在 superfences 的基礎上加入 Mermaid 圖表、數學公式與圖片燈箱。
+        </div>
+      </div>
+    </section>
+
+    <section id="references" class="references">
+      <h2>參考資料</h2>
+      <p>本課內容已完整內嵌於本頁，以下官方文件供延伸閱讀：</p>
+      <ul class="ref-list">
+        <li><a href="https://www.mkdocs.org/user-guide/choosing-your-theme/#mkdocs" target="_blank" rel="noopener">mkdocs theme options — MkDocs</a><span class="ref-meta">highlightjs、hljs_style、hljs_languages 等選項</span></li>
+        <li><a href="https://facelessuser.github.io/pymdown-extensions/extensions/highlight/" target="_blank" rel="noopener">Highlight — PyMdown Extensions</a><span class="ref-meta">use_pygments、linenums 等完整選項</span></li>
+        <li><a href="https://facelessuser.github.io/pymdown-extensions/extensions/inlinehilite/" target="_blank" rel="noopener">InlineHilite — PyMdown Extensions</a><span class="ref-meta">行內程式碼上色與 #! 語法</span></li>
+        <li><a href="https://facelessuser.github.io/pymdown-extensions/extensions/snippets/" target="_blank" rel="noopener">Snippets — PyMdown Extensions</a><span class="ref-meta">base_path、check_paths、auto_append</span></li>
+        <li><a href="https://pygments.org/styles/" target="_blank" rel="noopener">Styles — Pygments</a><span class="ref-meta">內建 style 一覽與預覽</span></li>
+        <li><a href="https://highlightjs.org/" target="_blank" rel="noopener">highlight.js</a><span class="ref-meta">支援語言與配色清單</span></li>
+        <li><a href="https://developer.mozilla.org/en-US/docs/Web/API/Clipboard/writeText" target="_blank" rel="noopener">Clipboard.writeText() — MDN</a><span class="ref-meta">Clipboard API 與 secure context 限制</span></li>
+      </ul>
+    </section>
+
+    <nav class="lesson-nav" aria-label="上一課/下一課">
+      <a class="lesson-nav-card lesson-nav-prev" href="mkdocs_06_markdown_extensions.html">
+        <div class="lesson-nav-eyebrow">← 上一課</div>
+        <div class="lesson-nav-title">Lesson 06 · Markdown 擴充：admonitions 與進階語法</div>
+      </a>
+      <a class="lesson-nav-card lesson-nav-next" href="mkdocs_08_diagrams_media.html">
+        <div class="lesson-nav-eyebrow">下一課 →</div>
+        <div class="lesson-nav-title">Lesson 08 · Mermaid 圖表、數學公式與圖片燈箱</div>
+      </a>
+    </nav>
+
+  </article>
+
+  <aside class="lesson-aside">
+    <div class="aside-card">
+      <div class="aside-title">16 堂課程系列 <span class="progress-pill">7 / 16</span></div>
+      <ul class="course-nav">
+        <li><a class="course-nav-item" href="mkdocs_01_intro.html"><span class="course-nav-num">01</span><span>MkDocs 與 docs-as-code</span></a></li>
+        <li><a class="course-nav-item" href="mkdocs_02_structure_nav.html"><span class="course-nav-num">02</span><span>內容組織與導覽</span></a></li>
+        <li><a class="course-nav-item" href="mkdocs_03_theme_branding.html"><span class="course-nav-num">03</span><span>Theme 設定與品牌化</span></a></li>
+        <li><a class="course-nav-item" href="mkdocs_04_theme_override.html"><span class="course-nav-num">04</span><span>Template Override</span></a></li>
+        <li><a class="course-nav-item" href="mkdocs_05_dark_mode.html"><span class="course-nav-num">05</span><span>Dark Mode 雙主題</span></a></li>
+        <li><a class="course-nav-item" href="mkdocs_06_markdown_extensions.html"><span class="course-nav-num">06</span><span>Markdown 擴充</span></a></li>
+        <li><a class="course-nav-item current" href="mkdocs_07_code_blocks.html"><span class="course-nav-num">07</span><span>程式碼區塊強化</span></a></li>
+        <li><a class="course-nav-item" href="mkdocs_08_diagrams_media.html"><span class="course-nav-num">08</span><span>圖表與多媒體</span></a></li>
+        <li><a class="course-nav-item" href="mkdocs_09_i18n.html"><span class="course-nav-num">09</span><span>中英雙語 (i18n)</span></a></li>
+        <li><a class="course-nav-item" href="mkdocs_10_search.html"><span class="course-nav-num">10</span><span>全文搜尋</span></a></li>
+        <li><a class="course-nav-item" href="mkdocs_11_versioning.html"><span class="course-nav-num">11</span><span>多版本文件 (mike)</span></a></li>
+        <li><a class="course-nav-item" href="mkdocs_12_governance.html"><span class="course-nav-num">12</span><span>文件治理</span></a></li>
+        <li><a class="course-nav-item" href="mkdocs_13_export_integration.html"><span class="course-nav-num">13</span><span>匯出與整合</span></a></li>
+        <li><a class="course-nav-item" href="mkdocs_14_gitlab_cicd.html"><span class="course-nav-num">14</span><span>GitLab CI/CD 部署</span></a></li>
+        <li><a class="course-nav-item" href="mkdocs_15_quality_gates.html"><span class="course-nav-num">15</span><span>品質關卡</span></a></li>
+        <li><a class="course-nav-item" href="mkdocs_16_operations.html"><span class="course-nav-num">16</span><span>維運與長期經營</span></a></li>
+      </ul>
+    </div>
+  </aside>
+</main>
+
+<footer class="lesson-footer">
+  MkDocs 文件網站實戰課程 · Lesson 07
+</footer>
+
+<script src="../_shared.js"></script>
+</body>
+</html>

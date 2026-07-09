@@ -1,0 +1,446 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Lesson 03｜原生 theme 設定全覽與品牌化 — MkDocs 文件網站實戰課程</title>
+<meta name="description" content="盤點 MkDocs 原生 theme 的全部設定選項，理解 extra_css / extra_javascript 的載入機制，並以覆寫 Bootstrap 5 CSS variables 完成品牌配色、字型、favicon 與 GA4 分析。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;500;600;700;800&family=Noto+Sans+TC:wght@300;400;500;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../_shared.css">
+</head>
+<body>
+<div class="reading-progress"></div>
+
+<header class="lesson-hero">
+  <div class="hero-inner">
+    <a class="hero-back" href="../../index.html">← 回到文章入口</a>
+    <div class="hero-eyebrow">Lesson 03 · 外觀篇</div>
+    <h1 class="hero-title">原生 theme 設定全覽<span>與品牌化</span></h1>
+    <p class="hero-desc">原生 <code>mkdocs</code> theme 的可設定項不多，正因如此值得一次盤點完整。本章先建立十一個 theme 選項的全景表，再掌握 <strong>extra_css / extra_javascript 這條「不改 theme 原始碼就能客製」的標準通道</strong>，以覆寫 Bootstrap 5 CSS variables 完成品牌配色與字型，最後補上 favicon 與 GA4 分析。</p>
+    <div class="hero-badges">
+      <span class="hero-badge"><span class="dot"></span>第 3 / 16 堂</span>
+      <span class="hero-badge"><span class="dot"></span>約 18 分鐘</span>
+      <span class="hero-badge"><span class="dot"></span>初階</span>
+    </div>
+  </div>
+</header>
+
+<nav class="sticky-nav">
+  <div class="sticky-nav-inner">
+    <span class="toc-label">章節</span>
+    <ul class="toc-list">
+      <li><a class="toc-link" href="#theme-options">設定全覽</a></li>
+      <li><a class="toc-link" href="#locale">locale 語系</a></li>
+      <li><a class="toc-link" href="#nav-style">nav_style 與快捷鍵</a></li>
+      <li><a class="toc-link" href="#extra-assets">extra 資產機制</a></li>
+      <li><a class="toc-link" href="#brand-colors">品牌配色</a></li>
+      <li><a class="toc-link" href="#fonts">字型引入</a></li>
+      <li><a class="toc-link" href="#favicon">favicon</a></li>
+      <li><a class="toc-link" href="#analytics">GA4 分析</a></li>
+      <li><a class="toc-link" href="#references">參考資料</a></li>
+    </ul>
+  </div>
+</nav>
+
+<main class="lesson-main">
+  <article class="lesson-article">
+
+    <section id="theme-options">
+      <span class="section-eyebrow">01 — 設定全覽</span>
+      <h2>原生 theme 的十一個設定選項</h2>
+      <p>theme 選項寫在 <code>mkdocs.yml</code> 的 <code>theme:</code> 區塊之下，與 <code>name</code> 平級。原生 <code>mkdocs</code> theme 的選項總共十一個，可分為四組：外觀（色彩模式與 navbar 配色）、導覽（展開深度與快捷鍵）、程式碼 highlight，以及分析追蹤。先看全表建立地圖，其中多數選項會在本章或後續章節逐一展開：</p>
+
+      <table>
+        <thead>
+          <tr><th>選項</th><th>預設值</th><th>作用</th><th>詳述章節</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><code>color_mode</code></td><td><code>light</code></td><td>色彩模式：<code>light</code> / <code>dark</code> / <code>auto</code></td><td>第 5 章</td></tr>
+          <tr><td><code>user_color_mode_toggle</code></td><td><code>false</code></td><td>navbar 顯示色彩模式切換選單，並記住讀者偏好</td><td>第 5 章</td></tr>
+          <tr><td><code>nav_style</code></td><td><code>primary</code></td><td>navbar 配色：<code>primary</code> / <code>dark</code> / <code>light</code></td><td><strong>本章</strong></td></tr>
+          <tr><td><code>navigation_depth</code></td><td><code>2</code></td><td>側欄導覽的展開深度</td><td>第 2 章</td></tr>
+          <tr><td><code>locale</code></td><td><code>en</code></td><td>theme 介面文字的語系</td><td><strong>本章</strong></td></tr>
+          <tr><td><code>shortcuts</code></td><td>見 03 節</td><td>鍵盤快捷鍵的 keycode 對應</td><td><strong>本章</strong></td></tr>
+          <tr><td><code>highlightjs</code></td><td><code>true</code></td><td>是否載入 highlight.js 做程式碼上色</td><td>第 7 章</td></tr>
+          <tr><td><code>hljs_style</code></td><td><code>github</code></td><td>亮色模式的 highlight 配色樣式</td><td>第 7 章</td></tr>
+          <tr><td><code>hljs_style_dark</code></td><td><code>github_dark</code></td><td>暗色模式的 highlight 配色樣式</td><td>第 7 章</td></tr>
+          <tr><td><code>hljs_languages</code></td><td>（空）</td><td>額外載入的 highlight.js 語言清單</td><td>第 7 章</td></tr>
+          <tr><td><code>analytics.gtag</code></td><td>（無）</td><td>Google Analytics 4 的評估 ID</td><td><strong>本章</strong></td></tr>
+        </tbody>
+      </table>
+
+      <p>對照上一章結束時的設定，本章將新增 <code>locale</code>、<code>nav_style</code> 與 <code>analytics</code> 三個 theme 選項，以及 <code>mkdocs.yml</code> 頂層的 <code>extra_css</code>；<code>color_mode</code> 相關的兩個選項刻意留到第 5 章，與雙主題配色一併處理。</p>
+
+      <div class="callout callout-warn">
+        <div class="callout-icon">!</div>
+        <div class="callout-body">
+          <strong>原生 theme 沒有 logo 選項</strong>
+          在設定清單中找不到 <code>logo</code> 並非疏漏——內建兩個 theme 中只有 <code>readthedocs</code> 提供 logo 選項，原生 <code>mkdocs</code> theme 沒有。navbar 要放品牌 logo，需以 template override 覆寫 <code>site_name</code> block，這正是第 4 章的第一個實戰。
+        </div>
+      </div>
+    </section>
+
+    <section id="locale">
+      <span class="section-eyebrow">02 — locale 語系</span>
+      <h2>locale：theme 介面文字的語系</h2>
+      <p>theme 的介面上有一批不屬於文件內容的固定字串：搜尋框的 placeholder、搜尋結果頁的標題、上一頁／下一頁按鈕、目錄標題等。<code>locale</code> 選項決定這批字串使用哪個語系的翻譯，值採用 <code>語言</code> 或 <code>語言_地區</code> 的格式（如 <code>zh_TW</code>、<code>zh_CN</code>、<code>ja</code>、<code>pt_BR</code>），翻譯由 MkDocs 本體隨附：</p>
+
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-block-lang">mkdocs.yml（本章增量）</span>
+          <button class="code-copy-btn" type="button">複製</button>
+        </div>
+<pre><code><span class="tk-fn">theme</span>:
+  <span class="tk-fn">name</span>: mkdocs
+  <span class="tk-fn">locale</span>: zh_TW    <span class="tk-cm"># theme 介面字串改用正體中文</span></code></pre>
+      </div>
+
+      <p>設定後重新 <code>mkdocs serve</code>，搜尋框與導覽按鈕即顯示中文。若指定語系的翻譯不存在或不完整，未翻譯的字串會回退為英文，build 不會因此失敗；deploy 前建議實際瀏覽一輪，確認介面字串的顯示符合預期。</p>
+
+      <div class="callout callout-info">
+        <div class="callout-icon">i</div>
+        <div class="callout-body">
+          <strong><code>locale</code> 只翻譯介面，不翻譯內容</strong>
+          這個選項影響的是 theme 自帶的介面字串；Markdown 內容本身仍是單一語言。要讓整個站提供中英雙語內容與語言切換，屬於 i18n 的範疇，第 9 章以 <code>mkdocs-static-i18n</code> 完整處理。
+        </div>
+      </div>
+    </section>
+
+    <section id="nav-style">
+      <span class="section-eyebrow">03 — nav_style 與快捷鍵</span>
+      <h2>navbar 配色與鍵盤快捷鍵</h2>
+      <p><code>nav_style</code> 控制頂部 navbar 的配色基調，三個值對應 Bootstrap 的三種 navbar 風格：</p>
+
+      <table>
+        <thead>
+          <tr><th>值</th><th>外觀</th><th>適用情境</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><code>primary</code>（預設）</td><td>主色背景、白色文字</td><td>希望 navbar 即品牌色的站</td></tr>
+          <tr><td><code>dark</code></td><td>深色背景、白色文字</td><td>沉穩的技術文件風格</td></tr>
+          <tr><td><code>light</code></td><td>淺色背景、深色文字</td><td>內容為主、導覽退居背景的站</td></tr>
+        </tbody>
+      </table>
+
+      <p>Orbit Docs 選用 <code>dark</code>，讓 navbar 維持中性深色，品牌色留給連結與強調元素（下一節）。<code>shortcuts</code> 則定義四個鍵盤快捷鍵，值是 keyboard event 的 <strong>keyCode 數字</strong>而非字元。預設值如下，一般不需修改；若快捷鍵與站內自訂 JS 衝突，可在此改鍵或錯開：</p>
+
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-block-lang">mkdocs.yml（本章增量）</span>
+          <button class="code-copy-btn" type="button">複製</button>
+        </div>
+<pre><code><span class="tk-fn">theme</span>:
+  <span class="tk-fn">name</span>: mkdocs
+  <span class="tk-fn">locale</span>: zh_TW
+  <span class="tk-fn">nav_style</span>: dark
+  <span class="tk-fn">shortcuts</span>:            <span class="tk-cm"># 以下即預設值，寫出僅為示範</span>
+    <span class="tk-fn">help</span>: <span class="tk-num">191</span>            <span class="tk-cm"># ?：顯示快捷鍵說明</span>
+    <span class="tk-fn">next</span>: <span class="tk-num">78</span>             <span class="tk-cm"># n：下一頁</span>
+    <span class="tk-fn">previous</span>: <span class="tk-num">80</span>         <span class="tk-cm"># p：上一頁</span>
+    <span class="tk-fn">search</span>: <span class="tk-num">83</span>           <span class="tk-cm"># s：聚焦搜尋框</span></code></pre>
+      </div>
+
+      <div class="callout callout-info">
+        <div class="callout-icon">i</div>
+        <div class="callout-body">
+          <strong>keyCode 是數字，不是按鍵字元</strong>
+          <code>191</code> 對應 <code>/</code>（加 Shift 即 <code>?</code>）、<code>78</code>／<code>80</code>／<code>83</code> 分別對應 N／P／S。要改綁其他按鍵時，先查該鍵的 keyCode 數值再填入，直接填字元不會生效。
+        </div>
+      </div>
+    </section>
+
+    <section id="extra-assets">
+      <span class="section-eyebrow">04 — extra 資產機制</span>
+      <h2>extra_css 與 extra_javascript：客製的標準通道</h2>
+      <p>theme 選項能調整的範圍到此為止；更細的外觀控制，走的是 <code>extra_css</code> 與 <code>extra_javascript</code>。這兩個是 <code>mkdocs.yml</code> 的<strong>頂層設定</strong>（不在 <code>theme:</code> 之下，與 theme 無關），作用是把自訂的 CSS／JS 檔注入每一頁。路徑與載入規則：</p>
+
+      <ul>
+        <li><strong>檔案放在 <code>docs/</code> 之下</strong>：路徑以 <code>docs/</code> 為基準（<code>docs/css/brand.css</code> 寫成 <code>css/brand.css</code>），build 時隨其他內容一併複製到 <code>site/</code>。</li>
+        <li><strong>注入位置固定</strong>：<code>extra_css</code> 注入 <code>&lt;head&gt;</code>、排在 theme 自身的 CSS <strong>之後</strong>；<code>extra_javascript</code> 注入 <code>&lt;/body&gt;</code> 之前、排在 theme 自身的 JS 之後。</li>
+        <li><strong>依列出順序載入</strong>：清單中的多個檔案按順序注入，後載入者可覆蓋前者。</li>
+        <li><strong>MkDocs 1.5 起支援物件寫法</strong>：<code>extra_javascript</code> 的項目可加上 <code>defer</code>、<code>async</code> 或 <code>type: module</code>，第 8 章載入 Mermaid ESM 時會用到。</li>
+      </ul>
+
+      <div class="diagram">
+        <svg viewBox="0 0 720 300" xmlns="http://www.w3.org/2000/svg" aria-label="extra_css 與 extra_javascript 的注入位置">
+          <defs>
+            <marker id="arr3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto">
+              <path d="M0,0 L10,5 L0,10 Z" fill="#7c3aed"/>
+            </marker>
+          </defs>
+          <g font-family="JetBrains Mono, monospace" font-size="13">
+            <text x="360" y="34" text-anchor="middle" font-family="Syne, sans-serif" font-size="18" font-weight="700" fill="#0a0a0f">每一頁 HTML 的資產載入順序</text>
+            <text x="360" y="56" text-anchor="middle" fill="#6b6b7e" font-size="12">extra 資產永遠排在 theme 資產之後——同名規則以後載者勝</text>
+
+            <text x="60" y="112" fill="#6b6b7e" font-size="12" font-weight="700">&lt;head&gt;</text>
+            <rect x="130" y="88" width="220" height="60" rx="10" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.5"/>
+            <text x="240" y="114" text-anchor="middle" font-weight="700" fill="#0a0a0f">theme CSS</text>
+            <text x="240" y="134" text-anchor="middle" fill="#6b6b7e" font-size="11">Bootstrap 5 + base.css</text>
+
+            <rect x="420" y="88" width="220" height="60" rx="10" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.5"/>
+            <text x="530" y="114" text-anchor="middle" font-weight="700" fill="#4c1d95">extra_css</text>
+            <text x="530" y="134" text-anchor="middle" fill="#6b6b7e" font-size="11">css/brand.css（依列出順序）</text>
+
+            <line x1="350" y1="118" x2="420" y2="118" stroke="#7c3aed" stroke-width="1.8" marker-end="url(#arr3)"/>
+            <text x="385" y="106" text-anchor="middle" fill="#7c3aed" font-size="11">之後</text>
+
+            <text x="60" y="222" fill="#6b6b7e" font-size="12" font-weight="700">&lt;/body&gt; 前</text>
+            <rect x="130" y="198" width="220" height="60" rx="10" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.5"/>
+            <text x="240" y="224" text-anchor="middle" font-weight="700" fill="#0a0a0f">theme JS</text>
+            <text x="240" y="244" text-anchor="middle" fill="#6b6b7e" font-size="11">Bootstrap bundle + base.js</text>
+
+            <rect x="420" y="198" width="220" height="60" rx="10" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.5"/>
+            <text x="530" y="224" text-anchor="middle" font-weight="700" fill="#4c1d95">extra_javascript</text>
+            <text x="530" y="244" text-anchor="middle" fill="#6b6b7e" font-size="11">可加 defer / type: module</text>
+
+            <line x1="350" y1="228" x2="420" y2="228" stroke="#7c3aed" stroke-width="1.8" marker-end="url(#arr3)"/>
+            <text x="385" y="216" text-anchor="middle" fill="#7c3aed" font-size="11">之後</text>
+          </g>
+        </svg>
+        <div class="diagram-caption">圖 3.1 — extra 資產注入在 theme 資產之後，因此能覆蓋 theme 的預設樣式</div>
+      </div>
+
+      <p>在 <code>orbit-docs</code> 建立自訂 CSS 檔並註冊。本章先建立一個 <code>brand.css</code>，後續章節的自訂樣式（admonition、tabs 等）也將以獨立檔案加入同一個清單：</p>
+
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-block-lang">bash</span>
+          <button class="code-copy-btn" type="button">複製</button>
+        </div>
+<pre><code><span class="tk-pn">$</span> <span class="tk-fn">mkdir</span> -p docs/css
+<span class="tk-pn">$</span> <span class="tk-fn">touch</span> docs/css/brand.css</code></pre>
+      </div>
+
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-block-lang">mkdocs.yml（本章增量）</span>
+          <button class="code-copy-btn" type="button">複製</button>
+        </div>
+<pre><code><span class="tk-cm"># 頂層設定，不在 theme: 之下</span>
+<span class="tk-fn">extra_css</span>:
+  - css/brand.css    <span class="tk-cm"># 路徑以 docs/ 為基準</span></code></pre>
+      </div>
+
+      <div class="callout callout-tip">
+        <div class="callout-icon">i</div>
+        <div class="callout-body">
+          <strong>extra_css 是整個系列的客製載體</strong>
+          「注入在 theme CSS 之後」這件事，就是原生 theme 路線的核心機制：不需要修改 theme 原始碼，任何預設樣式都能以一份自己掌控的 CSS 檔覆蓋。後續每一章的外觀客製——雙主題、admonition、程式碼區塊、回饋 widget——全部經由這條通道完成，theme 升級時自訂樣式不受影響。
+        </div>
+      </div>
+    </section>
+
+    <section id="brand-colors">
+      <span class="section-eyebrow">05 — 品牌配色</span>
+      <h2>覆寫 Bootstrap 5 變數做品牌配色</h2>
+      <p>原生 theme 基於 Bootstrap 5，而 Bootstrap 5 把配色定義為一組掛在 <code>:root</code> 上的 <strong>CSS variables</strong>（<code>--bs-</code> 前綴）：主色是 <code>--bs-primary</code> 與 <code>--bs-primary-rgb</code>，連結色是 <code>--bs-link-color</code>，行內程式碼色是 <code>--bs-code-color</code> 等。品牌化的正確切入點不是逐一改寫元件的 class，而是<strong>在自己的 CSS 裡重新宣告這些變數</strong>——引用變數的元件會自動跟著換色：</p>
+
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-block-lang">docs/css/brand.css</span>
+          <button class="code-copy-btn" type="button">複製</button>
+        </div>
+<pre><code><span class="tk-cm">/* ── Orbit 品牌色票：先定義自己的變數，再映射到 Bootstrap ── */</span>
+<span class="tk-kw">:root</span> {
+  <span class="tk-fn">--orbit-primary</span>: <span class="tk-st">#5b3df5</span>;          <span class="tk-cm">/* 品牌主色 */</span>
+  <span class="tk-fn">--orbit-primary-rgb</span>: <span class="tk-st">91, 61, 245</span>;   <span class="tk-cm">/* 同色的 RGB 分量，供 .bg-* 使用 */</span>
+  <span class="tk-fn">--orbit-link-hover</span>: <span class="tk-st">#4527d8</span>;
+
+  <span class="tk-cm">/* 映射到 Bootstrap 變數：引用它們的元件自動換色 */</span>
+  <span class="tk-fn">--bs-primary</span>: <span class="tk-op">var(--orbit-primary)</span>;
+  <span class="tk-fn">--bs-primary-rgb</span>: <span class="tk-op">var(--orbit-primary-rgb)</span>;
+  <span class="tk-fn">--bs-link-color</span>: <span class="tk-op">var(--orbit-primary)</span>;
+  <span class="tk-fn">--bs-link-color-rgb</span>: <span class="tk-op">var(--orbit-primary-rgb)</span>;
+  <span class="tk-fn">--bs-link-hover-color</span>: <span class="tk-op">var(--orbit-link-hover)</span>;
+  <span class="tk-fn">--bs-code-color</span>: <span class="tk-st">#b03579</span>;           <span class="tk-cm">/* 行內 code 的文字色 */</span>
+}</code></pre>
+      </div>
+
+      <p>「先定義 <code>--orbit-*</code>、再映射到 <code>--bs-*</code>」的兩層寫法有其目的：品牌色票只宣告一次，第 5 章加入 dark mode 時，只需在 <code>[data-bs-theme="dark"]</code> selector 下重新宣告 <code>--orbit-*</code> 那一層，所有映射自動跟上。</p>
+
+      <p>需要注意的是覆蓋範圍：Bootstrap 有部分元件的顏色在 SCSS 編譯期就已固定為色碼，僅覆寫 <code>:root</code> 變數不一定全面生效。這時針對元件補上少量規則即可——例如 <code>nav_style: primary</code> 時 navbar 使用 <code>.bg-primary</code>，其背景引用 <code>--bs-primary-rgb</code>，因此上面的變數就能換掉它；若發現某個元件不受變數影響，以瀏覽器開發者工具檢查它實際引用的規則，再精準補寫：</p>
+
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-block-lang">docs/css/brand.css（續）</span>
+          <button class="code-copy-btn" type="button">複製</button>
+        </div>
+<pre><code><span class="tk-cm">/* 針對性補丁：只在變數覆蓋不到的地方精準補寫 */</span>
+<span class="tk-kw">.navbar.bg-primary</span> {
+  <span class="tk-fn">background-color</span>: <span class="tk-op">rgba(var(--orbit-primary-rgb), 1)</span> <span class="tk-op">!important</span>;
+}</code></pre>
+      </div>
+
+      <div class="callout callout-success">
+        <div class="callout-icon">✓</div>
+        <div class="callout-body">
+          <strong>優先蓋變數，最後才蓋規則</strong>
+          品牌化的維護成本排序：覆寫 CSS variables（最穩，隨 Bootstrap 機制演進）→ 針對元件的少量補丁規則（可控）→ 大面積重寫元件樣式（theme 升級時最容易壞）。把所有品牌樣式集中在一份 <code>brand.css</code>、以變數為主補丁為輔，是升級風險最低的做法。
+        </div>
+      </div>
+    </section>
+
+    <section id="fonts">
+      <span class="section-eyebrow">06 — 字型引入</span>
+      <h2>字型引入與全站套用</h2>
+      <p>Bootstrap 5 的字型同樣由 CSS variables 控制：內文是 <code>--bs-body-font-family</code>，等寬字型是 <code>--bs-font-monospace</code>。引入自訂字型有兩條路：從字型服務（如 Google Fonts）以 <code>@import</code> 載入，或下載 woff2 檔放進 <code>docs/fonts/</code> 自行託管。以 Google Fonts 為例：</p>
+
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-block-lang">docs/css/brand.css（續）</span>
+          <button class="code-copy-btn" type="button">複製</button>
+        </div>
+<pre><code><span class="tk-cm">/* @import 必須放在檔案最前面（其他規則之前） */</span>
+<span class="tk-kw">@import</span> <span class="tk-st">url('https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&amp;display=swap')</span>;
+
+<span class="tk-kw">:root</span> {
+  <span class="tk-fn">--bs-body-font-family</span>: <span class="tk-st">'Noto Sans TC'</span>, system-ui, -apple-system, sans-serif;
+  <span class="tk-fn">--bs-font-monospace</span>: <span class="tk-st">'JetBrains Mono'</span>, SFMono-Regular, Menlo, monospace;
+}</code></pre>
+      </div>
+
+      <p>自行託管的版本則以 <code>@font-face</code> 宣告，字型檔隨 build 一併複製到 <code>site/</code>，不依賴任何外部服務：</p>
+
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-block-lang">docs/css/brand.css（自行託管版本）</span>
+          <button class="code-copy-btn" type="button">複製</button>
+        </div>
+<pre><code><span class="tk-kw">@font-face</span> {
+  <span class="tk-fn">font-family</span>: <span class="tk-st">'Noto Sans TC'</span>;
+  <span class="tk-fn">src</span>: <span class="tk-op">url('../fonts/NotoSansTC-Regular.woff2')</span> <span class="tk-op">format('woff2')</span>;
+  <span class="tk-fn">font-weight</span>: <span class="tk-num">400</span>;
+  <span class="tk-fn">font-display</span>: <span class="tk-st">swap</span>;   <span class="tk-cm">/* 字型載入前先以系統字型顯示，避免文字空白 */</span>
+}</code></pre>
+      </div>
+
+      <div class="callout callout-info">
+        <div class="callout-icon">i</div>
+        <div class="callout-body">
+          <strong>非公開文件站建議自行託管字型</strong>
+          僅限特定成員存取的文件站，讀者環境可能無法連外，外部字型服務會拖慢甚至阻塞載入；自行託管同時避免把讀者的瀏覽行為透露給第三方服務。中文字型檔較大，建議只託管實際使用的字重（400／500／700 即足夠多數場景）。
+        </div>
+      </div>
+    </section>
+
+    <section id="favicon">
+      <span class="section-eyebrow">07 — favicon</span>
+      <h2>favicon：固定路徑的慣例</h2>
+      <p>原生 theme 沒有 favicon 設定選項，而是採用<strong>慣例路徑</strong>：template 固定引用 <code>img/favicon.ico</code>，MkDocs 預設提供一枚自己的 icon。要換成品牌 icon，只需在 <code>docs/img/</code> 放入同名檔案，build 時即覆蓋預設值：</p>
+
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-block-lang">bash</span>
+          <button class="code-copy-btn" type="button">複製</button>
+        </div>
+<pre><code><span class="tk-pn">$</span> <span class="tk-fn">mkdir</span> -p docs/img
+<span class="tk-pn">$</span> <span class="tk-fn">cp</span> ~/Downloads/orbit-favicon.ico docs/img/favicon.ico
+
+<span class="tk-pn">$</span> <span class="tk-fn">tree</span> docs
+docs/
+├── css/
+│   └── brand.css
+├── img/
+│   └── favicon.ico    <span class="tk-cm"># 路徑與檔名必須完全一致</span>
+└── index.md</code></pre>
+      </div>
+
+      <p>favicon 連結由 theme 以 <code>url</code> filter 產生<strong>相對路徑</strong>，因此即使網站部署在子路徑之下（例如 GitLab Pages 的 <code>https://group.gitlab.io/orbit-docs/</code>），每一頁都能正確載入，不依賴 <code>site_url</code> 的設定。</p>
+
+      <div class="callout callout-warn">
+        <div class="callout-icon">!</div>
+        <div class="callout-body">
+          <strong>路徑放錯不會報錯，只會 404</strong>
+          慣例路徑的代價是沒有驗證：檔案放成 <code>docs/favicon.ico</code> 或 <code>docs/images/favicon.ico</code>，build 照樣成功，瀏覽器只是默默載入失敗。另外此機制僅支援單一 <code>.ico</code> 檔；要提供多尺寸 PNG 或 apple-touch-icon，需在第 4 章以 <code>extrahead</code> block override 自行加入 <code>&lt;link&gt;</code> 標籤。
+        </div>
+      </div>
+    </section>
+
+    <section id="analytics">
+      <span class="section-eyebrow">08 — GA4 分析</span>
+      <h2>analytics.gtag：接上 Google Analytics 4</h2>
+      <p>theme 選項的最後一項是流量分析。<code>analytics.gtag</code> 填入 GA4 的評估 ID（<code>G-</code> 開頭）之後，theme 會在每一頁注入 gtag.js 追蹤碼，頁面瀏覽數據直接進入 GA4 資源，不需要另外撰寫任何程式：</p>
+
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-block-lang">mkdocs.yml（本章增量）</span>
+          <button class="code-copy-btn" type="button">複製</button>
+        </div>
+<pre><code><span class="tk-fn">theme</span>:
+  <span class="tk-fn">name</span>: mkdocs
+  <span class="tk-fn">locale</span>: zh_TW
+  <span class="tk-fn">nav_style</span>: dark
+  <span class="tk-fn">analytics</span>:
+    <span class="tk-fn">gtag</span>: G-XXXXXXXXXX    <span class="tk-cm"># GA4 評估 ID，於 GA 後台「資料串流」取得</span></code></pre>
+      </div>
+
+      <p>採用前有兩點值得評估：其一，GA4 使用 cookie 追蹤，站點若面向受 GDPR 等隱私法規約束的讀者，需搭配同意機制；其二，非公開的文件站把讀者行為送往第三方服務未必合適。第 16 章會示範以 template override 注入 <strong>Umami／Plausible 這類自架、無 cookie 的輕量分析方案</strong>作為替代，兩者擇一即可。</p>
+
+      <div class="callout callout-success">
+        <div class="callout-icon">✓</div>
+        <div class="callout-body">
+          <strong>本章結束時的狀態</strong>
+          <code>orbit-docs</code> 的 theme 介面已切換為中文（<code>locale</code>）、navbar 採深色（<code>nav_style</code>）、GA4 就緒（<code>analytics.gtag</code>）；<code>docs/css/brand.css</code> 經由 <code>extra_css</code> 注入，以 Bootstrap 變數完成品牌配色與字型，favicon 也已就位。原生 theme「設定能做到的事」到此全部用完——下一章進入 template override，處理設定做不到的部分：logo、footer、meta tags 與 404 頁。
+        </div>
+      </div>
+    </section>
+
+    <section id="references" class="references">
+      <h2>參考資料</h2>
+      <p>本課內容已完整內嵌於本頁，以下官方文件供延伸閱讀：</p>
+      <ul class="ref-list">
+        <li><a href="https://www.mkdocs.org/user-guide/choosing-your-theme/#mkdocs" target="_blank" rel="noopener">Choosing Your Theme：mkdocs — MkDocs</a><span class="ref-meta">原生 theme 全部設定選項的官方說明</span></li>
+        <li><a href="https://www.mkdocs.org/user-guide/configuration/" target="_blank" rel="noopener">Configuration — MkDocs</a><span class="ref-meta">extra_css / extra_javascript 與頂層設定項</span></li>
+        <li><a href="https://www.mkdocs.org/user-guide/customizing-your-theme/" target="_blank" rel="noopener">Customizing Your Theme — MkDocs</a><span class="ref-meta">以 extra 資產與 custom_dir 客製 theme 的官方指南</span></li>
+        <li><a href="https://www.mkdocs.org/user-guide/localizing-your-theme/" target="_blank" rel="noopener">Localizing Your Theme — MkDocs</a><span class="ref-meta">locale 選項與內建 theme 的翻譯機制</span></li>
+        <li><a href="https://getbootstrap.com/docs/5.3/customize/css-variables/" target="_blank" rel="noopener">CSS variables — Bootstrap 5.3</a><span class="ref-meta">--bs- 變數清單與覆寫方式</span></li>
+        <li><a href="https://developers.google.com/analytics/devguides/collection/ga4" target="_blank" rel="noopener">Google Analytics 4 — Google for Developers</a><span class="ref-meta">GA4 與 gtag.js 的官方文件</span></li>
+      </ul>
+    </section>
+
+    <nav class="lesson-nav" aria-label="上一課/下一課">
+      <a class="lesson-nav-card lesson-nav-prev" href="mkdocs_02_structure_nav.html">
+        <div class="lesson-nav-eyebrow">← 上一課</div>
+        <div class="lesson-nav-title">Lesson 02 · 內容組織與導覽設計</div>
+      </a>
+      <a class="lesson-nav-card lesson-nav-next" href="mkdocs_04_theme_override.html">
+        <div class="lesson-nav-eyebrow">下一課 →</div>
+        <div class="lesson-nav-title">Lesson 04 · Template Override：客製的核心手法</div>
+      </a>
+    </nav>
+
+  </article>
+
+  <aside class="lesson-aside">
+    <div class="aside-card">
+      <div class="aside-title">16 堂課程系列 <span class="progress-pill">3 / 16</span></div>
+      <ul class="course-nav">
+        <li><a class="course-nav-item" href="mkdocs_01_intro.html"><span class="course-nav-num">01</span><span>MkDocs 與 docs-as-code</span></a></li>
+        <li><a class="course-nav-item" href="mkdocs_02_structure_nav.html"><span class="course-nav-num">02</span><span>內容組織與導覽</span></a></li>
+        <li><a class="course-nav-item current" href="mkdocs_03_theme_branding.html"><span class="course-nav-num">03</span><span>Theme 設定與品牌化</span></a></li>
+        <li><a class="course-nav-item" href="mkdocs_04_theme_override.html"><span class="course-nav-num">04</span><span>Template Override</span></a></li>
+        <li><a class="course-nav-item" href="mkdocs_05_dark_mode.html"><span class="course-nav-num">05</span><span>Dark Mode 雙主題</span></a></li>
+        <li><a class="course-nav-item" href="mkdocs_06_markdown_extensions.html"><span class="course-nav-num">06</span><span>Markdown 擴充</span></a></li>
+        <li><a class="course-nav-item" href="mkdocs_07_code_blocks.html"><span class="course-nav-num">07</span><span>程式碼區塊強化</span></a></li>
+        <li><a class="course-nav-item" href="mkdocs_08_diagrams_media.html"><span class="course-nav-num">08</span><span>圖表與多媒體</span></a></li>
+        <li><a class="course-nav-item" href="mkdocs_09_i18n.html"><span class="course-nav-num">09</span><span>中英雙語 (i18n)</span></a></li>
+        <li><a class="course-nav-item" href="mkdocs_10_search.html"><span class="course-nav-num">10</span><span>全文搜尋</span></a></li>
+        <li><a class="course-nav-item" href="mkdocs_11_versioning.html"><span class="course-nav-num">11</span><span>多版本文件 (mike)</span></a></li>
+        <li><a class="course-nav-item" href="mkdocs_12_governance.html"><span class="course-nav-num">12</span><span>文件治理</span></a></li>
+        <li><a class="course-nav-item" href="mkdocs_13_export_integration.html"><span class="course-nav-num">13</span><span>匯出與整合</span></a></li>
+        <li><a class="course-nav-item" href="mkdocs_14_gitlab_cicd.html"><span class="course-nav-num">14</span><span>GitLab CI/CD 部署</span></a></li>
+        <li><a class="course-nav-item" href="mkdocs_15_quality_gates.html"><span class="course-nav-num">15</span><span>品質關卡</span></a></li>
+        <li><a class="course-nav-item" href="mkdocs_16_operations.html"><span class="course-nav-num">16</span><span>維運與長期經營</span></a></li>
+      </ul>
+    </div>
+  </aside>
+</main>
+
+<footer class="lesson-footer">
+  MkDocs 文件網站實戰課程 · Lesson 03
+</footer>
+
+<script src="../_shared.js"></script>
+</body>
+</html>

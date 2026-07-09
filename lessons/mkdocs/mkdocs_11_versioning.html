@@ -1,0 +1,482 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Lesson 11｜mike 多版本文件 — MkDocs 文件網站實戰課程</title>
+<meta name="description" content="以 mike 為文件網站建立多版本部署：理解部署分支與 versions.json 的運作原理、掌握 deploy 指令組與本地測試，為原生 theme 手寫版本選單，並銜接 GitLab CI 自動發佈。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;500;600;700;800&family=Noto+Sans+TC:wght@300;400;500;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../_shared.css">
+</head>
+<body>
+<div class="reading-progress"></div>
+
+<header class="lesson-hero">
+  <div class="hero-inner">
+    <a class="hero-back" href="../../index.html">← 回到文章入口</a>
+    <div class="hero-eyebrow">Lesson 11 · 進階功能篇</div>
+    <h1 class="hero-title">mike <span>多版本文件</span></h1>
+    <p class="hero-desc">產品同時有多個維護中的版本時，文件也需要對應的版本。<strong>mike 把每個版本的完整 build 存進一條部署分支，以 versions.json 描述版本清單、以 alias 指向最新版</strong>。本章解析 mike 的運作原理與指令組，為原生 theme 手寫版本選單 dropdown，最後銜接 GitLab CI 讓版本發佈全自動化。</p>
+    <div class="hero-badges">
+      <span class="hero-badge"><span class="dot"></span>第 11 / 16 堂</span>
+      <span class="hero-badge"><span class="dot"></span>約 17 分鐘</span>
+      <span class="hero-badge"><span class="dot"></span>中階</span>
+    </div>
+  </div>
+</header>
+
+<nav class="sticky-nav">
+  <div class="sticky-nav-inner">
+    <span class="toc-label">章節</span>
+    <ul class="toc-list">
+      <li><a class="toc-link" href="#why-versioning">為什麼多版本</a></li>
+      <li><a class="toc-link" href="#mike-mechanism">mike 原理</a></li>
+      <li><a class="toc-link" href="#mike-commands">指令組</a></li>
+      <li><a class="toc-link" href="#mike-serve">本地測試</a></li>
+      <li><a class="toc-link" href="#version-dropdown">版本選單</a></li>
+      <li><a class="toc-link" href="#gitlab-ci">GitLab CI 銜接</a></li>
+      <li><a class="toc-link" href="#branch-protection">分支保護</a></li>
+      <li><a class="toc-link" href="#references">參考資料</a></li>
+    </ul>
+  </div>
+</nav>
+
+<main class="lesson-main">
+  <article class="lesson-article">
+
+    <section id="why-versioning">
+      <span class="section-eyebrow">01 — 為什麼多版本</span>
+      <h2>文件版本與產品版本的對應</h2>
+      <p>文件網站預設只有一份「最新版」。這在產品只有單一線上版本時足夠；但當產品以版本形式發佈（例如 Orbit 1.x 已交付、2.0 開發中），問題隨之出現：<strong>停留在 1.x 的使用者查到的文件描述的是 2.0 的行為</strong>，設定項不同、指令改名、功能尚未存在。多版本文件的目的，是讓每一個仍在維護中的產品版本，都有一份內容凍結、與其行為一致的文件。</p>
+
+      <p>版本切分的粒度是第一個要做的決策。實務上常見的策略如下：</p>
+
+      <table>
+        <thead>
+          <tr><th>文件版本</th><th>對應</th><th>說明</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><code>1.0</code>、<code>1.1</code>、<code>2.0</code></td><td>產品的 major.minor</td><td><strong>版本粒度取到 minor 即可</strong>；patch 級修訂（1.1.3）不開新文件版本，直接重新發佈 <code>1.1</code></td></tr>
+          <tr><td><code>latest</code>（alias）</td><td>最新的 stable 版本</td><td>讀者的預設入口；發佈新版本時 alias 隨之移動，舊連結不失效</td></tr>
+          <tr><td><code>dev</code></td><td>開發中分支</td><td>供先行讀者與內容審閱使用，明確標示為未發佈內容</td></tr>
+          <tr><td>EOL 版本</td><td>停止維護的版本</td><td>可改顯示名稱標註（如「1.0 (EOL)」），或直接下架</td></tr>
+        </tbody>
+      </table>
+
+      <p>MkDocs 本體沒有版本管理功能——一次 <code>mkdocs build</code> 只產出一份站台。生態中負責這件事的標準工具是 <a class="inline-link" href="https://github.com/jimporter/mike" target="_blank" rel="noopener">mike</a>：它不是 plugin，而是一個<strong>包在 <code>mkdocs build</code> 外層的獨立 CLI</strong>，負責把「每次 build 的產物」安置到正確的位置。</p>
+    </section>
+
+    <section id="mike-mechanism">
+      <span class="section-eyebrow">02 — mike 原理</span>
+      <h2>一條部署分支、每版本一個資料夾</h2>
+      <p>mike 的核心模型可以一句話說完：<strong>在一條專用的部署分支（預設 <code>gh-pages</code>）上，每個文件版本佔一個資料夾，根目錄放一份 <code>versions.json</code> 描述版本清單</strong>。每次 <code>mike deploy</code> 會自動執行一次 <code>mkdocs build</code>，把輸出寫進部署分支上以版本命名的資料夾，連同更新後的 <code>versions.json</code> 做成一個 commit。主分支（main）永遠只有 Markdown 原始碼；部署分支則是產物的歷史，兩者職責完全分離：</p>
+
+      <div class="diagram">
+        <svg viewBox="0 0 720 300" xmlns="http://www.w3.org/2000/svg" aria-label="mike 部署模型圖">
+          <defs>
+            <marker id="arr1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto">
+              <path d="M0,0 L10,5 L0,10 Z" fill="#7c3aed"/>
+            </marker>
+          </defs>
+          <g font-family="JetBrains Mono, monospace" font-size="13">
+            <text x="360" y="34" text-anchor="middle" font-family="Syne, sans-serif" font-size="18" font-weight="700" fill="#0a0a0f">mike 的部署模型</text>
+            <text x="360" y="56" text-anchor="middle" fill="#6b6b7e" font-size="12">原始碼在 main，產物在部署分支——每版本一個資料夾</text>
+
+            <rect x="20" y="110" width="180" height="110" rx="10" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.5"/>
+            <text x="110" y="140" text-anchor="middle" font-weight="700" fill="#0a0a0f">main 分支</text>
+            <text x="110" y="165" text-anchor="middle" fill="#6b6b7e" font-size="11">docs/*.md</text>
+            <text x="110" y="183" text-anchor="middle" fill="#6b6b7e" font-size="11">mkdocs.yml</text>
+            <text x="110" y="201" text-anchor="middle" fill="#6b6b7e" font-size="11">（Markdown 原始碼）</text>
+
+            <line x1="200" y1="165" x2="320" y2="165" stroke="#7c3aed" stroke-width="1.8" marker-end="url(#arr1)"/>
+            <text x="260" y="147" text-anchor="middle" fill="#7c3aed" font-size="11">mike deploy</text>
+            <text x="260" y="187" text-anchor="middle" fill="#6b6b7e" font-size="10">自動執行 mkdocs build</text>
+
+            <rect x="320" y="76" width="380" height="196" rx="10" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.5"/>
+            <text x="510" y="102" text-anchor="middle" font-weight="700" fill="#4c1d95">gh-pages 部署分支</text>
+            <text x="344" y="128" fill="#0a0a0f">├── 1.0/</text>
+            <text x="490" y="128" fill="#6b6b7e" font-size="11">← 歷史版本（完整靜態站）</text>
+            <text x="344" y="150" fill="#0a0a0f">├── 1.1/</text>
+            <text x="344" y="172" fill="#4c1d95" font-weight="700">├── 2.0/</text>
+            <text x="490" y="172" fill="#7c3aed" font-size="11">← 本次 deploy 寫入</text>
+            <text x="344" y="194" fill="#0a0a0f">├── latest/</text>
+            <text x="490" y="194" fill="#6b6b7e" font-size="11">← alias，導向 2.0</text>
+            <text x="344" y="216" fill="#0a0a0f">├── versions.json</text>
+            <text x="490" y="216" fill="#6b6b7e" font-size="11">← 版本清單（選單資料）</text>
+            <text x="344" y="238" fill="#0a0a0f">└── index.html</text>
+            <text x="490" y="238" fill="#6b6b7e" font-size="11">← 根目錄導向 latest</text>
+          </g>
+        </svg>
+        <div class="diagram-caption">圖 11.1 — mike 的部署模型：主分支存原始碼，部署分支每版本一個資料夾</div>
+      </div>
+
+      <p><code>versions.json</code> 是整個機制的目錄：一個 JSON 陣列，記錄每個版本的識別名、顯示標題與掛在其上的 alias。第 05 節的版本選單正是以它作為資料來源：</p>
+
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-block-lang">versions.json（部署分支根目錄，由 mike 維護）</span>
+          <button class="code-copy-btn" type="button">複製</button>
+        </div>
+<pre><code>[
+  { <span class="tk-fn">"version"</span>: <span class="tk-st">"2.0"</span>, <span class="tk-fn">"title"</span>: <span class="tk-st">"2.0"</span>, <span class="tk-fn">"aliases"</span>: [<span class="tk-st">"latest"</span>] },
+  { <span class="tk-fn">"version"</span>: <span class="tk-st">"1.1"</span>, <span class="tk-fn">"title"</span>: <span class="tk-st">"1.1"</span>, <span class="tk-fn">"aliases"</span>: [] },
+  { <span class="tk-fn">"version"</span>: <span class="tk-st">"1.0"</span>, <span class="tk-fn">"title"</span>: <span class="tk-st">"1.0"</span>, <span class="tk-fn">"aliases"</span>: [] }
+]</code></pre>
+      </div>
+
+      <p>alias 的概念類似檔案系統的 symlink：<code>latest</code> 不是一份實體文件，而是指向某個實體版本的指標。實作上 mike 預設以 HTML redirect 頁完成（<code>latest/</code> 資料夾內的每一頁都導向對應版本的同一頁），也可透過 <code>--alias-type</code> 改為 symlink 或完整複製。對讀者而言，把 <code>latest</code> 加入書籤即可永遠讀到最新 stable 文件。</p>
+
+      <div class="callout callout-info">
+        <div class="callout-icon">i</div>
+        <div class="callout-body">
+          <strong>第 1 章伏筆的回收</strong>
+          第 1 章曾提到「產物不進版控」的唯一例外——就是這條部署分支。它專門存放建置產物、完全由 mike 以 commit 形式管理，不做任何人工編輯。git history 同時成為版本部署的操作紀錄：每次 deploy、alias 調整、刪除都是一個可追溯的 commit。
+        </div>
+      </div>
+    </section>
+
+    <section id="mike-commands">
+      <span class="section-eyebrow">03 — 指令組</span>
+      <h2>安裝與核心指令</h2>
+      <p>mike 是 Python 套件，與其他依賴一樣登記進 <code>requirements.txt</code> 鎖版：</p>
+
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-block-lang">requirements.txt（本章新增）</span>
+          <button class="code-copy-btn" type="button">複製</button>
+        </div>
+<pre><code>mike==2.1.3</code></pre>
+      </div>
+
+      <p>核心指令只有一組。<code>deploy</code> 的佔位符語法為 <code>mike deploy &lt;version&gt; [alias...]</code>，可同時指定版本名與要掛上的 alias；所有指令預設<strong>只 commit 到本地的部署分支</strong>，加上 <code>--push</code> 才推送到 remote：</p>
+
+      <table>
+        <thead>
+          <tr><th>指令</th><th>作用</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><code>mike deploy 1.0</code></td><td>build 並寫入 <code>1.0/</code> 資料夾（版本已存在則整個覆蓋）</td></tr>
+          <tr><td><code>mike deploy 2.0 latest --update-aliases</code></td><td>部署 <code>2.0</code>，並把 <code>latest</code> alias 從舊版本移到 <code>2.0</code></td></tr>
+          <tr><td><code>mike set-default latest</code></td><td>產生根目錄的 <code>index.html</code>，把站台根路徑導向 <code>latest</code></td></tr>
+          <tr><td><code>mike alias 1.1 stable</code></td><td>為既有版本追加 alias</td></tr>
+          <tr><td><code>mike retitle 1.0 "1.0 (EOL)"</code></td><td>修改版本的顯示標題（不動資料夾名）</td></tr>
+          <tr><td><code>mike list</code></td><td>列出所有版本與 alias</td></tr>
+          <tr><td><code>mike delete 1.0</code></td><td>刪除版本資料夾並更新 <code>versions.json</code></td></tr>
+        </tbody>
+      </table>
+
+      <p>一個完整的首次發佈流程如下——先部署版本、掛上 <code>latest</code>，再設定根目錄導向：</p>
+
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-block-lang">bash</span>
+          <button class="code-copy-btn" type="button">複製</button>
+        </div>
+<pre><code><span class="tk-cm"># 1. 部署 1.0 並掛上 latest alias（--push：commit 後直接推送）</span>
+<span class="tk-pn">$</span> <span class="tk-fn">mike</span> deploy 1.0 latest <span class="tk-op">--update-aliases</span> <span class="tk-op">--push</span>
+
+<span class="tk-cm"># 2. 站台根目錄導向 latest（只需執行一次）</span>
+<span class="tk-pn">$</span> <span class="tk-fn">mike</span> set-default latest <span class="tk-op">--push</span>
+
+<span class="tk-cm"># 3. 之後發佈 2.0：latest 隨之移動，1.0 原樣保留</span>
+<span class="tk-pn">$</span> <span class="tk-fn">mike</span> deploy 2.0 latest <span class="tk-op">--update-aliases</span> <span class="tk-op">--push</span>
+
+<span class="tk-cm"># 檢視目前狀態</span>
+<span class="tk-pn">$</span> <span class="tk-fn">mike</span> list
+2.0 [latest]
+1.1
+1.0</code></pre>
+      </div>
+
+      <div class="callout callout-warn">
+        <div class="callout-icon">!</div>
+        <div class="callout-body">
+          <strong>deploy 既有版本號＝整個覆蓋</strong>
+          對已存在的版本執行 <code>mike deploy</code> 會以本次 build 完整取代該版本資料夾——這正是「修訂舊版文件」的正規做法（在對應的原始碼分支上修改 Markdown 後重新 deploy 同一版本號）。反面意義是：<strong>打錯版本號也會直接覆蓋既有版本</strong>。建議先不加 <code>--push</code> 在本地執行，以 <code>mike list</code> 與下一節的 <code>mike serve</code> 確認無誤後再推送。
+        </div>
+      </div>
+    </section>
+
+    <section id="mike-serve">
+      <span class="section-eyebrow">04 — 本地測試</span>
+      <h2>mike serve：預覽完整的多版本站</h2>
+      <p><code>mkdocs serve</code> 讀的是 working tree，一次只呈現單一版本，也看不到根目錄導向與版本選單的行為。要在本機驗證「多版本站整體」，使用 <code>mike serve</code>——它從<strong>本地的部署分支</strong>讀取內容，完整模擬線上站台的目錄結構：</p>
+
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-block-lang">bash</span>
+          <button class="code-copy-btn" type="button">複製</button>
+        </div>
+<pre><code><span class="tk-cm"># 先把要驗證的內容 deploy 進本地部署分支（不加 --push）</span>
+<span class="tk-pn">$</span> <span class="tk-fn">mike</span> deploy 2.0 latest <span class="tk-op">--update-aliases</span>
+
+<span class="tk-cm"># 從本地部署分支啟動預覽</span>
+<span class="tk-pn">$</span> <span class="tk-fn">mike</span> serve
+Starting server at http://localhost:8000/</code></pre>
+      </div>
+
+      <p>開啟 <code>http://localhost:8000/</code> 可驗證三件事：根路徑是否正確導向 <code>latest</code>、各版本路徑（<code>/1.0/</code>、<code>/2.0/</code>）是否可達，以及 <code>versions.json</code> 內容是否符合預期。確認無誤後，以 <code>git push origin gh-pages</code> 或重新執行帶 <code>--push</code> 的指令發佈。</p>
+
+      <div class="callout callout-info">
+        <div class="callout-icon">i</div>
+        <div class="callout-body">
+          <strong><code>mike serve</code> 沒有 hot reload</strong>
+          它呈現的是「已 deploy 進部署分支」的快照；直接修改 <code>docs/</code> 下的 Markdown 不會反映在畫面上，需重新執行 <code>mike deploy</code>。日常寫作仍用 <code>mkdocs serve</code>，<code>mike serve</code> 只在驗證版本結構時使用。
+        </div>
+      </div>
+    </section>
+
+    <section id="version-dropdown">
+      <span class="section-eyebrow">05 — 版本選單</span>
+      <h2>為原生 theme 手寫版本選單</h2>
+      <p>Material for MkDocs 內建與 mike 整合的版本選單；原生 theme 沒有，但材料都已具備：navbar 是 Bootstrap 5、版本清單就在 <code>versions.json</code>。自行實作只需三步——以 template override 在 navbar 加入 dropdown 骨架、用一段 JS fetch <code>versions.json</code> 填入選項、在 <code>mkdocs.yml</code> 註冊該 JS。</p>
+
+      <h3>步驟一：navbar 加入 dropdown 骨架</h3>
+      <p>在第 4 章建立的 <code>overrides/main.html</code> 中新增 <code>site_nav</code> block——先以 <code>{{ super() }}</code> 保留原生導覽，再附加一個預設隱藏的 dropdown（找不到 <code>versions.json</code> 時維持隱藏，本機 <code>mkdocs serve</code> 下不會出現壞掉的選單）：</p>
+
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-block-lang">overrides/main.html（新增 block）</span>
+          <button class="code-copy-btn" type="button">複製</button>
+        </div>
+<pre><code><span class="tk-kw">{% block site_nav %}</span>
+{{ super() }}
+&lt;<span class="tk-fn">ul</span> <span class="tk-op">class</span>=<span class="tk-st">"nav navbar-nav"</span> <span class="tk-op">id</span>=<span class="tk-st">"version-switcher"</span> <span class="tk-op">hidden</span>&gt;
+  &lt;<span class="tk-fn">li</span> <span class="tk-op">class</span>=<span class="tk-st">"nav-item dropdown"</span>&gt;
+    &lt;<span class="tk-fn">a</span> <span class="tk-op">href</span>=<span class="tk-st">"#"</span> <span class="tk-op">class</span>=<span class="tk-st">"nav-link dropdown-toggle"</span> <span class="tk-op">id</span>=<span class="tk-st">"version-menu"</span>
+       <span class="tk-op">role</span>=<span class="tk-st">"button"</span> <span class="tk-op">data-bs-toggle</span>=<span class="tk-st">"dropdown"</span> <span class="tk-op">aria-expanded</span>=<span class="tk-st">"false"</span>&gt;&lt;/<span class="tk-fn">a</span>&gt;
+    &lt;<span class="tk-fn">ul</span> <span class="tk-op">class</span>=<span class="tk-st">"dropdown-menu dropdown-menu-end"</span> <span class="tk-op">aria-labelledby</span>=<span class="tk-st">"version-menu"</span>&gt;&lt;/<span class="tk-fn">ul</span>&gt;
+  &lt;/<span class="tk-fn">li</span>&gt;
+&lt;/<span class="tk-fn">ul</span>&gt;
+<span class="tk-kw">{% endblock %}</span></code></pre>
+      </div>
+
+      <h3>步驟二：fetch versions.json 填入選項</h3>
+      <p>路徑計算是這段程式的關鍵。原生 theme 在每一頁都注入 JS 全域變數 <code>base_url</code>（值為當前頁面到站台根目錄的相對路徑，搜尋功能依賴它）。在 mike 的部署模型下，「站台根目錄」是某個版本資料夾（如 <code>/2.0/</code>），而 <code>versions.json</code> 位於其上一層——因此 <code>base_url + "/../"</code> 就是部署根目錄，不需要寫死任何網址：</p>
+
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-block-lang">docs/js/version-switcher.js（完整檔案）</span>
+          <button class="code-copy-btn" type="button">複製</button>
+        </div>
+<pre><code>(<span class="tk-kw">function</span> () {
+  <span class="tk-st">"use strict"</span>;
+
+  <span class="tk-cm">// base_url 由原生 theme 注入：當前頁面 → 版本根目錄的相對路徑</span>
+  <span class="tk-kw">var</span> base = <span class="tk-kw">typeof</span> base_url !== <span class="tk-st">"undefined"</span> ? base_url : <span class="tk-st">"."</span>;
+  <span class="tk-cm">// 版本根目錄的上一層 = 部署根目錄（versions.json 所在處）</span>
+  <span class="tk-kw">var</span> root = <span class="tk-kw">new</span> <span class="tk-fn">URL</span>(base + <span class="tk-st">"/../"</span>, window.location.href);
+
+  <span class="tk-cm">// 由 pathname 拆出「當前版本」與「版本內的頁面路徑」</span>
+  <span class="tk-kw">var</span> rest = window.location.pathname.<span class="tk-fn">slice</span>(root.pathname.length);
+  <span class="tk-kw">var</span> current = rest.<span class="tk-fn">split</span>(<span class="tk-st">"/"</span>)[<span class="tk-num">0</span>];
+  <span class="tk-kw">var</span> pagePath = rest.<span class="tk-fn">slice</span>(current.length + <span class="tk-num">1</span>);
+
+  <span class="tk-fn">fetch</span>(<span class="tk-kw">new</span> <span class="tk-fn">URL</span>(<span class="tk-st">"versions.json"</span>, root))
+    .<span class="tk-fn">then</span>(<span class="tk-kw">function</span> (res) {
+      <span class="tk-kw">if</span> (!res.ok) { <span class="tk-kw">throw new</span> <span class="tk-fn">Error</span>(res.status); }
+      <span class="tk-kw">return</span> res.<span class="tk-fn">json</span>();
+    })
+    .<span class="tk-fn">then</span>(render)
+    .<span class="tk-fn">catch</span>(<span class="tk-kw">function</span> () {
+      <span class="tk-cm">// 非 mike 部署環境（如本機 mkdocs serve）：保持選單隱藏</span>
+    });
+
+  <span class="tk-kw">function</span> <span class="tk-fn">render</span>(versions) {
+    <span class="tk-kw">var</span> wrap   = document.<span class="tk-fn">getElementById</span>(<span class="tk-st">"version-switcher"</span>);
+    <span class="tk-kw">var</span> toggle = document.<span class="tk-fn">getElementById</span>(<span class="tk-st">"version-menu"</span>);
+    <span class="tk-kw">var</span> menu   = wrap.<span class="tk-fn">querySelector</span>(<span class="tk-st">".dropdown-menu"</span>);
+
+    <span class="tk-cm">// 當前版本：資料夾名可能是版本本身，也可能是 alias（如 latest）</span>
+    <span class="tk-kw">var</span> entry = versions.<span class="tk-fn">find</span>(<span class="tk-kw">function</span> (v) {
+      <span class="tk-kw">return</span> v.version === current || v.aliases.<span class="tk-fn">indexOf</span>(current) !== -<span class="tk-num">1</span>;
+    });
+    toggle.textContent = entry ? entry.title : current;
+
+    versions.<span class="tk-fn">forEach</span>(<span class="tk-kw">function</span> (v) {
+      <span class="tk-kw">var</span> li = document.<span class="tk-fn">createElement</span>(<span class="tk-st">"li"</span>);
+      <span class="tk-kw">var</span> a  = document.<span class="tk-fn">createElement</span>(<span class="tk-st">"a"</span>);
+      a.className = <span class="tk-st">"dropdown-item"</span> + (v === entry ? <span class="tk-st">" active"</span> : <span class="tk-st">""</span>);
+      a.textContent = v.title;
+      <span class="tk-cm">// 切換版本時停留在同一頁的相對路徑</span>
+      a.href = <span class="tk-kw">new</span> <span class="tk-fn">URL</span>(v.version + <span class="tk-st">"/"</span> + pagePath, root);
+      li.<span class="tk-fn">appendChild</span>(a);
+      menu.<span class="tk-fn">appendChild</span>(li);
+    });
+
+    wrap.hidden = <span class="tk-kw">false</span>;
+  }
+})();</code></pre>
+      </div>
+
+      <h3>步驟三：註冊 JS</h3>
+
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-block-lang">mkdocs.yml（本章增量）</span>
+          <button class="code-copy-btn" type="button">複製</button>
+        </div>
+<pre><code><span class="tk-fn">extra_javascript</span>:
+  - js/version-switcher.js   <span class="tk-cm"># 附加到既有清單即可</span></code></pre>
+      </div>
+
+      <p>完成後以 <code>mike deploy</code> 重新部署（版本選單本身也是站台內容的一部分，需要進到各版本的 build 中），再用 <code>mike serve</code> 驗證：navbar 右側出現當前版本名，展開可切換到其他版本。</p>
+
+      <div class="callout callout-tip">
+        <div class="callout-icon">i</div>
+        <div class="callout-body">
+          <strong>路徑規則：versions.json 永遠在 base_url 的上一層</strong>
+          這段程式完全不含寫死的網址，靠的是一條穩定的結構規則——theme 注入的 <code>base_url</code> 指向版本根目錄，而 mike 保證 <code>versions.json</code> 位於所有版本資料夾的共同上層。無論站台部署在網域根目錄或子路徑（GitLab Pages 的 <code>/&lt;project&gt;/</code> 前綴），同一份程式都能正確運作。
+        </div>
+      </div>
+
+      <div class="callout callout-warn">
+        <div class="callout-icon">!</div>
+        <div class="callout-body">
+          <strong>切換到舊版本可能遇到 404</strong>
+          選單以「同一頁面路徑」切換版本；若該頁在目標版本尚不存在（新版本才加入的章節），會得到 404。緩解方式是在第 4 章自訂的 <code>404.html</code> 中提供「回到本版本首頁」的連結，讓讀者不至於迷路。
+        </div>
+      </div>
+    </section>
+
+    <section id="gitlab-ci">
+      <span class="section-eyebrow">06 — GitLab CI 銜接</span>
+      <h2>以 tag 驅動的自動版本發佈</h2>
+      <p>本機手動執行 <code>mike deploy --push</code> 可行，但版本發佈這種低頻、高一致性要求的操作，最適合交給 CI。在 GitLab Pages 的場景下，流程分成兩段：<strong>tag pipeline 中由 mike 更新部署分支；同一條 pipeline 的 pages job 把部署分支的內容 checkout 成 <code>public/</code> 發佈</strong>。推送 <code>v2.0.0</code> 這個 tag，文件站的 <code>2.0</code> 版本就自動上線。</p>
+
+      <p>CI 中執行 mike 有三個前置條件：完整的 git 歷史（<code>GIT_DEPTH: 0</code>，否則拿不到部署分支）、git 身分設定（mike 要做 commit），以及<strong>可推送的認證</strong>——pipeline 內建的 <code>CI_JOB_TOKEN</code> 預設不能 push repository，需另建 project access token（Settings → Access tokens，勾選 <code>write_repository</code>），存成 masked CI/CD variable（此處命名 <code>DOCS_PUSH_TOKEN</code>）：</p>
+
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-block-lang">.gitlab-ci.yml（本章增量）</span>
+          <button class="code-copy-btn" type="button">複製</button>
+        </div>
+<pre><code><span class="tk-fn">docs:version</span>:                        <span class="tk-cm"># 由 tag 觸發：更新部署分支</span>
+  <span class="tk-fn">stage</span>: deploy
+  <span class="tk-fn">image</span>: python:3.12-slim
+  <span class="tk-fn">rules</span>:
+    - <span class="tk-fn">if</span>: <span class="tk-st">'$CI_COMMIT_TAG =~ /^v\d+\.\d+/'</span>
+  <span class="tk-fn">variables</span>:
+    <span class="tk-fn">GIT_DEPTH</span>: <span class="tk-st">"0"</span>                   <span class="tk-cm"># mike 需要完整 git 歷史</span>
+  <span class="tk-fn">before_script</span>:
+    - apt-get update -qq &amp;&amp; apt-get install -y -qq git
+    - pip install -r requirements.txt
+    - git config user.name  <span class="tk-st">"docs-ci"</span>
+    - git config user.email <span class="tk-st">"docs-ci@invalid.example"</span>
+    <span class="tk-cm"># CI_JOB_TOKEN 不能 push，改用 project access token</span>
+    - git remote set-url origin <span class="tk-st">"https://oauth2:${DOCS_PUSH_TOKEN}@${CI_SERVER_HOST}/${CI_PROJECT_PATH}.git"</span>
+    - git fetch origin gh-pages || true  <span class="tk-cm"># 首次部署時分支尚不存在，允許失敗</span>
+  <span class="tk-fn">script</span>:
+    - VERSION=<span class="tk-st">"${CI_COMMIT_TAG#v}"</span>     <span class="tk-cm"># v2.0.1 → 2.0.1</span>
+    - VERSION=<span class="tk-st">"${VERSION%.*}"</span>          <span class="tk-cm"># 2.0.1 → 2.0（文件版本取 major.minor）</span>
+    - mike deploy <span class="tk-st">"$VERSION"</span> latest <span class="tk-op">--update-aliases</span> <span class="tk-op">--push</span>
+    - mike set-default latest <span class="tk-op">--push</span>
+
+<span class="tk-fn">pages</span>:                               <span class="tk-cm"># 把部署分支內容發佈到 GitLab Pages</span>
+  <span class="tk-fn">stage</span>: deploy
+  <span class="tk-fn">image</span>: alpine/git:latest
+  <span class="tk-fn">needs</span>: [<span class="tk-st">"docs:version"</span>]
+  <span class="tk-fn">rules</span>:
+    - <span class="tk-fn">if</span>: <span class="tk-st">'$CI_COMMIT_TAG =~ /^v\d+\.\d+/'</span>
+  <span class="tk-fn">script</span>:
+    - git fetch origin gh-pages
+    - mkdir public
+    - git --work-tree=public checkout origin/gh-pages -- .
+  <span class="tk-fn">artifacts</span>:
+    <span class="tk-fn">paths</span>:
+      - public</code></pre>
+      </div>
+
+      <p>兩個 job 的分工：<code>docs:version</code> 只負責讓部署分支進入正確狀態；<code>pages</code> job（名稱為 GitLab 慣例，第 14 章詳述整個 Pages 機制）把該分支的全部內容——所有版本資料夾、<code>versions.json</code>、根導向——原封不動輸出為 <code>public/</code> artifact。若需要讓 main 分支的日常更新也反映到 <code>dev</code> 版本，比照 <code>docs:version</code> 再加一個以 default branch 為條件的 job，script 換成 <code>mike deploy dev --push</code> 即可。</p>
+
+      <div class="callout callout-success">
+        <div class="callout-icon">✓</div>
+        <div class="callout-body">
+          <strong>版本發佈與產品發佈同源</strong>
+          以 tag 觸發文件版本，意味著文件版本的誕生時點、版本號來源都與產品 release 完全一致，不存在「忘記發文件版本」的人為疏漏；日常 MR merge 不會增生版本，站台版本清單維持乾淨。認證使用專用的 project access token 而非任何個人 token，權限範圍最小、可獨立輪換。
+        </div>
+      </div>
+    </section>
+
+    <section id="branch-protection">
+      <span class="section-eyebrow">07 — 分支保護</span>
+      <h2>部署分支的保護與權限</h2>
+      <p>部署分支的性質與一般開發分支完全不同：它不走 MR、由機器直接 commit、且上面的每個檔案都可能被下一次 mike 操作改寫。對應的治理原則是<strong>把它當成機器專屬的分支</strong>：在 Settings → Repository → Protected branches 將 <code>gh-pages</code> 設為 protected，「Allowed to merge」設為 No one（此分支不接受 MR），「Allowed to push」僅授予 CI 所用 access token 對應的身分。設定過嚴（連 token 都不能 push）會讓 CI 中的 mike 直接失敗；設定過鬆（Developer 皆可 push）則任何成員都能改寫線上文件站。</p>
+
+      <p>備份層面也要納入這條分支：文件原始碼在 main、產物理論上可重建，但「哪些版本曾以什麼內容發佈」的完整狀態只存在於部署分支的 history。repository 層級的備份與災難復原規劃（第 16 章）必須涵蓋它，而不是只顧原始碼分支。</p>
+
+      <div class="callout callout-danger">
+        <div class="callout-icon">!</div>
+        <div class="callout-body">
+          <strong>mike 的每個子指令都直接改寫部署分支</strong>
+          <code>deploy</code>、<code>delete</code>、<code>set-default</code>、<code>retitle</code> 全部以 commit 直接落在部署分支上，沒有確認步驟。<code>mike delete 1.0 --push</code> 推送即生效，線上站台立刻少掉該版本；<code>mike delete --all --push</code> 會清空全部版本。雖然內容仍可從 git history 復原，但需要手動操作且線上服務已中斷。務必落實三件事：部署分支設為 protected、push 權限僅授予 CI 專用 token、任何 <code>delete</code> 先在本地（不加 <code>--push</code>）執行並以 <code>mike serve</code> 確認後再推送。
+        </div>
+      </div>
+
+      <div class="callout callout-success">
+        <div class="callout-icon">✓</div>
+        <div class="callout-body">
+          <strong>本章結束時的狀態</strong>
+          <code>orbit-docs</code> 已具備多版本能力：mike 以「部署分支 + versions.json + alias」管理各版本產物，本機以 <code>mike serve</code> 驗證，navbar 有讀取 <code>versions.json</code> 的版本選單，tag 推送即自動發佈新版本，部署分支受保護且僅限 CI 寫入。下一章處理文件治理：更新時間、作者、redirect 與 macros。
+        </div>
+      </div>
+    </section>
+
+    <section id="references" class="references">
+      <h2>參考資料</h2>
+      <p>本課內容已完整內嵌於本頁，以下官方文件供延伸閱讀：</p>
+      <ul class="ref-list">
+        <li><a href="https://github.com/jimporter/mike" target="_blank" rel="noopener">mike — GitHub</a><span class="ref-meta">指令完整說明與部署模型</span></li>
+        <li><a href="https://www.mkdocs.org/user-guide/customizing-your-theme/" target="_blank" rel="noopener">Customizing Your Theme — MkDocs</a><span class="ref-meta">template override 與 extra_javascript 機制</span></li>
+        <li><a href="https://getbootstrap.com/docs/5.3/components/dropdowns/" target="_blank" rel="noopener">Dropdowns — Bootstrap 5</a><span class="ref-meta">版本選單使用的 dropdown 元件</span></li>
+        <li><a href="https://docs.gitlab.com/user/project/pages/" target="_blank" rel="noopener">GitLab Pages — GitLab Docs</a><span class="ref-meta">pages job 與發佈機制</span></li>
+        <li><a href="https://docs.gitlab.com/user/project/repository/branches/protected/" target="_blank" rel="noopener">Protected Branches — GitLab Docs</a><span class="ref-meta">部署分支的保護設定</span></li>
+      </ul>
+    </section>
+
+    <nav class="lesson-nav" aria-label="上一課/下一課">
+      <a class="lesson-nav-card lesson-nav-prev" href="mkdocs_10_search.html">
+        <div class="lesson-nav-eyebrow">← 上一課</div>
+        <div class="lesson-nav-title">Lesson 10 · 全文搜尋與中文搜尋對策</div>
+      </a>
+      <a class="lesson-nav-card lesson-nav-next" href="mkdocs_12_governance.html">
+        <div class="lesson-nav-eyebrow">下一課 →</div>
+        <div class="lesson-nav-title">Lesson 12 · 文件治理：更新時間、作者、redirect 與 macros</div>
+      </a>
+    </nav>
+
+  </article>
+
+  <aside class="lesson-aside">
+    <div class="aside-card">
+      <div class="aside-title">16 堂課程系列 <span class="progress-pill">11 / 16</span></div>
+      <ul class="course-nav">
+        <li><a class="course-nav-item" href="mkdocs_01_intro.html"><span class="course-nav-num">01</span><span>MkDocs 與 docs-as-code</span></a></li>
+        <li><a class="course-nav-item" href="mkdocs_02_structure_nav.html"><span class="course-nav-num">02</span><span>內容組織與導覽</span></a></li>
+        <li><a class="course-nav-item" href="mkdocs_03_theme_branding.html"><span class="course-nav-num">03</span><span>Theme 設定與品牌化</span></a></li>
+        <li><a class="course-nav-item" href="mkdocs_04_theme_override.html"><span class="course-nav-num">04</span><span>Template Override</span></a></li>
+        <li><a class="course-nav-item" href="mkdocs_05_dark_mode.html"><span class="course-nav-num">05</span><span>Dark Mode 雙主題</span></a></li>
+        <li><a class="course-nav-item" href="mkdocs_06_markdown_extensions.html"><span class="course-nav-num">06</span><span>Markdown 擴充</span></a></li>
+        <li><a class="course-nav-item" href="mkdocs_07_code_blocks.html"><span class="course-nav-num">07</span><span>程式碼區塊強化</span></a></li>
+        <li><a class="course-nav-item" href="mkdocs_08_diagrams_media.html"><span class="course-nav-num">08</span><span>圖表與多媒體</span></a></li>
+        <li><a class="course-nav-item" href="mkdocs_09_i18n.html"><span class="course-nav-num">09</span><span>中英雙語 (i18n)</span></a></li>
+        <li><a class="course-nav-item" href="mkdocs_10_search.html"><span class="course-nav-num">10</span><span>全文搜尋</span></a></li>
+        <li><a class="course-nav-item current" href="mkdocs_11_versioning.html"><span class="course-nav-num">11</span><span>多版本文件 (mike)</span></a></li>
+        <li><a class="course-nav-item" href="mkdocs_12_governance.html"><span class="course-nav-num">12</span><span>文件治理</span></a></li>
+        <li><a class="course-nav-item" href="mkdocs_13_export_integration.html"><span class="course-nav-num">13</span><span>匯出與整合</span></a></li>
+        <li><a class="course-nav-item" href="mkdocs_14_gitlab_cicd.html"><span class="course-nav-num">14</span><span>GitLab CI/CD 部署</span></a></li>
+        <li><a class="course-nav-item" href="mkdocs_15_quality_gates.html"><span class="course-nav-num">15</span><span>品質關卡</span></a></li>
+        <li><a class="course-nav-item" href="mkdocs_16_operations.html"><span class="course-nav-num">16</span><span>維運與長期經營</span></a></li>
+      </ul>
+    </div>
+  </aside>
+</main>
+
+<footer class="lesson-footer">
+  MkDocs 文件網站實戰課程 · Lesson 11
+</footer>
+
+<script src="../_shared.js"></script>
+</body>
+</html>

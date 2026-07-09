@@ -1,0 +1,446 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Lesson 02｜內容組織與導覽設計 — MkDocs 文件網站實戰課程</title>
+<meta name="description" content="規劃 docs/ 目錄結構與 nav 導覽：手寫 nav 與自動掃描的取捨、index.md 與 section 入口頁、navigation_depth、相對連結與 validation 檢查，以及 awesome-pages 的 .pages 檔管理法。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;500;600;700;800&family=Noto+Sans+TC:wght@300;400;500;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../_shared.css">
+</head>
+<body>
+<div class="reading-progress"></div>
+
+<header class="lesson-hero">
+  <div class="hero-inner">
+    <a class="hero-back" href="../../index.html">← 回到文章入口</a>
+    <div class="hero-eyebrow">Lesson 02 · 基礎篇</div>
+    <h1 class="hero-title">內容組織與<span>導覽設計</span></h1>
+    <p class="hero-desc">文件網站的資訊架構由 <code>docs/</code> 目錄與 <code>nav</code> 設定共同決定。本章建立 orbit-docs 的內容骨架：<strong>目錄即章節、一頁一主題的組織原則，手寫 nav 與自動掃描的取捨，內部連結的寫法與 build 期驗證</strong>，最後介紹以 <code>.pages</code> 檔分散管理導覽的 awesome-pages plugin。</p>
+    <div class="hero-badges">
+      <span class="hero-badge"><span class="dot"></span>第 2 / 16 堂</span>
+      <span class="hero-badge"><span class="dot"></span>約 16 分鐘</span>
+      <span class="hero-badge"><span class="dot"></span>初階</span>
+    </div>
+  </div>
+</header>
+
+<nav class="sticky-nav">
+  <div class="sticky-nav-inner">
+    <span class="toc-label">章節</span>
+    <ul class="toc-list">
+      <li><a class="toc-link" href="#docs-philosophy">目錄哲學</a></li>
+      <li><a class="toc-link" href="#nav-config">nav 設定</a></li>
+      <li><a class="toc-link" href="#index-pages">index 頁</a></li>
+      <li><a class="toc-link" href="#navigation-depth">導覽深度</a></li>
+      <li><a class="toc-link" href="#links-validation">連結與驗證</a></li>
+      <li><a class="toc-link" href="#awesome-pages">awesome-pages</a></li>
+      <li><a class="toc-link" href="#skeleton">專案骨架</a></li>
+      <li><a class="toc-link" href="#references">參考資料</a></li>
+    </ul>
+  </div>
+</nav>
+
+<main class="lesson-main">
+  <article class="lesson-article">
+
+    <section id="docs-philosophy">
+      <span class="section-eyebrow">01 — 目錄哲學</span>
+      <h2>docs/ 目錄：資料夾即章節、一頁一主題</h2>
+      <p>MkDocs 的資訊架構直接映射檔案系統：<strong><code>docs/</code> 下的資料夾對應導覽列的章節（section），每個 Markdown 檔對應一個頁面</strong>。檔案路徑同時決定輸出網址——<code>docs/guide/deployment.md</code> 會輸出為 <code>/guide/deployment/</code>。因此組織內容時要同時思考三件事：讀者在側欄看到的層級、瀏覽器網址列的路徑，以及 repository 內的檔案位置，三者是同一份結構。</p>
+
+      <p>兩條組織原則值得在第一批內容就建立：</p>
+      <ul>
+        <li><strong>一頁一主題</strong>：每頁回答一個明確的問題（如何安裝、如何設定、某指令的用法）。頁面過長會稀釋搜尋結果的準確度，也讓錨點連結難以維護；主題龐大就拆成資料夾。</li>
+        <li><strong>資料夾即章節</strong>：以讀者的任務分章（快速開始、操作指南、參考手冊），而非以撰寫者的組織分工分章。檔名使用小寫英文與連字號（<code>quickstart.md</code>、<code>release-notes.md</code>），因為檔名就是網址的一部分。</li>
+      </ul>
+
+      <p>orbit-docs 依此規劃第一批內容結構：</p>
+
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-block-lang">bash</span>
+          <button class="code-copy-btn" type="button">複製</button>
+        </div>
+<pre><code><span class="tk-pn">$</span> <span class="tk-fn">tree</span> docs
+docs/
+├── index.md                  <span class="tk-cm"># 網站首頁</span>
+├── getting-started/          <span class="tk-cm"># 章節：快速開始</span>
+│   ├── index.md              <span class="tk-cm"># 章節入口頁</span>
+│   ├── installation.md
+│   └── quickstart.md
+├── guide/                    <span class="tk-cm"># 章節：操作指南</span>
+│   ├── index.md
+│   ├── configuration.md
+│   └── deployment.md
+└── reference/                <span class="tk-cm"># 章節：參考手冊</span>
+    ├── cli.md
+    └── settings.md</code></pre>
+      </div>
+
+      <div class="callout callout-tip">
+        <div class="callout-icon">i</div>
+        <div class="callout-body">
+          <strong>網址是對外承諾，先設計再動工</strong>
+          檔案路徑一旦發佈就成為外部書籤、搜尋引擎索引與其他文件引用的目標，事後搬移的成本遠高於事前設計。開站前先畫出資料夾樹並確認章節劃分能容納未來一至兩年的內容成長；真的需要搬移時，以 redirect 保留舊網址（第 12 章）。
+        </div>
+      </div>
+    </section>
+
+    <section id="nav-config">
+      <span class="section-eyebrow">02 — nav 設定</span>
+      <h2>手寫 nav 與自動掃描的取捨</h2>
+      <p><code>mkdocs.yml</code> 的 <code>nav</code> 設定決定側欄導覽的結構與順序。它有兩種模式：<strong>完全省略</strong>，由 MkDocs 自動掃描 <code>docs/</code> 產生導覽；或<strong>手寫完整清單</strong>，逐項指定標題與順序。</p>
+
+      <p>省略 <code>nav</code> 時，MkDocs 依字母順序掃描所有頁面（<code>index.md</code> 排在最前），資料夾自動成為 section；頁面標題取自 Markdown 的 metadata、第一個 <code>h1</code> 標題，或退而求其次以檔名推導。零設定即可運作，但順序被字母綁死——「安裝」是否排在「快速上手」之前，取決於 <code>installation</code> 與 <code>quickstart</code> 的字母序，而非教學的合理順序。</p>
+
+      <p>手寫 <code>nav</code> 換來完全的控制權：每項是「標題: 檔案路徑」，巢狀清單構成 section。在 <code>mkdocs.yml</code> 加入本章第一段增量設定：</p>
+
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-block-lang">mkdocs.yml（新增）</span>
+          <button class="code-copy-btn" type="button">複製</button>
+        </div>
+<pre><code><span class="tk-fn">nav</span>:
+  - <span class="tk-fn">首頁</span>: index.md
+  - <span class="tk-fn">快速開始</span>:
+      - <span class="tk-fn">總覽</span>: getting-started/index.md
+      - <span class="tk-fn">安裝</span>: getting-started/installation.md
+      - <span class="tk-fn">快速上手</span>: getting-started/quickstart.md
+  - <span class="tk-fn">操作指南</span>:
+      - <span class="tk-fn">總覽</span>: guide/index.md
+      - <span class="tk-fn">設定</span>: guide/configuration.md
+      - <span class="tk-fn">部署</span>: guide/deployment.md
+  - <span class="tk-fn">參考手冊</span>:
+      - <span class="tk-fn">CLI 指令</span>: reference/cli.md
+      - <span class="tk-fn">設定項一覽</span>: reference/settings.md</code></pre>
+      </div>
+
+      <table>
+        <thead>
+          <tr><th></th><th>省略 nav（自動掃描）</th><th>手寫 nav</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>順序控制</td><td>字母序，難以調整</td><td><strong>完全自訂</strong></td></tr>
+          <tr><td>標題控制</td><td>取自 h1 / 檔名</td><td><strong>逐項指定</strong></td></tr>
+          <tr><td>新增頁面</td><td><strong>自動納入</strong></td><td>需同步修改 mkdocs.yml</td></tr>
+          <tr><td>遺漏偵測</td><td>不適用</td><td><strong>未列入的頁面會產生 warning</strong></td></tr>
+          <tr><td>適合場景</td><td>頁數極少、順序不重要</td><td>正式文件站</td></tr>
+        </tbody>
+      </table>
+
+      <div class="diagram">
+        <svg viewBox="0 0 720 300" xmlns="http://www.w3.org/2000/svg" aria-label="docs 目錄與 nav 對應側欄導覽的示意圖">
+          <defs>
+            <marker id="arr2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto">
+              <path d="M0,0 L10,5 L0,10 Z" fill="#7c3aed"/>
+            </marker>
+          </defs>
+          <g font-family="JetBrains Mono, monospace" font-size="12">
+            <text x="360" y="34" text-anchor="middle" font-family="Syne, sans-serif" font-size="18" font-weight="700" fill="#0a0a0f">同一份結構的三種樣貌</text>
+
+            <rect x="24" y="60" width="200" height="210" rx="10" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.5"/>
+            <text x="124" y="84" text-anchor="middle" font-weight="700" fill="#0a0a0f">docs/ 目錄</text>
+            <text x="40" y="112" fill="#6b6b7e">index.md</text>
+            <text x="40" y="134" fill="#0a0a0f">getting-started/</text>
+            <text x="52" y="156" fill="#6b6b7e">installation.md</text>
+            <text x="40" y="178" fill="#0a0a0f">guide/</text>
+            <text x="52" y="200" fill="#6b6b7e">deployment.md</text>
+            <text x="40" y="222" fill="#0a0a0f">reference/</text>
+            <text x="52" y="244" fill="#6b6b7e">cli.md</text>
+
+            <rect x="260" y="60" width="200" height="210" rx="10" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.5"/>
+            <text x="360" y="84" text-anchor="middle" font-weight="700" fill="#4c1d95">nav 設定</text>
+            <text x="276" y="112" fill="#4c1d95">- 首頁</text>
+            <text x="276" y="134" fill="#4c1d95">- 快速開始:</text>
+            <text x="290" y="156" fill="#6b6b7e">- 安裝</text>
+            <text x="276" y="178" fill="#4c1d95">- 操作指南:</text>
+            <text x="290" y="200" fill="#6b6b7e">- 部署</text>
+            <text x="276" y="222" fill="#4c1d95">- 參考手冊:</text>
+            <text x="290" y="244" fill="#6b6b7e">- CLI 指令</text>
+
+            <rect x="496" y="60" width="200" height="210" rx="10" fill="#0a0a0f" stroke="#0a0a0f"/>
+            <text x="596" y="84" text-anchor="middle" font-weight="700" fill="#fafaf8">側欄導覽（輸出）</text>
+            <text x="512" y="112" fill="#a8a8b8">首頁</text>
+            <text x="512" y="134" fill="#fafaf8">快速開始 ▾</text>
+            <text x="526" y="156" fill="#a8a8b8">安裝</text>
+            <text x="512" y="178" fill="#fafaf8">操作指南 ▾</text>
+            <text x="526" y="200" fill="#a8a8b8">部署</text>
+            <text x="512" y="222" fill="#fafaf8">參考手冊 ▾</text>
+            <text x="526" y="244" fill="#a8a8b8">CLI 指令</text>
+
+            <line x1="224" y1="165" x2="260" y2="165" stroke="#7c3aed" stroke-width="1.8" marker-end="url(#arr2)"/>
+            <line x1="460" y1="165" x2="496" y2="165" stroke="#7c3aed" stroke-width="1.8" marker-end="url(#arr2)"/>
+          </g>
+        </svg>
+        <div class="diagram-caption">圖 2.1 — 檔案系統、nav 設定與側欄導覽是同一份資訊架構的三種樣貌</div>
+      </div>
+
+      <div class="callout callout-warn">
+        <div class="callout-icon">!</div>
+        <div class="callout-body">
+          <strong>未列入 nav 的頁面仍會被 build</strong>
+          手寫 <code>nav</code> 後，存在於 <code>docs/</code> 但未列入清單的頁面依然會輸出 HTML——只是側欄找不到入口，成為孤兒頁。MkDocs 會對此發出 warning（訊息為 pages exist in the docs directory, but are not included in the "nav" configuration），搭配 <code>--strict</code> 即可讓 build 直接失敗，避免頁面寫了卻沒人看得到。
+        </div>
+      </div>
+    </section>
+
+    <section id="index-pages">
+      <span class="section-eyebrow">03 — index 頁</span>
+      <h2>index.md 與 section 入口頁</h2>
+      <p><code>docs/index.md</code> 是整個網站的首頁，對應根網址 <code>/</code>，這一頁必須存在。同樣的慣例延伸到每個章節資料夾：<strong>在資料夾內放一個 <code>index.md</code> 作為章節入口頁</strong>，輸出網址正好是該章節的路徑（<code>getting-started/index.md</code> → <code>/getting-started/</code>）。</p>
+
+      <p>入口頁的價值在於承接「只走到一半」的讀者：從搜尋引擎或他人分享的連結進站的讀者，常會手動刪掉網址後半段往上層探索。入口頁的內容不必長，通常包含三塊：本章涵蓋的範圍（一段話）、各頁的簡短導引清單，以及先後閱讀順序的建議。</p>
+
+      <p>在手寫 <code>nav</code> 中，入口頁就是 section 下的第一個項目（前一節範例中的「總覽」）。也可以省略標題只寫路徑，讓 MkDocs 取用頁面自己的 <code>h1</code>：</p>
+
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-block-lang">mkdocs.yml（寫法對照）</span>
+          <button class="code-copy-btn" type="button">複製</button>
+        </div>
+<pre><code><span class="tk-fn">nav</span>:
+  - <span class="tk-fn">快速開始</span>:
+      - getting-started/index.md            <span class="tk-cm"># 標題取自頁內 h1</span>
+      - <span class="tk-fn">安裝</span>: getting-started/installation.md  <span class="tk-cm"># 標題由 nav 指定</span></code></pre>
+      </div>
+
+      <div class="callout callout-info">
+        <div class="callout-icon">i</div>
+        <div class="callout-body">
+          <strong>原生 theme 的 section 標題不是連結</strong>
+          在原生 mkdocs theme 中，側欄的 section 標題（如「快速開始」）只負責展開與收合，本身不可點擊。章節的可點擊入口就是列在其下的 index 頁——這正是每個資料夾都放 <code>index.md</code> 的理由之一。
+        </div>
+      </div>
+    </section>
+
+    <section id="navigation-depth">
+      <span class="section-eyebrow">04 — 導覽深度</span>
+      <h2>navigation_depth：側欄顯示幾層</h2>
+      <p>原生 theme 的側欄預設最多顯示<strong>兩層</strong>導覽（theme 選項 <code>navigation_depth</code>，預設值 2）。orbit-docs 目前是「section → 頁面」兩層，預設值剛好足夠；若未來出現三層結構（例如 <code>guide/</code> 下再分子資料夾），就需要調高此值，否則第三層在側欄中不會展開顯示。</p>
+
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-block-lang">mkdocs.yml（theme 區塊新增一行）</span>
+          <button class="code-copy-btn" type="button">複製</button>
+        </div>
+<pre><code><span class="tk-fn">theme</span>:
+  <span class="tk-fn">name</span>: mkdocs              <span class="tk-cm"># 第 1 章既有設定</span>
+  <span class="tk-fn">navigation_depth</span>: 3      <span class="tk-cm"># 側欄最多顯示三層（預設 2）</span></code></pre>
+      </div>
+
+      <p>導覽深度是「側欄顯示」的上限，不影響內容本身——第三層的頁面仍會正常 build 與輸出，只是側欄不呈現。層級規劃的一般建議：<strong>維持兩層、最多三層</strong>。超過三層通常代表章節劃分需要重整，而不是把 <code>navigation_depth</code> 一路調高。</p>
+    </section>
+
+    <section id="links-validation">
+      <span class="section-eyebrow">05 — 連結與驗證</span>
+      <h2>相對連結、錨點與 validation 設定</h2>
+      <p>頁面之間互相引用時，<strong>連結目標寫「來源 Markdown 檔的相對路徑」，而不是輸出後的網址</strong>。MkDocs 在 build 時會把 <code>.md</code> 路徑改寫為正確的最終網址，並且——關鍵所在——<strong>檢查目標檔案是否存在</strong>。寫輸出網址（如 <code>/guide/deployment/</code>）雖然瀏覽器也能開，但 MkDocs 視為站外的絕對連結，完全不經過檢查，改檔名時就成為無聲的死連結。</p>
+
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-block-lang">docs/getting-started/quickstart.md（節錄）</span>
+          <button class="code-copy-btn" type="button">複製</button>
+        </div>
+<pre><code><span class="tk-cm">&lt;!-- 同資料夾：直接寫檔名 --&gt;</span>
+安裝步驟見 [安裝](installation.md)。
+
+<span class="tk-cm">&lt;!-- 跨資料夾：以 ../ 回到上層再進入目標資料夾 --&gt;</span>
+部署相關設定見 [部署指南](../guide/deployment.md)。
+
+<span class="tk-cm">&lt;!-- 錨點：# 後接目標頁標題產生的 anchor --&gt;</span>
+環境變數一覽見 [設定](../guide/configuration.md#environment-variables)。</code></pre>
+      </div>
+
+      <p>連結檢查的嚴格程度由 <code>validation</code> 設定組控制，可對每一類問題指定 <code>warn</code>、<code>info</code> 或 <code>ignore</code> 三種等級。預設值偏寬鬆（部分項目僅 <code>info</code>，一般 build 輸出中不易察覺）；正式文件站建議全部提升為 <code>warn</code>，再配合 <code>--strict</code> 把 warning 升級為 build 失敗：</p>
+
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-block-lang">mkdocs.yml（新增）</span>
+          <button class="code-copy-btn" type="button">複製</button>
+        </div>
+<pre><code><span class="tk-fn">validation</span>:
+  <span class="tk-fn">nav</span>:
+    <span class="tk-fn">omitted_files</span>: warn        <span class="tk-cm"># 存在但未列入 nav 的頁面</span>
+    <span class="tk-fn">not_found</span>: warn            <span class="tk-cm"># nav 指向不存在的檔案</span>
+    <span class="tk-fn">absolute_links</span>: warn       <span class="tk-cm"># nav 中的絕對路徑連結</span>
+  <span class="tk-fn">links</span>:
+    <span class="tk-fn">not_found</span>: warn            <span class="tk-cm"># 內文連結指向不存在的頁面</span>
+    <span class="tk-fn">anchors</span>: warn              <span class="tk-cm"># 錨點不存在（MkDocs 1.6 起支援）</span>
+    <span class="tk-fn">absolute_links</span>: warn       <span class="tk-cm"># 內文的絕對路徑連結</span>
+    <span class="tk-fn">unrecognized_links</span>: warn   <span class="tk-cm"># 無法辨識的連結寫法</span></code></pre>
+      </div>
+
+      <p>其中 <code>links.anchors</code> 值得特別留意：MkDocs 1.6 起連「頁面存在但錨點不存在」都能在 build 期抓出來。標題改寫導致 anchor 變動這類最難人工發現的斷鏈，從此由機器把關。這份設定是第 15 章品質關卡的基礎之一。</p>
+
+      <div class="callout callout-warn">
+        <div class="callout-icon">!</div>
+        <div class="callout-body">
+          <strong>絕對路徑連結繞過所有檢查</strong>
+          <code>[部署](/guide/deployment/)</code> 這種以 <code>/</code> 開頭的寫法，MkDocs 無從得知它指向站內哪個檔案，validation 只能標記「這是絕對連結」而無法驗證目標存在。內部引用一律使用 <code>.md</code> 相對路徑，把「連結是否有效」的判斷交給 build。
+        </div>
+      </div>
+    </section>
+
+    <section id="awesome-pages">
+      <span class="section-eyebrow">06 — awesome-pages</span>
+      <h2>規模擴大時的選項：.pages 分散管理</h2>
+      <p>手寫 <code>nav</code> 在頁數成長後會出現一個結構性問題：<strong>所有章節的順序集中在一份 <code>mkdocs.yml</code></strong>，任何人新增頁面都要修改同一個檔案，多人同時提交時容易在 <code>nav</code> 區塊產生衝突。<a class="inline-link" href="https://github.com/lukasgeiter/mkdocs-awesome-pages-plugin" target="_blank" rel="noopener">mkdocs-awesome-pages-plugin</a> 的解法是把導覽設定拆散到各資料夾：每個資料夾放一個 <code>.pages</code> 檔，只管自己這一層的標題與順序。</p>
+
+      <p>安裝並註冊 plugin（使用時移除 <code>mkdocs.yml</code> 的 <code>nav</code>，改由 <code>.pages</code> 控制）：</p>
+
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-block-lang">bash</span>
+          <button class="code-copy-btn" type="button">複製</button>
+        </div>
+<pre><code><span class="tk-pn">$</span> <span class="tk-fn">pip</span> install mkdocs-awesome-pages-plugin
+<span class="tk-cm"># 並在 requirements.txt 登記：mkdocs-awesome-pages-plugin==2.10.1</span></code></pre>
+      </div>
+
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-block-lang">mkdocs.yml（新增）</span>
+          <button class="code-copy-btn" type="button">複製</button>
+        </div>
+<pre><code><span class="tk-fn">plugins</span>:
+  - search          <span class="tk-cm"># 一旦宣告 plugins，內建搜尋必須手動列回</span>
+  - awesome-pages</code></pre>
+      </div>
+
+      <p><code>.pages</code> 檔的三個常用能力——<code>title</code> 改寫章節標題、<code>nav</code> 指定順序、<code>hide</code> 隱藏整個資料夾：</p>
+
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-block-lang">docs/getting-started/.pages</span>
+          <button class="code-copy-btn" type="button">複製</button>
+        </div>
+<pre><code><span class="tk-fn">title</span>: 快速開始        <span class="tk-cm"># 取代預設的資料夾名稱</span>
+<span class="tk-fn">nav</span>:
+  - index.md
+  - installation.md
+  - quickstart.md
+  - <span class="tk-op">...</span>                <span class="tk-cm"># 其餘頁面依預設順序接在後面</span></code></pre>
+      </div>
+
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-block-lang">docs/drafts/.pages</span>
+          <button class="code-copy-btn" type="button">複製</button>
+        </div>
+<pre><code><span class="tk-fn">title</span>: 草稿
+<span class="tk-fn">hide</span>: true            <span class="tk-cm"># 整個資料夾不出現在導覽（頁面仍會 build）</span></code></pre>
+      </div>
+
+      <p>未提供 <code>nav</code> 清單的資料夾維持自動排序，可用 <code>order: asc</code> 或 <code>order: desc</code> 控制排序方向。同類工具還有 <a class="inline-link" href="https://github.com/oprypin/mkdocs-literate-nav" target="_blank" rel="noopener">mkdocs-literate-nav</a>：改以一份 <code>SUMMARY.md</code>（Markdown 清單）定義整站導覽，適合偏好「單一總覽檔、但用 Markdown 而非 YAML 維護」的專案，兩者擇一即可。</p>
+
+      <p>orbit-docs 目前僅十來頁、由少數人維護，<strong>本系列主線維持手寫 <code>nav</code></strong>——結構一目了然，也讓後續章節（i18n 的 <code>nav_translations</code> 等）的範例更直觀。當站點成長到數十頁、多人並行編輯時，再遷移到 <code>.pages</code> 管理即可，兩種方式的內容組織原則完全相同。</p>
+
+      <div class="callout callout-warn">
+        <div class="callout-icon">!</div>
+        <div class="callout-body">
+          <strong>宣告 <code>plugins</code> 會關閉預設啟用的 search</strong>
+          MkDocs 預設隱含啟用內建的 <code>search</code> plugin；但只要 <code>mkdocs.yml</code> 出現 <code>plugins</code> 區塊，預設值即被整組取代。加入任何 plugin 時務必把 <code>search</code> 一併列回，否則搜尋框會無聲消失。之後每一章新增 plugin 都適用此規則。
+        </div>
+      </div>
+    </section>
+
+    <section id="skeleton">
+      <span class="section-eyebrow">07 — 專案骨架</span>
+      <h2>本章結束時的 orbit-docs</h2>
+      <p>彙整本章成果：內容依「資料夾即章節」組織、每章節備有 index 入口頁、<code>mkdocs.yml</code> 增加了 <code>nav</code>、<code>navigation_depth</code> 與 <code>validation</code> 三段設定，<code>site/</code> 與 <code>.venv/</code> 維持排除於版控（第 1 章的 <code>.gitignore</code>）。專案樹狀圖如下：</p>
+
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-block-lang">bash</span>
+          <button class="code-copy-btn" type="button">複製</button>
+        </div>
+<pre><code><span class="tk-pn">$</span> <span class="tk-fn">tree</span> -a -I <span class="tk-st">'.git|.venv|site'</span>
+.
+├── .gitignore            <span class="tk-cm"># site/ 與 .venv/（第 1 章）</span>
+├── requirements.txt      <span class="tk-cm"># mkdocs==1.6.1</span>
+├── mkdocs.yml            <span class="tk-cm"># + nav / navigation_depth / validation</span>
+└── docs/
+    ├── index.md
+    ├── getting-started/
+    │   ├── index.md
+    │   ├── installation.md
+    │   └── quickstart.md
+    ├── guide/
+    │   ├── index.md
+    │   ├── configuration.md
+    │   └── deployment.md
+    └── reference/
+        ├── cli.md
+        └── settings.md</code></pre>
+      </div>
+
+      <p>以 <code>mkdocs build --strict</code> 驗證整站：nav 完整涵蓋所有頁面、內部連結與錨點全數有效，build 才會通過。這個「結構正確性由 build 把關」的狀態，是後續所有章節疊加功能的地基。</p>
+
+      <div class="callout callout-success">
+        <div class="callout-icon">✓</div>
+        <div class="callout-body">
+          <strong>本章結束時的狀態</strong>
+          orbit-docs 已具備清楚的資訊架構：目錄即章節、一頁一主題、手寫 <code>nav</code> 控制順序與標題、<code>validation</code> 全面開啟連結檢查，並認識了規模擴大時的 <code>.pages</code> 選項。下一章開始處理外觀：theme 設定全覽與品牌化。
+        </div>
+      </div>
+    </section>
+
+    <section id="references" class="references">
+      <h2>參考資料</h2>
+      <p>本課內容已完整內嵌於本頁，以下官方文件供延伸閱讀：</p>
+      <ul class="ref-list">
+        <li><a href="https://www.mkdocs.org/user-guide/writing-your-docs/" target="_blank" rel="noopener">Writing Your Docs — MkDocs</a><span class="ref-meta">檔案佈局、nav 設定與內部連結寫法</span></li>
+        <li><a href="https://www.mkdocs.org/user-guide/configuration/#validation" target="_blank" rel="noopener">Configuration: validation — MkDocs</a><span class="ref-meta">validation 設定組的全部項目與等級</span></li>
+        <li><a href="https://www.mkdocs.org/user-guide/choosing-your-theme/#mkdocs" target="_blank" rel="noopener">Choosing Your Theme — MkDocs</a><span class="ref-meta">navigation_depth 等原生 theme 選項</span></li>
+        <li><a href="https://github.com/lukasgeiter/mkdocs-awesome-pages-plugin" target="_blank" rel="noopener">mkdocs-awesome-pages-plugin — GitHub</a><span class="ref-meta">.pages 檔的完整語法</span></li>
+        <li><a href="https://github.com/oprypin/mkdocs-literate-nav" target="_blank" rel="noopener">mkdocs-literate-nav — GitHub</a><span class="ref-meta">以 SUMMARY.md 定義導覽的替代方案</span></li>
+      </ul>
+    </section>
+
+    <nav class="lesson-nav" aria-label="上一課/下一課">
+      <a class="lesson-nav-card lesson-nav-prev" href="mkdocs_01_intro.html">
+        <div class="lesson-nav-eyebrow">← 上一課</div>
+        <div class="lesson-nav-title">Lesson 01 · MkDocs 與 docs-as-code</div>
+      </a>
+      <a class="lesson-nav-card lesson-nav-next" href="mkdocs_03_theme_branding.html">
+        <div class="lesson-nav-eyebrow">下一課 →</div>
+        <div class="lesson-nav-title">Lesson 03 · 原生 theme 設定全覽與品牌化</div>
+      </a>
+    </nav>
+
+  </article>
+
+  <aside class="lesson-aside">
+    <div class="aside-card">
+      <div class="aside-title">16 堂課程系列 <span class="progress-pill">2 / 16</span></div>
+      <ul class="course-nav">
+        <li><a class="course-nav-item" href="mkdocs_01_intro.html"><span class="course-nav-num">01</span><span>MkDocs 與 docs-as-code</span></a></li>
+        <li><a class="course-nav-item current" href="mkdocs_02_structure_nav.html"><span class="course-nav-num">02</span><span>內容組織與導覽</span></a></li>
+        <li><a class="course-nav-item" href="mkdocs_03_theme_branding.html"><span class="course-nav-num">03</span><span>Theme 設定與品牌化</span></a></li>
+        <li><a class="course-nav-item" href="mkdocs_04_theme_override.html"><span class="course-nav-num">04</span><span>Template Override</span></a></li>
+        <li><a class="course-nav-item" href="mkdocs_05_dark_mode.html"><span class="course-nav-num">05</span><span>Dark Mode 雙主題</span></a></li>
+        <li><a class="course-nav-item" href="mkdocs_06_markdown_extensions.html"><span class="course-nav-num">06</span><span>Markdown 擴充</span></a></li>
+        <li><a class="course-nav-item" href="mkdocs_07_code_blocks.html"><span class="course-nav-num">07</span><span>程式碼區塊強化</span></a></li>
+        <li><a class="course-nav-item" href="mkdocs_08_diagrams_media.html"><span class="course-nav-num">08</span><span>圖表與多媒體</span></a></li>
+        <li><a class="course-nav-item" href="mkdocs_09_i18n.html"><span class="course-nav-num">09</span><span>中英雙語 (i18n)</span></a></li>
+        <li><a class="course-nav-item" href="mkdocs_10_search.html"><span class="course-nav-num">10</span><span>全文搜尋</span></a></li>
+        <li><a class="course-nav-item" href="mkdocs_11_versioning.html"><span class="course-nav-num">11</span><span>多版本文件 (mike)</span></a></li>
+        <li><a class="course-nav-item" href="mkdocs_12_governance.html"><span class="course-nav-num">12</span><span>文件治理</span></a></li>
+        <li><a class="course-nav-item" href="mkdocs_13_export_integration.html"><span class="course-nav-num">13</span><span>匯出與整合</span></a></li>
+        <li><a class="course-nav-item" href="mkdocs_14_gitlab_cicd.html"><span class="course-nav-num">14</span><span>GitLab CI/CD 部署</span></a></li>
+        <li><a class="course-nav-item" href="mkdocs_15_quality_gates.html"><span class="course-nav-num">15</span><span>品質關卡</span></a></li>
+        <li><a class="course-nav-item" href="mkdocs_16_operations.html"><span class="course-nav-num">16</span><span>維運與長期經營</span></a></li>
+      </ul>
+    </div>
+  </aside>
+</main>
+
+<footer class="lesson-footer">
+  MkDocs 文件網站實戰課程 · Lesson 02
+</footer>
+
+<script src="../_shared.js"></script>
+</body>
+</html>

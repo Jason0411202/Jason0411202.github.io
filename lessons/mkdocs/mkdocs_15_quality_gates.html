@@ -1,0 +1,542 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Lesson 15｜品質關卡：strict、死連結檢查與 lint — MkDocs 文件網站實戰課程</title>
+<meta name="description" content="為文件網站建立 CI 品質關卡：mkdocs build --strict 與 validation 細粒度設定、lychee 外部連結檢查、markdownlint 與 codespell，整合成完整 pipeline 與 review checklist。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;500;600;700;800&family=Noto+Sans+TC:wght@300;400;500;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../_shared.css">
+</head>
+<body>
+<div class="reading-progress"></div>
+
+<header class="lesson-hero">
+  <div class="hero-inner">
+    <a class="hero-back" href="../../index.html">← 回到文章入口</a>
+    <div class="hero-eyebrow">Lesson 15 · 交付篇</div>
+    <h1 class="hero-title">品質關卡：<span>strict、死連結檢查與 lint</span></h1>
+    <p class="hero-desc">部署自動化之後，pipeline 的下一個任務是「擋下」有缺陷的文件。本章為 <code>orbit-docs</code> 建立完整的 CI 品質關卡：<strong>以 <code>--strict</code> 與 validation 設定抓內部死連結，以 lychee 排程掃描外部連結，以 markdownlint 與 codespell 守住格式與拼字</strong>，最後整合成一份完整的 pipeline 與 docs 變更的 review checklist。</p>
+    <div class="hero-badges">
+      <span class="hero-badge"><span class="dot"></span>第 15 / 16 堂</span>
+      <span class="hero-badge"><span class="dot"></span>約 17 分鐘</span>
+      <span class="hero-badge"><span class="dot"></span>中階</span>
+    </div>
+  </div>
+</header>
+
+<nav class="sticky-nav">
+  <div class="sticky-nav-inner">
+    <span class="toc-label">章節</span>
+    <ul class="toc-list">
+      <li><a class="toc-link" href="#quality-gates">品質關卡理念</a></li>
+      <li><a class="toc-link" href="#strict">--strict</a></li>
+      <li><a class="toc-link" href="#validation">validation 細粒度</a></li>
+      <li><a class="toc-link" href="#linkcheck">外部連結檢查</a></li>
+      <li><a class="toc-link" href="#markdownlint">Markdown lint</a></li>
+      <li><a class="toc-link" href="#spellcheck">拼字檢查</a></li>
+      <li><a class="toc-link" href="#pipeline">完整 pipeline</a></li>
+      <li><a class="toc-link" href="#review-checklist">Review checklist</a></li>
+      <li><a class="toc-link" href="#references">參考資料</a></li>
+    </ul>
+  </div>
+</nav>
+
+<main class="lesson-main">
+  <article class="lesson-article">
+
+    <section id="quality-gates">
+      <span class="section-eyebrow">01 — 品質關卡理念</span>
+      <h2>文件也需要 CI 品質關卡</h2>
+      <p>程式碼在合併前要通過 lint、測試與 build 三道關卡；docs-as-code 的核心價值之一，正是讓文件享有同等待遇。第 14 章的 pipeline 已能自動部署，但「能部署」不等於「值得部署」——死連結、格式漂移、拼字錯誤都會原封不動地上線。<strong>品質關卡（quality gate）的定義是：pipeline 中任何一個檢查失敗，變更就不得合併</strong>。</p>
+      <p>文件的常見缺陷可以分為四類，各自對應不同的工具與執行時機：</p>
+
+      <table>
+        <thead>
+          <tr><th>缺陷類型</th><th>範例</th><th>檢查工具</th><th>執行時機</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>內部死連結</td><td>連到不存在的頁面或錨點</td><td><strong><code>mkdocs build --strict</code> + validation</strong></td><td>每個 MR</td></tr>
+          <tr><td>外部死連結</td><td>引用的外部網站改版、下線</td><td><strong>lychee</strong>（或 htmlproofer）</td><td>排程（每週）</td></tr>
+          <tr><td>格式不一致</td><td>標題層級跳號、code block 未標語言</td><td><strong>markdownlint-cli2</strong></td><td>每個 MR</td></tr>
+          <tr><td>拼字錯誤</td><td>英文術語拼錯（enviroment、recieve）</td><td><strong>codespell</strong>（或 cspell）</td><td>每個 MR</td></tr>
+        </tbody>
+      </table>
+
+      <p>注意「執行時機」一欄的分軌：內部品質由每個 MR 即時把關；外部連結的存活與否不受 repository 控制，屬於「隨時間腐化」的問題，放在排程 pipeline 定期全站掃描（理由詳見第 4 節）。</p>
+
+      <div class="diagram">
+        <svg viewBox="0 0 720 320" xmlns="http://www.w3.org/2000/svg" aria-label="文件品質關卡的兩條 pipeline 軌道">
+          <defs>
+            <marker id="arr15" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto">
+              <path d="M0,0 L10,5 L0,10 Z" fill="#7c3aed"/>
+            </marker>
+          </defs>
+          <g font-family="JetBrains Mono, monospace" font-size="13">
+            <text x="360" y="36" text-anchor="middle" font-family="Syne, sans-serif" font-size="18" font-weight="700" fill="#0a0a0f">文件品質關卡：兩條 pipeline 軌道</text>
+
+            <text x="20" y="80" fill="#6b6b7e" font-size="11">每個 MR（即時關卡）</text>
+            <rect x="20" y="94" width="120" height="70" rx="10" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.5"/>
+            <text x="80" y="125" text-anchor="middle" font-weight="700" fill="#0a0a0f">MR 建立</text>
+            <text x="80" y="145" text-anchor="middle" fill="#6b6b7e" font-size="11">push commit</text>
+
+            <rect x="180" y="94" width="140" height="70" rx="10" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.5"/>
+            <text x="250" y="125" text-anchor="middle" font-weight="700" fill="#4c1d95">lint 關卡</text>
+            <text x="250" y="145" text-anchor="middle" fill="#6b6b7e" font-size="11">格式 + 拼字</text>
+
+            <rect x="360" y="94" width="150" height="70" rx="10" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.5"/>
+            <text x="435" y="125" text-anchor="middle" font-weight="700" fill="#4c1d95">build --strict</text>
+            <text x="435" y="145" text-anchor="middle" fill="#6b6b7e" font-size="11">內部連結 + nav</text>
+
+            <rect x="550" y="94" width="150" height="70" rx="10" fill="#0a0a0f" stroke="#0a0a0f"/>
+            <text x="625" y="125" text-anchor="middle" font-weight="700" fill="#fafaf8">review → pages</text>
+            <text x="625" y="145" text-anchor="middle" fill="#a8a8b8" font-size="11">預覽、合併後部署</text>
+
+            <line x1="140" y1="129" x2="180" y2="129" stroke="#7c3aed" stroke-width="1.8" marker-end="url(#arr15)"/>
+            <line x1="320" y1="129" x2="360" y2="129" stroke="#7c3aed" stroke-width="1.8" marker-end="url(#arr15)"/>
+            <line x1="510" y1="129" x2="550" y2="129" stroke="#7c3aed" stroke-width="1.8" marker-end="url(#arr15)"/>
+            <text x="530" y="117" text-anchor="middle" fill="#7c3aed" font-size="11">通過</text>
+
+            <text x="20" y="216" fill="#6b6b7e" font-size="11">排程（全站掃描）</text>
+            <rect x="20" y="230" width="170" height="70" rx="10" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.5"/>
+            <text x="105" y="261" text-anchor="middle" font-weight="700" fill="#0a0a0f">Pipeline schedule</text>
+            <text x="105" y="281" text-anchor="middle" fill="#6b6b7e" font-size="11">每週觸發</text>
+
+            <rect x="240" y="230" width="200" height="70" rx="10" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.5"/>
+            <text x="340" y="261" text-anchor="middle" font-weight="700" fill="#4c1d95">lychee 外部連結</text>
+            <text x="340" y="281" text-anchor="middle" fill="#6b6b7e" font-size="11">全站掃描</text>
+
+            <rect x="490" y="230" width="210" height="70" rx="10" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.5"/>
+            <text x="595" y="261" text-anchor="middle" font-weight="700" fill="#0a0a0f">開 issue 集中修復</text>
+            <text x="595" y="281" text-anchor="middle" fill="#6b6b7e" font-size="11">不阻擋任何 MR</text>
+
+            <line x1="190" y1="265" x2="240" y2="265" stroke="#7c3aed" stroke-width="1.8" marker-end="url(#arr15)"/>
+            <line x1="440" y1="265" x2="490" y2="265" stroke="#7c3aed" stroke-width="1.8" marker-end="url(#arr15)"/>
+            <text x="465" y="253" text-anchor="middle" fill="#7c3aed" font-size="11">失敗時</text>
+          </g>
+        </svg>
+        <div class="diagram-caption">圖 15.1 — 每 MR 的即時關卡與排程的全站掃描分軌執行</div>
+      </div>
+    </section>
+
+    <section id="strict">
+      <span class="section-eyebrow">02 — --strict</span>
+      <h2>mkdocs build --strict 抓什麼</h2>
+      <p>MkDocs 在每次 build 時本來就會檢查內部連結與 nav 的完整性，問題出在<strong>預設行為只是印出 WARNING，build 依然成功</strong>——CI 綠燈、部署照跑、死連結上線。<code>--strict</code> 旗標把所有 WARNING 升級為錯誤：只要出現任何一則 warning，build 立即以非零 exit code 結束，pipeline 因此轉紅。</p>
+      <p>strict 模式下會被擋下的典型問題包括：內文連結指向不存在的 Markdown 檔、nav 引用了已被刪除或改名的頁面、plugin 執行過程回報的 warning 等。以一個指向錯誤檔名的連結為例：</p>
+
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-block-lang">bash</span>
+          <button class="code-copy-btn" type="button">複製</button>
+        </div>
+<pre><code><span class="tk-pn">$</span> <span class="tk-fn">mkdocs</span> build --strict
+INFO    -  Cleaning site directory
+WARNING -  Doc file 'guide/install.md' contains a link 'setup.md',
+           but the target is not found among documentation files.
+
+Aborted with 1 warnings in 'strict' mode!
+
+<span class="tk-pn">$</span> <span class="tk-fn">echo</span> $?
+1                 <span class="tk-cm"># 非零 exit code——CI job 失敗</span></code></pre>
+      </div>
+
+      <p>第 1 章已建議在本機養成 <code>--strict</code> 的習慣；本章把它正式納入 pipeline，成為每個 MR 的必經關卡。不過 <code>--strict</code> 只是「執法者」，執法的「法條」有多嚴，由下一節的 validation 設定決定。</p>
+
+      <div class="callout callout-warn">
+        <div class="callout-icon">!</div>
+        <div class="callout-body">
+          <strong><code>--strict</code> 只把 WARNING 升級為錯誤，INFO 不受影響</strong>
+          MkDocs 的不少檢查預設只以 INFO 級別輸出（例如錨點驗證、未列入 nav 的頁面），這些訊息在 strict 模式下依然不會讓 build 失敗。不調整 validation 設定就直接上 <code>--strict</code>，等於漏抓一大類問題。
+        </div>
+      </div>
+    </section>
+
+    <section id="validation">
+      <span class="section-eyebrow">03 — validation 細粒度</span>
+      <h2>validation：決定每一類問題的嚴重度</h2>
+      <p><code>mkdocs.yml</code> 頂層的 <code>validation</code> 設定組，可對每一類連結問題個別指定嚴重度，共三個等級：<code>warn</code>（strict 模式下擋 build）、<code>info</code>（僅記錄）、<code>ignore</code>（不檢查）。設定分為 <code>nav</code>（導覽結構）與 <code>links</code>（內文連結）兩群，預設值並不一致：</p>
+
+      <table>
+        <thead>
+          <tr><th>設定項</th><th>檢查內容</th><th>預設</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><code>nav.not_found</code></td><td>nav 指向不存在的檔案</td><td><code>warn</code></td></tr>
+          <tr><td><code>nav.omitted_files</code></td><td><code>docs/</code> 中存在、卻未出現在 nav 的頁面</td><td><code>info</code></td></tr>
+          <tr><td><code>nav.absolute_links</code></td><td>nav 使用絕對路徑</td><td><code>info</code></td></tr>
+          <tr><td><code>links.not_found</code></td><td>內文連結指向不存在的頁面</td><td><code>warn</code></td></tr>
+          <tr><td><code>links.anchors</code></td><td>連結帶錨點但目標頁沒有該錨點（1.6 起提供）</td><td><code>info</code></td></tr>
+          <tr><td><code>links.absolute_links</code></td><td>內文使用絕對路徑連結</td><td><code>info</code></td></tr>
+          <tr><td><code>links.unrecognized_links</code></td><td>無法辨識的連結寫法</td><td><code>info</code></td></tr>
+        </tbody>
+      </table>
+
+      <p>對一個以品質為目標的文件站，建議把全部項目升級為 <code>warn</code>，讓 <code>--strict</code> 一律擋下。本章在 <code>mkdocs.yml</code> 的增量設定：</p>
+
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-block-lang">mkdocs.yml</span>
+          <button class="code-copy-btn" type="button">複製</button>
+        </div>
+<pre><code><span class="tk-cm"># 本章新增：連結驗證全面升級為 warn</span>
+<span class="tk-fn">validation</span>:
+  <span class="tk-fn">nav</span>:
+    <span class="tk-fn">not_found</span>: warn
+    <span class="tk-fn">omitted_files</span>: warn        <span class="tk-cm"># 有頁面被遺漏在 nav 之外即失敗</span>
+    <span class="tk-fn">absolute_links</span>: warn
+  <span class="tk-fn">links</span>:
+    <span class="tk-fn">not_found</span>: warn
+    <span class="tk-fn">anchors</span>: warn              <span class="tk-cm"># 錨點失效也視為死連結</span>
+    <span class="tk-fn">absolute_links</span>: warn
+    <span class="tk-fn">unrecognized_links</span>: warn</code></pre>
+      </div>
+
+      <p>其中 <code>links.anchors</code> 特別值得升級：頁面改標題時錨點會跟著變，指向舊錨點的連結「頁面打得開、位置卻錯了」，是最難以人工發現的一類死連結。若專案刻意採用自動導覽（第 2 章的 awesome-pages），<code>nav.omitted_files</code> 可依實際策略保留 <code>info</code>。</p>
+
+      <div class="callout callout-tip">
+        <div class="callout-icon">i</div>
+        <div class="callout-body">
+          <strong>validation 全面調成 warn + <code>--strict</code>，內部連結就沒有死角</strong>
+          這個組合讓「頁面不存在、錨點失效、nav 遺漏、路徑寫法錯誤」全部在 build 階段被攔截，而且零額外依賴——只靠 MkDocs 本體。它管不到的只剩一件事：外部連結，交給下一節。
+        </div>
+      </div>
+    </section>
+
+    <section id="linkcheck">
+      <span class="section-eyebrow">04 — 外部連結檢查</span>
+      <h2>外部連結：lychee 與排程掃描</h2>
+      <p>MkDocs 在 build 過程不發出任何網路請求，因此指向外部網站的連結不在 validation 的守備範圍。外部連結的檢查需要專門工具，主要選項有兩個：</p>
+
+      <table>
+        <thead>
+          <tr><th></th><th>lychee（推薦）</th><th>mkdocs-htmlproofer-plugin</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>形式</td><td><strong>獨立 CLI（Rust，單一執行檔）</strong></td><td>MkDocs plugin，跑在 build 內</td></tr>
+          <tr><td>速度</td><td><strong>快（高並行）</strong></td><td>慢（逐頁檢查，拖慢每次 build）</td></tr>
+          <tr><td>retry / 狀態碼控制</td><td><strong>完整（retry、accept、exclude）</strong></td><td>有限</td></tr>
+          <tr><td>執行彈性</td><td>可獨立排程，不影響 build</td><td>與 build 綁定，難以分軌</td></tr>
+        </tbody>
+      </table>
+
+      <p>lychee 可直接掃描 Markdown 原始檔，以 <code>lychee.toml</code> 集中管理逾時、重試與排除規則：</p>
+
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-block-lang">bash</span>
+          <button class="code-copy-btn" type="button">複製</button>
+        </div>
+<pre><code><span class="tk-cm"># 本機安裝（CI 使用官方 docker image：lycheeverse/lychee）</span>
+<span class="tk-pn">$</span> <span class="tk-fn">brew</span> install lychee          <span class="tk-cm"># 或 cargo install lychee</span>
+
+<span class="tk-cm"># 掃描全部 Markdown 的外部連結</span>
+<span class="tk-pn">$</span> <span class="tk-fn">lychee</span> --no-progress <span class="tk-st">'docs/**/*.md'</span></code></pre>
+      </div>
+
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-block-lang">lychee.toml</span>
+          <button class="code-copy-btn" type="button">複製</button>
+        </div>
+<pre><code><span class="tk-cm"># 外部連結檢查設定——與 CI 共用同一份</span>
+<span class="tk-fn">max_concurrency</span> = <span class="tk-num">16</span>
+<span class="tk-fn">timeout</span> = <span class="tk-num">20</span>
+<span class="tk-fn">max_retries</span> = <span class="tk-num">2</span>
+<span class="tk-fn">accept</span> = [<span class="tk-num">200</span>, <span class="tk-num">201</span>, <span class="tk-num">204</span>, <span class="tk-num">301</span>, <span class="tk-num">302</span>, <span class="tk-num">429</span>]  <span class="tk-cm"># 429（rate limit）不視為死連結</span>
+<span class="tk-fn">exclude</span> = [
+  <span class="tk-st">"^http://localhost"</span>,
+  <span class="tk-st">"^https://docs\\.example\\.com"</span>,   <span class="tk-cm"># 自身站點由 --strict 把關</span>
+]</code></pre>
+      </div>
+
+      <h3>為什麼放排程 pipeline，而不是每個 MR</h3>
+      <p>外部連結檢查與其他關卡有一個本質差異：<strong>檢查結果不取決於這次變更，而取決於外部世界的狀態</strong>。把它放進每個 MR 的 pipeline 會產生兩個問題：</p>
+      <ul>
+        <li><strong>不穩定的紅燈</strong>：外部站的暫時性 503、CDN 抖動、rate limit 都會讓一個與連結毫無關係的 MR 失敗。成員被迫反覆 retry，久而久之對紅燈麻木——這會侵蝕整套品質關卡的可信度。</li>
+        <li><strong>錯誤的檢查粒度</strong>：外部連結是「隨時間腐化」的問題。上週還活著的連結這週失效，與任何一個 MR 都無關；正確的粒度是定期全站掃描，失敗時開 issue 集中修復。</li>
+      </ul>
+      <p>因此本章的做法是：lychee 只在 GitLab 的 pipeline schedule（專案的 Pipeline schedules 頁面，建議每週一次）觸發時執行，MR pipeline 完全不受外部世界影響。</p>
+
+      <div class="callout callout-info">
+        <div class="callout-icon">i</div>
+        <div class="callout-body">
+          <strong>掃 Markdown 原始檔，還是掃 <code>site/</code> 產物</strong>
+          lychee 兩者皆可。掃原始檔的報告直接對應到 <code>docs/</code> 的檔案與行號，修復方便，是本章的預設；掃產物（<code>'public/**/*.html'</code>）則能涵蓋 template override 與 theme 內的連結，適合在懷疑 override 引入壞連結時加開一輪。
+        </div>
+      </div>
+    </section>
+
+    <section id="markdownlint">
+      <span class="section-eyebrow">05 — Markdown lint</span>
+      <h2>markdownlint-cli2：格式一致性</h2>
+      <p>多人維護的文件站，格式漂移是慢性問題：有人標題跳級、有人 code block 不標語言、空行數量各自為政。<a class="inline-link" href="https://github.com/DavidAnson/markdownlint-cli2" target="_blank" rel="noopener">markdownlint-cli2</a> 以規則編號（MD001–MD059）逐條檢查 Markdown 格式，設定檔 <code>.markdownlint-cli2.jsonc</code> 放在 repository 根目錄，本機與 CI 共用：</p>
+
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-block-lang">.markdownlint-cli2.jsonc</span>
+          <button class="code-copy-btn" type="button">複製</button>
+        </div>
+<pre><code>{
+  <span class="tk-fn">"config"</span>: {
+    <span class="tk-fn">"default"</span>: <span class="tk-kw">true</span>,                       <span class="tk-cm">// 先全開，再逐條調整</span>
+    <span class="tk-fn">"MD013"</span>: <span class="tk-kw">false</span>,                        <span class="tk-cm">// 行長限制：關閉（理由見內文）</span>
+    <span class="tk-fn">"MD024"</span>: { <span class="tk-fn">"siblings_only"</span>: <span class="tk-kw">true</span> },    <span class="tk-cm">// 允許不同章節下的同名標題</span>
+    <span class="tk-fn">"MD033"</span>: <span class="tk-kw">false</span>,                        <span class="tk-cm">// 允許 inline HTML（md_in_html 需要）</span>
+    <span class="tk-fn">"MD041"</span>: <span class="tk-kw">false</span>                         <span class="tk-cm">// 首行不強制為 h1（snippets include 頁）</span>
+  },
+  <span class="tk-fn">"globs"</span>: [<span class="tk-st">"docs/**/*.md"</span>],
+  <span class="tk-fn">"ignores"</span>: [<span class="tk-st">"docs/includes/**"</span>]        <span class="tk-cm">// 第 7 章的共用 include 片段不單獨檢查</span>
+}</code></pre>
+      </div>
+
+      <p>幾條調整的理由：<strong>MD013（行長限制）建議關閉</strong>——中文一個句子常超過 80 字元、表格與長 URL 無法斷行，行長屬於編輯器 soft-wrap 的職責而非內容規範；<strong>MD033 需要放行 inline HTML</strong>，因為第 6、8 章大量使用 <code>attr_list</code> 與 <code>md_in_html</code> 的寫法；<strong>MD024 改為 <code>siblings_only</code></strong>，允許「安裝」這類標題在不同章節下重複出現。保留的規則中價值最高的是 MD001（標題層級遞增）與 MD040（fenced code block 必須標語言——沒有語言標註，第 7 章的 highlight 就不會生效）。</p>
+
+      <p>執行只需一行，<code>globs</code> 已寫在設定檔內：</p>
+
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-block-lang">bash</span>
+          <button class="code-copy-btn" type="button">複製</button>
+        </div>
+<pre><code><span class="tk-pn">$</span> <span class="tk-fn">npx</span> --yes markdownlint-cli2
+docs/guide/install.md:23 MD040/fenced-code-language
+  Fenced code blocks should have a language specified</code></pre>
+      </div>
+
+      <div class="callout callout-success">
+        <div class="callout-icon">✓</div>
+        <div class="callout-body">
+          <strong>設定檔進版控，本機與 CI 用同一份</strong>
+          lint 規則寫進 <code>.markdownlint-cli2.jsonc</code> 並 commit，撰寫者在本機（或 editor 外掛、pre-commit hook）看到的結果與 CI 完全一致。CI 只是最後防線；問題越早被發現，修復成本越低。
+        </div>
+      </div>
+    </section>
+
+    <section id="spellcheck">
+      <span class="section-eyebrow">06 — 拼字檢查</span>
+      <h2>codespell 與 cspell</h2>
+      <p>拼字檢查工具分兩種思路：<a class="inline-link" href="https://github.com/codespell-project/codespell" target="_blank" rel="noopener">codespell</a> 採「常見錯字字典」——只比對已知的高頻拼錯（enviroment → environment），誤報極低、幾乎零設定；<a class="inline-link" href="https://cspell.org/" target="_blank" rel="noopener">cspell</a> 採「白名單字典」——不在字典中的字一律報告，涵蓋率高，但需要持續維護專案詞彙清單。</p>
+      <p>對中文為主、英文術語穿插的文件站，<strong>codespell 是更務實的選擇</strong>：它不處理中文內容，只針對內文中的英文單字比對錯字字典，正好符合這類文件的需求；cspell 面對大量非英文內容則需要繁瑣的排除設定。若文件站以英文為主，cspell 的完整涵蓋才划算。</p>
+
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-block-lang">bash</span>
+          <button class="code-copy-btn" type="button">複製</button>
+        </div>
+<pre><code><span class="tk-pn">$</span> <span class="tk-fn">pip</span> install codespell
+
+<span class="tk-cm"># 只掃 docs/，跳過圖片等二進位資產</span>
+<span class="tk-pn">$</span> <span class="tk-fn">codespell</span> docs/ <span class="tk-op">--skip</span>=<span class="tk-st">"*.png,*.svg,*.gif"</span>
+docs/guide/install.md:12: enviroment ==&gt; environment
+docs/api/auth.md:40: recieve ==&gt; receive</code></pre>
+      </div>
+
+      <p>產品詞彙若與錯字字典衝突（例如產品代號恰好是某個常見錯字），以 <code>--ignore-words</code> 指向一個逐行列出例外詞的檔案（如 <code>.codespell-ignore</code>）即可，該檔案同樣進版控。</p>
+
+      <div class="callout callout-info">
+        <div class="callout-icon">i</div>
+        <div class="callout-body">
+          <strong>拼字關卡的定位</strong>
+          codespell 抓的是「客觀拼錯」，不是文風。技術詞彙的一致性（例如全站統一用 repository 而非 repo）屬於第 12 章詞彙表與本章 review checklist 的守備範圍，不要期待拼字工具代勞。
+        </div>
+      </div>
+    </section>
+
+    <section id="pipeline">
+      <span class="section-eyebrow">07 — 完整 pipeline</span>
+      <h2>整合：lint → strict build → linkcheck → 部署</h2>
+      <p>把本章的關卡疊加到第 14 章的 <code>.gitlab-ci.yml</code> 上。設計原則：<strong>MR pipeline 跑 lint 與 strict build（外加 review app）；default branch pipeline 跑同樣的關卡後部署 pages；排程 pipeline 只跑外部連結掃描</strong>。三條路徑由 <code>rules</code> 分流：</p>
+
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-block-lang">.gitlab-ci.yml</span>
+          <button class="code-copy-btn" type="button">複製</button>
+        </div>
+<pre><code><span class="tk-fn">stages</span>:
+  - lint
+  - build
+  - linkcheck
+  - deploy
+
+<span class="tk-fn">variables</span>:
+  <span class="tk-fn">PIP_CACHE_DIR</span>: <span class="tk-st">"$CI_PROJECT_DIR/.cache/pip"</span>
+
+<span class="tk-fn">cache</span>:
+  <span class="tk-fn">paths</span>:
+    - .cache/pip
+
+<span class="tk-cm"># ── 關卡 1：Markdown 格式 ─────────────────────────</span>
+<span class="tk-fn">markdownlint</span>:
+  <span class="tk-fn">stage</span>: lint
+  <span class="tk-fn">image</span>: node:22-slim
+  <span class="tk-fn">script</span>:
+    - npx --yes markdownlint-cli2
+  <span class="tk-fn">rules</span>:
+    - <span class="tk-fn">if</span>: <span class="tk-st">$CI_PIPELINE_SOURCE == "merge_request_event"</span>
+    - <span class="tk-fn">if</span>: <span class="tk-st">$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH</span>
+
+<span class="tk-cm"># ── 關卡 2：拼字 ─────────────────────────────────</span>
+<span class="tk-fn">codespell</span>:
+  <span class="tk-fn">stage</span>: lint
+  <span class="tk-fn">image</span>: python:3.12-slim
+  <span class="tk-fn">script</span>:
+    - pip install codespell
+    - codespell docs/ --skip=<span class="tk-st">"*.png,*.svg,*.gif"</span>
+  <span class="tk-fn">rules</span>:
+    - <span class="tk-fn">if</span>: <span class="tk-st">$CI_PIPELINE_SOURCE == "merge_request_event"</span>
+    - <span class="tk-fn">if</span>: <span class="tk-st">$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH</span>
+
+<span class="tk-cm"># ── 關卡 3：strict build（內部連結 + nav 完整性）──</span>
+<span class="tk-fn">build</span>:
+  <span class="tk-fn">stage</span>: build
+  <span class="tk-fn">image</span>: python:3.12-slim
+  <span class="tk-fn">script</span>:
+    - pip install -r requirements.txt
+    - mkdocs build --strict --site-dir public
+  <span class="tk-fn">artifacts</span>:
+    <span class="tk-fn">paths</span>:
+      - public
+  <span class="tk-fn">rules</span>:
+    - <span class="tk-fn">if</span>: <span class="tk-st">$CI_PIPELINE_SOURCE == "merge_request_event"</span>
+
+<span class="tk-cm"># ── 關卡 4：外部連結——只在排程 pipeline 執行 ────</span>
+<span class="tk-fn">linkcheck</span>:
+  <span class="tk-fn">stage</span>: linkcheck
+  <span class="tk-fn">image</span>:
+    <span class="tk-fn">name</span>: lycheeverse/lychee:latest
+    <span class="tk-fn">entrypoint</span>: [<span class="tk-st">""</span>]
+  <span class="tk-fn">script</span>:
+    - lychee --no-progress <span class="tk-st">'docs/**/*.md'</span>
+  <span class="tk-fn">rules</span>:
+    - <span class="tk-fn">if</span>: <span class="tk-st">$CI_PIPELINE_SOURCE == "schedule"</span>
+
+<span class="tk-cm"># ── 部署：review app 與 pages，設定同第 14 章（節錄）──</span>
+<span class="tk-fn">review</span>:
+  <span class="tk-fn">stage</span>: deploy
+  <span class="tk-cm"># ...（同第 14 章：artifact browse URL + environment）</span>
+  <span class="tk-fn">rules</span>:
+    - <span class="tk-fn">if</span>: <span class="tk-st">$CI_PIPELINE_SOURCE == "merge_request_event"</span>
+
+<span class="tk-fn">pages</span>:
+  <span class="tk-fn">stage</span>: deploy
+  <span class="tk-fn">image</span>: python:3.12-slim
+  <span class="tk-fn">script</span>:
+    - pip install -r requirements.txt
+    - mkdocs build --strict --site-dir public
+  <span class="tk-fn">pages</span>: <span class="tk-kw">true</span>
+  <span class="tk-fn">artifacts</span>:
+    <span class="tk-fn">paths</span>:
+      - public
+  <span class="tk-fn">rules</span>:
+    - <span class="tk-fn">if</span>: <span class="tk-st">$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH</span></code></pre>
+      </div>
+
+      <p>兩個銜接細節：<code>linkcheck</code> 的 <code>rules</code> 只匹配 <code>schedule</code>，因此在 MR 與 default branch pipeline 中根本不會出現；排程本身到專案的 <strong>Pipeline schedules</strong> 頁面建立（建議每週一次，掃描失敗時由值班成員開 issue 集中處理）。<code>pages</code> job 在部署前同樣執行 <code>--strict</code> build，即使有變更繞過 MR 直接進入 default branch，關卡依然生效。</p>
+
+      <div class="callout callout-warn">
+        <div class="callout-icon">!</div>
+        <div class="callout-body">
+          <strong>導入既有專案時，先觀察再強制</strong>
+          對已累積大量內容的站一次開滿所有關卡，第一條 pipeline 很可能全紅。建議分兩步：先給新關卡加上 <code>allow_failure: true</code> 跑一至兩週，集中修完存量問題（validation 升級造成的 warning、既有格式違規），再移除 <code>allow_failure</code> 轉為強制。
+        </div>
+      </div>
+    </section>
+
+    <section id="review-checklist">
+      <span class="section-eyebrow">08 — Review checklist</span>
+      <h2>自動化之外：docs 變更的 review checklist</h2>
+      <p>自動關卡管的是「形」：連結活著、格式一致、拼字正確。文件真正的品質——資訊是否正確、結構是否合理、術語是否一致——仍需要人工 review。把 review 要點固定成 MR 模板，放在 <code>.gitlab/merge_request_templates/</code> 下，建立 MR 時即可從 template 下拉選單套用：</p>
+
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-block-lang">.gitlab/merge_request_templates/Documentation.md</span>
+          <button class="code-copy-btn" type="button">複製</button>
+        </div>
+<pre><code><span class="tk-cm">## 變更摘要</span>
+
+&lt;!-- 一句話說明這次文件變更的目的 --&gt;
+
+<span class="tk-cm">## Review Checklist</span>
+
+- [ ] 本機 <span class="tk-st">`mkdocs build --strict`</span> 通過
+- [ ] 新增頁面已加入 nav（或確認由 .pages 自動納入）
+- [ ] 重新命名／搬移的頁面已設定 redirect（第 12 章）
+- [ ] 內部連結使用相對路徑，未寫死站點網址
+- [ ] 圖片已壓縮、標註 alt 文字
+- [ ] 術語與全站詞彙表一致（abbreviations.md）
+- [ ] 中英兩個語言版本已同步更新，或已開立翻譯債 issue
+- [ ] 技術內容經一位熟悉該主題的成員確認</code></pre>
+      </div>
+
+      <p>checklist 的每一項都對應前面章節建立的機制：redirect 對應第 12 章的 <code>mkdocs-redirects</code>、詞彙表對應第 12 章的 abbreviations、翻譯同步對應第 9 章的 i18n 工作流。checklist 不是形式——它把「散落在各章的維護紀律」壓縮成合併前的最後一次核對。</p>
+
+      <div class="callout callout-success">
+        <div class="callout-icon">✓</div>
+        <div class="callout-body">
+          <strong>本章結束時的狀態</strong>
+          <code>orbit-docs</code> 的每個 MR 會經過 markdownlint、codespell 與 <code>--strict</code> build（validation 全面升級為 warn）三道即時關卡；外部連結由 lychee 每週排程掃描；docs 變更套用固定的 review checklist。自動關卡守「形」、人工 review 守「實」，兩者組合才是完整的品質關卡。下一章進入最後一哩：效能、分析回饋與長期維運。
+        </div>
+      </div>
+    </section>
+
+    <section id="references" class="references">
+      <h2>參考資料</h2>
+      <p>本課內容已完整內嵌於本頁，以下官方文件供延伸閱讀：</p>
+      <ul class="ref-list">
+        <li><a href="https://www.mkdocs.org/user-guide/configuration/#validation" target="_blank" rel="noopener">Configuration: validation — MkDocs</a><span class="ref-meta">validation 全部設定項與預設值</span></li>
+        <li><a href="https://github.com/lycheeverse/lychee" target="_blank" rel="noopener">lychee — GitHub</a><span class="ref-meta">外部連結檢查工具與 lychee.toml 選項</span></li>
+        <li><a href="https://github.com/manuzhang/mkdocs-htmlproofer-plugin" target="_blank" rel="noopener">mkdocs-htmlproofer-plugin — GitHub</a><span class="ref-meta">plugin 形式的連結驗證替代方案</span></li>
+        <li><a href="https://github.com/DavidAnson/markdownlint-cli2" target="_blank" rel="noopener">markdownlint-cli2 — GitHub</a><span class="ref-meta">設定檔格式與執行方式</span></li>
+        <li><a href="https://github.com/DavidAnson/markdownlint/blob/main/doc/Rules.md" target="_blank" rel="noopener">markdownlint Rules — GitHub</a><span class="ref-meta">MD001–MD059 全部規則說明</span></li>
+        <li><a href="https://github.com/codespell-project/codespell" target="_blank" rel="noopener">codespell — GitHub</a><span class="ref-meta">常見錯字字典式拼字檢查</span></li>
+        <li><a href="https://docs.gitlab.com/ee/ci/pipelines/schedules.html" target="_blank" rel="noopener">Scheduled pipelines — GitLab Docs</a><span class="ref-meta">pipeline schedule 的建立與 rules 分流</span></li>
+      </ul>
+    </section>
+
+    <nav class="lesson-nav" aria-label="上一課/下一課">
+      <a class="lesson-nav-card lesson-nav-prev" href="mkdocs_14_gitlab_cicd.html">
+        <div class="lesson-nav-eyebrow">← 上一課</div>
+        <div class="lesson-nav-title">Lesson 14 · GitLab CI/CD：Pages 部署、存取控制與 Review Apps</div>
+      </a>
+      <a class="lesson-nav-card lesson-nav-next" href="mkdocs_16_operations.html">
+        <div class="lesson-nav-eyebrow">下一課 →</div>
+        <div class="lesson-nav-title">Lesson 16 · 效能、分析回饋與長期維運</div>
+      </a>
+    </nav>
+
+  </article>
+
+  <aside class="lesson-aside">
+    <div class="aside-card">
+      <div class="aside-title">16 堂課程系列 <span class="progress-pill">15 / 16</span></div>
+      <ul class="course-nav">
+        <li><a class="course-nav-item" href="mkdocs_01_intro.html"><span class="course-nav-num">01</span><span>MkDocs 與 docs-as-code</span></a></li>
+        <li><a class="course-nav-item" href="mkdocs_02_structure_nav.html"><span class="course-nav-num">02</span><span>內容組織與導覽</span></a></li>
+        <li><a class="course-nav-item" href="mkdocs_03_theme_branding.html"><span class="course-nav-num">03</span><span>Theme 設定與品牌化</span></a></li>
+        <li><a class="course-nav-item" href="mkdocs_04_theme_override.html"><span class="course-nav-num">04</span><span>Template Override</span></a></li>
+        <li><a class="course-nav-item" href="mkdocs_05_dark_mode.html"><span class="course-nav-num">05</span><span>Dark Mode 雙主題</span></a></li>
+        <li><a class="course-nav-item" href="mkdocs_06_markdown_extensions.html"><span class="course-nav-num">06</span><span>Markdown 擴充</span></a></li>
+        <li><a class="course-nav-item" href="mkdocs_07_code_blocks.html"><span class="course-nav-num">07</span><span>程式碼區塊強化</span></a></li>
+        <li><a class="course-nav-item" href="mkdocs_08_diagrams_media.html"><span class="course-nav-num">08</span><span>圖表與多媒體</span></a></li>
+        <li><a class="course-nav-item" href="mkdocs_09_i18n.html"><span class="course-nav-num">09</span><span>中英雙語 (i18n)</span></a></li>
+        <li><a class="course-nav-item" href="mkdocs_10_search.html"><span class="course-nav-num">10</span><span>全文搜尋</span></a></li>
+        <li><a class="course-nav-item" href="mkdocs_11_versioning.html"><span class="course-nav-num">11</span><span>多版本文件 (mike)</span></a></li>
+        <li><a class="course-nav-item" href="mkdocs_12_governance.html"><span class="course-nav-num">12</span><span>文件治理</span></a></li>
+        <li><a class="course-nav-item" href="mkdocs_13_export_integration.html"><span class="course-nav-num">13</span><span>匯出與整合</span></a></li>
+        <li><a class="course-nav-item" href="mkdocs_14_gitlab_cicd.html"><span class="course-nav-num">14</span><span>GitLab CI/CD 部署</span></a></li>
+        <li><a class="course-nav-item current" href="mkdocs_15_quality_gates.html"><span class="course-nav-num">15</span><span>品質關卡</span></a></li>
+        <li><a class="course-nav-item" href="mkdocs_16_operations.html"><span class="course-nav-num">16</span><span>維運與長期經營</span></a></li>
+      </ul>
+    </div>
+  </aside>
+</main>
+
+<footer class="lesson-footer">
+  MkDocs 文件網站實戰課程 · Lesson 15
+</footer>
+
+<script src="../_shared.js"></script>
+</body>
+</html>

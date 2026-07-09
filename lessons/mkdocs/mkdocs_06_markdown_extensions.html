@@ -1,0 +1,572 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Lesson 06｜Markdown 擴充：admonitions 與進階語法 — MkDocs 文件網站實戰課程</title>
+<meta name="description" content="理解 markdown_extensions 設定機制，啟用 admonition、摺疊區塊與 content tabs，並為原生 theme 補上完整的自訂 CSS（含 dark mode 變數），同時掌握 tasklist、footnotes、attr_list 與 md_in_html 等進階語法。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;500;600;700;800&family=Noto+Sans+TC:wght@300;400;500;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../_shared.css">
+</head>
+<body>
+<div class="reading-progress"></div>
+
+<header class="lesson-hero">
+  <div class="hero-inner">
+    <a class="hero-back" href="../../index.html">← 回到文章入口</a>
+    <div class="hero-eyebrow">Lesson 06 · 內容篇</div>
+    <h1 class="hero-title">Markdown 擴充：<span>admonitions</span> 與進階語法</h1>
+    <p class="hero-desc">MkDocs 的內容表現力來自 python-markdown 的擴充機制。本章啟用 admonition（提示框）、摺疊區塊與 content tabs 三種最常用的結構化元素，<strong>並為原生 theme 補上完整可抄的自訂 CSS（含 dark mode 變數）</strong>；再以 tasklist、footnotes、def_list、abbr、attr_list 與 md_in_html 補齊進階語法工具箱。</p>
+    <div class="hero-badges">
+      <span class="hero-badge"><span class="dot"></span>第 6 / 16 堂</span>
+      <span class="hero-badge"><span class="dot"></span>約 20 分鐘</span>
+      <span class="hero-badge"><span class="dot"></span>中階</span>
+    </div>
+  </div>
+</header>
+
+<nav class="sticky-nav">
+  <div class="sticky-nav-inner">
+    <span class="toc-label">章節</span>
+    <ul class="toc-list">
+      <li><a class="toc-link" href="#mechanism">擴充機制</a></li>
+      <li><a class="toc-link" href="#admonition">Admonition 語法</a></li>
+      <li><a class="toc-link" href="#admonition-css">Admonition 樣式</a></li>
+      <li><a class="toc-link" href="#tabbed">Content Tabs</a></li>
+      <li><a class="toc-link" href="#lists-refs">清單與註解</a></li>
+      <li><a class="toc-link" href="#attr-md-html">attr_list 與 md_in_html</a></li>
+      <li><a class="toc-link" href="#wrap-up">本章增量</a></li>
+      <li><a class="toc-link" href="#references">參考資料</a></li>
+    </ul>
+  </div>
+</nav>
+
+<main class="lesson-main">
+  <article class="lesson-article">
+
+    <section id="mechanism">
+      <span class="section-eyebrow">01 — 擴充機制</span>
+      <h2>markdown_extensions 的運作方式</h2>
+      <p>MkDocs 以 <strong>python-markdown</strong> 解析 Markdown，而 python-markdown 的能力可透過 extension 擴充。<code>mkdocs.yml</code> 的 <code>markdown_extensions</code> 區塊就是這條擴充管線的開關清單，來源分兩類：</p>
+
+      <ul>
+        <li><strong>內建 extension</strong>：隨 python-markdown 提供，以短名稱啟用，例如 <code>admonition</code>、<code>attr_list</code>、<code>footnotes</code>。其中 <code>toc</code>、<code>tables</code>、<code>fenced_code</code> 由 MkDocs 預設啟用——在清單中再次列出它們，是為了「補設定選項」，不是重新啟用。</li>
+        <li><strong>pymdown-extensions</strong>：第三方擴充集合（獨立 Python 套件），以 <code>pymdownx.</code> 前綴啟用，例如 <code>pymdownx.details</code>、<code>pymdownx.tabbed</code>。內容型文件站幾乎必裝。</li>
+      </ul>
+
+      <p>extension 可帶選項，寫法是把項目從「字串」改成「巢狀 mapping」。以預設啟用的 <code>toc</code> 為例，補上 <code>permalink</code> 選項後，每個標題旁會出現可複製的錨點連結（¶）：</p>
+
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-block-lang">mkdocs.yml</span>
+          <button class="code-copy-btn" type="button">複製</button>
+        </div>
+<pre><code><span class="tk-fn">markdown_extensions</span>:
+  - admonition            <span class="tk-cm"># 無選項：直接列名稱</span>
+  - <span class="tk-fn">toc</span>:                  <span class="tk-cm"># 有選項：名稱後接冒號，選項再縮排一層</span>
+      <span class="tk-fn">permalink</span>: true     <span class="tk-cm"># 標題錨點連結；也可給字串自訂符號，如 "#"</span>
+      <span class="tk-fn">toc_depth</span>: 3        <span class="tk-cm"># 頁內目錄收錄到 h3</span></code></pre>
+      </div>
+
+      <p>安裝 pymdown-extensions，並依第 1 章的紀律在 <code>requirements.txt</code> 登記鎖版：</p>
+
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-block-lang">bash</span>
+          <button class="code-copy-btn" type="button">複製</button>
+        </div>
+<pre><code><span class="tk-pn">$</span> <span class="tk-fn">pip</span> install pymdown-extensions
+
+<span class="tk-cm"># requirements.txt 追加一行</span>
+pymdown-extensions==10.16</code></pre>
+      </div>
+
+      <p>啟用 extension 之前，先建立一個貫穿本章的心智模型：<strong>extension 只負責把新語法解析成「帶有特定 class 的 HTML」，樣式一概交給 theme 的 CSS</strong>。Material for MkDocs 內建了這些 class 的樣式，原生 <code>mkdocs</code> theme 則沒有——這正是本章要以 <code>extra_css</code> 自行補上的部分：</p>
+
+      <div class="diagram">
+        <svg viewBox="0 0 720 240" xmlns="http://www.w3.org/2000/svg" aria-label="Markdown 擴充解析流程圖">
+          <defs>
+            <marker id="arr6" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto">
+              <path d="M0,0 L10,5 L0,10 Z" fill="#7c3aed"/>
+            </marker>
+          </defs>
+          <g font-family="JetBrains Mono, monospace" font-size="13">
+            <rect x="20"  y="90" width="160" height="80" rx="10" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.5"/>
+            <text x="100" y="125" text-anchor="middle" font-weight="700" fill="#0a0a0f">Markdown</text>
+            <text x="100" y="145" text-anchor="middle" fill="#6b6b7e" font-size="11">!!! note "..."</text>
+
+            <rect x="225" y="90" width="180" height="80" rx="10" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.5"/>
+            <text x="315" y="118" text-anchor="middle" font-weight="700" fill="#4c1d95">python-markdown</text>
+            <text x="315" y="138" text-anchor="middle" fill="#6b6b7e" font-size="11">+ extensions</text>
+            <text x="315" y="156" text-anchor="middle" fill="#6b6b7e" font-size="11">解析為帶 class 的 HTML</text>
+
+            <rect x="450" y="90" width="160" height="80" rx="10" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.5"/>
+            <text x="530" y="118" text-anchor="middle" font-weight="700" fill="#0a0a0f">HTML</text>
+            <text x="530" y="138" text-anchor="middle" fill="#6b6b7e" font-size="11">class="admonition</text>
+            <text x="530" y="156" text-anchor="middle" fill="#6b6b7e" font-size="11">note"</text>
+
+            <rect x="560" y="20" width="140" height="50" rx="10" fill="#0a0a0f" stroke="#0a0a0f"/>
+            <text x="630" y="42" text-anchor="middle" font-weight="700" fill="#fafaf8" font-size="12">extra_css</text>
+            <text x="630" y="58" text-anchor="middle" fill="#a8a8b8" font-size="10">本章自行提供樣式</text>
+
+            <line x1="180" y1="130" x2="225" y2="130" stroke="#7c3aed" stroke-width="1.8" marker-end="url(#arr6)"/>
+            <line x1="405" y1="130" x2="450" y2="130" stroke="#7c3aed" stroke-width="1.8" marker-end="url(#arr6)"/>
+            <line x1="630" y1="70" x2="590" y2="88" stroke="#7c3aed" stroke-width="1.8" marker-end="url(#arr6)" stroke-dasharray="4 3"/>
+
+            <text x="360" y="215" text-anchor="middle" fill="#6b6b7e" font-size="12">extension 產出結構與 class；顏色與版面由 theme／extra_css 決定</text>
+          </g>
+        </svg>
+        <div class="diagram-caption">圖 6.1 — 擴充語法的解析流程：語法 → 帶 class 的 HTML → CSS 上色</div>
+      </div>
+
+      <div class="callout callout-warn">
+        <div class="callout-icon">!</div>
+        <div class="callout-body">
+          <strong>巢狀選項的縮排是常見錯誤來源</strong>
+          <code>- toc:</code> 這種帶選項的寫法，選項必須比 extension 名稱再縮排一層；縮排錯誤時 YAML 仍可能解析成功，但選項被當成另一個（不存在的）extension，build 才報錯。修改 <code>markdown_extensions</code> 後，建議以 <code>mkdocs build --strict</code> 驗證一次再 commit。
+        </div>
+      </div>
+    </section>
+
+    <section id="admonition">
+      <span class="section-eyebrow">02 — Admonition 語法</span>
+      <h2>提示框：admonition 與摺疊區塊</h2>
+      <p>admonition（提示框）是文件中最常用的結構化元素：注意事項、補充說明、危險警告，都需要在視覺上與正文區隔。語法由內建的 <code>admonition</code> extension 提供：以 <code>!!!</code> 開頭，接「類型」與可選的「標題」，內容縮排四個空格：</p>
+
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-block-lang">markdown</span>
+          <button class="code-copy-btn" type="button">複製</button>
+        </div>
+<pre><code><span class="tk-kw">!!! note</span> <span class="tk-st">"版本支援"</span>
+    Orbit 2.x 起提供本功能；1.x 使用者請先升級。
+
+<span class="tk-kw">!!! warning</span>
+    省略標題時，會以類型名稱（Warning）作為預設標題。
+
+<span class="tk-kw">!!! danger</span> <span class="tk-st">""</span>
+    標題給空字串時，完全不顯示標題列。</code></pre>
+      </div>
+
+      <p>類型名稱（<code>note</code>、<code>tip</code>、<code>warning</code>、<code>danger</code>⋯⋯）本質上是任意字串，會原樣變成 HTML 的 class。也就是說，<strong>「支援哪些類型」由 CSS 決定，不由 extension 決定</strong>。上例第一段的產出如下——一個帶 <code>admonition note</code> class 的 <code>div</code>，僅此而已：</p>
+
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-block-lang">html（build 產出）</span>
+          <button class="code-copy-btn" type="button">複製</button>
+        </div>
+<pre><code><span class="tk-kw">&lt;div</span> <span class="tk-fn">class</span>=<span class="tk-st">"admonition note"</span><span class="tk-kw">&gt;</span>
+  <span class="tk-kw">&lt;p</span> <span class="tk-fn">class</span>=<span class="tk-st">"admonition-title"</span><span class="tk-kw">&gt;</span>版本支援<span class="tk-kw">&lt;/p&gt;</span>
+  <span class="tk-kw">&lt;p&gt;</span>Orbit 2.x 起提供本功能；1.x 使用者請先升級。<span class="tk-kw">&lt;/p&gt;</span>
+<span class="tk-kw">&lt;/div&gt;</span></code></pre>
+      </div>
+
+      <h3>摺疊版：pymdownx.details</h3>
+      <p>把 <code>!!!</code> 換成 <code>???</code>，提示框變成可摺疊區塊（由 <code>pymdownx.details</code> 提供，產出原生的 <code>&lt;details&gt;</code>／<code>&lt;summary&gt;</code> 元素，不需要任何 JavaScript）。<code>???+</code> 表示預設展開：</p>
+
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-block-lang">markdown</span>
+          <button class="code-copy-btn" type="button">複製</button>
+        </div>
+<pre><code><span class="tk-kw">??? tip</span> <span class="tk-st">"點開檢視完整輸出"</span>
+    預設收合，適合放冗長的 log 或補充細節。
+
+<span class="tk-kw">???+ note</span> <span class="tk-st">"預設展開"</span>
+    問號後加上加號，載入時即為展開狀態。</code></pre>
+      </div>
+
+      <div class="callout callout-warn">
+        <div class="callout-icon">!</div>
+        <div class="callout-body">
+          <strong>內容必須縮排四個空格</strong>
+          admonition 與 details 的內容範圍完全由縮排決定：縮排四個空格的段落屬於框內，回到頂格即離開。使用三個空格或 tab 都會使內容被解析為框外的一般段落——這是最常見的「提示框只剩標題」原因。
+        </div>
+      </div>
+    </section>
+
+    <section id="admonition-css">
+      <span class="section-eyebrow">03 — Admonition 樣式</span>
+      <h2>為原生 theme 補上 admonition CSS</h2>
+      <p>原生 theme 對 <code>.admonition</code> 沒有任何樣式，此時提示框只是一段普通文字。以下提供完整可抄的樣式，設計沿用第 5 章的<strong>兩層式結構</strong>：第一層在 <code>:root</code> 定義語義變數（light 值為預設），第二層以 <code>[data-bs-theme="dark"]</code> 只覆寫變數值；結構樣式只引用變數，不出現任何顏色字面值。建立 <code>docs/css/extensions.css</code>：</p>
+
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-block-lang">docs/css/extensions.css</span>
+          <button class="code-copy-btn" type="button">複製</button>
+        </div>
+<pre><code><span class="tk-cm">/* ===== 第一層：語義變數（light 為預設值） ===== */</span>
+<span class="tk-kw">:root</span> {
+  <span class="tk-fn">--adm-note-accent</span>: <span class="tk-num">#3b6fd4</span>;    <span class="tk-fn">--adm-note-bg</span>: <span class="tk-num">#eef3fc</span>;
+  <span class="tk-fn">--adm-tip-accent</span>: <span class="tk-num">#1f8a70</span>;     <span class="tk-fn">--adm-tip-bg</span>: <span class="tk-num">#e8f6f1</span>;
+  <span class="tk-fn">--adm-warning-accent</span>: <span class="tk-num">#b97509</span>; <span class="tk-fn">--adm-warning-bg</span>: <span class="tk-num">#fdf4e3</span>;
+  <span class="tk-fn">--adm-danger-accent</span>: <span class="tk-num">#c23b2a</span>;  <span class="tk-fn">--adm-danger-bg</span>: <span class="tk-num">#fcedea</span>;
+}
+
+<span class="tk-cm">/* ===== 第二層：dark 只覆寫變數值，不重寫任何結構 ===== */</span>
+<span class="tk-kw">[data-bs-theme="dark"]</span> {
+  <span class="tk-fn">--adm-note-accent</span>: <span class="tk-num">#82a7ee</span>;    <span class="tk-fn">--adm-note-bg</span>: rgba(<span class="tk-num">59, 111, 212, .18</span>);
+  <span class="tk-fn">--adm-tip-accent</span>: <span class="tk-num">#5ec9ab</span>;     <span class="tk-fn">--adm-tip-bg</span>: rgba(<span class="tk-num">31, 138, 112, .18</span>);
+  <span class="tk-fn">--adm-warning-accent</span>: <span class="tk-num">#e0a94f</span>; <span class="tk-fn">--adm-warning-bg</span>: rgba(<span class="tk-num">185, 117, 9, .18</span>);
+  <span class="tk-fn">--adm-danger-accent</span>: <span class="tk-num">#e58273</span>;  <span class="tk-fn">--adm-danger-bg</span>: rgba(<span class="tk-num">194, 59, 42, .18</span>);
+}
+
+<span class="tk-cm">/* ===== 結構樣式：只引用變數（admonition 與 details 共用） ===== */</span>
+<span class="tk-kw">.admonition,
+details.note, details.tip, details.warning, details.danger</span> {
+  <span class="tk-fn">margin</span>: 1.25rem 0;
+  <span class="tk-fn">padding</span>: .9rem 1.1rem;
+  <span class="tk-fn">border-left</span>: .25rem solid var(--adm-accent);
+  <span class="tk-fn">border-radius</span>: .375rem;
+  <span class="tk-fn">background</span>: var(--adm-bg);
+}
+<span class="tk-kw">.admonition &gt; .admonition-title,
+details.note &gt; summary, details.tip &gt; summary,
+details.warning &gt; summary, details.danger &gt; summary</span> {
+  <span class="tk-fn">margin</span>: 0 0 .4rem;
+  <span class="tk-fn">font-weight</span>: 700;
+  <span class="tk-fn">color</span>: var(--adm-accent);
+}
+<span class="tk-kw">details &gt; summary</span> { <span class="tk-fn">cursor</span>: pointer; }
+
+<span class="tk-cm">/* ===== 四種語義：每個類型只負責把變數接上 ===== */</span>
+<span class="tk-kw">.admonition.note,    details.note</span>    { <span class="tk-fn">--adm-accent</span>: var(--adm-note-accent);    <span class="tk-fn">--adm-bg</span>: var(--adm-note-bg); }
+<span class="tk-kw">.admonition.tip,     details.tip</span>     { <span class="tk-fn">--adm-accent</span>: var(--adm-tip-accent);     <span class="tk-fn">--adm-bg</span>: var(--adm-tip-bg); }
+<span class="tk-kw">.admonition.warning, details.warning</span> { <span class="tk-fn">--adm-accent</span>: var(--adm-warning-accent); <span class="tk-fn">--adm-bg</span>: var(--adm-warning-bg); }
+<span class="tk-kw">.admonition.danger,  details.danger</span>  { <span class="tk-fn">--adm-accent</span>: var(--adm-danger-accent);  <span class="tk-fn">--adm-bg</span>: var(--adm-danger-bg); }</code></pre>
+      </div>
+
+      <p>這份 CSS 有三個設計重點：其一，dark mode 區塊只有變數、沒有結構，配色調整永遠只改一處；其二，admonition 與 details 共用同一組結構規則，摺疊與否只是行為差異、外觀一致；其三，要支援新類型（例如 <code>example</code>）時，只需新增一組變數與一行「接上變數」的規則。</p>
+
+      <p>在 <code>mkdocs.yml</code> 既有的 <code>extra_css</code> 清單（第 3 章建立）追加這個檔案：</p>
+
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-block-lang">mkdocs.yml</span>
+          <button class="code-copy-btn" type="button">複製</button>
+        </div>
+<pre><code><span class="tk-fn">extra_css</span>:
+  - css/extra.css        <span class="tk-cm"># 第 3 章：品牌配色</span>
+  - css/extensions.css   <span class="tk-cm"># 本章新增：admonition 與 tabs 樣式</span></code></pre>
+      </div>
+
+      <div class="callout callout-tip">
+        <div class="callout-icon">i</div>
+        <div class="callout-body">
+          <strong>自製元件的統一紀律：變數層與結構層分離</strong>
+          「<code>:root</code> 放 light 預設值、<code>[data-bs-theme="dark"]</code> 只覆寫變數、結構樣式只引用變數」——這個第 5 章確立的模式，從本章起適用於所有自製元件：本節的 admonition、下一節的 tabs、第 7 章的複製按鈕、第 11 章的版本選單。遵守它，dark mode 永遠不會出現「漏改某條規則」的破圖。
+        </div>
+      </div>
+    </section>
+
+    <section id="tabbed">
+      <span class="section-eyebrow">04 — Content Tabs</span>
+      <h2>pymdownx.tabbed：分頁式內容</h2>
+      <p>content tabs 適合呈現「同一件事的多種做法」：不同作業系統的指令、不同語言的 SDK 範例。語法由 <code>pymdownx.tabbed</code> 提供：<code>===</code> 開頭接引號包住的分頁標題，內容縮排四個空格；連續的分頁自動組成同一組：</p>
+
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-block-lang">markdown</span>
+          <button class="code-copy-btn" type="button">複製</button>
+        </div>
+<pre><code><span class="tk-kw">===</span> <span class="tk-st">"macOS / Linux"</span>
+
+    ```bash
+    source .venv/bin/activate
+    ```
+
+<span class="tk-kw">===</span> <span class="tk-st">"Windows"</span>
+
+    ```powershell
+    .venv\Scripts\activate
+    ```</code></pre>
+      </div>
+
+      <p><code>pymdownx.tabbed</code> 有兩種輸出結構：預設的「傳統結構」，與 <code>alternate_style: true</code> 的替代結構（主要配合 Material 的內建 CSS 設計）。本課程使用<strong>傳統結構</strong>——它把每個分頁的 radio input、label 與內容依序排列，純 CSS 的相鄰選擇器即可完成切換邏輯，最適合手寫樣式。產出如下：</p>
+
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-block-lang">html（build 產出）</span>
+          <button class="code-copy-btn" type="button">複製</button>
+        </div>
+<pre><code><span class="tk-kw">&lt;div</span> <span class="tk-fn">class</span>=<span class="tk-st">"tabbed-set"</span> <span class="tk-fn">data-tabs</span>=<span class="tk-st">"1:2"</span><span class="tk-kw">&gt;</span>
+  <span class="tk-kw">&lt;input</span> <span class="tk-fn">checked</span>=<span class="tk-st">"checked"</span> <span class="tk-fn">id</span>=<span class="tk-st">"__tabbed_1_1"</span> <span class="tk-fn">name</span>=<span class="tk-st">"__tabbed_1"</span> <span class="tk-fn">type</span>=<span class="tk-st">"radio"</span><span class="tk-kw">&gt;</span>
+  <span class="tk-kw">&lt;label</span> <span class="tk-fn">for</span>=<span class="tk-st">"__tabbed_1_1"</span><span class="tk-kw">&gt;</span>macOS / Linux<span class="tk-kw">&lt;/label&gt;</span>
+  <span class="tk-kw">&lt;div</span> <span class="tk-fn">class</span>=<span class="tk-st">"tabbed-content"</span><span class="tk-kw">&gt;</span>⋯<span class="tk-kw">&lt;/div&gt;</span>
+  <span class="tk-kw">&lt;input</span> <span class="tk-fn">id</span>=<span class="tk-st">"__tabbed_1_2"</span> <span class="tk-fn">name</span>=<span class="tk-st">"__tabbed_1"</span> <span class="tk-fn">type</span>=<span class="tk-st">"radio"</span><span class="tk-kw">&gt;</span>
+  <span class="tk-kw">&lt;label</span> <span class="tk-fn">for</span>=<span class="tk-st">"__tabbed_1_2"</span><span class="tk-kw">&gt;</span>Windows<span class="tk-kw">&lt;/label&gt;</span>
+  <span class="tk-kw">&lt;div</span> <span class="tk-fn">class</span>=<span class="tk-st">"tabbed-content"</span><span class="tk-kw">&gt;</span>⋯<span class="tk-kw">&lt;/div&gt;</span>
+<span class="tk-kw">&lt;/div&gt;</span></code></pre>
+      </div>
+
+      <p>切換邏輯全靠 radio input 的 <code>:checked</code> 狀態：隱藏 input、把 label 排成一列（flex <code>order</code> 讓所有 label 排在前、內容排在後），再以 <code>input:checked + label + .tabbed-content</code> 顯示被選中的內容。在 <code>docs/css/extensions.css</code> 續接：</p>
+
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-block-lang">docs/css/extensions.css（續）</span>
+          <button class="code-copy-btn" type="button">複製</button>
+        </div>
+<pre><code><span class="tk-cm">/* ===== Content tabs：變數層 ===== */</span>
+<span class="tk-kw">:root</span> {
+  <span class="tk-fn">--tab-border</span>: <span class="tk-num">#d0d4da</span>;
+  <span class="tk-fn">--tab-active</span>: var(--bs-primary);  <span class="tk-cm">/* 沿用第 3 章的品牌主色 */</span>
+  <span class="tk-fn">--tab-muted</span>: <span class="tk-num">#6c757d</span>;
+}
+<span class="tk-kw">[data-bs-theme="dark"]</span> {
+  <span class="tk-fn">--tab-border</span>: <span class="tk-num">#3a3f46</span>;
+  <span class="tk-fn">--tab-muted</span>: <span class="tk-num">#adb5bd</span>;
+}
+
+<span class="tk-cm">/* ===== Content tabs：結構層 ===== */</span>
+<span class="tk-kw">.tabbed-set</span> {
+  <span class="tk-fn">display</span>: flex;
+  <span class="tk-fn">flex-wrap</span>: wrap;
+  <span class="tk-fn">margin</span>: 1.25rem 0;
+}
+<span class="tk-kw">.tabbed-set &gt; input</span> { <span class="tk-fn">display</span>: none; }
+
+<span class="tk-kw">.tabbed-set &gt; label</span> {
+  <span class="tk-fn">order</span>: 1;                          <span class="tk-cm">/* 所有 label 先排成一列 */</span>
+  <span class="tk-fn">padding</span>: .4rem 1rem;
+  <span class="tk-fn">cursor</span>: pointer;
+  <span class="tk-fn">font-weight</span>: 600;
+  <span class="tk-fn">color</span>: var(--tab-muted);
+  <span class="tk-fn">border-bottom</span>: 2px solid transparent;
+}
+<span class="tk-kw">.tabbed-set &gt; label:hover</span> { <span class="tk-fn">color</span>: var(--tab-active); }
+<span class="tk-kw">.tabbed-set &gt; input:checked + label</span> {
+  <span class="tk-fn">color</span>: var(--tab-active);
+  <span class="tk-fn">border-bottom-color</span>: var(--tab-active);
+}
+
+<span class="tk-kw">.tabbed-set &gt; .tabbed-content</span> {
+  <span class="tk-fn">order</span>: 2;                          <span class="tk-cm">/* 內容統一排在 label 列之後 */</span>
+  <span class="tk-fn">display</span>: none;
+  <span class="tk-fn">width</span>: 100%;
+  <span class="tk-fn">padding</span>: .9rem 0 .2rem;
+  <span class="tk-fn">border-top</span>: 1px solid var(--tab-border);
+}
+<span class="tk-kw">.tabbed-set &gt; input:checked + label + .tabbed-content</span> { <span class="tk-fn">display</span>: block; }</code></pre>
+      </div>
+
+      <div class="callout callout-info">
+        <div class="callout-icon">i</div>
+        <div class="callout-body">
+          <strong>tab 內放程式碼區塊需要 superfences</strong>
+          縮排在 tab（或 admonition）內的 fenced code block，需啟用 <code>pymdownx.superfences</code> 才能正確解析巢狀結構——因此本章的 <code>mkdocs.yml</code> 增量已一併列入。superfences 的完整能力（custom fence、Mermaid 整合）分別在第 7、8 章展開。
+        </div>
+      </div>
+    </section>
+
+    <section id="lists-refs">
+      <span class="section-eyebrow">05 — 清單與註解</span>
+      <h2>tasklist、footnotes、def_list 與 abbr</h2>
+      <p>四個輕量 extension，各解決一種常見的內容需求，啟用後即可使用、不需要額外 CSS：</p>
+
+      <table>
+        <thead>
+          <tr><th>Extension</th><th>用途</th><th>語法要點</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><code>pymdownx.tasklist</code></td><td>核取方塊清單（操作檢核表）</td><td><code>- [x]</code> / <code>- [ ]</code></td></tr>
+          <tr><td><code>footnotes</code></td><td>註腳（補充說明移出正文）</td><td><code>[^1]</code> 引用；<code>[^1]:</code> 定義</td></tr>
+          <tr><td><code>def_list</code></td><td>定義清單（術語表、參數說明）</td><td>術語一行，下一行以 <code>:</code> 開頭</td></tr>
+          <tr><td><code>abbr</code></td><td>縮寫 tooltip（游標懸停顯示全名）</td><td><code>*[縮寫]: 全名</code></td></tr>
+        </tbody>
+      </table>
+
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-block-lang">markdown</span>
+          <button class="code-copy-btn" type="button">複製</button>
+        </div>
+<pre><code><span class="tk-cm">&lt;!-- tasklist：發佈前檢核表 --&gt;</span>
+- [x] 更新 changelog
+- [ ] 確認 CI pipeline 全綠
+
+<span class="tk-cm">&lt;!-- footnotes：正文引用，定義放頁尾 --&gt;</span>
+lunr.js 對中文的支援有限<span class="tk-kw">[^1]</span>。
+
+<span class="tk-kw">[^1]:</span> 詳見第 10 章的中文搜尋對策。
+
+<span class="tk-cm">&lt;!-- def_list：術語與定義 --&gt;</span>
+Plugin
+<span class="tk-kw">:</span>   在 build 生命週期掛入處理邏輯的 Python 套件。
+
+Extension
+<span class="tk-kw">:</span>   擴充 Markdown 語法解析的 python-markdown 元件。
+
+<span class="tk-cm">&lt;!-- abbr：頁面任意處定義，全頁的 SSG 都會帶 tooltip --&gt;</span>
+Orbit 以 SSG 建置文件網站。
+
+<span class="tk-kw">*[SSG]:</span> Static Site Generator，靜態網站產生器</code></pre>
+      </div>
+
+      <div class="callout callout-info">
+        <div class="callout-icon">i</div>
+        <div class="callout-body">
+          <strong>abbr 的定義目前僅限單頁生效</strong>
+          <code>*[SSG]: ...</code> 寫在哪一頁，就只在那一頁生效。第 12 章會結合 <code>pymdownx.snippets</code> 的 auto-append 機制，把一份 <code>abbreviations.md</code> 注入全站——屆時所有頁面的術語縮寫都會自動帶上 tooltip，形成全站詞彙表。
+        </div>
+      </div>
+    </section>
+
+    <section id="attr-md-html">
+      <span class="section-eyebrow">06 — attr_list 與 md_in_html</span>
+      <h2>為元素附加屬性、在 HTML 中寫 Markdown</h2>
+      <p><code>attr_list</code> 允許在 Markdown 元素後方以 <code>{ }</code> 附加 HTML 屬性——id、class、或任意 attribute。原生 theme 基於 Bootstrap 5，這代表 <strong>Bootstrap 的現成 class 可以直接掛在 Markdown 元素上</strong>，不需要自己寫 CSS。兩個高頻用途：</p>
+
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-block-lang">markdown</span>
+          <button class="code-copy-btn" type="button">複製</button>
+        </div>
+<pre><code><span class="tk-cm">&lt;!-- 控制圖片尺寸與延遲載入（第 16 章效能章會再回到 lazy） --&gt;</span>
+![Orbit 架構圖](img/architecture.png)<span class="tk-kw">{ width="640" loading=lazy }</span>
+
+<span class="tk-cm">&lt;!-- 連結套 Bootstrap 按鈕樣式：原生 theme 直接可用 --&gt;</span>
+[下載 Orbit CLI](downloads.md)<span class="tk-kw">{ .btn .btn-primary }</span></code></pre>
+      </div>
+
+      <p><code>md_in_html</code> 則反向：允許在 HTML 區塊<strong>內部</strong>繼續寫 Markdown。預設情況下，python-markdown 遇到 HTML 區塊會原樣輸出、不解析其中內容；加上 <code>markdown="1"</code> 屬性即可恢復解析。配合 Bootstrap 的 grid class，可以在純 Markdown 檔案裡排出多欄版面：</p>
+
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-block-lang">markdown</span>
+          <button class="code-copy-btn" type="button">複製</button>
+        </div>
+<pre><code><span class="tk-kw">&lt;div</span> <span class="tk-fn">class</span>=<span class="tk-st">"row"</span> <span class="tk-fn">markdown</span>=<span class="tk-st">"1"</span><span class="tk-kw">&gt;</span>
+<span class="tk-kw">&lt;div</span> <span class="tk-fn">class</span>=<span class="tk-st">"col-md-6"</span> <span class="tk-fn">markdown</span>=<span class="tk-st">"1"</span><span class="tk-kw">&gt;</span>
+
+### 快速安裝
+
+一行指令完成安裝，適合初次評估。
+
+<span class="tk-kw">&lt;/div&gt;</span>
+<span class="tk-kw">&lt;div</span> <span class="tk-fn">class</span>=<span class="tk-st">"col-md-6"</span> <span class="tk-fn">markdown</span>=<span class="tk-st">"1"</span><span class="tk-kw">&gt;</span>
+
+### 從原始碼建置
+
+適合需要修改核心行為的情境。
+
+<span class="tk-kw">&lt;/div&gt;</span>
+<span class="tk-kw">&lt;/div&gt;</span></code></pre>
+      </div>
+
+      <div class="callout callout-warn">
+        <div class="callout-icon">!</div>
+        <div class="callout-body">
+          <strong>每一層 HTML 元素都要自帶 <code>markdown="1"</code></strong>
+          <code>markdown="1"</code> 不會向內層元素繼承：外層 <code>div</code> 有、內層 <code>div</code> 沒有時，內層的 Markdown 內容會原樣輸出成純文字。巢狀排版時，每一層需要解析 Markdown 的元素都必須各自標註。
+        </div>
+      </div>
+    </section>
+
+    <section id="wrap-up">
+      <span class="section-eyebrow">07 — 本章增量</span>
+      <h2>本章的 mkdocs.yml 增量</h2>
+      <p>彙整本章啟用的所有 extension 與樣式檔。<code>markdown_extensions</code> 為新設定區塊；<code>extra_css</code> 沿用第 3 章的既有清單、僅追加一行：</p>
+
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-block-lang">mkdocs.yml（本章新增部分）</span>
+          <button class="code-copy-btn" type="button">複製</button>
+        </div>
+<pre><code><span class="tk-fn">markdown_extensions</span>:
+  <span class="tk-cm"># --- python-markdown 內建 ---</span>
+  - admonition
+  - attr_list
+  - md_in_html
+  - footnotes
+  - def_list
+  - abbr
+  - <span class="tk-fn">toc</span>:
+      <span class="tk-fn">permalink</span>: true
+      <span class="tk-fn">toc_depth</span>: 3
+  <span class="tk-cm"># --- pymdown-extensions ---</span>
+  - pymdownx.details
+  - pymdownx.superfences
+  - pymdownx.tabbed
+  - pymdownx.tasklist
+
+<span class="tk-fn">extra_css</span>:
+  - css/extra.css
+  - css/extensions.css   <span class="tk-cm"># 本章新增：admonition 與 tabs 樣式</span></code></pre>
+      </div>
+
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-block-lang">requirements.txt（追加）</span>
+          <button class="code-copy-btn" type="button">複製</button>
+        </div>
+<pre><code>pymdown-extensions==10.16</code></pre>
+      </div>
+
+      <div class="callout callout-success">
+        <div class="callout-icon">✓</div>
+        <div class="callout-body">
+          <strong>本章結束時的狀態</strong>
+          <code>orbit-docs</code> 已具備 admonition（含摺疊版）、content tabs、tasklist、footnotes、def_list、abbr、attr_list 與 md_in_html；自製元件的樣式集中在 <code>docs/css/extensions.css</code>，且全部遵循「變數層／結構層分離」的雙主題紀律。下一章處理技術文件的另一個核心：程式碼區塊的 highlight、複製按鈕與內容重用。
+        </div>
+      </div>
+    </section>
+
+    <section id="references" class="references">
+      <h2>參考資料</h2>
+      <p>本課內容已完整內嵌於本頁，以下官方文件供延伸閱讀：</p>
+      <ul class="ref-list">
+        <li><a href="https://www.mkdocs.org/user-guide/configuration/#markdown_extensions" target="_blank" rel="noopener">markdown_extensions — MkDocs Configuration</a><span class="ref-meta">設定區塊機制與預設啟用的 extension</span></li>
+        <li><a href="https://python-markdown.github.io/extensions/" target="_blank" rel="noopener">Extensions — Python-Markdown</a><span class="ref-meta">內建 extension 總覽（admonition、attr_list、footnotes⋯⋯）</span></li>
+        <li><a href="https://python-markdown.github.io/extensions/admonition/" target="_blank" rel="noopener">Admonition — Python-Markdown</a><span class="ref-meta">admonition 語法與產出結構</span></li>
+        <li><a href="https://facelessuser.github.io/pymdown-extensions/" target="_blank" rel="noopener">PyMdown Extensions Documentation</a><span class="ref-meta">pymdownx 全系列擴充文件</span></li>
+        <li><a href="https://facelessuser.github.io/pymdown-extensions/extensions/tabbed/" target="_blank" rel="noopener">Tabbed — PyMdown Extensions</a><span class="ref-meta">content tabs 語法、傳統與替代兩種輸出結構</span></li>
+        <li><a href="https://facelessuser.github.io/pymdown-extensions/extensions/details/" target="_blank" rel="noopener">Details — PyMdown Extensions</a><span class="ref-meta">摺疊區塊語法</span></li>
+      </ul>
+    </section>
+
+    <nav class="lesson-nav" aria-label="上一課/下一課">
+      <a class="lesson-nav-card lesson-nav-prev" href="mkdocs_05_dark_mode.html">
+        <div class="lesson-nav-eyebrow">← 上一課</div>
+        <div class="lesson-nav-title">Lesson 05 · Dark Mode 與雙主題配色</div>
+      </a>
+      <a class="lesson-nav-card lesson-nav-next" href="mkdocs_07_code_blocks.html">
+        <div class="lesson-nav-eyebrow">下一課 →</div>
+        <div class="lesson-nav-title">Lesson 07 · 程式碼區塊：highlight、複製按鈕與 snippets</div>
+      </a>
+    </nav>
+
+  </article>
+
+  <aside class="lesson-aside">
+    <div class="aside-card">
+      <div class="aside-title">16 堂課程系列 <span class="progress-pill">6 / 16</span></div>
+      <ul class="course-nav">
+        <li><a class="course-nav-item" href="mkdocs_01_intro.html"><span class="course-nav-num">01</span><span>MkDocs 與 docs-as-code</span></a></li>
+        <li><a class="course-nav-item" href="mkdocs_02_structure_nav.html"><span class="course-nav-num">02</span><span>內容組織與導覽</span></a></li>
+        <li><a class="course-nav-item" href="mkdocs_03_theme_branding.html"><span class="course-nav-num">03</span><span>Theme 設定與品牌化</span></a></li>
+        <li><a class="course-nav-item" href="mkdocs_04_theme_override.html"><span class="course-nav-num">04</span><span>Template Override</span></a></li>
+        <li><a class="course-nav-item" href="mkdocs_05_dark_mode.html"><span class="course-nav-num">05</span><span>Dark Mode 雙主題</span></a></li>
+        <li><a class="course-nav-item current" href="mkdocs_06_markdown_extensions.html"><span class="course-nav-num">06</span><span>Markdown 擴充</span></a></li>
+        <li><a class="course-nav-item" href="mkdocs_07_code_blocks.html"><span class="course-nav-num">07</span><span>程式碼區塊強化</span></a></li>
+        <li><a class="course-nav-item" href="mkdocs_08_diagrams_media.html"><span class="course-nav-num">08</span><span>圖表與多媒體</span></a></li>
+        <li><a class="course-nav-item" href="mkdocs_09_i18n.html"><span class="course-nav-num">09</span><span>中英雙語 (i18n)</span></a></li>
+        <li><a class="course-nav-item" href="mkdocs_10_search.html"><span class="course-nav-num">10</span><span>全文搜尋</span></a></li>
+        <li><a class="course-nav-item" href="mkdocs_11_versioning.html"><span class="course-nav-num">11</span><span>多版本文件 (mike)</span></a></li>
+        <li><a class="course-nav-item" href="mkdocs_12_governance.html"><span class="course-nav-num">12</span><span>文件治理</span></a></li>
+        <li><a class="course-nav-item" href="mkdocs_13_export_integration.html"><span class="course-nav-num">13</span><span>匯出與整合</span></a></li>
+        <li><a class="course-nav-item" href="mkdocs_14_gitlab_cicd.html"><span class="course-nav-num">14</span><span>GitLab CI/CD 部署</span></a></li>
+        <li><a class="course-nav-item" href="mkdocs_15_quality_gates.html"><span class="course-nav-num">15</span><span>品質關卡</span></a></li>
+        <li><a class="course-nav-item" href="mkdocs_16_operations.html"><span class="course-nav-num">16</span><span>維運與長期經營</span></a></li>
+      </ul>
+    </div>
+  </aside>
+</main>
+
+<footer class="lesson-footer">
+  MkDocs 文件網站實戰課程 · Lesson 06
+</footer>
+
+<script src="../_shared.js"></script>
+</body>
+</html>

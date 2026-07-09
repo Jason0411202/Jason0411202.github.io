@@ -1,0 +1,438 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Lesson 10｜全文搜尋與中文搜尋對策 — MkDocs 文件網站實戰課程</title>
+<meta name="description" content="理解內建 search plugin 的 lunr.js 架構，調校 separator、lang 與 prebuild_index，誠實面對 lunr 無中文分詞的限制，並以寫作紀律與外部搜尋架構作為實務對策。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;500;600;700;800&family=Noto+Sans+TC:wght@300;400;500;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../_shared.css">
+</head>
+<body>
+<div class="reading-progress"></div>
+
+<header class="lesson-hero">
+  <div class="hero-inner">
+    <a class="hero-back" href="../../index.html">← 回到文章入口</a>
+    <div class="hero-eyebrow">Lesson 10 · 進階功能篇</div>
+    <h1 class="hero-title">全文搜尋與<span>中文搜尋對策</span></h1>
+    <p class="hero-desc">MkDocs 內建的搜尋由 lunr.js 在瀏覽器端完成，對英文表現良好，<strong>對中文則有無法迴避的分詞限制</strong>。本課先理解搜尋的運作架構與設定項，再誠實面對中文搜尋的現實，給出三個立即可用的實務對策，最後以架構示意說明何時該考慮外部搜尋服務。</p>
+    <div class="hero-badges">
+      <span class="hero-badge"><span class="dot"></span>第 10 / 16 堂</span>
+      <span class="hero-badge"><span class="dot"></span>約 15 分鐘</span>
+      <span class="hero-badge"><span class="dot"></span>中階</span>
+    </div>
+  </div>
+</header>
+
+<nav class="sticky-nav">
+  <div class="sticky-nav-inner">
+    <span class="toc-label">章節</span>
+    <ul class="toc-list">
+      <li><a class="toc-link" href="#search-architecture">搜尋架構</a></li>
+      <li><a class="toc-link" href="#search-options">plugin 設定</a></li>
+      <li><a class="toc-link" href="#cjk-reality">中文的現實</a></li>
+      <li><a class="toc-link" href="#separator-tuning">separator 調校</a></li>
+      <li><a class="toc-link" href="#writing-discipline">寫作紀律</a></li>
+      <li><a class="toc-link" href="#i18n-search">i18n 銜接</a></li>
+      <li><a class="toc-link" href="#beyond-lunr">外部搜尋</a></li>
+      <li><a class="toc-link" href="#references">參考資料</a></li>
+    </ul>
+  </div>
+</nav>
+
+<main class="lesson-main">
+  <article class="lesson-article">
+
+    <section id="search-architecture">
+      <span class="section-eyebrow">01 — 搜尋架構</span>
+      <h2>內建搜尋的運作架構</h2>
+      <p>第 1 章 build 產物中出現過的 <code>search/search_index.json</code>，就是內建 <code>search</code> plugin 的核心。整個搜尋分成兩個階段：<strong>build 階段</strong>，plugin 走訪所有頁面，把每頁的 title、內文與位置抽取成一份 JSON 索引檔；<strong>瀏覽階段</strong>，theme 的搜尋框把這份 JSON 交給 web worker 中的 <a class="inline-link" href="https://lunrjs.com/" target="_blank" rel="noopener">lunr.js</a>，在瀏覽器端完成建索引與比對。全程沒有任何後端伺服器參與——這是靜態網站搜尋的標準解法。</p>
+
+      <div class="diagram">
+        <svg viewBox="0 0 720 300" xmlns="http://www.w3.org/2000/svg" aria-label="內建搜尋架構圖">
+          <defs>
+            <marker id="arr10" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto">
+              <path d="M0,0 L10,5 L0,10 Z" fill="#7c3aed"/>
+            </marker>
+          </defs>
+          <g font-family="JetBrains Mono, monospace" font-size="13">
+            <text x="360" y="34" text-anchor="middle" font-family="Syne, sans-serif" font-size="18" font-weight="700" fill="#0a0a0f">內建搜尋：build 產索引，瀏覽器端比對</text>
+
+            <rect x="30" y="70" width="180" height="70" rx="10" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.5"/>
+            <text x="120" y="100" text-anchor="middle" font-weight="700" fill="#4c1d95">mkdocs build</text>
+            <text x="120" y="120" text-anchor="middle" fill="#6b6b7e" font-size="11">search plugin 抽取內容</text>
+
+            <rect x="280" y="70" width="200" height="70" rx="10" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.5"/>
+            <text x="380" y="100" text-anchor="middle" font-weight="700" fill="#0a0a0f">search_index.json</text>
+            <text x="380" y="120" text-anchor="middle" fill="#6b6b7e" font-size="11">site/search/ 靜態檔案</text>
+
+            <line x1="210" y1="105" x2="280" y2="105" stroke="#7c3aed" stroke-width="1.8" marker-end="url(#arr10)"/>
+            <text x="245" y="93" text-anchor="middle" fill="#7c3aed" font-size="11">產出</text>
+
+            <rect x="30" y="200" width="150" height="70" rx="10" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.5"/>
+            <text x="105" y="230" text-anchor="middle" font-weight="700" fill="#0a0a0f">搜尋框輸入</text>
+            <text x="105" y="250" text-anchor="middle" fill="#6b6b7e" font-size="11">navbar 搜尋欄</text>
+
+            <rect x="260" y="200" width="220" height="70" rx="10" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.5"/>
+            <text x="370" y="230" text-anchor="middle" font-weight="700" fill="#4c1d95">web worker + lunr.js</text>
+            <text x="370" y="250" text-anchor="middle" fill="#6b6b7e" font-size="11">建索引、切 token、比對</text>
+
+            <rect x="550" y="200" width="140" height="70" rx="10" fill="#0a0a0f" stroke="#0a0a0f"/>
+            <text x="620" y="230" text-anchor="middle" font-weight="700" fill="#fafaf8">結果清單</text>
+            <text x="620" y="250" text-anchor="middle" fill="#a8a8b8" font-size="11">標題 + 摘要 + 連結</text>
+
+            <line x1="380" y1="140" x2="375" y2="200" stroke="#7c3aed" stroke-width="1.8" marker-end="url(#arr10)"/>
+            <text x="415" y="172" text-anchor="middle" fill="#7c3aed" font-size="11">fetch</text>
+            <line x1="180" y1="235" x2="260" y2="235" stroke="#7c3aed" stroke-width="1.8" marker-end="url(#arr10)"/>
+            <text x="220" y="223" text-anchor="middle" fill="#7c3aed" font-size="11">查詢</text>
+            <line x1="480" y1="235" x2="550" y2="235" stroke="#7c3aed" stroke-width="1.8" marker-end="url(#arr10)"/>
+          </g>
+        </svg>
+        <div class="diagram-caption">圖 10.1 — build 階段產出索引檔，比對在瀏覽器的 web worker 中完成</div>
+      </div>
+
+      <p>索引檔的結構相當直觀：每頁（以及頁內的每個標題區段）是一筆記錄，包含 <code>location</code>（相對路徑與錨點）、<code>title</code> 與 <code>text</code>：</p>
+
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-block-lang">site/search/search_index.json（節錄）</span>
+          <button class="code-copy-btn" type="button">複製</button>
+        </div>
+<pre><code>{
+  <span class="tk-fn">"docs"</span>: [
+    {
+      <span class="tk-fn">"location"</span>: <span class="tk-st">"guide/deploy/"</span>,
+      <span class="tk-fn">"title"</span>: <span class="tk-st">"部署指南（Deployment）"</span>,
+      <span class="tk-fn">"text"</span>: <span class="tk-st">"以 GitLab CI/CD 將 build 產物發佈至 Pages..."</span>
+    },
+    {
+      <span class="tk-fn">"location"</span>: <span class="tk-st">"guide/deploy/#rollback"</span>,
+      <span class="tk-fn">"title"</span>: <span class="tk-st">"回滾（Rollback）"</span>,
+      <span class="tk-fn">"text"</span>: <span class="tk-st">"重新部署前一版 artifact 即可回滾..."</span>
+    }
+  ]
+}</code></pre>
+      </div>
+
+      <div class="callout callout-info">
+        <div class="callout-icon">i</div>
+        <div class="callout-body">
+          <strong>搜尋必須經由 HTTP 服務才能運作</strong>
+          web worker 與索引檔的載入受瀏覽器安全限制，直接以 <code>file://</code> 開啟 <code>site/</code> 內的 HTML，搜尋不會運作。驗證搜尋行為時，一律透過 <code>mkdocs serve</code> 或部署後的網址測試。
+        </div>
+      </div>
+    </section>
+
+    <section id="search-options">
+      <span class="section-eyebrow">02 — plugin 設定</span>
+      <h2>search plugin 的三個設定項</h2>
+      <p>內建 search plugin 的行為由三個主要選項控制。理解每個選項作用在哪個階段，是後續中文對策的基礎：</p>
+
+      <table>
+        <thead>
+          <tr><th>選項</th><th>預設值</th><th>作用</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><code>separator</code></td><td><code>[\s\-]+</code></td><td>token 切分規則（正則表達式）。<strong>同時作用於索引端與查詢端</strong>：build 時決定內容如何切成 token，查詢時決定輸入如何切成查詢詞。</td></tr>
+          <tr><td><code>lang</code></td><td>依 theme <code>locale</code>（<code>en</code>）</td><td>語言處理管線（詞幹還原、停用詞），由 lunr-languages 專案提供各語言支援。</td></tr>
+          <tr><td><code>prebuild_index</code></td><td><code>false</code></td><td>在 build 階段預先建好 lunr 索引（需要環境中有 Node.js），瀏覽器端省去建索引的時間。內容量大的站可考慮開啟，代價是索引檔變大。</td></tr>
+        </tbody>
+      </table>
+
+      <p>設定寫在 <code>plugins</code> 區塊之下，佔位符格式如下：</p>
+
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-block-lang">mkdocs.yml（佔位符）</span>
+          <button class="code-copy-btn" type="button">複製</button>
+        </div>
+<pre><code><span class="tk-fn">plugins</span>:
+  - <span class="tk-fn">search</span>:
+      <span class="tk-fn">separator</span>: <span class="tk-st">'&lt;正則表達式&gt;'</span>
+      <span class="tk-fn">lang</span>:
+        - <span class="tk-st">&lt;語言代碼&gt;</span>
+      <span class="tk-fn">prebuild_index</span>: <span class="tk-st">&lt;true|false&gt;</span></code></pre>
+      </div>
+
+      <h3>搜尋快捷鍵</h3>
+      <p>原生 theme 內建鍵盤快捷鍵：按 <code>S</code>（keycode 83）聚焦搜尋框、<code>?</code>（191）顯示快捷鍵說明、<code>N</code>／<code>P</code>（78／80）切換上下頁。快捷鍵可經由 theme 的 <code>shortcuts</code> 選項改綁，一般保持預設即可：</p>
+
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-block-lang">mkdocs.yml</span>
+          <button class="code-copy-btn" type="button">複製</button>
+        </div>
+<pre><code><span class="tk-fn">theme</span>:
+  <span class="tk-fn">name</span>: mkdocs
+  <span class="tk-fn">shortcuts</span>:
+    <span class="tk-fn">search</span>: 83      <span class="tk-cm"># S 鍵聚焦搜尋框（預設值，列出僅為示意）</span></code></pre>
+      </div>
+
+      <div class="callout callout-warn">
+        <div class="callout-icon">!</div>
+        <div class="callout-body">
+          <strong>宣告 <code>plugins</code> 區塊後，search 必須明列</strong>
+          MkDocs 的預設 plugin 清單只有 <code>search</code>；一旦 <code>mkdocs.yml</code> 出現 <code>plugins:</code> 區塊（第 9 章加入 i18n 時已經發生），預設清單即被整組取代。若清單中沒有明列 <code>search</code>，內建搜尋會無聲消失——搜尋框仍在，但查不到任何結果。
+        </div>
+      </div>
+    </section>
+
+    <section id="cjk-reality">
+      <span class="section-eyebrow">03 — 中文的現實</span>
+      <h2>lunr.js 沒有中文分詞</h2>
+      <p>先把結論說清楚：<strong>lunr.js 在瀏覽器端沒有可靠的中文分詞能力，本課提供的是「讓中文站的搜尋堪用」的對策，而非完美方案</strong>。理解限制的成因，才能判斷每個對策各自解決了什麼。</p>
+      <p>lunr 的索引單位是 token：把文字依 <code>separator</code> 切開，每段成為一個可比對的詞條。英文以空白分詞，天然符合這個模型；中文詞與詞之間沒有空白，整句會被當成一個 token。以預設 separator（空白與連字號）處理以下句子：</p>
+
+      <table>
+        <thead>
+          <tr><th>原文</th><th>切出的 token</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><code>使用 mike 部署多版本文件</code></td><td><code>使用</code>、<code>mike</code>、<code>部署多版本文件</code></td></tr>
+        </tbody>
+      </table>
+
+      <p>後果立即可見：搜尋 <code>mike</code> 命中（它被空白隔開，是獨立 token）；搜尋 <code>多版本</code> 落空——這個詞被鎖在 <code>部署多版本文件</code> 這個長 token 的中段，查詢詞至多能以前綴方式比對 token，<strong>藏在 token 中段的詞彙無法命中</strong>。真正的解法是分詞器（例如 jieba），在索引前把句子切成詞；但這需要在 build 階段執行分詞並讓查詢端配合，lunr 與內建 search plugin 都不具備這條管線。</p>
+
+      <div class="callout callout-warn">
+        <div class="callout-icon">!</div>
+        <div class="callout-body">
+          <strong>jieba 分詞是 Material 專屬能力，無法搬到原生 theme</strong>
+          Material for MkDocs 自帶的搜尋 plugin 內建 jieba 中文分詞整合，但該實作與 Material 的搜尋管線深度綁定，無法用於原生 theme 的內建 search plugin。評估網路上的「MkDocs 中文搜尋」教學時，先確認它針對的是哪一套 theme 與 plugin，避免套用了無效的設定。
+        </div>
+      </div>
+    </section>
+
+    <section id="separator-tuning">
+      <span class="section-eyebrow">04 — separator 調校</span>
+      <h2>對策一：separator 加入 CJK 標點</h2>
+      <p>既然無法分詞，第一個對策是<strong>讓 token 變短</strong>：把中文標點與全形空白加入 <code>separator</code>，token 的粒度從「整段」縮小到「兩個標點之間的短語」。短語級 token 有兩個實際好處：與英數詞彙混排時，英文術語更容易被切成獨立 token；查詢整個短語或其前綴時可以命中。</p>
+      <p>在 <code>mkdocs.yml</code> 中加入本章增量（<code>plugins</code> 內既有的 i18n 設定省略不重複）：</p>
+
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-block-lang">mkdocs.yml（本章新增）</span>
+          <button class="code-copy-btn" type="button">複製</button>
+        </div>
+<pre><code><span class="tk-fn">plugins</span>:
+  <span class="tk-cm"># - i18n: ...（第 9 章既有設定，省略）</span>
+  - <span class="tk-fn">search</span>:
+      <span class="tk-cm"># 預設 '[\s\-]+' 之外，加入全形空白（　）與常用中文標點</span>
+      <span class="tk-fn">separator</span>: <span class="tk-st">'[\s　\-、。，！？；：「」『』（）]+'</span></code></pre>
+      </div>
+
+      <p>調整後重新 build，同一句內容的切分結果對比：</p>
+
+      <table>
+        <thead>
+          <tr><th></th><th>token 切分結果</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>預設 separator</td><td><code>部署流程如下：先執行</code>、<code>mike</code>、<code>deploy，再確認</code>、<code>versions.json。</code></td></tr>
+          <tr><td>調校後</td><td><code>部署流程如下</code>、<code>先執行</code>、<code>mike</code>、<code>deploy</code>、<code>再確認</code>、<code>versions.json</code></td></tr>
+        </tbody>
+      </table>
+
+      <p>可以看到 <code>deploy</code> 與 <code>versions.json</code> 從「黏著標點的雜訊 token」變成乾淨的獨立詞條。但也要誠實評估上限：<code>部署流程如下</code> 仍是一整個 token，搜尋 <code>流程</code> 依然落空。<strong>separator 調校改善的是 token 邊界，不是分詞</strong>——它讓英文術語與短語前綴可被檢索，中文詞彙級的搜尋仍不可得。</p>
+
+      <div class="callout callout-info">
+        <div class="callout-icon">i</div>
+        <div class="callout-body">
+          <strong>separator 同時影響查詢端</strong>
+          這條正則表達式也用於切分使用者輸入的查詢字串。因此把標點加入 separator 後，使用者貼上帶標點的整句（例如從文件複製的片語）也會被正確切開比對，兩端行為保持一致。修改後需重新 <code>mkdocs build</code> 才會反映在索引上。
+        </div>
+      </div>
+    </section>
+
+    <section id="writing-discipline">
+      <span class="section-eyebrow">05 — 寫作紀律</span>
+      <h2>對策二與三：讓內容天生可被檢索</h2>
+      <p>剩下兩個對策不在設定檔，而在寫作習慣。既然 lunr 只認得「被空白與標點隔開的 token」，<strong>寫作時就讓重要資訊以這種形式存在</strong>。</p>
+
+      <h3>對策二：標題中英並列</h3>
+      <p>頁面與區段標題在索引中權重高於內文，是搜尋命中的主要入口。重要頁面的標題採「中文（英文關鍵字）」並列格式，中文讀者讀得順，英文關鍵字則成為可靠的檢索錨點：</p>
+
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-block-lang">markdown</span>
+          <button class="code-copy-btn" type="button">複製</button>
+        </div>
+<pre><code><span class="tk-cm"># 版本部署（Version Deployment）</span>
+
+<span class="tk-cm">## 回滾（Rollback）</span>
+
+<span class="tk-cm">## 存取控制（Access Control）</span></code></pre>
+      </div>
+
+      <p>如此一來，搜尋 <code>rollback</code>、<code>access</code> 都能直接命中對應區段；括號同時被 separator 切開，英文字成為獨立 token。</p>
+
+      <h3>對策三：關鍵術語保持英文</h3>
+      <p>內文中的技術術語不翻譯、前後保留空白。這不只是術語一致性的問題——在 lunr 的模型裡，<strong>被空白包夾的英文術語是中文段落中唯一天生可檢索的詞</strong>：</p>
+
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-block-lang">markdown</span>
+          <button class="code-copy-btn" type="button">複製</button>
+        </div>
+<pre><code><span class="tk-cm">&lt;!-- 不利搜尋：術語翻成中文，藏在句子中段，無法成為獨立 token --&gt;</span>
+持續整合管線會在合併請求建立時觸發建置。
+
+<span class="tk-cm">&lt;!-- 利於搜尋：術語保持英文，天然被空白切成獨立 token --&gt;</span>
+CI pipeline 會在 merge request 建立時觸發 build。</code></pre>
+      </div>
+
+      <p>第一種寫法在調校過的 separator 下只會產出一個長 token；第二種寫法讓 <code>CI</code>、<code>pipeline</code>、<code>merge</code>、<code>request</code>、<code>build</code> 全部可被搜尋。而讀者實際輸入搜尋框的，多半正是這些英文術語。</p>
+
+      <div class="callout callout-tip">
+        <div class="callout-icon">i</div>
+        <div class="callout-body">
+          <strong>把搜尋品質當成寫作規範的一部分</strong>
+          三個對策的共同原則：與其在檢索端補救，不如在寫作端讓重要資訊天生成為可檢索的 token。把「標題中英並列、術語保持英文」寫進文件專案的貢獻指南，比任何搜尋設定都更能長期改善中文站的搜尋體驗——並且在未來遷移到任何搜尋方案時依然有效。
+        </div>
+      </div>
+    </section>
+
+    <section id="i18n-search">
+      <span class="section-eyebrow">06 — i18n 銜接</span>
+      <h2>與雙語站的互動</h2>
+      <p>第 9 章的 <code>mkdocs-static-i18n</code> 與搜尋的關係值得單獨說明。i18n plugin 會為每個語言產出獨立的站點結構，<strong>搜尋索引也是每個語言各自一份</strong>：在中文頁面搜尋時查的是中文站的索引，英文頁面查英文站的索引，兩邊互不混雜。同時 plugin 會對預設語言做去重，避免 fallback 頁（未翻譯而顯示預設語言的頁面）造成同一份內容在索引中重複出現。</p>
+      <p><code>lang</code> 選項此時的合理設定：預設語言為英文的雙語站保持 <code>en</code> 即可。lunr-languages 對日文等語言提供瀏覽器端支援，但<strong>中文不在可用之列</strong>——其中文支援依賴只能在 Node.js 環境執行的分詞器，無法在瀏覽器的 web worker 中運作。中文內容的檢索品質，依靠的仍是前兩節的 separator 調校與寫作紀律：</p>
+
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-block-lang">mkdocs.yml</span>
+          <button class="code-copy-btn" type="button">複製</button>
+        </div>
+<pre><code><span class="tk-fn">plugins</span>:
+  - <span class="tk-fn">search</span>:
+      <span class="tk-fn">separator</span>: <span class="tk-st">'[\s　\-、。，！？；：「」『』（）]+'</span>
+      <span class="tk-fn">lang</span>:
+        - <span class="tk-st">en</span>       <span class="tk-cm"># 英文詞幹還原與停用詞；中文無瀏覽器端 lang 支援</span></code></pre>
+      </div>
+
+      <div class="callout callout-info">
+        <div class="callout-icon">i</div>
+        <div class="callout-body">
+          <strong>測試搜尋時記得切換語言</strong>
+          雙語站驗證搜尋行為時，中英兩側要分別測試：在 <code>/zh/</code> 下搜尋英文術語（驗證寫作紀律的效果）、在英文站搜尋功能詞（驗證 <code>lang: en</code> 的詞幹還原）。只測單邊容易誤判整站的搜尋品質。
+        </div>
+      </div>
+    </section>
+
+    <section id="beyond-lunr">
+      <span class="section-eyebrow">07 — 外部搜尋</span>
+      <h2>何時考慮外部搜尋服務</h2>
+      <p>若中文全文檢索是文件站的核心需求（內容量大、讀者高度依賴搜尋、術語以中文為主），瀏覽器端方案的上限就不夠用了。此時的出路是<strong>把搜尋移回伺服器端</strong>：自架 <a class="inline-link" href="https://typesense.org/" target="_blank" rel="noopener">Typesense</a> 或 <a class="inline-link" href="https://www.meilisearch.com/" target="_blank" rel="noopener">Meilisearch</a> 這類開源搜尋引擎，兩者皆內建 CJK 處理能力，分詞在服務端完成，不再受瀏覽器限制。</p>
+      <p>架構上是三個環節的組合：CI 在 build 之後執行 indexer（讀取頁面內容推送至搜尋服務）；搜尋服務獨立部署；前端把搜尋框改為呼叫搜尋 API。文件站本體仍是純靜態，只有搜尋這一個功能改走服務：</p>
+
+      <div class="diagram">
+        <svg viewBox="0 0 720 280" xmlns="http://www.w3.org/2000/svg" aria-label="外部搜尋架構示意圖">
+          <defs>
+            <marker id="arr11" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto">
+              <path d="M0,0 L10,5 L0,10 Z" fill="#7c3aed"/>
+            </marker>
+          </defs>
+          <g font-family="JetBrains Mono, monospace" font-size="13">
+            <text x="360" y="34" text-anchor="middle" font-family="Syne, sans-serif" font-size="18" font-weight="700" fill="#0a0a0f">外部搜尋：站仍靜態，搜尋走服務</text>
+
+            <rect x="30" y="70" width="170" height="70" rx="10" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.5"/>
+            <text x="115" y="100" text-anchor="middle" font-weight="700" fill="#4c1d95">CI pipeline</text>
+            <text x="115" y="120" text-anchor="middle" fill="#6b6b7e" font-size="11">build + indexer job</text>
+
+            <rect x="280" y="70" width="180" height="70" rx="10" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.5"/>
+            <text x="370" y="100" text-anchor="middle" font-weight="700" fill="#0a0a0f">靜態文件站</text>
+            <text x="370" y="120" text-anchor="middle" fill="#6b6b7e" font-size="11">Pages / Nginx</text>
+
+            <rect x="520" y="70" width="180" height="70" rx="10" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.5"/>
+            <text x="610" y="100" text-anchor="middle" font-weight="700" fill="#0a0a0f">搜尋服務</text>
+            <text x="610" y="120" text-anchor="middle" fill="#6b6b7e" font-size="11">Typesense / Meilisearch</text>
+
+            <line x1="200" y1="95" x2="280" y2="95" stroke="#7c3aed" stroke-width="1.8" marker-end="url(#arr11)"/>
+            <text x="240" y="83" text-anchor="middle" fill="#7c3aed" font-size="11">deploy</text>
+            <line x1="200" y1="120" x2="520" y2="120" stroke="#7c3aed" stroke-width="1.8" stroke-dasharray="5 4" marker-end="url(#arr11)"/>
+            <text x="360" y="145" text-anchor="middle" fill="#7c3aed" font-size="11">indexer 推送內容</text>
+
+            <rect x="280" y="190" width="180" height="60" rx="10" fill="#0a0a0f" stroke="#0a0a0f"/>
+            <text x="370" y="216" text-anchor="middle" font-weight="700" fill="#fafaf8">瀏覽器</text>
+            <text x="370" y="235" text-anchor="middle" fill="#a8a8b8" font-size="11">頁面靜態、搜尋打 API</text>
+
+            <line x1="370" y1="190" x2="370" y2="140" stroke="#7c3aed" stroke-width="1.8" marker-end="url(#arr11)"/>
+            <text x="330" y="168" text-anchor="middle" fill="#7c3aed" font-size="11">載入頁面</text>
+            <line x1="460" y1="210" x2="600" y2="145" stroke="#7c3aed" stroke-width="1.8" marker-end="url(#arr11)"/>
+            <text x="560" y="195" text-anchor="middle" fill="#7c3aed" font-size="11">搜尋 API</text>
+          </g>
+        </svg>
+        <div class="diagram-caption">圖 10.2 — 外部搜尋架構示意：indexer 在 CI 內執行，前端搜尋框改呼叫 API</div>
+      </div>
+
+      <p>代價同樣要列入評估：文件站從「零後端」變成需要維運一個常駐服務（部署、升級、備份、監控），前端搜尋介面也需自行實作。本課程主線維持內建搜尋，此處僅提供架構方向，不展開實作。</p>
+
+      <div class="callout callout-success">
+        <div class="callout-icon">✓</div>
+        <div class="callout-body">
+          <strong>選型準則：先把免費的紀律做滿，再評估付出維運成本</strong>
+          separator 調校與寫作紀律的成本接近零，且對任何未來方案都有效——先做滿這兩件事，觀察實際搜尋行為。只有在「內容量大、中文檢索是核心需求、且有能力長期維運服務」三者同時成立時，才值得引入外部搜尋。
+        </div>
+      </div>
+    </section>
+
+    <section id="references" class="references">
+      <h2>參考資料</h2>
+      <p>本課內容已完整內嵌於本頁，以下官方文件供延伸閱讀：</p>
+      <ul class="ref-list">
+        <li><a href="https://www.mkdocs.org/user-guide/configuration/#search" target="_blank" rel="noopener">Search — MkDocs Configuration</a><span class="ref-meta">內建 search plugin 的全部設定項</span></li>
+        <li><a href="https://lunrjs.com/" target="_blank" rel="noopener">Lunr.js</a><span class="ref-meta">瀏覽器端全文搜尋引擎官方文件</span></li>
+        <li><a href="https://github.com/MihaiValentin/lunr-languages" target="_blank" rel="noopener">lunr-languages — GitHub</a><span class="ref-meta">lunr 的多語言支援與各語言限制</span></li>
+        <li><a href="https://github.com/ultrabug/mkdocs-static-i18n" target="_blank" rel="noopener">mkdocs-static-i18n — GitHub</a><span class="ref-meta">i18n 與搜尋索引互動的行為說明</span></li>
+        <li><a href="https://typesense.org/" target="_blank" rel="noopener">Typesense</a><span class="ref-meta">開源、可自架的搜尋引擎</span></li>
+        <li><a href="https://www.meilisearch.com/" target="_blank" rel="noopener">Meilisearch</a><span class="ref-meta">開源、可自架的搜尋引擎</span></li>
+      </ul>
+    </section>
+
+    <nav class="lesson-nav" aria-label="上一課/下一課">
+      <a class="lesson-nav-card lesson-nav-prev" href="mkdocs_09_i18n.html">
+        <div class="lesson-nav-eyebrow">← 上一課</div>
+        <div class="lesson-nav-title">Lesson 09 · 中英雙語站：mkdocs-static-i18n</div>
+      </a>
+      <a class="lesson-nav-card lesson-nav-next" href="mkdocs_11_versioning.html">
+        <div class="lesson-nav-eyebrow">下一課 →</div>
+        <div class="lesson-nav-title">Lesson 11 · mike 多版本文件</div>
+      </a>
+    </nav>
+
+  </article>
+
+  <aside class="lesson-aside">
+    <div class="aside-card">
+      <div class="aside-title">16 堂課程系列 <span class="progress-pill">10 / 16</span></div>
+      <ul class="course-nav">
+        <li><a class="course-nav-item" href="mkdocs_01_intro.html"><span class="course-nav-num">01</span><span>MkDocs 與 docs-as-code</span></a></li>
+        <li><a class="course-nav-item" href="mkdocs_02_structure_nav.html"><span class="course-nav-num">02</span><span>內容組織與導覽</span></a></li>
+        <li><a class="course-nav-item" href="mkdocs_03_theme_branding.html"><span class="course-nav-num">03</span><span>Theme 設定與品牌化</span></a></li>
+        <li><a class="course-nav-item" href="mkdocs_04_theme_override.html"><span class="course-nav-num">04</span><span>Template Override</span></a></li>
+        <li><a class="course-nav-item" href="mkdocs_05_dark_mode.html"><span class="course-nav-num">05</span><span>Dark Mode 雙主題</span></a></li>
+        <li><a class="course-nav-item" href="mkdocs_06_markdown_extensions.html"><span class="course-nav-num">06</span><span>Markdown 擴充</span></a></li>
+        <li><a class="course-nav-item" href="mkdocs_07_code_blocks.html"><span class="course-nav-num">07</span><span>程式碼區塊強化</span></a></li>
+        <li><a class="course-nav-item" href="mkdocs_08_diagrams_media.html"><span class="course-nav-num">08</span><span>圖表與多媒體</span></a></li>
+        <li><a class="course-nav-item" href="mkdocs_09_i18n.html"><span class="course-nav-num">09</span><span>中英雙語 (i18n)</span></a></li>
+        <li><a class="course-nav-item current" href="mkdocs_10_search.html"><span class="course-nav-num">10</span><span>全文搜尋</span></a></li>
+        <li><a class="course-nav-item" href="mkdocs_11_versioning.html"><span class="course-nav-num">11</span><span>多版本文件 (mike)</span></a></li>
+        <li><a class="course-nav-item" href="mkdocs_12_governance.html"><span class="course-nav-num">12</span><span>文件治理</span></a></li>
+        <li><a class="course-nav-item" href="mkdocs_13_export_integration.html"><span class="course-nav-num">13</span><span>匯出與整合</span></a></li>
+        <li><a class="course-nav-item" href="mkdocs_14_gitlab_cicd.html"><span class="course-nav-num">14</span><span>GitLab CI/CD 部署</span></a></li>
+        <li><a class="course-nav-item" href="mkdocs_15_quality_gates.html"><span class="course-nav-num">15</span><span>品質關卡</span></a></li>
+        <li><a class="course-nav-item" href="mkdocs_16_operations.html"><span class="course-nav-num">16</span><span>維運與長期經營</span></a></li>
+      </ul>
+    </div>
+  </aside>
+</main>
+
+<footer class="lesson-footer">
+  MkDocs 文件網站實戰課程 · Lesson 10
+</footer>
+
+<script src="../_shared.js"></script>
+</body>
+</html>

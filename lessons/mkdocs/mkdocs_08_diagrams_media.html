@@ -1,0 +1,512 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Lesson 08｜Mermaid 圖表、數學公式與圖片燈箱 — MkDocs 文件網站實戰課程</title>
+<meta name="description" content="以 pymdownx.superfences custom fence 整合 Mermaid 圖表（含 dark mode 重新渲染）、以 pymdownx.arithmatex 搭配 KaTeX 渲染數學公式，並以 attr_list 控制圖片尺寸、GLightbox 手動整合圖片燈箱與影片嵌入。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;500;600;700;800&family=Noto+Sans+TC:wght@300;400;500;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../_shared.css">
+</head>
+<body>
+<div class="reading-progress"></div>
+
+<header class="lesson-hero">
+  <div class="hero-inner">
+    <a class="hero-back" href="../../index.html">← 回到文章入口</a>
+    <div class="hero-eyebrow">Lesson 08 · 內容篇</div>
+    <h1 class="hero-title">Mermaid 圖表、數學公式與<span>圖片燈箱</span></h1>
+    <p class="hero-desc">技術文件的表達力不只來自文字：架構圖、時序圖、數學推導、截圖與示範影片，各有對應的工具。本章以 <strong>superfences custom fence 整合 Mermaid（含 dark mode 重新渲染）、arithmatex + KaTeX 渲染公式、attr_list 控制圖片尺寸、GLightbox 手動整合燈箱</strong>——全部維持「零第三方 theme 依賴」的路線。</p>
+    <div class="hero-badges">
+      <span class="hero-badge"><span class="dot"></span>第 8 / 16 堂</span>
+      <span class="hero-badge"><span class="dot"></span>約 17 分鐘</span>
+      <span class="hero-badge"><span class="dot"></span>中階</span>
+    </div>
+  </div>
+</header>
+
+<nav class="sticky-nav">
+  <div class="sticky-nav-inner">
+    <span class="toc-label">章節</span>
+    <ul class="toc-list">
+      <li><a class="toc-link" href="#custom-fence">custom fence</a></li>
+      <li><a class="toc-link" href="#mermaid-init">Mermaid 初始化</a></li>
+      <li><a class="toc-link" href="#mermaid-dark">Dark mode 相容</a></li>
+      <li><a class="toc-link" href="#mermaid-examples">圖型範例</a></li>
+      <li><a class="toc-link" href="#math-katex">數學公式</a></li>
+      <li><a class="toc-link" href="#images-lightbox">圖片與燈箱</a></li>
+      <li><a class="toc-link" href="#video-embed">影片嵌入</a></li>
+      <li><a class="toc-link" href="#references">參考資料</a></li>
+    </ul>
+  </div>
+</nav>
+
+<main class="lesson-main">
+  <article class="lesson-article">
+
+    <section id="custom-fence">
+      <span class="section-eyebrow">01 — custom fence</span>
+      <h2>superfences 的 custom fence 機制</h2>
+      <p><code>pymdownx.superfences</code> 是標準 fenced code block 的強化版：除了修正巢狀 fence 等既有限制，它還提供 <strong>custom fence</strong>——為特定語言名稱註冊自訂的輸出格式。一般的 <code>```python</code> fence 會輸出成 <code>&lt;pre&gt;&lt;code&gt;</code> 供 highlight 處理；而註冊為 custom fence 的語言（例如 <code>mermaid</code>），build 時會改輸出成指定 class 的 HTML 容器，內容保持原始文字。</p>
+      <p>這正是 Mermaid 整合的關鍵：<strong>build 端只負責「包裝」，真正把文字轉成圖的是瀏覽器端的 Mermaid JS</strong>。Mermaid 函式庫在頁面載入後尋找 <code>.mermaid</code> 元素，解析其中的圖表描述文字並就地渲染為 SVG：</p>
+
+      <div class="diagram">
+        <svg viewBox="0 0 720 240" xmlns="http://www.w3.org/2000/svg" aria-label="custom fence 的處理流程圖">
+          <defs>
+            <marker id="arr8" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto">
+              <path d="M0,0 L10,5 L0,10 Z" fill="#7c3aed"/>
+            </marker>
+          </defs>
+          <g font-family="JetBrains Mono, monospace" font-size="13">
+            <rect x="20"  y="90" width="155" height="80" rx="10" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.5"/>
+            <text x="97"  y="125" text-anchor="middle" font-weight="700" fill="#0a0a0f">```mermaid</text>
+            <text x="97"  y="145" text-anchor="middle" fill="#6b6b7e" font-size="11">Markdown fence</text>
+
+            <rect x="220" y="90" width="155" height="80" rx="10" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.5"/>
+            <text x="297" y="125" text-anchor="middle" font-weight="700" fill="#4c1d95">superfences</text>
+            <text x="297" y="145" text-anchor="middle" fill="#6b6b7e" font-size="11">build 時包裝</text>
+
+            <rect x="420" y="90" width="155" height="80" rx="10" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.5"/>
+            <text x="497" y="118" text-anchor="middle" font-weight="700" fill="#0a0a0f" font-size="12">&lt;div class="mermaid"&gt;</text>
+            <text x="497" y="138" text-anchor="middle" fill="#6b6b7e" font-size="11">原始文字保留</text>
+            <text x="497" y="156" text-anchor="middle" fill="#6b6b7e" font-size="11">（HTML 產物）</text>
+
+            <rect x="620" y="90" width="80" height="80" rx="10" fill="#0a0a0f" stroke="#0a0a0f"/>
+            <text x="660" y="125" text-anchor="middle" font-weight="700" fill="#fafaf8">SVG</text>
+            <text x="660" y="145" text-anchor="middle" fill="#a8a8b8" font-size="11">瀏覽器</text>
+
+            <line x1="175" y1="130" x2="220" y2="130" stroke="#7c3aed" stroke-width="1.8" marker-end="url(#arr8)"/>
+            <text x="198" y="118" text-anchor="middle" fill="#7c3aed" font-size="11">build</text>
+            <line x1="375" y1="130" x2="420" y2="130" stroke="#7c3aed" stroke-width="1.8" marker-end="url(#arr8)"/>
+            <text x="398" y="118" text-anchor="middle" fill="#7c3aed" font-size="11">輸出</text>
+            <line x1="575" y1="130" x2="620" y2="130" stroke="#7c3aed" stroke-width="1.8" marker-end="url(#arr8)"/>
+            <text x="597" y="118" text-anchor="middle" fill="#7c3aed" font-size="11">render</text>
+
+            <text x="360" y="40" text-anchor="middle" font-family="Syne, sans-serif" font-size="18" font-weight="700" fill="#0a0a0f">custom fence：build 端包裝、瀏覽器端渲染</text>
+            <text x="360" y="62" text-anchor="middle" fill="#6b6b7e" font-size="12">mkdocs build 不需要任何繪圖依賴，SVG 由讀者的瀏覽器產生</text>
+          </g>
+        </svg>
+        <div class="diagram-caption">圖 8.1 — Mermaid custom fence 的處理流程</div>
+      </div>
+
+      <p>在 <code>mkdocs.yml</code> 註冊 mermaid custom fence。<code>format</code> 的值使用 YAML 的 <code>!!python/name:</code> 標籤指向 pymdown-extensions 內建的格式函式；<code>fence_div_format</code> 會把 fence 內容包進 <code>&lt;div class="mermaid"&gt;</code>。若前一章已啟用 <code>pymdownx.superfences</code>，在其下補上 <code>custom_fences</code> 子選項即可：</p>
+
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-block-lang">mkdocs.yml（本章新增）</span>
+          <button class="code-copy-btn" type="button">複製</button>
+        </div>
+<pre><code><span class="tk-fn">markdown_extensions</span>:
+  - <span class="tk-fn">pymdownx.superfences</span>:
+      <span class="tk-fn">custom_fences</span>:
+        - <span class="tk-fn">name</span>: mermaid
+          <span class="tk-fn">class</span>: mermaid
+          <span class="tk-fn">format</span>: <span class="tk-kw">!!python/name:pymdownx.superfences.fence_div_format</span></code></pre>
+      </div>
+
+      <div class="callout callout-info">
+        <div class="callout-icon">i</div>
+        <div class="callout-body">
+          <strong>另一條路：mkdocs-mermaid2-plugin</strong>
+          <code>mkdocs-mermaid2-plugin</code> 可以打包完成 fence 註冊與 JS 載入。本章選擇 custom fence + 自行撰寫初始化 JS 的做法，理由與整個系列一致：依賴最少、初始化參數完全自控——下面與 dark mode 的整合正需要這份控制權。
+        </div>
+      </div>
+    </section>
+
+    <section id="mermaid-init">
+      <span class="section-eyebrow">02 — Mermaid 初始化</span>
+      <h2>載入 Mermaid ESM 並初始化</h2>
+      <p>fence 註冊完成後，Markdown 中即可撰寫圖表描述。語言名稱使用 <code>mermaid</code>，內容為 Mermaid 語法：</p>
+
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-block-lang">docs/architecture.md</span>
+          <button class="code-copy-btn" type="button">複製</button>
+        </div>
+<pre><code><span class="tk-pn">```mermaid</span>
+<span class="tk-kw">flowchart</span> LR
+  A[Client] --&gt; B(Orbit API)
+  B --&gt; C[(Database)]
+  B --&gt; D[Cache]
+<span class="tk-pn">```</span></code></pre>
+      </div>
+
+      <p>接著提供瀏覽器端的初始化 JS。Mermaid 官方以 ESM（ES Module）形式發佈，載入時必須使用 <code>type="module"</code> 的 script 標籤——MkDocs 1.5 起，<code>extra_javascript</code> 中副檔名為 <code>.mjs</code> 的檔案會自動以 module 形式載入，不需要 template override。先給最小可用版本：</p>
+
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-block-lang">docs/js/mermaid-init.mjs（最小版本）</span>
+          <button class="code-copy-btn" type="button">複製</button>
+        </div>
+<pre><code><span class="tk-kw">import</span> mermaid <span class="tk-kw">from</span> <span class="tk-st">'https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs'</span>;
+
+mermaid.<span class="tk-fn">initialize</span>({ <span class="tk-fn">startOnLoad</span>: <span class="tk-kw">true</span> });</code></pre>
+      </div>
+
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-block-lang">mkdocs.yml（本章新增）</span>
+          <button class="code-copy-btn" type="button">複製</button>
+        </div>
+<pre><code><span class="tk-fn">extra_javascript</span>:
+  - js/mermaid-init.mjs</code></pre>
+      </div>
+
+      <p><code>startOnLoad: true</code> 表示 Mermaid 在頁面載入後自動掃描 <code>.mermaid</code> 元素並渲染。此時 <code>mkdocs serve</code> 已可看到 SVG 圖表。範例中的 Mermaid 從 CDN 載入並鎖定主版本（<code>@11</code>）；若文件站僅限特定成員存取或部署在無外網的環境，可將 <code>mermaid.esm.min.mjs</code> 及其相依檔案下載至 <code>docs/js/</code> 改為本地載入。</p>
+
+      <div class="callout callout-tip">
+        <div class="callout-icon">i</div>
+        <div class="callout-body">
+          <strong>圖表即文字，是 docs-as-code 的完整體現</strong>
+          Mermaid 圖表以純文字形式存在於 Markdown 中：修改架構圖是一次逐行可讀的 diff，可以 review、可以 blame、永遠不會有「圖的原始檔在誰的電腦裡」的問題。文件中的示意圖優先考慮 Mermaid，只有表達力不足時才退回貼圖。
+        </div>
+      </div>
+    </section>
+
+    <section id="mermaid-dark">
+      <span class="section-eyebrow">03 — Dark mode 相容</span>
+      <h2>跟隨主題切換重新渲染</h2>
+      <p>最小版本有一個明顯的缺口：Mermaid 的配色主題（<code>default</code>、<code>dark</code> 等）在 <code>initialize()</code> 時決定，渲染完成後就固定在 SVG 裡。第 5 章開啟的 <code>user_color_mode_toggle</code> 讓讀者可以隨時切換 <code>data-bs-theme</code>，但已渲染的圖表不會跟著變——淺色主題的圖表擺在深色頁面上，對比與可讀性都會出問題。</p>
+      <p>解法分三步：渲染前先備份每張圖的原始文字（渲染後元素內容會被 SVG 取代）；把 <code>startOnLoad</code> 改為 <code>false</code>，渲染時機由自己掌握；以 <code>MutationObserver</code> 監聽 <code>&lt;html&gt;</code> 的 <code>data-bs-theme</code> 屬性變化，變化時還原原始文字並重新渲染。完整版本如下，直接取代上一節的最小版本：</p>
+
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-block-lang">docs/js/mermaid-init.mjs（完整版本）</span>
+          <button class="code-copy-btn" type="button">複製</button>
+        </div>
+<pre><code><span class="tk-kw">import</span> mermaid <span class="tk-kw">from</span> <span class="tk-st">'https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs'</span>;
+
+<span class="tk-cm">// 依當前 Bootstrap color mode 決定 Mermaid 主題</span>
+<span class="tk-kw">const</span> <span class="tk-fn">getTheme</span> = () =&gt;
+  document.documentElement.<span class="tk-fn">getAttribute</span>(<span class="tk-st">'data-bs-theme'</span>) === <span class="tk-st">'dark'</span>
+    ? <span class="tk-st">'dark'</span>
+    : <span class="tk-st">'default'</span>;
+
+<span class="tk-cm">// 渲染前備份原始圖表描述（渲染後元素內容會被 SVG 取代）</span>
+document.<span class="tk-fn">querySelectorAll</span>(<span class="tk-st">'.mermaid'</span>).<span class="tk-fn">forEach</span>((el) =&gt; {
+  el.dataset.source = el.textContent;
+});
+
+<span class="tk-kw">async function</span> <span class="tk-fn">renderAll</span>() {
+  mermaid.<span class="tk-fn">initialize</span>({ <span class="tk-fn">startOnLoad</span>: <span class="tk-kw">false</span>, <span class="tk-fn">theme</span>: <span class="tk-fn">getTheme</span>() });
+  document.<span class="tk-fn">querySelectorAll</span>(<span class="tk-st">'.mermaid'</span>).<span class="tk-fn">forEach</span>((el) =&gt; {
+    el.textContent = el.dataset.source;      <span class="tk-cm">// 還原原始文字</span>
+    el.<span class="tk-fn">removeAttribute</span>(<span class="tk-st">'data-processed'</span>); <span class="tk-cm">// 允許重新渲染</span>
+  });
+  <span class="tk-kw">await</span> mermaid.<span class="tk-fn">run</span>();
+}
+
+<span class="tk-fn">renderAll</span>();
+
+<span class="tk-cm">// 監聽 theme 切換（第 5 章的 user_color_mode_toggle）</span>
+<span class="tk-kw">new</span> <span class="tk-fn">MutationObserver</span>(renderAll).<span class="tk-fn">observe</span>(document.documentElement, {
+  <span class="tk-fn">attributes</span>: <span class="tk-kw">true</span>,
+  <span class="tk-fn">attributeFilter</span>: [<span class="tk-st">'data-bs-theme'</span>],
+});</code></pre>
+      </div>
+
+      <p>這個模式同時涵蓋 <code>color_mode: auto</code> 的情境：auto 模式下 theme 的 JS 會依作業系統的 <code>prefers-color-scheme</code> 設定 <code>data-bs-theme</code>，屬性一有變化，observer 就會觸發重新渲染。</p>
+
+      <div class="callout callout-warn">
+        <div class="callout-icon">!</div>
+        <div class="callout-body">
+          <strong>重新渲染的兩個必要步驟容易遺漏</strong>
+          Mermaid 渲染完成後會在元素上標記 <code>data-processed</code> 屬性，<code>mermaid.run()</code> 會跳過帶有此標記的元素；且渲染後元素內容已是 SVG 而非圖表描述。因此重新渲染前必須「還原備份的原始文字 + 移除 <code>data-processed</code>」，缺少任何一步，切換主題後圖表會消失或維持舊配色。
+        </div>
+      </div>
+    </section>
+
+    <section id="mermaid-examples">
+      <span class="section-eyebrow">04 — 圖型範例</span>
+      <h2>常用圖型：flowchart 與 sequence</h2>
+      <p>技術文件最常用的兩種圖型是流程圖（flowchart）與時序圖（sequence diagram）。flowchart 適合表達架構、資料流與決策分支；方向由第一行控制（<code>LR</code> 由左至右、<code>TB</code> 由上至下）：</p>
+
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-block-lang">markdown — flowchart</span>
+          <button class="code-copy-btn" type="button">複製</button>
+        </div>
+<pre><code><span class="tk-pn">```mermaid</span>
+<span class="tk-kw">flowchart</span> TB
+  U[使用者請求] --&gt; GW{Gateway 驗證}
+  GW --&gt;|通過| API[Orbit API]
+  GW --&gt;|未通過| E[401 回應]
+  API --&gt; DB[(PostgreSQL)]
+  API --&gt; MQ[[訊息佇列]]
+<span class="tk-pn">```</span></code></pre>
+      </div>
+
+      <p>時序圖適合表達多個服務之間的呼叫順序與同步／非同步關係，<code>-&gt;&gt;</code> 為同步呼叫、<code>--&gt;&gt;</code> 為回應：</p>
+
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-block-lang">markdown — sequence diagram</span>
+          <button class="code-copy-btn" type="button">複製</button>
+        </div>
+<pre><code><span class="tk-pn">```mermaid</span>
+<span class="tk-kw">sequenceDiagram</span>
+  <span class="tk-kw">participant</span> C <span class="tk-kw">as</span> Client
+  <span class="tk-kw">participant</span> A <span class="tk-kw">as</span> Orbit API
+  <span class="tk-kw">participant</span> D <span class="tk-kw">as</span> Database
+  C-&gt;&gt;A: POST /orbits
+  A-&gt;&gt;D: INSERT
+  D--&gt;&gt;A: ok
+  A--&gt;&gt;C: 201 Created
+<span class="tk-pn">```</span></code></pre>
+      </div>
+
+      <p>其餘圖型依需求選用，語法細節查閱 Mermaid 官方文件即可：</p>
+
+      <table>
+        <thead>
+          <tr><th>圖型</th><th>第一行關鍵字</th><th>適合表達</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>流程圖</td><td><code>flowchart</code></td><td>架構、資料流、決策分支</td></tr>
+          <tr><td>時序圖</td><td><code>sequenceDiagram</code></td><td>服務間呼叫順序</td></tr>
+          <tr><td>狀態圖</td><td><code>stateDiagram-v2</code></td><td>物件生命週期、狀態機</td></tr>
+          <tr><td>ER 圖</td><td><code>erDiagram</code></td><td>資料表關聯</td></tr>
+          <tr><td>類別圖</td><td><code>classDiagram</code></td><td>物件導向設計</td></tr>
+          <tr><td>甘特圖</td><td><code>gantt</code></td><td>時程規劃</td></tr>
+        </tbody>
+      </table>
+
+      <div class="callout callout-info">
+        <div class="callout-icon">i</div>
+        <div class="callout-body">
+          <strong>先在 Live Editor 調整，再貼回 Markdown</strong>
+          <a class="inline-link" href="https://mermaid.live/" target="_blank" rel="noopener">Mermaid Live Editor</a> 提供即時預覽與語法錯誤提示，適合在撰寫複雜圖表時先行試驗；確認無誤後將文字貼回 fence 內。語法錯誤的圖表在頁面上會顯示為錯誤訊息區塊，不會中斷 build——這也是第 15 章品質關卡無法涵蓋圖表語法的原因，貼回前的人工確認即是把關點。
+        </div>
+      </div>
+    </section>
+
+    <section id="math-katex">
+      <span class="section-eyebrow">05 — 數學公式</span>
+      <h2>arithmatex + KaTeX</h2>
+      <p>需要呈現數學符號的文件（演算法複雜度、統計指標、計費公式）以 LaTeX 語法撰寫最為通用。整合同樣分兩端：build 端由 <code>pymdownx.arithmatex</code> 把 Markdown 中的數學區段標記出來，瀏覽器端由渲染引擎把 LaTeX 轉成排版後的公式。渲染引擎選 <strong>KaTeX</strong>：體積小、渲染同步且速度快，功能範圍對技術文件已足夠。</p>
+      <p>arithmatex 必須開啟 <code>generic: true</code>。generic mode 會把數學區段輸出成帶 <code>arithmatex</code> class 的元素，內容以 <code>\(...\)</code>（行內）與 <code>\[...\]</code>（區塊）包裹——這是與渲染引擎無關的中性格式，KaTeX 的 auto-render 擴充可直接接手：</p>
+
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-block-lang">mkdocs.yml（本章新增）</span>
+          <button class="code-copy-btn" type="button">複製</button>
+        </div>
+<pre><code><span class="tk-fn">markdown_extensions</span>:
+  - <span class="tk-fn">pymdownx.arithmatex</span>:
+      <span class="tk-fn">generic</span>: <span class="tk-num">true</span>
+
+<span class="tk-fn">extra_css</span>:
+  - https://cdn.jsdelivr.net/npm/katex@0.16/dist/katex.min.css
+
+<span class="tk-fn">extra_javascript</span>:
+  - https://cdn.jsdelivr.net/npm/katex@0.16/dist/katex.min.js
+  - https://cdn.jsdelivr.net/npm/katex@0.16/dist/contrib/auto-render.min.js
+  - js/katex-init.js   <span class="tk-cm"># 依賴前兩支，順序不可對調</span></code></pre>
+      </div>
+
+      <p><code>extra_javascript</code> 的順序即載入順序：先 KaTeX 本體、再 auto-render 擴充、最後是初始化 JS。初始化 JS 呼叫 auto-render 提供的 <code>renderMathInElement</code>，delimiters 對齊 generic mode 的輸出格式：</p>
+
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-block-lang">docs/js/katex-init.js</span>
+          <button class="code-copy-btn" type="button">複製</button>
+        </div>
+<pre><code>document.<span class="tk-fn">addEventListener</span>(<span class="tk-st">'DOMContentLoaded'</span>, () =&gt; {
+  <span class="tk-fn">renderMathInElement</span>(document.body, {
+    <span class="tk-fn">delimiters</span>: [
+      { <span class="tk-fn">left</span>: <span class="tk-st">'\\('</span>, <span class="tk-fn">right</span>: <span class="tk-st">'\\)'</span>, <span class="tk-fn">display</span>: <span class="tk-kw">false</span> },  <span class="tk-cm">// 行內</span>
+      { <span class="tk-fn">left</span>: <span class="tk-st">'\\['</span>, <span class="tk-fn">right</span>: <span class="tk-st">'\\]'</span>, <span class="tk-fn">display</span>: <span class="tk-kw">true</span> },   <span class="tk-cm">// 區塊</span>
+    ],
+  });
+});</code></pre>
+      </div>
+
+      <p>Markdown 中的寫法：行內公式以單一 <code>$</code> 包裹，隨文字排版；區塊公式以 <code>$$</code> 獨立成段、置中顯示：</p>
+
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-block-lang">docs/reference/rate-limit.md</span>
+          <button class="code-copy-btn" type="button">複製</button>
+        </div>
+<pre><code>Token bucket 的補充速率為 $r$、桶容量為 $b$，
+時間 $t$ 內可通過的最大請求數：
+
+$$
+N(t) = b + r \cdot t
+$$</code></pre>
+      </div>
+
+      <div class="callout callout-warn">
+        <div class="callout-icon">!</div>
+        <div class="callout-body">
+          <strong><code>generic: true</code> 不可省略</strong>
+          arithmatex 預設輸出為 MathJax 專用的 <code>&lt;script type="math/tex"&gt;</code> 標籤格式，KaTeX 無法辨識——公式會整段消失而非顯示錯誤，容易誤判為語法問題。選 KaTeX 就必須開 generic mode；KaTeX 的 CSS 若未載入，則會出現公式重複顯示兩次的典型症狀。
+        </div>
+      </div>
+    </section>
+
+    <section id="images-lightbox">
+      <span class="section-eyebrow">06 — 圖片與燈箱</span>
+      <h2>attr_list 控制尺寸、GLightbox 點擊放大</h2>
+      <p>Markdown 原生的圖片語法無法指定尺寸，截圖經常以原始解析度撐滿版面。第 6 章啟用的 <code>attr_list</code> 解決此問題：在圖片語法後以 <code>{ }</code> 附加 HTML 屬性，常用的是 <code>width</code>（畫面一致性）與 <code>loading=lazy</code>（延遲載入，第 16 章效能主題會再展開）：</p>
+
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-block-lang">docs/guide/deploy.md</span>
+          <button class="code-copy-btn" type="button">複製</button>
+        </div>
+<pre><code>![部署設定頁截圖](../img/deploy-settings.png){ width="640" loading=lazy }</code></pre>
+      </div>
+
+      <p>縮小顯示的截圖需要「點擊放大檢視」的能力，即圖片燈箱（lightbox）。生態中有 <code>mkdocs-glightbox</code> plugin，但它主要針對 Material for MkDocs 開發，在原生 theme 上的樣式行為未經保證。更穩的做法是繞過 plugin，直接手動整合它底層的 <a class="inline-link" href="https://github.com/biati-digital/glightbox" target="_blank" rel="noopener">GLightbox</a> 函式庫：載入其 CSS 與 JS，再以十餘行初始化程式把正文圖片包進燈箱連結。原生 theme 的正文欄位帶有 <code>role="main"</code> 屬性，正好作為選取範圍，避免誤傷 navbar 中的元素：</p>
+
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-block-lang">mkdocs.yml（本章新增）</span>
+          <button class="code-copy-btn" type="button">複製</button>
+        </div>
+<pre><code><span class="tk-fn">extra_css</span>:
+  - https://cdn.jsdelivr.net/npm/glightbox@3/dist/css/glightbox.min.css
+
+<span class="tk-fn">extra_javascript</span>:
+  - https://cdn.jsdelivr.net/npm/glightbox@3/dist/js/glightbox.min.js
+  - js/lightbox-init.js</code></pre>
+      </div>
+
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-block-lang">docs/js/lightbox-init.js</span>
+          <button class="code-copy-btn" type="button">複製</button>
+        </div>
+<pre><code>document.<span class="tk-fn">addEventListener</span>(<span class="tk-st">'DOMContentLoaded'</span>, () =&gt; {
+  <span class="tk-cm">// 將正文圖片包進連結，交給 GLightbox 接管點擊行為</span>
+  document.<span class="tk-fn">querySelectorAll</span>(<span class="tk-st">'[role="main"] img'</span>).<span class="tk-fn">forEach</span>((img) =&gt; {
+    <span class="tk-kw">if</span> (img.<span class="tk-fn">closest</span>(<span class="tk-st">'a'</span>)) <span class="tk-kw">return</span>; <span class="tk-cm">// 本身已是連結的圖片不處理</span>
+    <span class="tk-kw">const</span> link = document.<span class="tk-fn">createElement</span>(<span class="tk-st">'a'</span>);
+    link.href = img.src;
+    link.classList.<span class="tk-fn">add</span>(<span class="tk-st">'glightbox'</span>);
+    img.<span class="tk-fn">replaceWith</span>(link);
+    link.<span class="tk-fn">appendChild</span>(img);
+  });
+
+  <span class="tk-fn">GLightbox</span>({ <span class="tk-fn">selector</span>: <span class="tk-st">'.glightbox'</span> });
+});</code></pre>
+      </div>
+
+      <p>初始化 JS 做兩件事：把尚未被連結包裹的正文圖片動態包進 <code>&lt;a class="glightbox"&gt;</code>（連結指向圖片本身的完整解析度），再呼叫 <code>GLightbox()</code> 接管這些連結——點擊後以覆蓋層開啟原圖，支援鍵盤與觸控操作。Mermaid 產生的 SVG 不是 <code>&lt;img&gt;</code> 元素，不受影響。</p>
+
+      <div class="callout callout-success">
+        <div class="callout-icon">✓</div>
+        <div class="callout-body">
+          <strong>plugin 綁定特定 theme 時，改用底層函式庫手動整合</strong>
+          「plugin 只針對 Material 測試」在 MkDocs 生態相當常見。此時與其在原生 theme 上湊合使用，不如檢視 plugin 的實際工作：若本質只是「注入某個 JS 函式庫 + 一段初始化程式」（燈箱正是如此），手動整合的程式量相差無幾，行為卻完全自控。本章的做法可套用到其他同類 plugin 的評估上。
+        </div>
+      </div>
+    </section>
+
+    <section id="video-embed">
+      <span class="section-eyebrow">07 — 影片嵌入</span>
+      <h2>影片與外部內容嵌入</h2>
+      <p>操作示範類文件常需要嵌入影片。Markdown 沒有影片語法，但第 6 章啟用的 <code>md_in_html</code> 允許在 Markdown 中直接撰寫 HTML 區塊。自行託管的短片使用 HTML5 <code>&lt;video&gt;</code>，<code>preload="metadata"</code> 讓頁面載入時只抓取影片長度等中繼資料，不預先下載整部影片：</p>
+
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-block-lang">docs/guide/quickstart.md — HTML5 video</span>
+          <button class="code-copy-btn" type="button">複製</button>
+        </div>
+<pre><code>&lt;video controls width="720" preload="metadata"&gt;
+  &lt;source src="../assets/onboarding-demo.mp4" type="video/mp4"&gt;
+  瀏覽器不支援 video 標籤時顯示此文字。
+&lt;/video&gt;</code></pre>
+      </div>
+
+      <p>影音平台上的影片以 <code>&lt;iframe&gt;</code> 嵌入。原生 theme 基於 Bootstrap 5，其 <code>ratio</code> 工具 class 開箱可用，讓 iframe 在任何視窗寬度下維持 16:9 比例，不需要自行撰寫響應式 CSS：</p>
+
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-block-lang">docs/guide/quickstart.md — iframe 嵌入</span>
+          <button class="code-copy-btn" type="button">複製</button>
+        </div>
+<pre><code>&lt;div class="ratio ratio-16x9"&gt;
+  &lt;iframe src="https://www.youtube.com/embed/VIDEO_ID"
+          title="Orbit 快速上手示範" allowfullscreen&gt;&lt;/iframe&gt;
+&lt;/div&gt;</code></pre>
+      </div>
+
+      <div class="callout callout-warn">
+        <div class="callout-icon">!</div>
+        <div class="callout-body">
+          <strong>影片檔避免直接 commit 進 git repository</strong>
+          git 對大型二進位檔的處理成本高：每個歷史版本都完整保留，repository 會持續膨脹、clone 與 CI checkout 越來越慢，且 GitLab 對 repository 與單檔大小皆有上限。影片優先放影音平台或物件儲存後以 URL 嵌入；必須與文件同 repo 管理時，改用 Git LFS。
+        </div>
+      </div>
+
+      <div class="callout callout-success">
+        <div class="callout-icon">✓</div>
+        <div class="callout-body">
+          <strong>本章結束時的狀態</strong>
+          <code>orbit-docs</code> 已能以文字描述繪製 Mermaid 圖表（並跟隨 dark mode 重新渲染）、以 LaTeX 撰寫行內與區塊公式、控制圖片尺寸並點擊放大、嵌入自託管與平台影片。所有整合都循同一模式：build 端標記 + 瀏覽器端渲染，theme 本身零改動。下一章進入進階功能篇，建置中英雙語站。
+        </div>
+      </div>
+    </section>
+
+    <section id="references" class="references">
+      <h2>參考資料</h2>
+      <p>本課內容已完整內嵌於本頁，以下官方文件供延伸閱讀：</p>
+      <ul class="ref-list">
+        <li><a href="https://facelessuser.github.io/pymdown-extensions/extensions/superfences/" target="_blank" rel="noopener">SuperFences — PyMdown Extensions</a><span class="ref-meta">custom fence 機制與 format 函式</span></li>
+        <li><a href="https://facelessuser.github.io/pymdown-extensions/extensions/arithmatex/" target="_blank" rel="noopener">Arithmatex — PyMdown Extensions</a><span class="ref-meta">generic mode 與各渲染引擎整合</span></li>
+        <li><a href="https://mermaid.js.org/intro/" target="_blank" rel="noopener">Mermaid — Getting Started</a><span class="ref-meta">各圖型語法與設定 API</span></li>
+        <li><a href="https://katex.org/docs/autorender.html" target="_blank" rel="noopener">Auto-render Extension — KaTeX</a><span class="ref-meta">renderMathInElement 與 delimiters 選項</span></li>
+        <li><a href="https://github.com/biati-digital/glightbox" target="_blank" rel="noopener">GLightbox — GitHub</a><span class="ref-meta">燈箱函式庫的選項與 API</span></li>
+        <li><a href="https://www.mkdocs.org/user-guide/configuration/#extra_javascript" target="_blank" rel="noopener">extra_javascript — MkDocs Configuration</a><span class="ref-meta">.mjs 與 script 載入屬性</span></li>
+        <li><a href="https://python-markdown.github.io/extensions/attr_list/" target="_blank" rel="noopener">Attribute Lists — Python-Markdown</a><span class="ref-meta">attr_list 語法細節</span></li>
+      </ul>
+    </section>
+
+    <nav class="lesson-nav" aria-label="上一課/下一課">
+      <a class="lesson-nav-card lesson-nav-prev" href="mkdocs_07_code_blocks.html">
+        <div class="lesson-nav-eyebrow">← 上一課</div>
+        <div class="lesson-nav-title">Lesson 07 · 程式碼區塊：highlight、複製按鈕與 snippets</div>
+      </a>
+      <a class="lesson-nav-card lesson-nav-next" href="mkdocs_09_i18n.html">
+        <div class="lesson-nav-eyebrow">下一課 →</div>
+        <div class="lesson-nav-title">Lesson 09 · 中英雙語站：mkdocs-static-i18n</div>
+      </a>
+    </nav>
+
+  </article>
+
+  <aside class="lesson-aside">
+    <div class="aside-card">
+      <div class="aside-title">16 堂課程系列 <span class="progress-pill">8 / 16</span></div>
+      <ul class="course-nav">
+        <li><a class="course-nav-item" href="mkdocs_01_intro.html"><span class="course-nav-num">01</span><span>MkDocs 與 docs-as-code</span></a></li>
+        <li><a class="course-nav-item" href="mkdocs_02_structure_nav.html"><span class="course-nav-num">02</span><span>內容組織與導覽</span></a></li>
+        <li><a class="course-nav-item" href="mkdocs_03_theme_branding.html"><span class="course-nav-num">03</span><span>Theme 設定與品牌化</span></a></li>
+        <li><a class="course-nav-item" href="mkdocs_04_theme_override.html"><span class="course-nav-num">04</span><span>Template Override</span></a></li>
+        <li><a class="course-nav-item" href="mkdocs_05_dark_mode.html"><span class="course-nav-num">05</span><span>Dark Mode 雙主題</span></a></li>
+        <li><a class="course-nav-item" href="mkdocs_06_markdown_extensions.html"><span class="course-nav-num">06</span><span>Markdown 擴充</span></a></li>
+        <li><a class="course-nav-item" href="mkdocs_07_code_blocks.html"><span class="course-nav-num">07</span><span>程式碼區塊強化</span></a></li>
+        <li><a class="course-nav-item current" href="mkdocs_08_diagrams_media.html"><span class="course-nav-num">08</span><span>圖表與多媒體</span></a></li>
+        <li><a class="course-nav-item" href="mkdocs_09_i18n.html"><span class="course-nav-num">09</span><span>中英雙語 (i18n)</span></a></li>
+        <li><a class="course-nav-item" href="mkdocs_10_search.html"><span class="course-nav-num">10</span><span>全文搜尋</span></a></li>
+        <li><a class="course-nav-item" href="mkdocs_11_versioning.html"><span class="course-nav-num">11</span><span>多版本文件 (mike)</span></a></li>
+        <li><a class="course-nav-item" href="mkdocs_12_governance.html"><span class="course-nav-num">12</span><span>文件治理</span></a></li>
+        <li><a class="course-nav-item" href="mkdocs_13_export_integration.html"><span class="course-nav-num">13</span><span>匯出與整合</span></a></li>
+        <li><a class="course-nav-item" href="mkdocs_14_gitlab_cicd.html"><span class="course-nav-num">14</span><span>GitLab CI/CD 部署</span></a></li>
+        <li><a class="course-nav-item" href="mkdocs_15_quality_gates.html"><span class="course-nav-num">15</span><span>品質關卡</span></a></li>
+        <li><a class="course-nav-item" href="mkdocs_16_operations.html"><span class="course-nav-num">16</span><span>維運與長期經營</span></a></li>
+      </ul>
+    </div>
+  </aside>
+</main>
+
+<footer class="lesson-footer">
+  MkDocs 文件網站實戰課程 · Lesson 08
+</footer>
+
+<script src="../_shared.js"></script>
+</body>
+</html>

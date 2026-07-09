@@ -1,0 +1,400 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Lesson 05｜Dark Mode 與雙主題配色 — MkDocs 文件網站實戰課程</title>
+<meta name="description" content="理解 Bootstrap 5 color modes 與 data-bs-theme 屬性的運作原理，啟用 color_mode 與使用者切換選單，設定程式碼區塊深色配色，並以 CSS variables 兩層式設計撰寫可長期維護的雙主題自訂 CSS。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;500;600;700;800&family=Noto+Sans+TC:wght@300;400;500;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../_shared.css">
+</head>
+<body>
+<div class="reading-progress"></div>
+
+<header class="lesson-hero">
+  <div class="hero-inner">
+    <a class="hero-back" href="../../index.html">← 回到文章入口</a>
+    <div class="hero-eyebrow">Lesson 05 · 外觀篇</div>
+    <h1 class="hero-title">Dark Mode 與<span>雙主題配色</span></h1>
+    <p class="hero-desc">原生 theme 的 dark mode 建立在 Bootstrap 5 color modes 之上：一個 <code>data-bs-theme</code> 屬性、兩組 CSS variables。本章啟用 <code>color_mode</code> 與使用者切換選單、設定程式碼區塊的深色配色，並<strong>把品牌 CSS 重構為「語義變數 + 元件引用」的兩層式設計</strong>——這是後續所有自製元件都能自動支援雙主題的基礎。</p>
+    <div class="hero-badges">
+      <span class="hero-badge"><span class="dot"></span>第 5 / 16 堂</span>
+      <span class="hero-badge"><span class="dot"></span>約 15 分鐘</span>
+      <span class="hero-badge"><span class="dot"></span>中階</span>
+    </div>
+  </div>
+</header>
+
+<nav class="sticky-nav">
+  <div class="sticky-nav-inner">
+    <span class="toc-label">章節</span>
+    <ul class="toc-list">
+      <li><a class="toc-link" href="#how-it-works">運作原理</a></li>
+      <li><a class="toc-link" href="#color-mode">color_mode</a></li>
+      <li><a class="toc-link" href="#toggle">切換選單</a></li>
+      <li><a class="toc-link" href="#hljs-dark">程式碼配色</a></li>
+      <li><a class="toc-link" href="#two-layer-css">兩層式 CSS</a></li>
+      <li><a class="toc-link" href="#dark-discipline">dark 紀律</a></li>
+      <li><a class="toc-link" href="#wrap-up">本章增量</a></li>
+      <li><a class="toc-link" href="#references">參考資料</a></li>
+    </ul>
+  </div>
+</nav>
+
+<main class="lesson-main">
+  <article class="lesson-article">
+
+    <section id="how-it-works">
+      <span class="section-eyebrow">01 — 運作原理</span>
+      <h2>data-bs-theme：一個屬性、兩組變數</h2>
+      <p>第 1 章提過原生 <code>mkdocs</code> theme 基於 Bootstrap 5，dark mode 正是直接受益的例子。Bootstrap 5.3 引入 <strong>color modes</strong> 機制：所有元件的顏色不再寫死，而是引用一組 CSS variables（<code>--bs-body-bg</code>、<code>--bs-body-color</code>、<code>--bs-border-color</code>⋯⋯）；同一組變數在 light 與 dark 下各有一套值，<strong>由 <code>&lt;html&gt;</code> 上的 <code>data-bs-theme</code> 屬性決定生效哪一套</strong>。</p>
+      <p>原生 theme 的 <code>base.html</code> 會把 <code>mkdocs.yml</code> 的 <code>color_mode</code> 設定值輸出到這個屬性。檢視 build 產物即可看到：</p>
+
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-block-lang">site/index.html（節錄）</span>
+          <button class="code-copy-btn" type="button">複製</button>
+        </div>
+<pre><code><span class="tk-cm">&lt;!-- color_mode 的值直接落在 html 標籤上 --&gt;</span>
+&lt;<span class="tk-kw">html</span> <span class="tk-fn">lang</span>=<span class="tk-st">"en"</span> <span class="tk-fn">data-bs-theme</span>=<span class="tk-st">"light"</span>&gt;</code></pre>
+      </div>
+
+      <p>切換主題因此不需要載入另一份 CSS 檔，只要改寫這一個屬性值，整頁的 navbar、表格、側欄等 Bootstrap 元件就會瞬間換色。這也是本章後半段自訂 CSS 的依據：<strong>自己的樣式只要掛在同一個屬性之下，就能與 theme 同步切換</strong>。</p>
+
+      <div class="diagram">
+        <svg viewBox="0 0 720 330" xmlns="http://www.w3.org/2000/svg" aria-label="data-bs-theme 雙主題機制圖">
+          <defs>
+            <marker id="arr5" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto">
+              <path d="M0,0 L10,5 L0,10 Z" fill="#7c3aed"/>
+            </marker>
+          </defs>
+          <g font-family="JetBrains Mono, monospace" font-size="12">
+            <text x="360" y="28" text-anchor="middle" font-family="Syne, sans-serif" font-size="18" font-weight="700" fill="#0a0a0f">data-bs-theme：雙主題的單一開關</text>
+            <text x="360" y="48" text-anchor="middle" fill="#6b6b7e" font-size="12">三個來源決定屬性值，兩層變數消費屬性值</text>
+
+            <rect x="30"  y="72" width="200" height="52" rx="10" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.5"/>
+            <text x="130" y="94"  text-anchor="middle" font-weight="700" fill="#0a0a0f">mkdocs.yml</text>
+            <text x="130" y="112" text-anchor="middle" fill="#6b6b7e" font-size="11">color_mode 預設值</text>
+
+            <rect x="260" y="72" width="200" height="52" rx="10" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.5"/>
+            <text x="360" y="94"  text-anchor="middle" font-weight="700" fill="#0a0a0f">切換選單</text>
+            <text x="360" y="112" text-anchor="middle" fill="#6b6b7e" font-size="11">使用者偏好（記住）</text>
+
+            <rect x="490" y="72" width="200" height="52" rx="10" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.5"/>
+            <text x="590" y="94"  text-anchor="middle" font-weight="700" fill="#0a0a0f">作業系統</text>
+            <text x="590" y="112" text-anchor="middle" fill="#6b6b7e" font-size="11">prefers-color-scheme</text>
+
+            <line x1="130" y1="124" x2="290" y2="162" stroke="#7c3aed" stroke-width="1.8" marker-end="url(#arr5)"/>
+            <line x1="360" y1="124" x2="360" y2="162" stroke="#7c3aed" stroke-width="1.8" marker-end="url(#arr5)"/>
+            <line x1="590" y1="124" x2="430" y2="162" stroke="#7c3aed" stroke-width="1.8" marker-end="url(#arr5)"/>
+
+            <rect x="210" y="166" width="300" height="52" rx="10" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.5"/>
+            <text x="360" y="188" text-anchor="middle" font-weight="700" fill="#4c1d95">html[data-bs-theme]</text>
+            <text x="360" y="206" text-anchor="middle" fill="#6b6b7e" font-size="11">"light" 或 "dark"</text>
+
+            <line x1="300" y1="218" x2="230" y2="256" stroke="#7c3aed" stroke-width="1.8" marker-end="url(#arr5)"/>
+            <line x1="420" y1="218" x2="490" y2="256" stroke="#7c3aed" stroke-width="1.8" marker-end="url(#arr5)"/>
+
+            <rect x="90"  y="260" width="250" height="52" rx="10" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.5"/>
+            <text x="215" y="282" text-anchor="middle" font-weight="700" fill="#0a0a0f">Bootstrap 變數</text>
+            <text x="215" y="300" text-anchor="middle" fill="#6b6b7e" font-size="11">--bs-body-bg 等（theme 內建）</text>
+
+            <rect x="380" y="260" width="250" height="52" rx="10" fill="#0a0a0f" stroke="#0a0a0f"/>
+            <text x="505" y="282" text-anchor="middle" font-weight="700" fill="#fafaf8">自訂語義變數</text>
+            <text x="505" y="300" text-anchor="middle" fill="#a8a8b8" font-size="11">--orbit-*（本章第 5 節）</text>
+          </g>
+        </svg>
+        <div class="diagram-caption">圖 5.1 — data-bs-theme 屬性是雙主題的單一開關</div>
+      </div>
+
+      <div class="callout callout-info">
+        <div class="callout-icon">i</div>
+        <div class="callout-body">
+          <strong>dark mode 不是「第二份 CSS」</strong>
+          兩種主題共用同一份 stylesheet，差別只在變數的值。這個設計讓切換零延遲、不會閃爍，也讓自訂樣式的維護成本降到最低——後續章節每個自製元件都只寫一份規則，配色交給變數層處理。
+        </div>
+      </div>
+    </section>
+
+    <section id="color-mode">
+      <span class="section-eyebrow">02 — color_mode</span>
+      <h2>color_mode 三值：light、dark、auto</h2>
+      <p><code>color_mode</code> 是原生 theme 的設定選項，決定網站的<strong>預設色彩模式</strong>，接受三個值（預設為 <code>light</code>）：</p>
+
+      <table>
+        <thead>
+          <tr><th>值</th><th>行為</th><th>適用情境</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><code>light</code></td><td>固定亮色，<code>data-bs-theme="light"</code></td><td>品牌視覺以亮色為主、不提供深色</td></tr>
+          <tr><td><code>dark</code></td><td>固定深色，<code>data-bs-theme="dark"</code></td><td>深色為品牌基調的網站</td></tr>
+          <tr><td><code>auto</code></td><td><strong>跟隨作業系統偏好</strong>，由 theme 的 JS 讀取 <code>prefers-color-scheme</code>，把實際生效的模式寫入 <code>data-bs-theme</code></td><td>尊重讀者的系統設定，多數文件站的合理預設</td></tr>
+        </tbody>
+      </table>
+
+      <p><code>prefers-color-scheme</code> 是 CSS 的標準 media feature，反映使用者在作業系統層級選擇的外觀（亮色或深色）。<code>auto</code> 模式的意義在於：讀者不需做任何事，文件站的外觀便與其日常使用環境一致。在 <code>orbit-docs</code> 啟用：</p>
+
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-block-lang">mkdocs.yml</span>
+          <button class="code-copy-btn" type="button">複製</button>
+        </div>
+<pre><code><span class="tk-fn">theme</span>:
+  <span class="tk-fn">name</span>: mkdocs
+  <span class="tk-cm"># ……第 3 章既有的 theme 設定省略……</span>
+  <span class="tk-fn">color_mode</span>: auto</code></pre>
+      </div>
+
+      <div class="callout callout-info">
+        <div class="callout-icon">i</div>
+        <div class="callout-body">
+          <strong>用 DevTools 模擬系統偏好</strong>
+          驗證 <code>auto</code> 模式不必真的切換作業系統外觀：瀏覽器 DevTools 的 Rendering 面板提供「Emulate CSS media feature prefers-color-scheme」選項，可即時模擬亮／深兩種偏好，是本章後續每一步驗收的基本工具。
+        </div>
+      </div>
+    </section>
+
+    <section id="toggle">
+      <span class="section-eyebrow">03 — 切換選單</span>
+      <h2>user_color_mode_toggle：把選擇權交給讀者</h2>
+      <p><code>color_mode</code> 只決定預設值；讀者若想在網站內自行切換，需要另開 <code>user_color_mode_toggle</code>（預設 <code>false</code>）。開啟後 navbar 會出現色彩模式切換選單，提供 light、dark 與 auto 三個選項：</p>
+
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-block-lang">mkdocs.yml</span>
+          <button class="code-copy-btn" type="button">複製</button>
+        </div>
+<pre><code><span class="tk-fn">theme</span>:
+  <span class="tk-fn">name</span>: mkdocs
+  <span class="tk-fn">color_mode</span>: auto
+  <span class="tk-fn">user_color_mode_toggle</span>: <span class="tk-kw">true</span></code></pre>
+      </div>
+
+      <p>切換選單的行為有兩個要點。第一，<strong>選擇會被記住</strong>：theme 把讀者的選擇儲存在瀏覽器本地，下次造訪同一站台時直接套用，不會回落到預設值。第二，優先序為<strong>「使用者選擇 &gt; <code>color_mode</code> 預設」</strong>——設定檔提供的是初始體驗，最終決定權在讀者手上。</p>
+
+      <div class="callout callout-success">
+        <div class="callout-icon">✓</div>
+        <div class="callout-body">
+          <strong>推薦組合：<code>auto</code> + toggle</strong>
+          <code>color_mode: auto</code> 讓第一次造訪的讀者得到與系統一致的外觀，<code>user_color_mode_toggle: true</code> 保留手動覆寫的自由。兩者搭配是文件站最不易出錯的預設：不替讀者做決定，也不剝奪決定權。
+        </div>
+      </div>
+    </section>
+
+    <section id="hljs-dark">
+      <span class="section-eyebrow">04 — 程式碼配色</span>
+      <h2>hljs_style_dark：程式碼區塊的深色配色</h2>
+      <p>原生 theme 預設以 highlight.js 為程式碼區塊上色（<code>highlightjs: true</code>）。語法配色是獨立的 stylesheet，因此需要單獨為兩種模式各指定一套：<code>hljs_style</code> 用於 light（預設 <code>github</code>）、<code>hljs_style_dark</code> 用於 dark（預設 <code>github-dark</code>）。theme 會依當前的 <code>data-bs-theme</code> 套用對應配色，切換主題時程式碼區塊同步換色：</p>
+
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-block-lang">mkdocs.yml</span>
+          <button class="code-copy-btn" type="button">複製</button>
+        </div>
+<pre><code><span class="tk-fn">theme</span>:
+  <span class="tk-fn">name</span>: mkdocs
+  <span class="tk-fn">color_mode</span>: auto
+  <span class="tk-fn">user_color_mode_toggle</span>: <span class="tk-kw">true</span>
+  <span class="tk-fn">hljs_style</span>: github          <span class="tk-cm"># light 模式的語法配色</span>
+  <span class="tk-fn">hljs_style_dark</span>: github-dark <span class="tk-cm"># dark 模式的語法配色</span></code></pre>
+      </div>
+
+      <p>兩個選項接受 highlight.js 內建的任一 style 名稱（即其 <code>styles/</code> 目錄下的檔名，去掉 <code>.min.css</code>）。挑選時的原則：兩套配色的「風格語彙」應接近——例如同為 github 系列、或同為 atom-one 系列——讓切換主題時只有明暗改變，語法元素的顏色邏輯維持一致。</p>
+
+      <div class="callout callout-warn">
+        <div class="callout-icon">!</div>
+        <div class="callout-body">
+          <strong>這兩個選項只對 highlight.js 生效</strong>
+          第 7 章會介紹另一條 highlight 路線：<code>highlightjs: false</code> 改用 Pygments 在 build 階段上色。走那條路線時 <code>hljs_style</code> 與 <code>hljs_style_dark</code> 即失效，深色配色需自備第二套 Pygments CSS（掛在 <code>[data-bs-theme="dark"]</code> 之下）。選路線時，把 dark mode 的維護成本一併納入考量。
+        </div>
+      </div>
+    </section>
+
+    <section id="two-layer-css">
+      <span class="section-eyebrow">05 — 兩層式 CSS</span>
+      <h2>自訂 CSS 的雙主題寫法：兩層式設計</h2>
+      <p>theme 內建的部分至此已完整支援雙主題，剩下的問題是自己的 CSS。第 3 章的 <code>docs/css/brand.css</code> 若把色碼直接寫在元件規則裡，切到 dark 模式時就會出現亮色殘塊與對比不足——瀏覽器不會替自訂樣式換色，必須自行設計切換機制。</p>
+      <p>可長期維護的解法是<strong>兩層式設計</strong>：</p>
+
+      <ul>
+        <li><strong>第一層：語義變數層</strong>。在 <code>:root</code> 定義一組以「用途」命名的 CSS variables（light 值），再用 <code>[data-bs-theme="dark"]</code> selector 覆寫同一組變數（dark 值）。色碼<strong>只允許出現在這一層</strong>。</li>
+        <li><strong>第二層：元件層</strong>。所有元件規則只引用變數，不出現任何色碼。元件因此天生支援雙主題——換色由第一層統一處理。</li>
+      </ul>
+
+      <p>結構骨架如下：</p>
+
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-block-lang">css（結構骨架）</span>
+          <button class="code-copy-btn" type="button">複製</button>
+        </div>
+<pre><code><span class="tk-cm">/* 第一層：語義變數（light 為預設值） */</span>
+<span class="tk-kw">:root</span> {
+  <span class="tk-fn">--&lt;prefix&gt;-&lt;用途&gt;</span>: &lt;light 色值&gt;;
+}
+<span class="tk-cm">/* 同一組變數，在 dark 下換值 */</span>
+<span class="tk-kw">[data-bs-theme="dark"]</span> {
+  <span class="tk-fn">--&lt;prefix&gt;-&lt;用途&gt;</span>: &lt;dark 色值&gt;;
+}
+<span class="tk-cm">/* 第二層：元件只引用變數 */</span>
+<span class="tk-kw">.&lt;元件&gt;</span> { <span class="tk-fn">color</span>: var(--&lt;prefix&gt;-&lt;用途&gt;); }</code></pre>
+      </div>
+
+      <p>依此把 <code>brand.css</code> 重構。變數以 <code>--orbit-</code> 為前綴、以語義命名（<code>accent</code>、<code>surface</code>、<code>border</code>），而非以顏色命名（不要出現 <code>--orbit-blue</code> 這類名稱，換色時名實不符）：</p>
+
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-block-lang">docs/css/brand.css</span>
+          <button class="code-copy-btn" type="button">複製</button>
+        </div>
+<pre><code><span class="tk-cm">/* ── 第一層：語義變數 ─────────────────── */</span>
+<span class="tk-kw">:root</span> {
+  <span class="tk-fn">--orbit-accent</span>:  <span class="tk-st">#4f46e5</span>;   <span class="tk-cm">/* 品牌主色 */</span>
+  <span class="tk-fn">--orbit-surface</span>: <span class="tk-st">#f8f8fb</span>;   <span class="tk-cm">/* 區塊底色 */</span>
+  <span class="tk-fn">--orbit-border</span>:  <span class="tk-st">#e2e2ea</span>;   <span class="tk-cm">/* 邊框 */</span>
+}
+<span class="tk-kw">[data-bs-theme="dark"]</span> {
+  <span class="tk-fn">--orbit-accent</span>:  <span class="tk-st">#818cf8</span>;   <span class="tk-cm">/* 深色底上提高明度 */</span>
+  <span class="tk-fn">--orbit-surface</span>: <span class="tk-st">#1c1c26</span>;
+  <span class="tk-fn">--orbit-border</span>:  <span class="tk-st">#33333f</span>;
+}
+
+<span class="tk-cm">/* ── 第二層：元件層（無任何色碼） ───────── */</span>
+<span class="tk-kw">.orbit-hero</span> {
+  <span class="tk-fn">background</span>: var(--orbit-surface);
+  <span class="tk-fn">border</span>: 1px solid var(--orbit-border);
+}
+<span class="tk-kw">.orbit-hero a</span> {
+  <span class="tk-fn">color</span>: var(--orbit-accent);
+}</code></pre>
+      </div>
+
+      <p>另一個可直接利用的資源是 Bootstrap 自己的變數：<code>--bs-body-bg</code>、<code>--bs-body-color</code>、<code>--bs-border-color</code> 等已內建兩組值，自訂元件引用它們即可免費獲得雙主題。品牌專屬的顏色（主色、強調色）才需要自訂變數。</p>
+
+      <div class="callout callout-tip">
+        <div class="callout-icon">i</div>
+        <div class="callout-body">
+          <strong>兩層式的驗收標準：色碼只出現在兩個區塊</strong>
+          檢查一份 CSS 是否符合兩層式設計，只需搜尋色碼（<code>#</code>、<code>rgb</code>、<code>oklch</code>⋯⋯）：它們只該出現在 <code>:root</code> 與 <code>[data-bs-theme="dark"]</code> 兩個區塊。元件規則裡出現色碼，就是未來 dark 模式破版的伏筆。這一條標準同時適用於後續所有章節新增的元件 CSS。
+        </div>
+      </div>
+    </section>
+
+    <section id="dark-discipline">
+      <span class="section-eyebrow">06 — dark 紀律</span>
+      <h2>自製元件的 dark 變數紀律</h2>
+      <p>兩層式設計的價值在後續章節才完全展現：第 6 章的 admonition 與 content tabs、第 7 章的複製按鈕、第 11 章的版本選單，全部需要自訂 CSS。若每個元件都臨時處理深色問題，樣式表很快失控。從本章起建立固定紀律，<strong>每新增一個元件，走一次四步流程</strong>：</p>
+
+      <ul>
+        <li><strong>定義</strong>：為元件需要的顏色新增語義變數，light 與 dark 值<strong>成對登記</strong>——不允許只寫 light、「之後再補 dark」。</li>
+        <li><strong>引用</strong>：元件規則只使用 <code>var()</code>，能重用既有變數（或 <code>--bs-*</code>）就不新增。</li>
+        <li><strong>驗證</strong>：以切換選單手動切換一次，再以 DevTools 模擬 <code>prefers-color-scheme</code> 驗證 auto 模式。</li>
+        <li><strong>檢查對比</strong>：確認文字與背景在兩種模式下的對比度都足夠（WCAG AA 為一般文字 4.5:1）。</li>
+      </ul>
+
+      <p>成對登記的樣子，以第 6 章將登場的 admonition 底色為例：</p>
+
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-block-lang">docs/css/brand.css</span>
+          <button class="code-copy-btn" type="button">複製</button>
+        </div>
+<pre><code><span class="tk-cm">/* 新元件的變數成對新增：light 與 dark 同一次 commit 補齊 */</span>
+<span class="tk-kw">:root</span>                  { <span class="tk-fn">--orbit-note-bg</span>: <span class="tk-st">#eef2ff</span>; }
+<span class="tk-kw">[data-bs-theme="dark"]</span> { <span class="tk-fn">--orbit-note-bg</span>: <span class="tk-st">#262640</span>; }</code></pre>
+      </div>
+
+      <div class="callout callout-warn">
+        <div class="callout-icon">!</div>
+        <div class="callout-body">
+          <strong>dark 值不是 light 值的反轉</strong>
+          直接把顏色取反色，得到的多半是刺眼的結果：純黑底配純白字對比過強、亮色系品牌色在深色底上顯得暗沉。慣用的調整方向是——背景用深灰而非純黑（如 <code>#1c1c26</code>）、文字用略帶灰的白（off-white）、品牌色提高明度與飽和度（<code>#4f46e5</code> → <code>#818cf8</code>）。每一組 dark 值都應該實際看過，而非機械換算。
+        </div>
+      </div>
+    </section>
+
+    <section id="wrap-up">
+      <span class="section-eyebrow">07 — 本章增量</span>
+      <h2>本章的 mkdocs.yml 增量</h2>
+      <p>彙整本章新增的設定。theme 區塊加入三個選項（<code>hljs_style</code> 維持預設值 <code>github</code>，可省略不寫）；<code>brand.css</code> 的重構已在前兩節完成，不涉及 <code>mkdocs.yml</code> 變更：</p>
+
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-block-lang">mkdocs.yml（本章新增部分）</span>
+          <button class="code-copy-btn" type="button">複製</button>
+        </div>
+<pre><code><span class="tk-fn">theme</span>:
+  <span class="tk-fn">name</span>: mkdocs
+  <span class="tk-cm"># ……第 3、4 章既有設定省略……</span>
+  <span class="tk-fn">color_mode</span>: auto             <span class="tk-cm"># 預設跟隨系統偏好</span>
+  <span class="tk-fn">user_color_mode_toggle</span>: <span class="tk-kw">true</span> <span class="tk-cm"># navbar 顯示切換選單並記住選擇</span>
+  <span class="tk-fn">hljs_style_dark</span>: github-dark  <span class="tk-cm"># dark 模式的程式碼配色</span></code></pre>
+      </div>
+
+      <div class="callout callout-success">
+        <div class="callout-icon">✓</div>
+        <div class="callout-body">
+          <strong>本章結束時的狀態</strong>
+          <code>orbit-docs</code> 支援 light／dark／auto 三種模式，navbar 提供記住偏好的切換選單，程式碼區塊在兩種模式下各有合適配色；<code>brand.css</code> 已重構為兩層式設計，並建立「變數成對登記、兩種模式都驗證」的紀律。下一章開始充實內容表現力：admonitions 與進階 Markdown 語法——其自訂 CSS 將直接沿用本章的變數層。
+        </div>
+      </div>
+    </section>
+
+    <section id="references" class="references">
+      <h2>參考資料</h2>
+      <p>本課內容已完整內嵌於本頁，以下官方文件供延伸閱讀：</p>
+      <ul class="ref-list">
+        <li><a href="https://www.mkdocs.org/user-guide/choosing-your-theme/#mkdocs" target="_blank" rel="noopener">mkdocs theme options — MkDocs</a><span class="ref-meta">color_mode、user_color_mode_toggle、hljs_style_dark 等選項</span></li>
+        <li><a href="https://getbootstrap.com/docs/5.3/customize/color-modes/" target="_blank" rel="noopener">Color modes — Bootstrap 5.3</a><span class="ref-meta">data-bs-theme 屬性與 CSS variables 機制</span></li>
+        <li><a href="https://developer.mozilla.org/en-US/docs/Web/CSS/@media/prefers-color-scheme" target="_blank" rel="noopener">prefers-color-scheme — MDN</a><span class="ref-meta">作業系統色彩偏好的 media feature</span></li>
+        <li><a href="https://developer.mozilla.org/en-US/docs/Web/CSS/Using_CSS_custom_properties" target="_blank" rel="noopener">Using CSS custom properties — MDN</a><span class="ref-meta">CSS variables 的定義與繼承規則</span></li>
+        <li><a href="https://github.com/highlightjs/highlight.js/tree/main/src/styles" target="_blank" rel="noopener">highlight.js styles</a><span class="ref-meta">hljs_style / hljs_style_dark 可用的配色清單</span></li>
+      </ul>
+    </section>
+
+    <nav class="lesson-nav" aria-label="上一課/下一課">
+      <a class="lesson-nav-card lesson-nav-prev" href="mkdocs_04_theme_override.html">
+        <div class="lesson-nav-eyebrow">← 上一課</div>
+        <div class="lesson-nav-title">Lesson 04 · Template Override：客製的核心手法</div>
+      </a>
+      <a class="lesson-nav-card lesson-nav-next" href="mkdocs_06_markdown_extensions.html">
+        <div class="lesson-nav-eyebrow">下一課 →</div>
+        <div class="lesson-nav-title">Lesson 06 · Markdown 擴充：admonitions 與進階語法</div>
+      </a>
+    </nav>
+
+  </article>
+
+  <aside class="lesson-aside">
+    <div class="aside-card">
+      <div class="aside-title">16 堂課程系列 <span class="progress-pill">5 / 16</span></div>
+      <ul class="course-nav">
+        <li><a class="course-nav-item" href="mkdocs_01_intro.html"><span class="course-nav-num">01</span><span>MkDocs 與 docs-as-code</span></a></li>
+        <li><a class="course-nav-item" href="mkdocs_02_structure_nav.html"><span class="course-nav-num">02</span><span>內容組織與導覽</span></a></li>
+        <li><a class="course-nav-item" href="mkdocs_03_theme_branding.html"><span class="course-nav-num">03</span><span>Theme 設定與品牌化</span></a></li>
+        <li><a class="course-nav-item" href="mkdocs_04_theme_override.html"><span class="course-nav-num">04</span><span>Template Override</span></a></li>
+        <li><a class="course-nav-item current" href="mkdocs_05_dark_mode.html"><span class="course-nav-num">05</span><span>Dark Mode 雙主題</span></a></li>
+        <li><a class="course-nav-item" href="mkdocs_06_markdown_extensions.html"><span class="course-nav-num">06</span><span>Markdown 擴充</span></a></li>
+        <li><a class="course-nav-item" href="mkdocs_07_code_blocks.html"><span class="course-nav-num">07</span><span>程式碼區塊強化</span></a></li>
+        <li><a class="course-nav-item" href="mkdocs_08_diagrams_media.html"><span class="course-nav-num">08</span><span>圖表與多媒體</span></a></li>
+        <li><a class="course-nav-item" href="mkdocs_09_i18n.html"><span class="course-nav-num">09</span><span>中英雙語 (i18n)</span></a></li>
+        <li><a class="course-nav-item" href="mkdocs_10_search.html"><span class="course-nav-num">10</span><span>全文搜尋</span></a></li>
+        <li><a class="course-nav-item" href="mkdocs_11_versioning.html"><span class="course-nav-num">11</span><span>多版本文件 (mike)</span></a></li>
+        <li><a class="course-nav-item" href="mkdocs_12_governance.html"><span class="course-nav-num">12</span><span>文件治理</span></a></li>
+        <li><a class="course-nav-item" href="mkdocs_13_export_integration.html"><span class="course-nav-num">13</span><span>匯出與整合</span></a></li>
+        <li><a class="course-nav-item" href="mkdocs_14_gitlab_cicd.html"><span class="course-nav-num">14</span><span>GitLab CI/CD 部署</span></a></li>
+        <li><a class="course-nav-item" href="mkdocs_15_quality_gates.html"><span class="course-nav-num">15</span><span>品質關卡</span></a></li>
+        <li><a class="course-nav-item" href="mkdocs_16_operations.html"><span class="course-nav-num">16</span><span>維運與長期經營</span></a></li>
+      </ul>
+    </div>
+  </aside>
+</main>
+
+<footer class="lesson-footer">
+  MkDocs 文件網站實戰課程 · Lesson 05
+</footer>
+
+<script src="../_shared.js"></script>
+</body>
+</html>

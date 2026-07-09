@@ -1,0 +1,641 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Lesson 16｜效能、分析回饋與長期維運 — MkDocs 文件網站實戰課程</title>
+<meta name="description" content="為文件網站加上 minify 與圖片優化、以 extrahead 注入自架 Umami 分析、實作頁面回饋 widget，並以 Docker + Nginx 自架高可用部署，建立依賴升級與備份復原的長期維運節奏。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;500;600;700;800&family=Noto+Sans+TC:wght@300;400;500;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../_shared.css">
+</head>
+<body>
+<div class="reading-progress"></div>
+
+<header class="lesson-hero">
+  <div class="hero-inner">
+    <a class="hero-back" href="../../index.html">← 回到文章入口</a>
+    <div class="hero-eyebrow">Lesson 16 · 維運篇</div>
+    <h1 class="hero-title">效能、分析回饋與<span>長期維運</span></h1>
+    <p class="hero-desc">網站上線只是起點。本章補上最後一塊拼圖：以 minify 與圖片優化壓低載入時間、以自架 Umami 了解讀者行為、以回饋 widget 建立改善迴圈，並示範 Docker + Nginx 的自架部署與高可用架構，最後建立依賴升級與備份復原的長期維運節奏——<strong>讓這個文件網站能穩定經營五年、十年</strong>。</p>
+    <div class="hero-badges">
+      <span class="hero-badge"><span class="dot"></span>第 16 / 16 堂</span>
+      <span class="hero-badge"><span class="dot"></span>約 22 分鐘</span>
+      <span class="hero-badge"><span class="dot"></span>進階</span>
+    </div>
+  </div>
+</header>
+
+<nav class="sticky-nav">
+  <div class="sticky-nav-inner">
+    <span class="toc-label">章節</span>
+    <ul class="toc-list">
+      <li><a class="toc-link" href="#perf">效能優化</a></li>
+      <li><a class="toc-link" href="#analytics">Umami 分析</a></li>
+      <li><a class="toc-link" href="#feedback">回饋 widget</a></li>
+      <li><a class="toc-link" href="#comments">留言與編輯此頁</a></li>
+      <li><a class="toc-link" href="#self-host">Docker 自架</a></li>
+      <li><a class="toc-link" href="#ha">高可用</a></li>
+      <li><a class="toc-link" href="#upgrades">依賴升級</a></li>
+      <li><a class="toc-link" href="#backup">備份與復原</a></li>
+      <li><a class="toc-link" href="#wrapup">課程總結</a></li>
+      <li><a class="toc-link" href="#references">參考資料</a></li>
+    </ul>
+  </div>
+</nav>
+
+<main class="lesson-main">
+  <article class="lesson-article">
+
+    <section id="perf">
+      <span class="section-eyebrow">01 — 效能優化</span>
+      <h2>minify 與圖片優化</h2>
+      <p>文件網站的效能瓶頸通常不在後端（沒有後端），而在<strong>傳輸體積</strong>：HTML、CSS、JS 與圖片。優化分兩層進行：build 階段以 <code>mkdocs-minify-plugin</code> 移除產物中的冗餘字元（空白、換行、註解）；serve 階段由 web server 做 gzip 壓縮（本章第 5 節）。兩層作用於不同環節，是疊加關係而非二選一。</p>
+
+      <p>安裝 plugin 並登記到 <code>requirements.txt</code>：</p>
+
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-block-lang">requirements.txt（新增）</span>
+          <button class="code-copy-btn" type="button">複製</button>
+        </div>
+<pre><code>mkdocs-minify-plugin==0.8.0</code></pre>
+      </div>
+
+      <p>在 <code>mkdocs.yml</code> 的 plugins 清單加入 minify。<code>minify_html</code> 處理所有輸出頁面；<code>css_files</code> 與 <code>js_files</code> 需逐檔列出要壓縮的自訂資源（theme 內建資源已是壓縮版）：</p>
+
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-block-lang">mkdocs.yml（本章新增片段）</span>
+          <button class="code-copy-btn" type="button">複製</button>
+        </div>
+<pre><code><span class="tk-fn">plugins</span>:
+  <span class="tk-cm"># ……既有 plugins 全部保留……</span>
+  - <span class="tk-fn">minify</span>:
+      <span class="tk-fn">minify_html</span>: <span class="tk-kw">true</span>
+      <span class="tk-fn">minify_css</span>: <span class="tk-kw">true</span>
+      <span class="tk-fn">minify_js</span>: <span class="tk-kw">true</span>
+      <span class="tk-fn">htmlmin_opts</span>:
+        <span class="tk-fn">remove_comments</span>: <span class="tk-kw">true</span>
+      <span class="tk-fn">css_files</span>:
+        - css/extra.css        <span class="tk-cm"># 本章稍後新增的檔案也要在此登記</span>
+      <span class="tk-fn">js_files</span>:
+        - js/extra.js</code></pre>
+      </div>
+
+      <h3>圖片：文件站最大的體積來源</h3>
+      <p>截圖與架構圖往往佔文件站傳輸量的大宗。第 8 章啟用的 <code>attr_list</code> 擴充在此再度派上用場：直接在 Markdown 圖片語法後附加 HTML 屬性，讓非首屏的圖片延遲載入（lazy loading），並以明確尺寸避免版面位移：</p>
+
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-block-lang">markdown</span>
+          <button class="code-copy-btn" type="button">複製</button>
+        </div>
+<pre><code><span class="tk-cm">&lt;!-- 非首屏圖片：延遲載入 + 明確尺寸 --&gt;</span>
+![Orbit 部署架構圖](../img/deploy-arch.png){ <span class="tk-op">loading</span>=<span class="tk-st">lazy</span> <span class="tk-op">width</span>=<span class="tk-st">"720"</span> }
+
+<span class="tk-cm">&lt;!-- 首屏（開頁即可見）的圖片不要加 lazy，避免延遲首次繪製 --&gt;</span>
+![產品總覽](../img/overview.png){ <span class="tk-op">width</span>=<span class="tk-st">"720"</span> }</code></pre>
+      </div>
+
+      <p>屬性只解決「何時載入」，體積本身要靠入庫前的處理紀律：截圖寬度設定上限（例如 1600px）、照片類轉存 WebP、示意圖優先使用 SVG、避免把原始解析度的螢幕截圖直接 commit。</p>
+
+      <div class="callout callout-success">
+        <div class="callout-icon">✓</div>
+        <div class="callout-body">
+          <strong>圖片在進 repo 之前處理，而非之後補救</strong>
+          git 會永久保存每個版本的圖片，事後壓縮無法縮小 repo 歷史。建議把「寬度上限 + 格式轉換」納入撰寫慣例，並在 MR review checklist（第 15 章）中檢查新增圖片的尺寸與格式。
+        </div>
+      </div>
+    </section>
+
+    <section id="analytics">
+      <span class="section-eyebrow">02 — 自架分析</span>
+      <h2>以 extrahead 注入 Umami 分析</h2>
+      <p>第 3 章介紹過原生 theme 內建的 <code>analytics.gtag</code>（GA4）。若不希望依賴第三方託管、或需要更輕量且尊重隱私的方案，<a class="inline-link" href="https://umami.is/" target="_blank" rel="noopener">Umami</a> 是常見選擇：開源、可自架（一個 Node.js 服務 + PostgreSQL）、追蹤 script 僅數 KB、不使用 cookie。文件站需要做的只有一件事——在每一頁的 <code>&lt;head&gt;</code> 注入追蹤 script，而這正是第 4 章 <code>extrahead</code> block 的用途：</p>
+
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-block-lang">overrides/main.html（extrahead 新增）</span>
+          <button class="code-copy-btn" type="button">複製</button>
+        </div>
+<pre><code>{% block extrahead %}
+  {{ super() }}  <span class="tk-cm">&lt;!-- 保留第 4、13 章已加入的 meta / og tags --&gt;</span>
+  <span class="tk-kw">&lt;script</span> <span class="tk-op">defer</span>
+          <span class="tk-op">src</span>=<span class="tk-st">"https://analytics.example.com/script.js"</span>
+          <span class="tk-op">data-website-id</span>=<span class="tk-st">"xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"</span><span class="tk-kw">&gt;&lt;/script&gt;</span>
+{% endblock %}</code></pre>
+      </div>
+
+      <p><code>src</code> 指向自架的 Umami 服務，<code>data-website-id</code> 為在 Umami 後台建立網站後取得的識別碼。部署後即可在儀表板看到瀏覽量、熱門頁面、referrer 與裝置分佈——「哪些頁面最多人看、哪些頁面沒人找到」是規劃文件改版時最有價值的輸入。</p>
+
+      <h3>事件追蹤：不只計頁面瀏覽</h3>
+      <p>除了 page view，Umami 支援自訂事件（event）。宣告式用法只需在元素上加 <code>data-umami-event</code> 屬性；程式式用法則呼叫 <code>umami.track()</code>，下一節的回饋 widget 會用到後者：</p>
+
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-block-lang">html</span>
+          <button class="code-copy-btn" type="button">複製</button>
+        </div>
+<pre><code><span class="tk-cm">&lt;!-- 宣告式：點擊時自動記錄一筆 pdf-download 事件 --&gt;</span>
+<span class="tk-kw">&lt;a</span> <span class="tk-op">href</span>=<span class="tk-st">"/pdf/orbit-docs.pdf"</span> <span class="tk-op">data-umami-event</span>=<span class="tk-st">"pdf-download"</span><span class="tk-kw">&gt;</span>下載 PDF<span class="tk-kw">&lt;/a&gt;</span></code></pre>
+      </div>
+
+      <div class="callout callout-info">
+        <div class="callout-icon">i</div>
+        <div class="callout-body">
+          <strong>不使用 cookie 的實務意義</strong>
+          Umami 以匿名化的方式統計，不寫入 cookie、不跨站追蹤個人，因此多數情境下不需要 cookie 同意橫幅，對 GDPR 等隱私法規的合規負擔遠低於傳統分析工具。若文件站僅限特定成員存取，自架方案也確保流量資料不離開自己掌控的基礎設施。
+        </div>
+      </div>
+    </section>
+
+    <section id="feedback">
+      <span class="section-eyebrow">03 — 回饋 widget</span>
+      <h2>頁面回饋 widget 完整實作</h2>
+      <p>「這一頁有幫助嗎？」是文件站最重要的品質訊號：它把改善方向從「猜」變成「量測」。完整方案分三個檔案——CSS、JS，以及在 <code>mkdocs.yml</code> 登記。widget 由 JS 動態插入每頁正文尾端（原生 theme 的正文容器帶有 <code>role="main"</code>），因此不需要修改任何 Markdown 或 template。</p>
+
+      <p>先建立樣式。全部使用 Bootstrap 5 的 CSS variables，依循第 5 章建立的紀律：變數會隨 <code>data-bs-theme</code> 自動切換，雙主題零額外程式碼：</p>
+
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-block-lang">docs/css/feedback.css</span>
+          <button class="code-copy-btn" type="button">複製</button>
+        </div>
+<pre><code><span class="tk-cm">/* 頁面回饋 widget —— 只用 Bootstrap 5 變數，自動適應 light / dark */</span>
+<span class="tk-fn">.page-feedback</span> {
+  <span class="tk-op">margin</span>: 3rem 0 1.5rem;
+  <span class="tk-op">padding</span>: 1rem 1.25rem;
+  <span class="tk-op">border</span>: 1px solid <span class="tk-kw">var</span>(--bs-border-color);
+  <span class="tk-op">border-radius</span>: 0.5rem;
+  <span class="tk-op">background</span>: <span class="tk-kw">var</span>(--bs-tertiary-bg);
+}
+<span class="tk-fn">.page-feedback .pf-question</span> {
+  <span class="tk-op">margin</span>: 0 0 0.5rem;
+  <span class="tk-op">font-weight</span>: 600;
+}
+<span class="tk-fn">.page-feedback button</span> {
+  <span class="tk-op">margin-right</span>: 0.5rem;
+  <span class="tk-op">padding</span>: 0.25rem 0.9rem;
+  <span class="tk-op">border</span>: 1px solid <span class="tk-kw">var</span>(--bs-border-color);
+  <span class="tk-op">border-radius</span>: 0.375rem;
+  <span class="tk-op">background</span>: <span class="tk-kw">var</span>(--bs-body-bg);
+  <span class="tk-op">color</span>: <span class="tk-kw">var</span>(--bs-body-color);
+  <span class="tk-op">cursor</span>: pointer;
+}
+<span class="tk-fn">.page-feedback button:hover</span> {
+  <span class="tk-op">border-color</span>: <span class="tk-kw">var</span>(--bs-primary);
+  <span class="tk-op">color</span>: <span class="tk-kw">var</span>(--bs-primary);
+}
+<span class="tk-fn">.page-feedback .pf-thanks</span> {
+  <span class="tk-op">margin</span>: 0.5rem 0 0;
+  <span class="tk-op">color</span>: <span class="tk-kw">var</span>(--bs-secondary-color);
+}</code></pre>
+      </div>
+
+      <p>接著是行為。收集端點直接沿用上一節的 Umami：把回饋記錄成一筆帶屬性的 event（頁面路徑 + 正負評），Umami 儀表板即可依頁面彙總正負評比例：</p>
+
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-block-lang">docs/js/feedback.js</span>
+          <button class="code-copy-btn" type="button">複製</button>
+        </div>
+<pre><code><span class="tk-cm">/* 在每頁正文尾端插入回饋 widget */</span>
+(<span class="tk-kw">function</span> () {
+  <span class="tk-kw">var</span> main = document.<span class="tk-fn">querySelector</span>(<span class="tk-st">'div[role="main"]'</span>);
+  <span class="tk-kw">if</span> (!main) { <span class="tk-kw">return</span>; }
+
+  <span class="tk-kw">var</span> box = document.<span class="tk-fn">createElement</span>(<span class="tk-st">'div'</span>);
+  box.className = <span class="tk-st">'page-feedback'</span>;
+  box.innerHTML =
+    <span class="tk-st">'&lt;p class="pf-question"&gt;這一頁的內容對你有幫助嗎？&lt;/p&gt;'</span> +
+    <span class="tk-st">'&lt;button type="button" data-helpful="yes"&gt;有幫助&lt;/button&gt;'</span> +
+    <span class="tk-st">'&lt;button type="button" data-helpful="no"&gt;待改進&lt;/button&gt;'</span> +
+    <span class="tk-st">'&lt;p class="pf-thanks" hidden&gt;已收到回饋，感謝協助改善文件。&lt;/p&gt;'</span>;
+
+  box.<span class="tk-fn">addEventListener</span>(<span class="tk-st">'click'</span>, <span class="tk-kw">function</span> (e) {
+    <span class="tk-kw">var</span> btn = e.target.<span class="tk-fn">closest</span>(<span class="tk-st">'button[data-helpful]'</span>);
+    <span class="tk-kw">if</span> (!btn) { <span class="tk-kw">return</span>; }
+
+    <span class="tk-cm">// 以 Umami event 作為收集端點：不需要自建後端</span>
+    <span class="tk-kw">if</span> (window.umami) {
+      window.umami.<span class="tk-fn">track</span>(<span class="tk-st">'page-feedback'</span>, {
+        page: location.pathname,
+        helpful: btn.<span class="tk-fn">getAttribute</span>(<span class="tk-st">'data-helpful'</span>)
+      });
+    }
+
+    box.<span class="tk-fn">querySelectorAll</span>(<span class="tk-st">'button'</span>).<span class="tk-fn">forEach</span>(<span class="tk-kw">function</span> (b) { b.disabled = <span class="tk-kw">true</span>; });
+    box.<span class="tk-fn">querySelector</span>(<span class="tk-st">'.pf-thanks'</span>).hidden = <span class="tk-kw">false</span>;
+  });
+
+  main.<span class="tk-fn">appendChild</span>(box);
+})();</code></pre>
+      </div>
+
+      <p>最後在 <code>mkdocs.yml</code> 登記兩個檔案（並記得補進第 1 節 minify 的 <code>css_files</code> / <code>js_files</code> 清單）：</p>
+
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-block-lang">mkdocs.yml（本章新增片段）</span>
+          <button class="code-copy-btn" type="button">複製</button>
+        </div>
+<pre><code><span class="tk-fn">extra_css</span>:
+  <span class="tk-cm"># ……既有項目保留……</span>
+  - css/feedback.css
+
+<span class="tk-fn">extra_javascript</span>:
+  <span class="tk-cm"># ……既有項目保留……</span>
+  - js/feedback.js</code></pre>
+      </div>
+
+      <div class="callout callout-tip">
+        <div class="callout-icon">i</div>
+        <div class="callout-body">
+          <strong>把 analytics 事件當成免後端的資料收集端點</strong>
+          回饋 widget 最大的實作門檻本是「資料存哪裡」。把每筆回饋記成一個帶屬性的 analytics event，儲存、彙總、圖表全由既有的 Umami 服務承擔——靜態網站因此不需要為了一個小功能引入任何後端。這個手法可推廣到其他輕量互動：搜尋無結果記錄、外部連結點擊統計等。
+        </div>
+      </div>
+    </section>
+
+    <section id="comments">
+      <span class="section-eyebrow">04 — 留言與編輯此頁</span>
+      <h2>留言方案的現實與替代組合</h2>
+      <p>靜態網站加留言功能，最常被提到的方案是 <a class="inline-link" href="https://giscus.app/" target="_blank" rel="noopener">giscus</a>：它把留言存放在 GitHub Discussions，前端只需嵌入一段 script。但要認清其前提——<strong>repository 必須放在 GitHub、必須是 public、且啟用 Discussions 功能</strong>。對於託管在 GitLab（或任何非 GitHub 平台）的文件站，giscus 無法使用，而 GitLab 生態目前沒有成熟度相當的同級方案。</p>
+
+      <p>與其勉強引入第三方留言服務（多數需要外部帳號、引入追蹤 script、且服務存續無保障），更務實的組合是把「讀者想說話」的需求拆成三條明確路徑：</p>
+
+      <table>
+        <thead>
+          <tr><th>讀者意圖</th><th>提供的管道</th><th>實作方式</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>快速表達正負評</td><td>回饋 widget</td><td>上一節已完成</td></tr>
+          <tr><td>回報錯誤、提出問題</td><td>「回報此頁問題」連結 → GitLab issue</td><td>template override（下方）</td></tr>
+          <tr><td>直接修正內容</td><td>「編輯此頁」連結 → 開 MR</td><td><code>edit_uri</code> 設定</td></tr>
+        </tbody>
+      </table>
+
+      <h3>edit_uri：每頁的「編輯此頁」</h3>
+      <p><code>edit_uri</code> 是 <code>mkdocs.yml</code> 頂層設定，與 <code>repo_url</code>（第 14 章已設定）組合出每一頁對應原始 Markdown 的編輯網址；原生 theme 偵測到 <code>page.edit_url</code> 存在時，會自動在 navbar 顯示編輯連結：</p>
+
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-block-lang">mkdocs.yml（本章新增片段）</span>
+          <button class="code-copy-btn" type="button">複製</button>
+        </div>
+<pre><code><span class="tk-cm"># repo_url 已於第 14 章設定，此處僅補上 edit_uri</span>
+<span class="tk-fn">edit_uri</span>: edit/main/docs/</code></pre>
+      </div>
+
+      <h3>footer 加上「回報此頁問題」</h3>
+      <p>延續第 4 章的 <code>overrides/main.html</code>，覆寫 <code>footer</code> block，以 <code>config.repo_url</code> 組裝 GitLab 的「新增 issue」網址，並把頁面標題預填進 issue title（<code>urlencode</code> filter 處理特殊字元）：</p>
+
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-block-lang">overrides/main.html（footer 新增）</span>
+          <button class="code-copy-btn" type="button">複製</button>
+        </div>
+<pre><code>{% block footer %}
+  {{ super() }}
+  <span class="tk-kw">&lt;div</span> <span class="tk-op">class</span>=<span class="tk-st">"text-center mb-3"</span><span class="tk-kw">&gt;</span>
+    <span class="tk-kw">&lt;a</span> <span class="tk-op">href</span>=<span class="tk-st">"{{ config.repo_url }}/-/issues/new?issue[title]={{ ('docs: ' ~ page.title) | urlencode }}"</span>
+       <span class="tk-op">target</span>=<span class="tk-st">"_blank"</span> <span class="tk-op">rel</span>=<span class="tk-st">"noopener"</span><span class="tk-kw">&gt;</span>
+      在 GitLab 回報此頁問題
+    <span class="tk-kw">&lt;/a&gt;</span>
+  <span class="tk-kw">&lt;/div&gt;</span>
+{% endblock %}</code></pre>
+      </div>
+
+      <p>三條路徑各司其職：widget 收集大量、低成本的訊號；issue 承接需要追蹤的問題；MR 讓讀者直接成為貢獻者——這正是 docs-as-code 相較留言區的結構性優勢：<strong>回饋直接進入與程式碼相同的工作流</strong>，而不是散落在留言串裡。</p>
+
+      <div class="callout callout-warn">
+        <div class="callout-icon">!</div>
+        <div class="callout-body">
+          <strong>giscus 不是通用方案</strong>
+          常見的誤解是把 giscus 當成「靜態網站的留言外掛」。它的留言資料存放於 GitHub Discussions，等同把留言功能綁定在「public GitHub repository」這個前提上；repository 遷移平台或轉為 private，留言功能隨之失效。選用前先確認託管平台與可見性是否長期符合此前提。
+        </div>
+      </div>
+    </section>
+
+    <section id="self-host">
+      <span class="section-eyebrow">05 — Docker 自架</span>
+      <h2>Docker multi-stage + Nginx 自架</h2>
+      <p>GitLab Pages（第 14 章）已能滿足多數場景；當需要完全掌控 serve 環境（自訂網域與憑證策略、私有網路部署、自訂 header 與快取）時，把網站包成 container 自架是標準做法。multi-stage Dockerfile 把「build 環境」與「serve 環境」徹底分離：第一階段用 Python image 建置，第二階段只把靜態產物放進 <code>nginx:alpine</code>——最終 image 不含 Python、不含原始碼，體積小、攻擊面也小：</p>
+
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-block-lang">Dockerfile</span>
+          <button class="code-copy-btn" type="button">複製</button>
+        </div>
+<pre><code><span class="tk-cm"># ---- Stage 1：build（含 Python，僅在建置時存在）----</span>
+<span class="tk-kw">FROM</span> python:3.12-slim <span class="tk-kw">AS</span> build
+<span class="tk-kw">WORKDIR</span> /src
+<span class="tk-kw">COPY</span> requirements.txt .
+<span class="tk-kw">RUN</span> <span class="tk-fn">pip</span> install --no-cache-dir -r requirements.txt
+<span class="tk-kw">COPY</span> . .
+<span class="tk-kw">RUN</span> <span class="tk-fn">mkdocs</span> build --strict
+
+<span class="tk-cm"># ---- Stage 2：serve（只有 nginx + 靜態產物）----</span>
+<span class="tk-kw">FROM</span> nginx:alpine
+<span class="tk-kw">COPY</span> nginx.conf /etc/nginx/conf.d/default.conf
+<span class="tk-kw">COPY</span> <span class="tk-op">--from=build</span> /src/site /usr/share/nginx/html
+
+<span class="tk-cm"># container 層級的健康檢查：LB 與 orchestrator 據此判斷節點是否可服務</span>
+<span class="tk-kw">HEALTHCHECK</span> <span class="tk-op">--interval=30s --timeout=3s</span> \
+  <span class="tk-kw">CMD</span> <span class="tk-fn">wget</span> -qO- http://127.0.0.1/healthz || <span class="tk-kw">exit</span> 1</code></pre>
+      </div>
+
+      <p>Nginx 設定包含三件事：gzip 壓縮（與第 1 節的 minify 疊加）、分層的 Cache-Control（HTML 短快取、資源長快取），以及供健康檢查使用的 <code>/healthz</code> 端點：</p>
+
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-block-lang">nginx.conf</span>
+          <button class="code-copy-btn" type="button">複製</button>
+        </div>
+<pre><code><span class="tk-kw">server</span> {
+    <span class="tk-fn">listen</span> 80;
+    <span class="tk-fn">root</span> /usr/share/nginx/html;
+    <span class="tk-fn">index</span> index.html;
+
+    <span class="tk-cm"># gzip：與 build 階段的 minify 疊加，文字資源通常再省 60-80%</span>
+    <span class="tk-fn">gzip</span> on;
+    <span class="tk-fn">gzip_types</span> text/css application/javascript application/json image/svg+xml;
+    <span class="tk-fn">gzip_min_length</span> 1024;
+
+    <span class="tk-cm"># 健康檢查端點：不寫 access log</span>
+    <span class="tk-kw">location</span> = /healthz {
+        <span class="tk-fn">access_log</span> off;
+        <span class="tk-fn">add_header</span> Content-Type text/plain;
+        <span class="tk-fn">return</span> 200 <span class="tk-st">"ok"</span>;
+    }
+
+    <span class="tk-cm"># 靜態資源：可較長快取（見下方注意事項）</span>
+    <span class="tk-kw">location</span> ~* \.(css|js|png|jpg|webp|svg|woff2)$ {
+        <span class="tk-fn">add_header</span> Cache-Control <span class="tk-st">"public, max-age=86400"</span>;
+    }
+
+    <span class="tk-cm"># 其餘（HTML 頁面）：不長快取，改版即時生效</span>
+    <span class="tk-fn">add_header</span> Cache-Control <span class="tk-st">"no-cache"</span>;
+
+    <span class="tk-fn">error_page</span> 404 /404.html;
+}</code></pre>
+      </div>
+
+      <p>建置與啟動只需兩個指令，build 過程完全在 container 內完成，任何裝有 Docker 的機器行為一致：</p>
+
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-block-lang">bash</span>
+          <button class="code-copy-btn" type="button">複製</button>
+        </div>
+<pre><code><span class="tk-pn">$</span> <span class="tk-fn">docker</span> build -t orbit-docs:latest .
+<span class="tk-pn">$</span> <span class="tk-fn">docker</span> run -d -p 8080:80 --name orbit-docs orbit-docs:latest
+
+<span class="tk-cm"># 驗證健康檢查</span>
+<span class="tk-pn">$</span> <span class="tk-fn">curl</span> http://localhost:8080/healthz
+ok</code></pre>
+      </div>
+
+      <div class="callout callout-warn">
+        <div class="callout-icon">!</div>
+        <div class="callout-body">
+          <strong>長快取與「檔名不含 hash」的衝突</strong>
+          MkDocs 輸出的 CSS/JS 檔名固定（不含內容 hash），若對資源設一年期的長快取，改版後使用者可能拿到舊資源配新 HTML。範例因此把資源快取設為一天（<code>max-age=86400</code>）作為保守值；若前方有 CDN，可拉長快取並在部署流程中觸發 purge。
+        </div>
+      </div>
+    </section>
+
+    <section id="ha">
+      <span class="section-eyebrow">06 — 高可用</span>
+      <h2>多副本與負載平衡：靜態站高可用的本質</h2>
+      <p>第 1 章曾提到「靜態產物」的三個特質：任何 web server 都能服務、產物不可變、沒有後端攻擊面。到了高可用設計，這些特質轉化為一個非常簡單的架構：<strong>同一個 image 跑多個副本（replica），前面放一台負載平衡器（load balancer）</strong>。因為每個節點內容完全相同、又沒有任何狀態（session、資料庫連線），LB 不需要 sticky session，任一節點故障時流量直接導向其餘節點即可：</p>
+
+      <div class="diagram">
+        <svg viewBox="0 0 720 320" xmlns="http://www.w3.org/2000/svg" aria-label="多副本與負載平衡架構圖">
+          <defs>
+            <marker id="arr16" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto">
+              <path d="M0,0 L10,5 L0,10 Z" fill="#7c3aed"/>
+            </marker>
+          </defs>
+          <g font-family="JetBrains Mono, monospace" font-size="13">
+            <text x="360" y="34" text-anchor="middle" font-family="Syne, sans-serif" font-size="18" font-weight="700" fill="#0a0a0f">靜態站高可用：不可變產物 × 無狀態節點</text>
+            <text x="360" y="56" text-anchor="middle" fill="#6b6b7e" font-size="12">每個副本內容相同，任一節點故障皆可無縫接手</text>
+
+            <rect x="285" y="80" width="150" height="52" rx="10" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.5"/>
+            <text x="360" y="111" text-anchor="middle" font-weight="700" fill="#0a0a0f">讀者</text>
+
+            <rect x="260" y="164" width="200" height="52" rx="10" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.5"/>
+            <text x="360" y="186" text-anchor="middle" font-weight="700" fill="#4c1d95">Load Balancer / CDN</text>
+            <text x="360" y="204" text-anchor="middle" fill="#6b6b7e" font-size="11">healthcheck 決定節點進出</text>
+
+            <line x1="360" y1="132" x2="360" y2="164" stroke="#7c3aed" stroke-width="1.8" marker-end="url(#arr16)"/>
+
+            <rect x="60"  y="252" width="180" height="52" rx="10" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.5"/>
+            <text x="150" y="274" text-anchor="middle" font-weight="700" fill="#0a0a0f">nginx 副本 1</text>
+            <text x="150" y="292" text-anchor="middle" fill="#6b6b7e" font-size="11">site/（相同產物）</text>
+
+            <rect x="270" y="252" width="180" height="52" rx="10" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.5"/>
+            <text x="360" y="274" text-anchor="middle" font-weight="700" fill="#0a0a0f">nginx 副本 2</text>
+            <text x="360" y="292" text-anchor="middle" fill="#6b6b7e" font-size="11">site/（相同產物）</text>
+
+            <rect x="480" y="252" width="180" height="52" rx="10" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.5"/>
+            <text x="570" y="274" text-anchor="middle" font-weight="700" fill="#0a0a0f">nginx 副本 3</text>
+            <text x="570" y="292" text-anchor="middle" fill="#6b6b7e" font-size="11">site/（相同產物）</text>
+
+            <line x1="310" y1="216" x2="160" y2="252" stroke="#7c3aed" stroke-width="1.8" marker-end="url(#arr16)"/>
+            <line x1="360" y1="216" x2="360" y2="252" stroke="#7c3aed" stroke-width="1.8" marker-end="url(#arr16)"/>
+            <line x1="410" y1="216" x2="560" y2="252" stroke="#7c3aed" stroke-width="1.8" marker-end="url(#arr16)"/>
+          </g>
+        </svg>
+        <div class="diagram-caption">圖 16.1 — 多副本 + 負載平衡：靜態網站的高可用架構</div>
+      </div>
+
+      <p>實作層面依環境選擇：Docker Compose / Swarm 以 <code>deploy.replicas</code> 起多個副本、前面放 Traefik 或 Nginx 反向代理；Kubernetes 則是 Deployment（replicas ≥ 2）+ Service + Ingress，上一節 Dockerfile 中的 <code>HEALTHCHECK</code> 對應到 liveness / readiness probe 的角色。版本更新採 rolling update：新 image 逐一替換舊副本，健康檢查通過才接流量，全程不中斷服務。再往上疊 CDN，則連「機房整個故障」都有快取層兜底。</p>
+
+      <div class="callout callout-tip">
+        <div class="callout-icon">i</div>
+        <div class="callout-body">
+          <strong>高可用的難度由「狀態」決定</strong>
+          動態服務做高可用，難點全在狀態（session 同步、資料庫 failover、快取一致性）。靜態文件站沒有這些問題——產物不可變、節點無狀態，「多副本 + LB + 健康檢查」三件事即構成完整的高可用方案。這是 docs-as-code 路線在維運端的最終回報：build 與 serve 徹底分離，serve 端簡單到幾乎不會壞。
+        </div>
+      </div>
+    </section>
+
+    <section id="upgrades">
+      <span class="section-eyebrow">07 — 依賴升級</span>
+      <h2>依賴升級策略</h2>
+      <p>第 1 章開始鎖版的 <code>requirements.txt</code>，到本章已累積十餘個依賴。鎖版保證了可重現，但也意味著<strong>升級不會自動發生</strong>——沒有策略的鎖版，最終會變成「三年沒動、一動就全壞」的技術債。建議的節奏是：</p>
+
+      <ul>
+        <li><strong>每季一次例行升級 MR</strong>：集中檢視所有依賴的新版本，一次升級、一次驗證。文件站依賴數量少、pipeline 完整（第 15 章），升級成本遠低於一般應用程式。</li>
+        <li><strong>安全性修補即時處理</strong>：不等季度節奏。</li>
+        <li><strong>MkDocs 本體升級前先讀 release notes</strong>：關注 deprecation 警告，特別是 theme 與 plugin API 的變更。</li>
+      </ul>
+
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-block-lang">bash</span>
+          <button class="code-copy-btn" type="button">複製</button>
+        </div>
+<pre><code><span class="tk-cm"># 每季升級 MR 的起手式：列出可升級套件</span>
+<span class="tk-pn">$</span> <span class="tk-fn">pip</span> list --outdated
+Package                        Version   Latest
+mkdocs                         1.6.1     1.6.2
+mkdocs-static-i18n             1.2.3     1.3.0
+
+<span class="tk-cm"># 修改 requirements.txt 版本 → 開 MR → 由第 15 章的 pipeline 驗證</span>
+<span class="tk-pn">$</span> <span class="tk-fn">mkdocs</span> build --strict   <span class="tk-cm"># 本機先驗一輪</span></code></pre>
+      </div>
+
+      <p>「發現新版本」這件事可交給機器人。Renovate 會定期掃描 <code>requirements.txt</code>，為每個（或整批）更新自動開 MR；在 GitLab 上以 scheduled pipeline 執行 Renovate（官方提供 <code>renovate/renovate</code> image 與 runner template），設定檔如下：</p>
+
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-block-lang">renovate.json</span>
+          <button class="code-copy-btn" type="button">複製</button>
+        </div>
+<pre><code>{
+  <span class="tk-fn">"$schema"</span>: <span class="tk-st">"https://docs.renovatebot.com/renovate-schema.json"</span>,
+  <span class="tk-fn">"extends"</span>: [<span class="tk-st">"config:recommended"</span>],
+  <span class="tk-fn">"schedule"</span>: [<span class="tk-st">"before 9am on the first day of the month"</span>],
+  <span class="tk-fn">"labels"</span>: [<span class="tk-st">"dependencies"</span>]
+}</code></pre>
+      </div>
+
+      <p>Theme 生態的變動是另一類「依賴風險」。第 1 章的選型在此收到回報：原生 <code>mkdocs</code> theme 隨 MkDocs 本體一起維護與發版，不存在「theme 專案停止開發」的獨立風險；本課程所有客製（CSS、template override、自寫 JS）都在自己的 repo 內，升級時只需驗證，不需遷移。</p>
+
+      <div class="callout callout-success">
+        <div class="callout-icon">✓</div>
+        <div class="callout-body">
+          <strong>升級走與內容相同的 MR 流程</strong>
+          依賴升級 MR 與內容 MR 使用同一條品質關卡：<code>build --strict</code>、lint、連結檢查、Review App 預覽。機器人負責「提出」升級，pipeline 負責「驗證」升級，維護者只需在預覽確認後 merge——長期維運的成本因此被壓到每季一小時的等級。
+        </div>
+      </div>
+    </section>
+
+    <section id="backup">
+      <span class="section-eyebrow">08 — 備份與復原</span>
+      <h2>備份與災難復原</h2>
+      <p>docs-as-code 的備份策略異常簡單，因為<strong>幾乎所有資產都已經在 git 裡</strong>：內容（Markdown）、設定（mkdocs.yml、requirements.txt）、客製（overrides/、extra CSS/JS）、pipeline 定義（.gitlab-ci.yml）。任何一台機器 clone 下來、<code>pip install</code>、<code>mkdocs build</code>，網站即完整重建——build 產物本身不需要備份。逐項盤點：</p>
+
+      <table>
+        <thead>
+          <tr><th>資產</th><th>所在位置</th><th>復原方式</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>內容、設定、客製、CI 定義</td><td>git repository</td><td><strong>clone 即復原</strong>；另設 mirror 到第二個 remote 更保險</td></tr>
+          <tr><td>build 產物 <code>site/</code></td><td>不進版控、不備份</td><td>隨時可由原始碼重建</td></tr>
+          <tr><td>mike 部署分支（第 11 章）</td><td>同 repo 的 <code>gh-pages</code> 類分支</td><td>設 protected branch；極端情況下由各版本的 git tag 逐版重建</td></tr>
+          <tr><td>Umami 分析資料</td><td>自架資料庫</td><td>納入該資料庫既有的備份策略（唯一真正需要傳統備份的元件）</td></tr>
+        </tbody>
+      </table>
+
+      <p>演練比策略重要：每年一次在乾淨環境（新 container 即可）從 clone 走到 build 成功，確認「可重建」不是紙上假設。若 GitLab instance 本身是自架的，repository 層級再加一條 push mirror 到異地 remote，即涵蓋「平台整體故障」的情境。</p>
+
+      <div class="callout callout-danger">
+        <div class="callout-icon">!</div>
+        <div class="callout-body">
+          <strong>mike 部署分支是唯一「不可隨意重建」的分支</strong>
+          <code>mike</code> 以 commit 形式把每個歷史版本的完整產物存放在部署分支上（第 11 章）。這條分支被刪除或被 force push 覆蓋，所有歷史版本的站台立即消失；除非每個版本都留有對應的 git tag，否則無法完整重建。務必在 GitLab 的 Settings → Repository → Protected branches 保護該分支、禁止 force push 與刪除。
+        </div>
+      </div>
+    </section>
+
+    <section id="wrapup">
+      <span class="section-eyebrow">09 — 課程總結</span>
+      <h2>十六章功能全景回顧</h2>
+      <p>系列到此結束。回顧第 1 章那個只有一頁 <code>index.md</code> 的毛坯，<code>orbit-docs</code> 如今是一個中英雙語、支援 dark mode、多版本、可全文搜尋、以 CI/CD 自動驗證與部署、且具備分析與回饋迴圈的完整文件網站——而基底始終是原生 <code>mkdocs</code> theme 加上四種標準手段：設定、CSS、template override、plugin。全景如下：</p>
+
+      <table>
+        <thead>
+          <tr><th>篇</th><th>章</th><th>建成的能力</th><th>核心工具</th></tr>
+        </thead>
+        <tbody>
+          <tr><td rowspan="2">基礎篇</td><td>01</td><td>docs-as-code 工作方式、專案骨架、鎖版</td><td>mkdocs、requirements.txt</td></tr>
+          <tr><td>02</td><td>內容組織、導覽結構、連結驗證設定</td><td>nav、awesome-pages</td></tr>
+          <tr><td rowspan="3">外觀篇</td><td>03</td><td>theme 設定全覽、品牌配色、字型、favicon</td><td>theme options、extra_css</td></tr>
+          <tr><td>04</td><td>logo、footer、404、meta tags 客製</td><td>custom_dir、Jinja2 blocks</td></tr>
+          <tr><td>05</td><td>dark mode 與雙主題配色系統</td><td>color_mode、data-bs-theme</td></tr>
+          <tr><td rowspan="3">內容篇</td><td>06</td><td>admonitions、content tabs、進階語法</td><td>pymdown-extensions</td></tr>
+          <tr><td>07</td><td>程式碼 highlight、複製按鈕、內容重用</td><td>highlight.js / Pygments、snippets</td></tr>
+          <tr><td>08</td><td>Mermaid、數學公式、圖片燈箱</td><td>superfences、KaTeX、glightbox</td></tr>
+          <tr><td rowspan="3">進階功能篇</td><td>09</td><td>中英雙語與語言切換器</td><td>mkdocs-static-i18n</td></tr>
+          <tr><td>10</td><td>全文搜尋調校與中文對策</td><td>search plugin、lunr.js</td></tr>
+          <tr><td>11</td><td>多版本文件與版本選單</td><td>mike</td></tr>
+          <tr><td rowspan="2">治理與整合篇</td><td>12</td><td>更新時間、作者、redirect、macros、詞彙表</td><td>git-revision-date、macros</td></tr>
+          <tr><td>13</td><td>PDF 匯出、RSS、API 文件嵌入</td><td>mkdocs-with-pdf、mkdocstrings</td></tr>
+          <tr><td rowspan="2">交付篇</td><td>14</td><td>CI/CD 部署、存取控制、MR 預覽</td><td>.gitlab-ci.yml、Pages</td></tr>
+          <tr><td>15</td><td>strict、死連結檢查、lint、拼字</td><td>lychee、markdownlint</td></tr>
+          <tr><td>維運篇</td><td>16</td><td>效能、分析、回饋、自架、升級與備份</td><td>minify、Umami、Docker + Nginx</td></tr>
+        </tbody>
+      </table>
+
+      <div class="callout callout-success">
+        <div class="callout-icon">✓</div>
+        <div class="callout-body">
+          <strong>結業：帶走的不只是一個網站</strong>
+          十六章累積的真正資產是一套<strong>可遷移的方法</strong>：以標準機制（設定、CSS、Jinja2 template、plugin 介面）客製工具，而非依附單一第三方生態；讓文件走過與程式碼相同的 review、驗證與部署流程；用資料（分析與回饋）而非直覺決定改善方向。這套方法不隨 MkDocs 的版本、theme 的興衰而失效——它是長期維護任何文件網站的底層能力。
+        </div>
+      </div>
+    </section>
+
+    <section id="references" class="references">
+      <h2>參考資料</h2>
+      <p>本課內容已完整內嵌於本頁，以下官方文件供延伸閱讀：</p>
+      <ul class="ref-list">
+        <li><a href="https://github.com/byrnereese/mkdocs-minify-plugin" target="_blank" rel="noopener">mkdocs-minify-plugin — GitHub</a><span class="ref-meta">HTML / CSS / JS 壓縮 plugin 的完整選項</span></li>
+        <li><a href="https://umami.is/docs" target="_blank" rel="noopener">Umami Documentation</a><span class="ref-meta">自架安裝、track script 與事件追蹤 API</span></li>
+        <li><a href="https://www.mkdocs.org/user-guide/configuration/" target="_blank" rel="noopener">Configuration — MkDocs</a><span class="ref-meta">repo_url、edit_uri 與 extra_css / extra_javascript</span></li>
+        <li><a href="https://giscus.app/" target="_blank" rel="noopener">giscus</a><span class="ref-meta">基於 GitHub Discussions 的留言系統與其前提</span></li>
+        <li><a href="https://docs.docker.com/build/building/multi-stage/" target="_blank" rel="noopener">Multi-stage builds — Docker Docs</a><span class="ref-meta">build 與 serve 分離的 image 建置方式</span></li>
+        <li><a href="https://nginx.org/en/docs/" target="_blank" rel="noopener">nginx documentation</a><span class="ref-meta">gzip、add_header 與 location 匹配規則</span></li>
+        <li><a href="https://docs.renovatebot.com/" target="_blank" rel="noopener">Renovate Docs</a><span class="ref-meta">自動依賴升級與 GitLab 上的執行方式</span></li>
+      </ul>
+    </section>
+
+    <nav class="lesson-nav" aria-label="上一課/下一課">
+      <a class="lesson-nav-card lesson-nav-prev" href="mkdocs_15_quality_gates.html">
+        <div class="lesson-nav-eyebrow">← 上一課</div>
+        <div class="lesson-nav-title">Lesson 15 · 品質關卡：strict、死連結檢查與 lint</div>
+      </a>
+      <a class="lesson-nav-card lesson-nav-next disabled" aria-disabled="true">
+        <div class="lesson-nav-eyebrow">下一課 →</div>
+        <div class="lesson-nav-title">這是最後一堂</div>
+      </a>
+    </nav>
+
+  </article>
+
+  <aside class="lesson-aside">
+    <div class="aside-card">
+      <div class="aside-title">16 堂課程系列 <span class="progress-pill">16 / 16</span></div>
+      <ul class="course-nav">
+        <li><a class="course-nav-item" href="mkdocs_01_intro.html"><span class="course-nav-num">01</span><span>MkDocs 與 docs-as-code</span></a></li>
+        <li><a class="course-nav-item" href="mkdocs_02_structure_nav.html"><span class="course-nav-num">02</span><span>內容組織與導覽</span></a></li>
+        <li><a class="course-nav-item" href="mkdocs_03_theme_branding.html"><span class="course-nav-num">03</span><span>Theme 設定與品牌化</span></a></li>
+        <li><a class="course-nav-item" href="mkdocs_04_theme_override.html"><span class="course-nav-num">04</span><span>Template Override</span></a></li>
+        <li><a class="course-nav-item" href="mkdocs_05_dark_mode.html"><span class="course-nav-num">05</span><span>Dark Mode 雙主題</span></a></li>
+        <li><a class="course-nav-item" href="mkdocs_06_markdown_extensions.html"><span class="course-nav-num">06</span><span>Markdown 擴充</span></a></li>
+        <li><a class="course-nav-item" href="mkdocs_07_code_blocks.html"><span class="course-nav-num">07</span><span>程式碼區塊強化</span></a></li>
+        <li><a class="course-nav-item" href="mkdocs_08_diagrams_media.html"><span class="course-nav-num">08</span><span>圖表與多媒體</span></a></li>
+        <li><a class="course-nav-item" href="mkdocs_09_i18n.html"><span class="course-nav-num">09</span><span>中英雙語 (i18n)</span></a></li>
+        <li><a class="course-nav-item" href="mkdocs_10_search.html"><span class="course-nav-num">10</span><span>全文搜尋</span></a></li>
+        <li><a class="course-nav-item" href="mkdocs_11_versioning.html"><span class="course-nav-num">11</span><span>多版本文件 (mike)</span></a></li>
+        <li><a class="course-nav-item" href="mkdocs_12_governance.html"><span class="course-nav-num">12</span><span>文件治理</span></a></li>
+        <li><a class="course-nav-item" href="mkdocs_13_export_integration.html"><span class="course-nav-num">13</span><span>匯出與整合</span></a></li>
+        <li><a class="course-nav-item" href="mkdocs_14_gitlab_cicd.html"><span class="course-nav-num">14</span><span>GitLab CI/CD 部署</span></a></li>
+        <li><a class="course-nav-item" href="mkdocs_15_quality_gates.html"><span class="course-nav-num">15</span><span>品質關卡</span></a></li>
+        <li><a class="course-nav-item current" href="mkdocs_16_operations.html"><span class="course-nav-num">16</span><span>維運與長期經營</span></a></li>
+      </ul>
+    </div>
+  </aside>
+</main>
+
+<footer class="lesson-footer">
+  MkDocs 文件網站實戰課程 · Lesson 16
+</footer>
+
+<script src="../_shared.js"></script>
+</body>
+</html>
