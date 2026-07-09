@@ -1,0 +1,374 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Lesson 05｜CI/CD 入門：第一條 pipeline — GitLab 課程</title>
+<meta name="description" content="GitLab CI/CD 的 pipeline → stage → job 心智模型、最小可用的 .gitlab-ci.yml、GitLab Runner 與 executor（shell / docker / kubernetes）、tags 配對機制，以及 Build → Pipelines 與 Pipeline editor 的檢視操作。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;500;600;700;800&family=Noto+Sans+TC:wght@300;400;500;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../_shared.css">
+</head>
+<body>
+<div class="reading-progress"></div>
+
+<header class="lesson-hero">
+  <div class="hero-inner">
+    <a class="hero-back" href="../../index.html">← 回到文章入口</a>
+    <div class="hero-eyebrow">Lesson 05 · GitLab CI/CD 篇</div>
+    <h1 class="hero-title">CI/CD 入門<span>：第一條 pipeline</span></h1>
+    <p class="hero-desc">GitLab CI/CD 的全部複雜度都建立在一個簡單的模型上：<strong>push 觸發 pipeline，pipeline 由 stages 串行組成，stage 內的 jobs 並行執行，每個 job 由一台 Runner 領走執行</strong>。本課建立這個心智模型，寫出第一條可執行的 <code>.gitlab-ci.yml</code>，並釐清 Runner 與 executor——理解 CI/CD 後兩課的全部基礎。</p>
+    <div class="hero-badges">
+      <span class="hero-badge"><span class="dot"></span>第 5 / 7 堂</span>
+      <span class="hero-badge"><span class="dot"></span>約 17 分鐘</span>
+      <span class="hero-badge"><span class="dot"></span>GitLab 18.x</span>
+    </div>
+  </div>
+</header>
+
+<nav class="sticky-nav">
+  <div class="sticky-nav-inner">
+    <span class="toc-label">章節</span>
+    <ul class="toc-list">
+      <li><a class="toc-link" href="#model">心智模型</a></li>
+      <li><a class="toc-link" href="#first">第一條 pipeline</a></li>
+      <li><a class="toc-link" href="#runner">Runner 與 Executor</a></li>
+      <li><a class="toc-link" href="#observe">檢視與操作</a></li>
+    </ul>
+  </div>
+</nav>
+
+<main class="lesson-main">
+  <article class="lesson-article">
+
+    <section id="model">
+      <span class="section-eyebrow">01 — 心智模型</span>
+      <h2>pipeline → stage → job，以及在旁邊待命的 Runner</h2>
+
+      <p>GitLab CI/CD 的運作可以濃縮為一句話：<strong>commit push 進 repo 時，GitLab 讀取根目錄的 <code>.gitlab-ci.yml</code>，據此產生一條 pipeline</strong>。pipeline 內部只有兩層結構：</p>
+
+      <ul>
+        <li><strong>stage</strong>——pipeline 的階段，<strong>依宣告順序串行</strong>：前一個 stage 的所有 jobs 成功後，下一個 stage 才開始。</li>
+        <li><strong>job</strong>——實際執行指令的單位，每個 job 隸屬一個 stage；<strong>同一 stage 內的 jobs 彼此並行</strong>。</li>
+      </ul>
+
+      <p>job 不會在 GitLab 伺服器本體上執行。實際跑指令的是 <strong>GitLab Runner</strong>——安裝在其他機器上的獨立程式，持續向 GitLab 詢問「有沒有我能執行的 job」，領到後執行並回傳結果與 log。</p>
+
+      <div class="diagram">
+        <svg viewBox="0 0 720 350" xmlns="http://www.w3.org/2000/svg" aria-label="GitLab pipeline 的 stage 與 job 結構，以及 Runner 領取 job 的關係">
+          <defs>
+            <marker id="p-arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto">
+              <path d="M0,0 L10,5 L0,10 Z" fill="#7c3aed"/>
+            </marker>
+            <marker id="r-arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+              <path d="M0,0 L10,5 L0,10 Z" fill="#16a34a"/>
+            </marker>
+          </defs>
+          <g font-family="JetBrains Mono, monospace" font-size="11">
+            <text x="360" y="26" text-anchor="middle" font-family="Syne, sans-serif" font-size="16" font-weight="700" fill="#0a0a0f">一條 pipeline 的解剖圖</text>
+
+            <!-- pipeline outer -->
+            <rect x="20" y="46" width="680" height="180" rx="12" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.5"/>
+            <text x="42" y="70" font-weight="700" fill="#4c1d95">Pipeline #1024</text>
+            <text x="176" y="70" fill="#6b6b7e" font-size="10">由一次 push 產生，對應一個 commit</text>
+
+            <!-- stage: build -->
+            <rect x="42" y="84" width="196" height="126" rx="10" fill="#cffafe" stroke="#06b6d4" stroke-width="1.5"/>
+            <text x="140" y="106" text-anchor="middle" font-weight="700" fill="#155e63">stage: build</text>
+            <rect x="58" y="118" width="164" height="34" rx="7" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.3"/>
+            <text x="140" y="139" text-anchor="middle" fill="#0a0a0f">build-job</text>
+
+            <line x1="238" y1="147" x2="266" y2="147" stroke="#7c3aed" stroke-width="1.8" marker-end="url(#p-arr)"/>
+
+            <!-- stage: test -->
+            <rect x="266" y="84" width="196" height="126" rx="10" fill="#cffafe" stroke="#06b6d4" stroke-width="1.5"/>
+            <text x="364" y="106" text-anchor="middle" font-weight="700" fill="#155e63">stage: test</text>
+            <rect x="282" y="118" width="164" height="34" rx="7" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.3"/>
+            <text x="364" y="139" text-anchor="middle" fill="#0a0a0f">unit-test</text>
+            <rect x="282" y="160" width="164" height="34" rx="7" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.3"/>
+            <text x="364" y="181" text-anchor="middle" fill="#0a0a0f">lint</text>
+            <text x="364" y="200" text-anchor="middle" fill="#6b6b7e" font-size="9">同 stage 的 jobs 並行</text>
+
+            <line x1="462" y1="147" x2="490" y2="147" stroke="#7c3aed" stroke-width="1.8" marker-end="url(#p-arr)"/>
+
+            <!-- stage: deploy -->
+            <rect x="490" y="84" width="188" height="126" rx="10" fill="#cffafe" stroke="#06b6d4" stroke-width="1.5"/>
+            <text x="584" y="106" text-anchor="middle" font-weight="700" fill="#155e63">stage: deploy</text>
+            <rect x="506" y="118" width="156" height="34" rx="7" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.3"/>
+            <text x="584" y="139" text-anchor="middle" fill="#0a0a0f">deploy-job</text>
+
+            <!-- runners -->
+            <rect x="120" y="266" width="220" height="58" rx="10" fill="#dcfce7" stroke="#16a34a" stroke-width="1.5"/>
+            <text x="230" y="290" text-anchor="middle" font-weight="700" fill="#166534">Runner A（docker）</text>
+            <text x="230" y="308" text-anchor="middle" fill="#6b6b7e" font-size="9">tags: docker, linux</text>
+
+            <rect x="390" y="266" width="220" height="58" rx="10" fill="#dcfce7" stroke="#16a34a" stroke-width="1.5"/>
+            <text x="500" y="290" text-anchor="middle" font-weight="700" fill="#166534">Runner B（docker）</text>
+            <text x="500" y="308" text-anchor="middle" fill="#6b6b7e" font-size="9">tags: docker, linux</text>
+
+            <line x1="230" y1="266" x2="150" y2="156" stroke="#16a34a" stroke-width="1.5" stroke-dasharray="5 4" marker-end="url(#r-arr)"/>
+            <line x1="480" y1="266" x2="372" y2="156" stroke="#16a34a" stroke-width="1.5" stroke-dasharray="5 4" marker-end="url(#r-arr)"/>
+            <text x="360" y="246" text-anchor="middle" fill="#16a34a" font-size="10">Runner 主動向 GitLab 領取待執行的 job</text>
+          </g>
+        </svg>
+        <div class="diagram-caption">圖 5.1 — stage 串行、job 並行；job 由註冊到 instance 的 Runner 領取執行</div>
+      </div>
+
+      <p>失敗的傳播規則：任一 job 的 script 以非 0 的 exit code 結束，該 job 標記為 failed；預設情況下所屬 stage 之後的 stages 不再執行，整條 pipeline 標記為 failed。這使 pipeline 天生就是一道道關卡——build 不過就不會跑 test，test 不過就不會 deploy。</p>
+
+      <div class="callout callout-tip">
+        <div class="callout-icon">i</div>
+        <div class="callout-body">
+          <strong>閱讀任何 <code>.gitlab-ci.yml</code> 的第一步：先找 <code>stages:</code> 清單</strong>
+          stages 清單決定整條 pipeline 的骨架與執行順序，其餘內容只是把 jobs 掛進這個骨架。先看骨架、再看 jobs，任何規模的設定檔都能快速建立全貌。
+        </div>
+      </div>
+    </section>
+
+    <section id="first">
+      <span class="section-eyebrow">02 — 第一條 pipeline</span>
+      <h2>最小可用的 .gitlab-ci.yml</h2>
+
+      <p>在 repo <strong>根目錄</strong>建立名為 <code>.gitlab-ci.yml</code> 的檔案，GitLab 即自動啟用 CI/CD——不需要任何額外開關。以下是一份不依賴任何工具、任何 project 都能直接執行的最小範例：</p>
+
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-block-lang">.gitlab-ci.yml</span>
+          <button class="code-copy-btn" type="button">複製</button>
+        </div>
+<pre><code><span class="tk-fn">stages</span>:
+  - build
+  - test
+
+<span class="tk-fn">build-job</span>:
+  <span class="tk-fn">stage</span>: build
+  <span class="tk-fn">script</span>:
+    - echo <span class="tk-st">"compiling the code..."</span>
+    - echo <span class="tk-st">"compile complete."</span>
+
+<span class="tk-fn">unit-test</span>:
+  <span class="tk-fn">stage</span>: test
+  <span class="tk-fn">script</span>:
+    - echo <span class="tk-st">"running unit tests..."</span>
+
+<span class="tk-fn">lint</span>:
+  <span class="tk-fn">stage</span>: test
+  <span class="tk-fn">script</span>:
+    - echo <span class="tk-st">"checking code style..."</span></code></pre>
+      </div>
+
+      <p>逐段拆解：</p>
+
+      <ul>
+        <li><code>stages</code>——宣告 pipeline 的骨架與順序：先 build、後 test。</li>
+        <li><strong>頂層的其他 key 都是 job</strong>——job 名稱可自訂（不得重複），<code>build-job</code>、<code>unit-test</code>、<code>lint</code> 皆為 job。</li>
+        <li><code>stage</code>——指定 job 隸屬的 stage。<code>unit-test</code> 與 <code>lint</code> 同屬 test stage，將並行執行。</li>
+        <li><code>script</code>——job 的唯一必要 key：依序執行的 shell 指令清單，任一指令失敗（非 0 exit code）即中止並使 job 失敗。</li>
+      </ul>
+
+      <p>省略 <code>stages</code> 時，GitLab 使用預設骨架 <code>.pre → build → test → deploy → .post</code>；job 未指定 <code>stage</code> 時預設歸入 <code>test</code>。真實專案的第一條 pipeline 通常長這樣——把 echo 換成實際指令，並以 <code>image</code> 指定執行環境（下一節說明）：</p>
+
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-block-lang">.gitlab-ci.yml</span>
+          <button class="code-copy-btn" type="button">複製</button>
+        </div>
+<pre><code><span class="tk-fn">stages</span>:
+  - test
+
+<span class="tk-fn">unit-test</span>:
+  <span class="tk-fn">stage</span>: test
+  <span class="tk-fn">image</span>: node:22          <span class="tk-cm"># job 在 node:22 container 內執行</span>
+  <span class="tk-fn">script</span>:
+    - npm ci
+    - npm test</code></pre>
+      </div>
+
+      <p>commit 並 push 這個檔案，pipeline 隨即出現。完整的第一次體驗流程：</p>
+
+      <div class="timeline">
+        <div class="timeline-step">
+          <div class="timeline-num">1</div>
+          <div class="timeline-content">
+            <div class="timeline-title">用 Pipeline editor 建檔</div>
+            <div class="timeline-desc"><strong>Build → Pipeline editor</strong> 提供語法檢查與範本，比手寫檔案不易出錯；Commit changes 即完成 push。</div>
+          </div>
+        </div>
+        <div class="timeline-step">
+          <div class="timeline-num">2</div>
+          <div class="timeline-content">
+            <div class="timeline-title">觀察 pipeline 出現</div>
+            <div class="timeline-desc"><strong>Build → Pipelines</strong> 列表最上方出現 running 中的 pipeline，點入可見 stage / job 的圖形化結構。</div>
+          </div>
+        </div>
+        <div class="timeline-step">
+          <div class="timeline-num">3</div>
+          <div class="timeline-content">
+            <div class="timeline-title">點開 job log</div>
+            <div class="timeline-desc">點任一 job 進入 log 畫面：可以看到 Runner 資訊、git 取碼過程、script 逐行輸出與最終狀態。</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="callout callout-warn">
+        <div class="callout-icon">!</div>
+        <div class="callout-body">
+          <strong>YAML 對縮排敏感，且不接受 Tab</strong>
+          <code>.gitlab-ci.yml</code> 的層級完全由空格縮排表達，混入 Tab 或縮排錯位會使整份設定無法解析（pipeline 直接標示 yaml invalid）。建議統一兩空格縮排，並善用 Pipeline editor 的即時語法檢查。
+        </div>
+      </div>
+    </section>
+
+    <section id="runner">
+      <span class="section-eyebrow">03 — Runner 與 Executor</span>
+      <h2>job 在哪裡執行、以什麼形式執行</h2>
+
+      <p>Runner 對 pipeline 作者而言多數時候是透明的——由管理者事先架設與註冊。但兩個概念必須理解，否則 pipeline 出問題時無從判讀：<strong>Runner 的註冊範圍</strong>與 <strong>executor</strong>。</p>
+
+      <h3>註冊範圍：這台 Runner 服務誰</h3>
+
+      <table>
+        <thead>
+          <tr><th>範圍</th><th>服務對象</th><th>典型用途</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><strong>Instance runners</strong></td><td>整個 instance 的所有 projects</td><td>通用的共用運算資源</td></tr>
+          <tr><td><strong>Group runners</strong></td><td>某個 group 底下所有 projects</td><td>團隊專屬資源、特殊環境需求</td></tr>
+          <tr><td><strong>Project runners</strong></td><td>指定的單一（或數個）project</td><td>需要特定硬體或憑證的專案</td></tr>
+        </tbody>
+      </table>
+
+      <p>目前的 project 有哪些 Runner 可用，檢視位置為 <strong>Settings → CI/CD → Runners</strong>（需 Maintainer；一般成員可從 job log 開頭看到實際執行的 Runner 名稱）。</p>
+
+      <h3>Executor：job 的執行形式</h3>
+
+      <p>每台 Runner 在安裝時被設定為一種 <strong>executor</strong>，決定 job 以什麼形式執行：</p>
+
+      <table>
+        <thead>
+          <tr><th>Executor</th><th>job 的執行方式</th><th>特性</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><strong>shell</strong></td><td>直接在 Runner 主機的 shell 執行</td><td>設定最簡單；job 共用主機環境，彼此可能互相污染</td></tr>
+          <tr><td><strong>docker</strong></td><td>每個 job 在一個乾淨的 container 內執行</td><td>最常見的選擇；環境由 <code>image</code> 宣告、用完即棄</td></tr>
+          <tr><td><strong>kubernetes</strong></td><td>每個 job 動態建立一個 pod 執行</td><td>大規模團隊；資源彈性伸縮</td></tr>
+        </tbody>
+      </table>
+
+      <p>executor 為 docker 或 kubernetes 時，job 的 <code>image</code> key 決定執行環境——上一節的 <code>image: node:22</code> 意即「在 node:22 container 中執行 script」。這正是 CI 環境可重現性的來源：任何人、任何時間跑同一個 job，環境都由 image 完整定義。</p>
+
+      <h3>tags：job 與 Runner 的配對機制</h3>
+
+      <p>Runner 註冊時可帶多個 <strong>tags</strong>（如 <code>docker</code>、<code>linux</code>、<code>gpu</code>），描述自身能力。job 透過 <code>tags</code> key 表達需求，<strong>job 的每個 tag 都被 Runner 擁有時才會配對成功</strong>：</p>
+
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-block-lang">.gitlab-ci.yml</span>
+          <button class="code-copy-btn" type="button">複製</button>
+        </div>
+<pre><code><span class="tk-fn">train-model</span>:
+  <span class="tk-fn">stage</span>: test
+  <span class="tk-fn">tags</span>:
+    - gpu             <span class="tk-cm"># 只有帶 gpu tag 的 Runner 會領走此 job</span>
+  <span class="tk-fn">script</span>:
+    - python train.py</code></pre>
+      </div>
+
+      <p>未寫 <code>tags</code> 的 job 只會被「允許執行 untagged jobs」的 Runner 領取（Runner 的一項設定）。這兩條規則合起來是 pending 問題的最大來源：</p>
+
+      <div class="callout callout-warn">
+        <div class="callout-icon">!</div>
+        <div class="callout-body">
+          <strong>job 一直 pending：「This job is stuck…」</strong>
+          job 卡在 pending 且提示 stuck，代表<strong>沒有任何 Runner 能與它配對</strong>——job 要求的 tags 沒有 Runner 全部擁有，或 job 沒寫 tags 而所有 Runner 都不接 untagged jobs。排查順序：① 看 job 的 tags 要求；② 到 Settings → CI/CD → Runners 比對可用 Runner 的 tags 與狀態。這類問題與 script 內容完全無關。
+        </div>
+      </div>
+    </section>
+
+    <section id="observe">
+      <span class="section-eyebrow">04 — 檢視與操作</span>
+      <h2>Pipelines 頁面、job log 與 Pipeline editor</h2>
+
+      <p>CI/CD 相關的介面集中在左側選單的 <strong>Build</strong> 分區：</p>
+
+      <table>
+        <thead>
+          <tr><th>頁面</th><th>內容</th><th>常用操作</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><strong>Build → Pipelines</strong></td><td>pipeline 列表：狀態、觸發 commit、觸發者、耗時</td><td>點入看 graph；右側按鈕 retry / cancel</td></tr>
+          <tr><td><strong>Build → Jobs</strong></td><td>所有 job 的扁平列表</td><td>快速找到特定 job 的歷史紀錄</td></tr>
+          <tr><td><strong>Build → Pipeline editor</strong></td><td><code>.gitlab-ci.yml</code> 專用編輯器</td><td>Validate 語法、Visualize 視覺化、直接 commit</td></tr>
+        </tbody>
+      </table>
+
+      <p>pipeline 狀態除了 passed / failed / running，還有幾個常見值：<strong>pending</strong>（等待 Runner 領取）、<strong>canceled</strong>（被手動取消）、<strong>skipped</strong>（因規則未執行）。單一 job 失敗時，可在 job log 頁面右上角 <strong>Retry</strong> 只重跑該 job，不必重跑整條 pipeline。</p>
+
+      <p>pipeline 的狀態同時出現在多個位置，構成日常的視覺回饋：commit 列表與 branch 列表的每筆紀錄旁有狀態 icon；<strong>MR 頁面則內嵌 pipeline widget</strong>，顯示最新 pipeline 的進度與結果——配合上一課的「Pipelines must succeed」merge check，紅燈的 MR 無法合併。</p>
+
+      <div class="callout callout-info">
+        <div class="callout-icon">i</div>
+        <div class="callout-body">
+          <strong>job log 的閱讀順序</strong>
+          log 開頭數行依序記錄：執行的 Runner 名稱與 executor、使用的 image、git 取碼過程——排查「環境不對」類問題先看這裡，再看 script 輸出。log 過長時，各區段可摺疊，錯誤處通常在最末端的非 0 exit code 附近。
+        </div>
+      </div>
+
+      <div class="callout callout-success">
+        <div class="callout-icon">✓</div>
+        <div class="callout-body">
+          <strong>本課檢查點</strong>
+          ① 能畫出 pipeline → stage → job 與 Runner 的關係圖；② repo 裡有一份會動的 <code>.gitlab-ci.yml</code>，且能在 Build → Pipelines 找到它的執行紀錄與 job log；③ 遇到 pending 卡住知道先查 tags 與 Runner，而不是改 script。具備這三點後，下一課開始加入 variables、rules、artifacts 等核心語法。
+        </div>
+      </div>
+    </section>
+
+    <section id="references" class="references">
+      <h2>參考資料</h2>
+      <p>本課內容已完整內嵌於本頁，以下官方文件供延伸閱讀：</p>
+      <ul class="ref-list">
+        <li><a href="https://docs.gitlab.com/ci/quick_start/" target="_blank" rel="noopener">Tutorial: Create your first pipeline — GitLab Docs</a><span class="ref-meta">官方入門教學</span></li>
+        <li><a href="https://docs.gitlab.com/ci/pipelines/" target="_blank" rel="noopener">CI/CD pipelines — GitLab Docs</a><span class="ref-meta">pipeline 架構與狀態</span></li>
+        <li><a href="https://docs.gitlab.com/ci/jobs/" target="_blank" rel="noopener">Jobs — GitLab Docs</a><span class="ref-meta">job 的完整行為</span></li>
+        <li><a href="https://docs.gitlab.com/runner/" target="_blank" rel="noopener">GitLab Runner — GitLab Docs</a><span class="ref-meta">Runner 安裝、註冊與 executor</span></li>
+        <li><a href="https://docs.gitlab.com/ci/runners/" target="_blank" rel="noopener">Runners — GitLab Docs</a><span class="ref-meta">instance / group / project runner 與 tags</span></li>
+        <li><a href="https://docs.gitlab.com/ci/pipeline_editor/" target="_blank" rel="noopener">Pipeline editor — GitLab Docs</a><span class="ref-meta">validate / visualize / lint</span></li>
+      </ul>
+    </section>
+
+    <nav class="lesson-nav" aria-label="上一課/下一課">
+      <a class="lesson-nav-card lesson-nav-prev" href="gitlab_04_issues_boards.html">
+        <div class="lesson-nav-eyebrow">← 上一課</div>
+        <div class="lesson-nav-title">Lesson 04 · Issue 追蹤與專案管理</div>
+      </a>
+      <a class="lesson-nav-card lesson-nav-next" href="gitlab_06_cicd_core_syntax.html">
+        <div class="lesson-nav-eyebrow">下一課 →</div>
+        <div class="lesson-nav-title">Lesson 06 · CI/CD 核心語法</div>
+      </a>
+    </nav>
+
+  </article>
+
+  <aside class="lesson-aside">
+    <div class="aside-card">
+      <div class="aside-title">7 堂課程系列 <span class="progress-pill">5 / 7</span></div>
+      <ul class="course-nav">
+        <li><a class="course-nav-item" href="gitlab_01_overview_mapping.html"><span class="course-nav-num">01</span><span>GitLab 總覽與三平台對照</span></a></li>
+        <li><a class="course-nav-item" href="gitlab_02_groups_projects_permissions.html"><span class="course-nav-num">02</span><span>Group、Project 與權限</span></a></li>
+        <li><a class="course-nav-item" href="gitlab_03_merge_request.html"><span class="course-nav-num">03</span><span>Merge Request 工作流程</span></a></li>
+        <li><a class="course-nav-item" href="gitlab_04_issues_boards.html"><span class="course-nav-num">04</span><span>Issue 追蹤與專案管理</span></a></li>
+        <li><a class="course-nav-item current" href="gitlab_05_cicd_first_pipeline.html"><span class="course-nav-num">05</span><span>CI/CD 入門：第一條 pipeline</span></a></li>
+        <li><a class="course-nav-item" href="gitlab_06_cicd_core_syntax.html"><span class="course-nav-num">06</span><span>CI/CD 核心語法</span></a></li>
+        <li><a class="course-nav-item" href="gitlab_07_cicd_practice.html"><span class="course-nav-num">07</span><span>CI/CD 實戰與 environments</span></a></li>
+      </ul>
+    </div>
+  </aside>
+</main>
+
+<footer class="lesson-footer">
+  Jason 的 GitLab 課程系列 · Lesson 05
+</footer>
+
+<script src="../_shared.js"></script>
+</body>
+</html>

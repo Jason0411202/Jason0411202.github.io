@@ -1,0 +1,420 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Lesson 07｜CI/CD 實戰與 environments — GitLab 課程</title>
+<meta name="description" content="以一個 Web 應用串出完整的 .gitlab-ci.yml：MR 驗證、main 自動部署 staging、production 手動核可；environments 部署追蹤與 rollback、include 設定拆分、scheduled pipelines，以及 pipeline 除錯的症狀對照表。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;500;600;700;800&family=Noto+Sans+TC:wght@300;400;500;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../_shared.css">
+</head>
+<body>
+<div class="reading-progress"></div>
+
+<header class="lesson-hero">
+  <div class="hero-inner">
+    <a class="hero-back" href="../../index.html">← 回到文章入口</a>
+    <div class="hero-eyebrow">Lesson 07 · GitLab CI/CD 實戰篇</div>
+    <h1 class="hero-title">CI/CD 實戰<span>與 environments</span></h1>
+    <p class="hero-desc">前兩課的語法在本課組裝成一條可以直接參考的完整 pipeline：<strong>MR 驗證 → build → 自動部署 staging → 手動核可上 production</strong>。過程中引入 environments 的部署追蹤與 rollback，並補上三個實務必備主題——include 設定拆分、scheduled pipelines 與除錯方法——為整個系列收尾。</p>
+    <div class="hero-badges">
+      <span class="hero-badge"><span class="dot"></span>第 7 / 7 堂</span>
+      <span class="hero-badge"><span class="dot"></span>約 19 分鐘</span>
+      <span class="hero-badge"><span class="dot"></span>GitLab 18.x</span>
+    </div>
+  </div>
+</header>
+
+<nav class="sticky-nav">
+  <div class="sticky-nav-inner">
+    <span class="toc-label">章節</span>
+    <ul class="toc-list">
+      <li><a class="toc-link" href="#design">Pipeline 設計</a></li>
+      <li><a class="toc-link" href="#full-yaml">完整範例</a></li>
+      <li><a class="toc-link" href="#environments">Environments</a></li>
+      <li><a class="toc-link" href="#include">include 拆分</a></li>
+      <li><a class="toc-link" href="#schedules">排程 pipeline</a></li>
+      <li><a class="toc-link" href="#debugging">除錯</a></li>
+      <li><a class="toc-link" href="#wrap">系列總結</a></li>
+    </ul>
+  </div>
+</nav>
+
+<main class="lesson-main">
+  <article class="lesson-article">
+
+    <section id="design">
+      <span class="section-eyebrow">01 — Pipeline 設計</span>
+      <h2>先決定行為，再動手寫 yml</h2>
+
+      <p>範例對象是一個 Node.js Web 應用（<code>example-app</code>），部署方式抽象為一支 <code>scripts/deploy.sh</code>——實務上它的內容可能是 rsync、kubectl 或呼叫部署 API，本課不展開。動手寫設定之前，先把 pipeline 的行為規格說清楚：</p>
+
+      <table>
+        <thead>
+          <tr><th>觸發情境</th><th>期望行為</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><strong>MR pipeline</strong></td><td>執行 lint、unit test 與 build，作為 merge 的守門條件；不部署</td></tr>
+          <tr><td><strong>main（default branch）</strong></td><td>lint、test、build 後<strong>自動部署 staging</strong>；production 部署建立為<strong>手動關卡</strong></td></tr>
+          <tr><td><strong>其他 feature branch push</strong></td><td>已開 MR 者只跑 MR pipeline；未開 MR 者照常驗證</td></tr>
+        </tbody>
+      </table>
+
+      <p>對應的結構決策：stages 切為 <code>quality → build → deploy</code>；以 <code>workflow: rules</code> 處理重複 pipeline；deploy jobs 以 <code>rules</code> 限定 default branch；production job 以 <code>when: manual</code> 設為關卡。全部都是上一課的語法，本課的價值在於「怎麼組」。</p>
+    </section>
+
+    <section id="full-yaml">
+      <span class="section-eyebrow">02 — 完整範例</span>
+      <h2>一份可以直接參考的 .gitlab-ci.yml</h2>
+
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-block-lang">.gitlab-ci.yml</span>
+          <button class="code-copy-btn" type="button">複製</button>
+        </div>
+<pre><code><span class="tk-fn">workflow</span>:
+  <span class="tk-fn">rules</span>:
+    - <span class="tk-fn">if</span>: <span class="tk-st">$CI_PIPELINE_SOURCE == "merge_request_event"</span>
+    - <span class="tk-fn">if</span>: <span class="tk-st">$CI_COMMIT_BRANCH &amp;&amp; $CI_OPEN_MERGE_REQUESTS</span>
+      <span class="tk-fn">when</span>: never
+    - <span class="tk-fn">if</span>: <span class="tk-st">$CI_COMMIT_BRANCH</span>
+
+<span class="tk-fn">default</span>:
+  <span class="tk-fn">image</span>: node:22
+  <span class="tk-fn">cache</span>:
+    <span class="tk-fn">key</span>:
+      <span class="tk-fn">files</span>: [package-lock.json]
+    <span class="tk-fn">paths</span>: [.npm/]
+  <span class="tk-fn">before_script</span>:
+    - npm ci <span class="tk-op">--cache</span> .npm <span class="tk-op">--prefer-offline</span>
+
+<span class="tk-fn">stages</span>:
+  - quality
+  - build
+  - deploy
+
+<span class="tk-fn">lint</span>:
+  <span class="tk-fn">stage</span>: quality
+  <span class="tk-fn">script</span>:
+    - npm run lint
+
+<span class="tk-fn">unit-test</span>:
+  <span class="tk-fn">stage</span>: quality
+  <span class="tk-fn">script</span>:
+    - npm test
+  <span class="tk-fn">artifacts</span>:
+    <span class="tk-fn">when</span>: always
+    <span class="tk-fn">reports</span>:
+      <span class="tk-fn">junit</span>: junit.xml        <span class="tk-cm"># 假設 test runner 已設定輸出 junit.xml</span>
+
+<span class="tk-fn">build-app</span>:
+  <span class="tk-fn">stage</span>: build
+  <span class="tk-fn">script</span>:
+    - npm run build
+  <span class="tk-fn">artifacts</span>:
+    <span class="tk-fn">paths</span>: [dist/]
+    <span class="tk-fn">expire_in</span>: 1 week
+
+<span class="tk-fn">deploy-staging</span>:
+  <span class="tk-fn">stage</span>: deploy
+  <span class="tk-fn">rules</span>:
+    - <span class="tk-fn">if</span>: <span class="tk-st">$CI_PIPELINE_SOURCE == "schedule"</span>
+      <span class="tk-fn">when</span>: never              <span class="tk-cm"># 排程 pipeline 不部署（見第五節）</span>
+    - <span class="tk-fn">if</span>: <span class="tk-st">$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH</span>
+  <span class="tk-fn">environment</span>:
+    <span class="tk-fn">name</span>: staging
+    <span class="tk-fn">url</span>: https://staging.example.com
+  <span class="tk-fn">before_script</span>: []           <span class="tk-cm"># 部署不需要安裝依賴</span>
+  <span class="tk-fn">cache</span>: []                   <span class="tk-cm"># 也不需要還原 cache</span>
+  <span class="tk-fn">script</span>:
+    - ./scripts/deploy.sh staging dist/
+
+<span class="tk-fn">deploy-production</span>:
+  <span class="tk-fn">stage</span>: deploy
+  <span class="tk-fn">needs</span>: [build-app, deploy-staging]   <span class="tk-cm"># 拿 dist/，且必須等 staging 成功</span>
+  <span class="tk-fn">rules</span>:
+    - <span class="tk-fn">if</span>: <span class="tk-st">$CI_PIPELINE_SOURCE == "schedule"</span>
+      <span class="tk-fn">when</span>: never
+    - <span class="tk-fn">if</span>: <span class="tk-st">$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH</span>
+      <span class="tk-fn">when</span>: manual              <span class="tk-cm"># 手動關卡：等待有權限者按下執行</span>
+  <span class="tk-fn">environment</span>:
+    <span class="tk-fn">name</span>: production
+    <span class="tk-fn">url</span>: https://www.example.com
+  <span class="tk-fn">before_script</span>: []
+  <span class="tk-fn">cache</span>: []
+  <span class="tk-fn">script</span>:
+    - ./scripts/deploy.sh production dist/</code></pre>
+      </div>
+
+      <p>逐段拆解設計意圖：</p>
+
+      <ul>
+        <li><strong>workflow</strong>——上一課的基準寫法：MR pipeline 優先，已開 MR 的分支不重複跑 branch pipeline，其餘 branch push 照常。</li>
+        <li><strong>default</strong>——image、依賴 cache 與 <code>npm ci</code> 統一提供給所有 job；deploy jobs 用 <code>before_script: []</code> 與 <code>cache: []</code> 明確退訂，省下無意義的安裝時間。</li>
+        <li><strong>quality stage</strong>——<code>lint</code> 與 <code>unit-test</code> 並行；junit report 讓 MR 直接顯示測試結果摘要。MR pipeline 到 build 為止（deploy jobs 的 rules 只匹配 default branch，MR 中不建立）。</li>
+        <li><strong>deploy-production 的 <code>needs</code> 列了兩個 job</strong>——這是上一課語法的實戰陷阱：寫了 needs 之後，artifacts 只從 needs 清單下載。只寫 <code>[deploy-staging]</code> 會拿不到 <code>build-app</code> 的 <code>dist/</code>，因此兩者都要列。</li>
+        <li><strong>deploy jobs 的第一條規則排除排程來源</strong>——排程觸發的 pipeline（第五節）同樣帶有 <code>CI_COMMIT_BRANCH</code>，若無這條 <code>when: never</code>，夜間排程會連帶觸發部署。first match wins 在此發揮作用：特例（排程不部署）放最前面。</li>
+      </ul>
+
+      <div class="callout callout-info">
+        <div class="callout-icon">i</div>
+        <div class="callout-body">
+          <strong><code>when: manual</code> 寫在 rules 裡與寫在 job 層級，擋不擋 pipeline 不同</strong>
+          寫在 <code>rules</code> 內的 <code>when: manual</code>，<code>allow_failure</code> 預設為 <code>false</code>——pipeline 會停在 <em>blocked</em> 狀態等待觸發，是「正式關卡」。直接寫在 job 層級的 <code>when: manual</code>，<code>allow_failure</code> 預設為 <code>true</code>——pipeline 不等它、照常完成，是「選配動作」。需要哪種語意，決定寫在哪裡。
+        </div>
+      </div>
+    </section>
+
+    <section id="environments">
+      <span class="section-eyebrow">03 — Environments</span>
+      <h2>部署追蹤：哪個版本、什麼時候、誰部署的</h2>
+
+      <p>deploy job 掛上 <code>environment</code> 之後，這個 job 的每次執行都被記錄為一筆 <strong>deployment</strong>。<strong>Operate → Environments</strong> 頁面因此能回答維運最常問的問題：</p>
+
+      <table>
+        <thead>
+          <tr><th>問題</th><th>Environments 頁面的答案</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>staging 上現在跑的是哪個版本？</td><td>每個環境顯示最新 deployment 對應的 commit 與 pipeline</td></tr>
+          <tr><td>這個 commit 上過 production 了嗎？</td><td>deployment 歷史逐筆列出 commit、觸發者、時間</td></tr>
+          <tr><td>環境的入口在哪？</td><td><code>environment:url</code> 成為環境頁的 Open 按鈕，MR 與 pipeline 介面也會顯示</td></tr>
+          <tr><td>要退回上一版怎麼辦？</td><td>歷史清單中對舊 deployment 按 <strong>Re-deploy</strong>，重跑當時的 deploy job</td></tr>
+        </tbody>
+      </table>
+
+      <p><strong>Re-deploy 即是 rollback 的基本形</strong>：以舊 commit 的 deploy job 原樣重跑一次。前提是該次 pipeline 的 artifacts 仍在（注意 <code>expire_in</code> 的期限），且部署 script 具備可重複執行的性質——這也是把部署收斂成「artifacts + 一支冪等 script」的實際理由。</p>
+
+      <div class="callout callout-warn">
+        <div class="callout-icon">!</div>
+        <div class="callout-body">
+          <strong>production 關卡的權限，來自 protected branch 與 protected environments</strong>
+          <code>when: manual</code> 本身不限制「誰能按」——具備執行 pipeline 權限者皆可觸發。Free tier 的實際防線是 protected branch：deploy jobs 只在 default branch 建立，而能把程式碼送進 default branch 的人已受 MR 流程管控。需要更細的「僅特定人員可部署 production」時，Premium 的 protected environments 可直接限制環境的部署者名單。
+        </div>
+      </div>
+
+      <details class="collapse">
+        <summary>延伸：動態環境與 review apps<span class="collapse-tag">選讀</span></summary>
+        <div class="collapse-body">
+          <p>environment 名稱可以帶變數，例如 <code>name: review/$CI_COMMIT_REF_SLUG</code>——每條 MR 分支部署一個獨立的預覽環境（review app），審查者直接點開網址驗收。搭配 <code>on_stop</code> 指向一個清理 job，MR 關閉時自動回收環境：</p>
+          <div class="code-block">
+            <div class="code-block-header">
+              <span class="code-block-lang">.gitlab-ci.yml</span>
+              <button class="code-copy-btn" type="button">複製</button>
+            </div>
+<pre><code><span class="tk-fn">deploy-review</span>:
+  <span class="tk-fn">stage</span>: deploy
+  <span class="tk-fn">rules</span>:
+    - <span class="tk-fn">if</span>: <span class="tk-st">$CI_PIPELINE_SOURCE == "merge_request_event"</span>
+  <span class="tk-fn">environment</span>:
+    <span class="tk-fn">name</span>: review/$CI_COMMIT_REF_SLUG
+    <span class="tk-fn">url</span>: https://$CI_COMMIT_REF_SLUG.preview.example.com
+    <span class="tk-fn">on_stop</span>: stop-review
+  <span class="tk-fn">script</span>:
+    - ./scripts/deploy-preview.sh
+
+<span class="tk-fn">stop-review</span>:
+  <span class="tk-fn">stage</span>: deploy
+  <span class="tk-fn">rules</span>:
+    - <span class="tk-fn">if</span>: <span class="tk-st">$CI_PIPELINE_SOURCE == "merge_request_event"</span>
+      <span class="tk-fn">when</span>: manual
+      <span class="tk-fn">allow_failure</span>: true    <span class="tk-cm"># 選配動作：不阻擋 pipeline 完成（見第二節說明）</span>
+  <span class="tk-fn">environment</span>:
+    <span class="tk-fn">name</span>: review/$CI_COMMIT_REF_SLUG
+    <span class="tk-fn">action</span>: stop
+  <span class="tk-fn">script</span>:
+    - ./scripts/teardown-preview.sh</code></pre>
+          </div>
+        </div>
+      </details>
+    </section>
+
+    <section id="include">
+      <span class="section-eyebrow">04 — include 拆分</span>
+      <h2>設定成長之後：拆檔，而不是拆 pipeline</h2>
+
+      <p>第一課提過 GitLab 的世界觀：一個 commit 一條 pipeline、單一進入點。<code>.gitlab-ci.yml</code> 膨脹到難以維護時，解法是 <code>include</code>——把設定拆成多個檔案，於載入時合併回同一條 pipeline：</p>
+
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-block-lang">.gitlab-ci.yml</span>
+          <button class="code-copy-btn" type="button">複製</button>
+        </div>
+<pre><code><span class="tk-fn">include</span>:
+  - <span class="tk-fn">local</span>: .gitlab/ci/quality.gitlab-ci.yml   <span class="tk-cm"># lint / test jobs</span>
+  - <span class="tk-fn">local</span>: .gitlab/ci/build.gitlab-ci.yml
+  - <span class="tk-fn">local</span>: .gitlab/ci/deploy.gitlab-ci.yml
+
+<span class="tk-fn">stages</span>:
+  - quality
+  - build
+  - deploy</code></pre>
+      </div>
+
+      <p><code>include</code> 的四種來源，對應不同的共用範圍：</p>
+
+      <table>
+        <thead>
+          <tr><th>來源</th><th>寫法</th><th>用途</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><strong>local</strong></td><td><code>local: .gitlab/ci/build.yml</code></td><td>同一 repo 內拆檔</td></tr>
+          <tr><td><strong>project</strong></td><td><code>project: platform/ci-templates</code> + <code>file:</code></td><td>跨 project 共用同一 instance 上的範本（搭配 <code>ref</code> 鎖版本）</td></tr>
+          <tr><td><strong>template</strong></td><td><code>template: Security/SAST.gitlab-ci.yml</code></td><td>GitLab 內建範本</td></tr>
+          <tr><td><strong>remote</strong></td><td><code>remote: https://…/template.yml</code></td><td>任意可公開存取的 URL</td></tr>
+        </tbody>
+      </table>
+
+      <p>被 include 的檔案中定義的 hidden jobs，在主檔中仍可 <code>extends</code>——上一課「extends 跨檔案有效」的優勢在此兌現：團隊層級的 <code>ci-templates</code> project 定義基底 jobs，各 repo include 之後按需覆寫。新一代的 <strong>CI/CD components</strong>（<code>include: component:</code>，帶版本號與輸入參數的可發布元件）是這個模式的正式化，適合在範本規模化之後採用。檢視 include 合併後的最終結果：Pipeline editor 的 <strong>Full configuration</strong> 頁籤。</p>
+    </section>
+
+    <section id="schedules">
+      <span class="section-eyebrow">05 — 排程 pipeline</span>
+      <h2>Scheduled pipelines：定時觸發</h2>
+
+      <p>非由 push 觸發、而是定時執行的 pipeline（每夜完整測試、定期依賴檢查），設定位置在 <strong>Build → Pipeline schedules → New schedule</strong>：以 cron 語法指定時間與目標分支。schedule 以其 <strong>owner</strong> 的身分與權限執行，owner 離開 project 時 schedule 會失效——共用性質的排程建議由服務帳號擁有。</p>
+
+      <p>排程觸發的 pipeline 中 <code>CI_PIPELINE_SOURCE == "schedule"</code>，配合 rules 即可讓某些 job 只在排程中執行（或相反）：</p>
+
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-block-lang">.gitlab-ci.yml</span>
+          <button class="code-copy-btn" type="button">複製</button>
+        </div>
+<pre><code><span class="tk-fn">nightly-full-e2e</span>:
+  <span class="tk-fn">stage</span>: quality
+  <span class="tk-fn">rules</span>:
+    - <span class="tk-fn">if</span>: <span class="tk-st">$CI_PIPELINE_SOURCE == "schedule"</span>   <span class="tk-cm"># 只在排程 pipeline 執行</span>
+  <span class="tk-fn">script</span>:
+    - npm run test:e2e:full                  <span class="tk-cm"># 太慢，不適合每次 push 都跑</span></code></pre>
+      </div>
+
+      <p>與本課完整範例的相容性有兩個細節：① <strong>workflow</strong>——範例的 workflow 以 <code>$CI_COMMIT_BRANCH</code> 收尾，排程觸發的 branch pipeline 會匹配該條而正常建立；② <strong>deploy jobs</strong>——排程 pipeline 同樣帶有 <code>CI_COMMIT_BRANCH</code>，若 deploy jobs 只以分支判斷，夜間排程將意外觸發部署。這正是第二節的 deploy jobs 皆以「<code>if: $CI_PIPELINE_SOURCE == "schedule"</code> → <code>when: never</code>」開頭的原因：排程 pipeline 只執行驗證類 jobs，不進行部署。</p>
+    </section>
+
+    <section id="debugging">
+      <span class="section-eyebrow">06 — 除錯</span>
+      <h2>症狀對照表：從現象直接跳到原因</h2>
+
+      <p>pipeline 的問題絕大多數落在固定幾類。依症狀查表，比從頭讀設定快得多：</p>
+
+      <table>
+        <thead>
+          <tr><th>症狀</th><th>最可能的原因</th><th>處置</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>pipeline 完全沒出現，或標示 <strong>yaml invalid</strong></td>
+            <td>YAML 語法或縮排錯誤；workflow rules 把 pipeline 整條擋掉</td>
+            <td>Pipeline editor 的 <strong>Validate</strong> 頁籤逐行檢查；確認 workflow 條件</td>
+          </tr>
+          <tr>
+            <td>job 卡 <strong>pending</strong>、提示 stuck</td>
+            <td>tags 與 Runner 不匹配、無可用 Runner</td>
+            <td>比對 job tags 與 Settings → CI/CD → Runners（第五課）</td>
+          </tr>
+          <tr>
+            <td>某個變數突然是<strong>空值</strong></td>
+            <td>protected variable 在非 protected branch 不注入；或用了該 pipeline 類型不存在的預定義變數（如 MR pipeline 沒有 <code>CI_COMMIT_BRANCH</code>）</td>
+            <td>檢查變數的 protected flag 與 pipeline 類型</td>
+          </tr>
+          <tr>
+            <td><strong>artifacts 找不到</strong></td>
+            <td><code>needs</code> 縮小了下載範圍；<code>expire_in</code> 已過期</td>
+            <td>把產出 artifacts 的 job 加進 needs 清單；調整保存期限</td>
+          </tr>
+          <tr>
+            <td>預期的 job <strong>沒有出現</strong>在 pipeline</td>
+            <td>rules 全部未匹配，或前面的規則先行定案（first match wins）</td>
+            <td>由上而下人工評估 rules；必要時暫時加一條 <code>- when: on_success</code> 驗證</td>
+          </tr>
+          <tr>
+            <td><strong>本地能跑、CI 失敗</strong></td>
+            <td>環境差異：image 內的工具版本、時區、缺少的系統依賴</td>
+            <td>job log 開頭確認 image；本地以同一個 image 起 container 重現</td>
+          </tr>
+        </tbody>
+      </table>
+
+      <div class="callout callout-danger">
+        <div class="callout-icon">!</div>
+        <div class="callout-body">
+          <strong><code>CI_DEBUG_TRACE</code> 會把機密印進 log</strong>
+          設定 <code>CI_DEBUG_TRACE: "true"</code> 可輸出逐指令的完整執行軌跡，是最後手段的除錯工具——但它同時會暴露 job 可見的變數內容，<strong>masked 遮蔽在此模式下並不可靠</strong>。僅在無其他線索時，於受限的測試分支短暫開啟，結束後移除設定並刪除該次 job log（job 頁面的 Erase job log）。
+        </div>
+      </div>
+    </section>
+
+    <section id="wrap">
+      <span class="section-eyebrow">07 — 系列總結</span>
+      <h2>七堂課的收束，與地圖上的下一站</h2>
+
+      <p>整個系列的骨架可以壓縮成三句話：</p>
+
+      <ul>
+        <li><strong>結構與權限</strong>——group / project 的階層決定 namespace 與設定繼承；role 與 protected branch 共同定義「誰能對什麼做什麼」。（Lesson 01–02）</li>
+        <li><strong>協作閉環</strong>——issue 進場、MR 出場，reference 語法與 closing pattern 把兩者縫成可追溯的一條線。（Lesson 03–04）</li>
+        <li><strong>CI/CD</strong>——pipeline / stage / job 的骨架，加上 variables、rules、artifacts / cache、needs 四組語法，足以組裝出含手動關卡與部署追蹤的完整交付流程。（Lesson 05–07）</li>
+      </ul>
+
+      <p>本系列刻意未涵蓋、適合作為延伸方向的主題：<strong>Runner 的架設與管理</strong>（executor 選型、autoscaling）、<strong>Container Registry 與 image 建置</strong>（docker-in-docker、kaniko/buildah）、<strong>與 Kubernetes 的整合</strong>（agent、GitOps 工作流），以及 <strong>security scanning</strong>（SAST / DAST / dependency scanning，多屬 Ultimate）。官方文件對這些主題皆有完整章節，具備本系列的基礎後可直接閱讀。</p>
+
+      <div class="callout callout-success">
+        <div class="callout-icon">✓</div>
+        <div class="callout-body">
+          <strong>結業檢查：能獨立完成這條路徑，即代表本系列的目標達成</strong>
+          從 issue 建立分支與 draft MR → 完成開發、pipeline 綠燈、review 收斂後 merge → main 的 pipeline 自動部署 staging，Environments 頁面確認版本 → 按下 production 的手動關卡完成上線——必要時以 Re-deploy 回退。整條路徑上的每一站，現在都應該知道它是什麼、在哪裡、為什麼存在。
+        </div>
+      </div>
+    </section>
+
+    <section id="references" class="references">
+      <h2>參考資料</h2>
+      <p>本課內容已完整內嵌於本頁，以下官方文件供延伸閱讀：</p>
+      <ul class="ref-list">
+        <li><a href="https://docs.gitlab.com/ci/environments/" target="_blank" rel="noopener">Environments and deployments — GitLab Docs</a><span class="ref-meta">environment、deployment 與 rollback</span></li>
+        <li><a href="https://docs.gitlab.com/ci/yaml/includes/" target="_blank" rel="noopener">Use CI/CD configuration from other files — GitLab Docs</a><span class="ref-meta">include 四種來源</span></li>
+        <li><a href="https://docs.gitlab.com/ci/components/" target="_blank" rel="noopener">CI/CD components — GitLab Docs</a><span class="ref-meta">元件化的共用 pipeline 設定</span></li>
+        <li><a href="https://docs.gitlab.com/ci/pipelines/schedules/" target="_blank" rel="noopener">Scheduled pipelines — GitLab Docs</a><span class="ref-meta">cron 排程與 owner 行為</span></li>
+        <li><a href="https://docs.gitlab.com/ci/debugging/" target="_blank" rel="noopener">Debugging CI/CD pipelines — GitLab Docs</a><span class="ref-meta">官方除錯指南與 CI_DEBUG_TRACE 警告</span></li>
+        <li><a href="https://docs.gitlab.com/ci/review_apps/" target="_blank" rel="noopener">Review apps — GitLab Docs</a><span class="ref-meta">動態環境的完整作法</span></li>
+      </ul>
+    </section>
+
+    <nav class="lesson-nav" aria-label="上一課/下一課">
+      <a class="lesson-nav-card lesson-nav-prev" href="gitlab_06_cicd_core_syntax.html">
+        <div class="lesson-nav-eyebrow">← 上一課</div>
+        <div class="lesson-nav-title">Lesson 06 · CI/CD 核心語法</div>
+      </a>
+      <a class="lesson-nav-card lesson-nav-next disabled" aria-disabled="true">
+        <div class="lesson-nav-eyebrow">下一課 →</div>
+        <div class="lesson-nav-title">系列完結 🎉</div>
+      </a>
+    </nav>
+
+  </article>
+
+  <aside class="lesson-aside">
+    <div class="aside-card">
+      <div class="aside-title">7 堂課程系列 <span class="progress-pill">7 / 7</span></div>
+      <ul class="course-nav">
+        <li><a class="course-nav-item" href="gitlab_01_overview_mapping.html"><span class="course-nav-num">01</span><span>GitLab 總覽與三平台對照</span></a></li>
+        <li><a class="course-nav-item" href="gitlab_02_groups_projects_permissions.html"><span class="course-nav-num">02</span><span>Group、Project 與權限</span></a></li>
+        <li><a class="course-nav-item" href="gitlab_03_merge_request.html"><span class="course-nav-num">03</span><span>Merge Request 工作流程</span></a></li>
+        <li><a class="course-nav-item" href="gitlab_04_issues_boards.html"><span class="course-nav-num">04</span><span>Issue 追蹤與專案管理</span></a></li>
+        <li><a class="course-nav-item" href="gitlab_05_cicd_first_pipeline.html"><span class="course-nav-num">05</span><span>CI/CD 入門：第一條 pipeline</span></a></li>
+        <li><a class="course-nav-item" href="gitlab_06_cicd_core_syntax.html"><span class="course-nav-num">06</span><span>CI/CD 核心語法</span></a></li>
+        <li><a class="course-nav-item current" href="gitlab_07_cicd_practice.html"><span class="course-nav-num">07</span><span>CI/CD 實戰與 environments</span></a></li>
+      </ul>
+    </div>
+  </aside>
+</main>
+
+<footer class="lesson-footer">
+  Jason 的 GitLab 課程系列 · Lesson 07
+</footer>
+
+<script src="../_shared.js"></script>
+</body>
+</html>

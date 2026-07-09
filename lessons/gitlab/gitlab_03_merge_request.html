@@ -1,0 +1,392 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Lesson 03｜Merge Request 工作流程 — GitLab 課程</title>
+<meta name="description" content="從 push 分支到合併的完整 Merge Request 流程：建立方式與表單欄位、Draft 狀態、inline comment 與 suggestion、approval 與 merge checks、三種 merge method 與 squash、auto-merge，以及 MR 與 issue 的 Closes 連動。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;500;600;700;800&family=Noto+Sans+TC:wght@300;400;500;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../_shared.css">
+</head>
+<body>
+<div class="reading-progress"></div>
+
+<header class="lesson-hero">
+  <div class="hero-inner">
+    <a class="hero-back" href="../../index.html">← 回到文章入口</a>
+    <div class="hero-eyebrow">Lesson 03 · GitLab 協作篇</div>
+    <h1 class="hero-title">Merge Request<span> 工作流程</span></h1>
+    <p class="hero-desc">Merge Request 是 GitLab 協作的核心容器：程式碼審查、討論、CI 驗證與合併決策都在這裡發生。本課走完 MR 的完整生命週期——建立、draft、review 往返、approval 與 merge——並說明 merge method 對 Git 歷史形狀的影響，以及 MR 與 issue 的自動連動。</p>
+    <div class="hero-badges">
+      <span class="hero-badge"><span class="dot"></span>第 3 / 7 堂</span>
+      <span class="hero-badge"><span class="dot"></span>約 18 分鐘</span>
+      <span class="hero-badge"><span class="dot"></span>GitLab 18.x</span>
+    </div>
+  </div>
+</header>
+
+<nav class="sticky-nav">
+  <div class="sticky-nav-inner">
+    <span class="toc-label">章節</span>
+    <ul class="toc-list">
+      <li><a class="toc-link" href="#lifecycle">生命週期總覽</a></li>
+      <li><a class="toc-link" href="#create">建立 MR</a></li>
+      <li><a class="toc-link" href="#draft">Draft 狀態</a></li>
+      <li><a class="toc-link" href="#review">Review 互動</a></li>
+      <li><a class="toc-link" href="#merge">Approval 與 Merge</a></li>
+      <li><a class="toc-link" href="#issue-link">與 Issue 連動</a></li>
+    </ul>
+  </div>
+</nav>
+
+<main class="lesson-main">
+  <article class="lesson-article">
+
+    <section id="lifecycle">
+      <span class="section-eyebrow">01 — 生命週期總覽</span>
+      <h2>一個 MR 從開到合的完整路徑</h2>
+
+      <p>MR 描述的是一個明確的意圖：<strong>把 source branch 的變更合併進 target branch</strong>。從建立到合併，中間穿插審查討論與自動化檢查，整體路徑如下：</p>
+
+      <div class="diagram">
+        <svg viewBox="0 0 720 260" xmlns="http://www.w3.org/2000/svg" aria-label="Merge Request 生命週期：push 分支、建立 MR、review 往返、檢查通過後 merge">
+          <defs>
+            <marker id="mr-arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto">
+              <path d="M0,0 L10,5 L0,10 Z" fill="#7c3aed"/>
+            </marker>
+            <marker id="mr-arr-loop" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+              <path d="M0,0 L10,5 L0,10 Z" fill="#d97706"/>
+            </marker>
+          </defs>
+          <g font-family="JetBrains Mono, monospace" font-size="11">
+            <text x="360" y="30" text-anchor="middle" font-family="Syne, sans-serif" font-size="16" font-weight="700" fill="#0a0a0f">MR 生命週期</text>
+
+            <rect x="20" y="80" width="120" height="56" rx="9" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.5"/>
+            <text x="80" y="104" text-anchor="middle" font-weight="700" fill="#0a0a0f">push 分支</text>
+            <text x="80" y="122" text-anchor="middle" fill="#6b6b7e" font-size="9">feat/login-form</text>
+
+            <line x1="140" y1="108" x2="172" y2="108" stroke="#7c3aed" stroke-width="1.8" marker-end="url(#mr-arr)"/>
+
+            <rect x="172" y="80" width="120" height="56" rx="9" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.5"/>
+            <text x="232" y="104" text-anchor="middle" font-weight="700" fill="#4c1d95">建立 MR</text>
+            <text x="232" y="122" text-anchor="middle" fill="#6b6b7e" font-size="9">（可先掛 Draft）</text>
+
+            <line x1="292" y1="108" x2="324" y2="108" stroke="#7c3aed" stroke-width="1.8" marker-end="url(#mr-arr)"/>
+
+            <rect x="324" y="72" width="150" height="72" rx="9" fill="#fde7c7" stroke="#d97706" stroke-width="1.5"/>
+            <text x="399" y="98" text-anchor="middle" font-weight="700" fill="#7c2d12">Review 往返</text>
+            <text x="399" y="115" text-anchor="middle" fill="#6b6b7e" font-size="9">comment / suggestion</text>
+            <text x="399" y="130" text-anchor="middle" fill="#6b6b7e" font-size="9">↺ 修正後再 push</text>
+
+            <line x1="474" y1="108" x2="506" y2="108" stroke="#7c3aed" stroke-width="1.8" marker-end="url(#mr-arr)"/>
+
+            <rect x="506" y="72" width="120" height="72" rx="9" fill="#dcfce7" stroke="#16a34a" stroke-width="1.5"/>
+            <text x="566" y="94" text-anchor="middle" font-weight="700" fill="#166534">檢查通過</text>
+            <text x="566" y="111" text-anchor="middle" fill="#6b6b7e" font-size="9">pipeline ✓ approval ✓</text>
+            <text x="566" y="126" text-anchor="middle" fill="#6b6b7e" font-size="9">threads resolved ✓</text>
+
+            <line x1="626" y1="108" x2="658" y2="108" stroke="#7c3aed" stroke-width="1.8" marker-end="url(#mr-arr)"/>
+
+            <rect x="658" y="80" width="44" height="56" rx="9" fill="#0a0a0f"/>
+            <text x="680" y="112" text-anchor="middle" font-weight="700" fill="#fafaf8" font-size="10">Merge</text>
+
+            <path d="M 399 144 C 399 190, 232 190, 232 144" fill="none" stroke="#d97706" stroke-width="1.6" stroke-dasharray="5 4" marker-end="url(#mr-arr-loop)"/>
+            <text x="316" y="196" text-anchor="middle" fill="#d97706" font-size="10">審查意見 → 修正 commit → MR 自動更新</text>
+
+            <text x="360" y="238" text-anchor="middle" fill="#6b6b7e" font-size="10">merge 之後：source branch 可自動刪除；MR 頁面提供 Revert / Cherry-pick 按鈕</text>
+          </g>
+        </svg>
+        <div class="diagram-caption">圖 3.1 — MR 生命週期：review 是一個往返迴圈，直到所有檢查條件滿足</div>
+      </div>
+
+      <p>兩個貫穿全程的性質值得先記住：① MR 追蹤的是 <strong>branch 而非固定的 commits</strong>——review 期間對 source branch 的每次 push 都會自動更新 MR 內容與 diff；② merge 按鈕是否可按，由一組<strong>可設定的檢查條件</strong>（pipeline、approval、討論是否收斂）共同決定，而非任何人的手動判斷。</p>
+    </section>
+
+    <section id="create">
+      <span class="section-eyebrow">02 — 建立 MR</span>
+      <h2>三個入口與一張表單</h2>
+
+      <p>建立 MR 最直接的入口是 <strong>push 當下 terminal 顯示的連結</strong>——GitLab 在每次 push 新分支時，會於 remote 回應中直接附上建立 MR 的網址：</p>
+
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-block-lang">output</span>
+          <button class="code-copy-btn" type="button">複製</button>
+        </div>
+<pre><code><span class="tk-pn">$</span> <span class="tk-fn">git</span> push <span class="tk-op">-u</span> origin feat/login-form
+...
+remote:
+remote: To create a merge request for feat/login-form, visit:
+remote:   <span class="tk-st">https://gitlab.example.com/platform/payment/api-server/-/merge_requests/new?merge_request%5Bsource_branch%5D=feat%2Flogin-form</span>
+remote:</code></pre>
+      </div>
+
+      <p>其餘兩個入口：project 頁面的 <strong>Code → Merge requests → New merge request</strong>（手動選 source 與 target branch），以及 push 後回到 project 首頁時頂部出現的提示橫幅。三者殊途同歸，都會進入 MR 建立表單，關鍵欄位如下：</p>
+
+      <table>
+        <thead>
+          <tr><th>欄位</th><th>用途</th><th>建議</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><strong>Title</strong></td><td>MR 標題</td><td>沿用 commit message 慣例（如 Conventional Commits），一句話說清變更目的</td></tr>
+          <tr><td><strong>Description</strong></td><td>變更說明</td><td>寫 why 與影響範圍；支援 Markdown 與 template</td></tr>
+          <tr><td><strong>Assignee</strong></td><td>負責推進此 MR 的人</td><td>通常是作者本人</td></tr>
+          <tr><td><strong>Reviewer</strong></td><td>受邀審查的人</td><td>指定後對方會收到通知，審查狀態顯示於 MR 側欄</td></tr>
+          <tr><td><strong>Labels / Milestone</strong></td><td>分類與時程歸屬</td><td>沿用 project 的既有分類慣例（第四課）</td></tr>
+          <tr><td><strong>Squash commits</strong></td><td>merge 時壓縮 commits</td><td>依 project 設定；見第五節</td></tr>
+          <tr><td><strong>Delete source branch</strong></td><td>merge 後刪除分支</td><td>預設勾選，建議保持——已合併的分支沒有保留價值</td></tr>
+        </tbody>
+      </table>
+
+      <p><strong>Assignee 與 Reviewer 是兩個獨立欄位</strong>：assignee 是「這個 MR 目前歸誰處理」，reviewer 是「誰負責看 code」。小團隊常只用 reviewer；規模較大時，這個區分讓「等審查」與「等作者修」兩種狀態一目了然。</p>
+
+      <div class="callout callout-info">
+        <div class="callout-icon">i</div>
+        <div class="callout-body">
+          <strong>Description template</strong>
+          在 repo 中建立 <code>.gitlab/merge_request_templates/&lt;名稱&gt;.md</code>，建立 MR 時即可從下拉選單套用預先定義的描述骨架（變更摘要、測試方式、checklist 等）。檔名為 <code>Default.md</code> 時自動套用。issue 亦有對應的 <code>.gitlab/issue_templates/</code> 機制。
+        </div>
+      </div>
+
+      <details class="collapse">
+        <summary>進階：push 的同時直接建立 MR（push options）<span class="collapse-tag">選讀</span></summary>
+        <div class="collapse-body">
+          <p>Git 的 <code>-o</code>（push option）參數可以在 push 當下順帶完成 MR 操作，適合習慣純 terminal 工作流的使用者：</p>
+          <div class="code-block">
+            <div class="code-block-header">
+              <span class="code-block-lang">bash</span>
+              <button class="code-copy-btn" type="button">複製</button>
+            </div>
+<pre><code><span class="tk-cm"># push 並建立 MR（target 為 default branch）</span>
+<span class="tk-pn">$</span> <span class="tk-fn">git</span> push <span class="tk-op">-u</span> origin feat/login-form \
+    <span class="tk-op">-o</span> merge_request.create
+
+<span class="tk-cm"># 常用附加選項：指定 target、設為 draft、merge 後刪分支</span>
+<span class="tk-pn">$</span> <span class="tk-fn">git</span> push <span class="tk-op">-o</span> merge_request.create \
+    <span class="tk-op">-o</span> merge_request.target=main \
+    <span class="tk-op">-o</span> merge_request.draft \
+    <span class="tk-op">-o</span> merge_request.remove_source_branch</code></pre>
+          </div>
+        </div>
+      </details>
+    </section>
+
+    <section id="draft">
+      <span class="section-eyebrow">03 — Draft 狀態</span>
+      <h2>還沒準備好被 merge 的 MR</h2>
+
+      <p>標題以 <code>Draft:</code> 開頭的 MR 處於 <strong>draft 狀態</strong>：CI 照常執行、討論照常進行，但 <strong>merge 按鈕被停用</strong>，任何人都無法誤合。典型用途是「先開 MR 讓 pipeline 跑起來、讓團隊看得到進度，但明確標示尚未完工」。</p>
+
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-block-lang">how-to</span>
+          <button class="code-copy-btn" type="button">複製</button>
+        </div>
+<pre><code><span class="tk-cm"># 三種切換 draft 狀態的方式：</span>
+
+<span class="tk-cm"># 1. 標題前綴（建立或編輯標題時）</span>
+Draft: feat(auth): add login form
+
+<span class="tk-cm"># 2. 在 MR 的任意留言輸入 quick action（第四課詳述 quick actions）</span>
+/draft         <span class="tk-cm"># 標記為 draft；/ready 取消 draft</span>
+
+<span class="tk-cm"># 3. MR 頁面右上角 ⋯ 選單 → Mark as draft / Mark as ready</span></code></pre>
+      </div>
+
+      <p>準備好接受正式審查時移除 draft 標記（<code>/ready</code> 或編輯標題移除前綴），再指定 reviewer。這個「先 draft、後 ready」的節奏能避免 reviewer 對半成品投入審查時間。</p>
+    </section>
+
+    <section id="review">
+      <span class="section-eyebrow">04 — Review 互動</span>
+      <h2>Comment、Suggestion 與 Thread</h2>
+
+      <p>審查的主戰場是 MR 的 <strong>Changes</strong> 頁籤。將游標移到 diff 的任一行點選留言圖示即可展開<strong>逐行 comment</strong>；按住行號拖曳則可選取多行、對一整段程式碼留言。每則 comment 形成一條 <strong>thread</strong>（討論串），後續回覆都掛在同一條 thread 上，最終由某一方點選 <strong>Resolve thread</strong> 收斂。</p>
+
+      <h3>批次送出：Start a review</h3>
+
+      <p>逐則送出 comment 會讓作者收到零散通知。建議 reviewer 使用 <strong>Start a review</strong>：所有意見先累積為 pending 狀態，檢查完畢後按 <strong>Submit review</strong> 一次送出，作者收到的是一份完整的審查結果。送出時可一併附上總結留言，並直接勾選 approve。</p>
+
+      <h3>Suggestion：可以直接套用的修改建議</h3>
+
+      <p>comment 中以 <code>suggestion</code> 程式碼區塊包住的內容，會渲染成<strong>可一鍵套用的變更提案</strong>。作者點選 <strong>Apply suggestion</strong>，GitLab 即以 reviewer 建議的內容直接在 source branch 產生一筆 commit——拼字修正、命名調整這類小改動不必再經過「本地修改、commit、push」的循環：</p>
+
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-block-lang">markdown</span>
+          <button class="code-copy-btn" type="button">複製</button>
+        </div>
+<pre><code><span class="tk-cm">&lt;!-- reviewer 在某一行的 comment 中輸入： --&gt;</span>
+命名建議與其他 handler 保持一致：
+
+```suggestion
+<span class="tk-st">func handleLoginRequest(w http.ResponseWriter, r *http.Request) {</span>
+```
+
+<span class="tk-cm">&lt;!-- 作者視角：comment 直接顯示 diff 與 Apply suggestion 按鈕 --&gt;</span></code></pre>
+      </div>
+
+      <div class="callout callout-tip">
+        <div class="callout-icon">i</div>
+        <div class="callout-body">
+          <strong>Review 效率的兩個槓桿</strong>
+          reviewer 端以 <strong>Start a review</strong> 批次送出、避免通知轟炸；意見屬於「改法明確的小修正」時一律寫成 <strong>suggestion</strong>，把「描述問題」升級為「直接給出可套用的解法」。這兩個習慣合計可以省下 review 往返中最瑣碎的那一段時間。
+        </div>
+      </div>
+
+      <h3>Thread 必須收斂才能 merge</h3>
+
+      <p>在 <strong>Settings → Merge requests → Merge checks</strong> 勾選 <strong>All threads must be resolved</strong> 後，只要有任何 thread 未 resolve，merge 按鈕即維持停用。這確保審查意見不會被「直接 merge 掉」——每一條討論都必須有明確收尾：修正、回覆說明，或雙方同意不改。</p>
+    </section>
+
+    <section id="merge">
+      <span class="section-eyebrow">05 — Approval 與 Merge</span>
+      <h2>合併前的關卡，與合併時的歷史形狀</h2>
+
+      <h3>Approval</h3>
+
+      <p>MR 頁面的 <strong>Approve</strong> 按鈕供具備權限的成員（Developer 以上）表達「此變更可以合併」。在 Free tier，approval 是<strong>選配的協作訊號</strong>——有沒有人 approve 都不阻擋 merge；若要「至少 N 人核准才能 merge」的強制規則（approval rules、指定必要核准者、結合 CODEOWNERS），屬於 Premium 功能。Free tier 團隊常見的替代做法：以「All threads must be resolved」加上團隊紀律（reviewer approve 後才 merge）達到近似效果。</p>
+
+      <h3>Merge checks 與 auto-merge</h3>
+
+      <p>除了 threads 之外，<strong>Settings → Merge requests → Merge checks</strong> 中最重要的選項是 <strong>Pipelines must succeed</strong>：MR 的最新 pipeline 未通過前不得 merge。啟用後，merge 按鈕在 pipeline 執行期間會顯示為 <strong>Set to auto-merge</strong>——點下後不需等待，pipeline 成功且所有條件滿足的當下自動完成合併；pipeline 失敗則取消，不會合入壞掉的程式碼。</p>
+
+      <h3>Merge method：三種歷史形狀</h3>
+
+      <p>MR 合併時如何寫入 Git 歷史，由 <strong>Settings → Merge requests → Merge method</strong> 決定，是 project 層級的一次性決策：</p>
+
+      <table>
+        <thead>
+          <tr><th>Merge method</th><th>行為</th><th>歷史形狀</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>Merge commit</strong>（預設）</td>
+            <td>以一筆 merge commit 收合 source branch</td>
+            <td>保留分支結構，歷史呈網狀</td>
+          </tr>
+          <tr>
+            <td><strong>Merge commit with semi-linear history</strong></td>
+            <td>要求 source branch 先 rebase 到 target 最新，再打 merge commit</td>
+            <td>仍有 merge commit，但每條分支的基底都是最新主線，歷史「每段都是直線」</td>
+          </tr>
+          <tr>
+            <td><strong>Fast-forward merge</strong></td>
+            <td>要求先 rebase，之後直接快轉、不產生 merge commit</td>
+            <td>完全線性，看不出分支曾經存在</td>
+          </tr>
+        </tbody>
+      </table>
+
+      <p>後兩種 method 在 target branch 前進後會出現「Source branch is behind the target branch」的提示並暫時無法 merge，此時可直接點選 MR 頁面上的 <strong>Rebase</strong> 按鈕由 GitLab 代為 rebase（無衝突時），或在本地 rebase 後重新 push。</p>
+
+      <h3>Squash：合併時壓縮 commits</h3>
+
+      <p>squash 與 merge method 正交：勾選後，source branch 上的所有 commits 在 merge 時壓縮為一筆，MR 中零散的「fix review」、「typo」commits 不會進入主線歷史。project 可在設定中將 squash 定為四種政策：<strong>Do not allow / Allow（預設不勾）/ Encourage（預設勾選）/ Require</strong>。</p>
+
+      <div class="callout callout-info">
+        <div class="callout-icon">i</div>
+        <div class="callout-body">
+          <strong>選擇的參考基準</strong>
+          「Merge commit + Encourage squash」是常見的均衡組合：主線每筆 merge commit 對應一個 MR、每個 MR 壓縮為一筆語意完整的 commit，回溯時以 MR 為單位閱讀歷史。追求完全線性歷史的團隊則採「Fast-forward + Require squash」。重點是全 project 一致，避免歷史形狀混雜。
+        </div>
+      </div>
+    </section>
+
+    <section id="issue-link">
+      <span class="section-eyebrow">06 — 與 Issue 連動</span>
+      <h2>Closes #123：讓 issue 自動關閉</h2>
+
+      <p>MR 的 description 中出現 <strong>closing pattern</strong>（如 <code>Closes #123</code>、<code>Fixes #123</code>、<code>Resolves #123</code>）時，GitLab 會把 MR 與該 issue 連結起來，並在 MR <strong>merge 進 default branch</strong> 的當下自動關閉 issue。issue 頁面也會反向顯示關聯的 MR 與其狀態，需求的「討論 → 實作 → 上線」全程可追溯。</p>
+
+      <p>反向操作更為簡便——<strong>從 issue 直接展開開發</strong>。issue 頁面的 <strong>Create merge request</strong> 按鈕會一次完成三件事：</p>
+
+      <div class="timeline">
+        <div class="timeline-step">
+          <div class="timeline-num">1</div>
+          <div class="timeline-content">
+            <div class="timeline-title">建立分支</div>
+            <div class="timeline-desc">分支名自動帶入 issue 編號與標題，例如 <code>123-add-login-form</code>。</div>
+          </div>
+        </div>
+        <div class="timeline-step">
+          <div class="timeline-num">2</div>
+          <div class="timeline-content">
+            <div class="timeline-title">建立 Draft MR</div>
+            <div class="timeline-desc">以該分支為 source、default branch 為 target，標題沿用 issue 標題。</div>
+          </div>
+        </div>
+        <div class="timeline-step">
+          <div class="timeline-num">3</div>
+          <div class="timeline-content">
+            <div class="timeline-title">自動寫入 closing pattern</div>
+            <div class="timeline-desc">MR description 已含 <code>Closes #123</code>，merge 時 issue 隨之關閉。</div>
+          </div>
+        </div>
+      </div>
+
+      <p>本地只需 <code>git fetch</code> 後 checkout 該分支即可開始作業。這條「issue → 分支 → MR」的路徑讓每個變更天生帶有需求脈絡，也省去手動命名分支的步驟。</p>
+
+      <h3>Merge 之後：Revert 與 Cherry-pick 按鈕</h3>
+
+      <p>已合併的 MR 頁面提供兩個一鍵操作：<strong>Revert</strong> 建立一個「還原此 MR 全部變更」的新 MR（走同樣的審查流程，歷史不被改寫）；<strong>Cherry-pick</strong> 則把此 MR 的變更以新 commit 套用到指定分支，常用於把修正帶進 release 分支。兩者都是對既有 Git 知識的 UI 化——底層行為與 <code>git revert</code>、<code>git cherry-pick</code> 一致。</p>
+
+      <div class="callout callout-success">
+        <div class="callout-icon">✓</div>
+        <div class="callout-body">
+          <strong>一個健康 MR 的樣貌</strong>
+          從 issue 展開、標題語意清楚、description 說明 why 並帶 <code>Closes #&lt;iid&gt;</code>；draft 期間完成自我檢查，ready 後指定 reviewer；意見以 thread 收斂、小修正用 suggestion 套用；pipeline 綠燈後 auto-merge，source branch 隨 merge 刪除。整條路徑中沒有任何一步依賴口頭同步。
+        </div>
+      </div>
+    </section>
+
+    <section id="references" class="references">
+      <h2>參考資料</h2>
+      <p>本課內容已完整內嵌於本頁，以下官方文件供延伸閱讀：</p>
+      <ul class="ref-list">
+        <li><a href="https://docs.gitlab.com/user/project/merge_requests/" target="_blank" rel="noopener">Merge requests — GitLab Docs</a><span class="ref-meta">MR 功能總覽</span></li>
+        <li><a href="https://docs.gitlab.com/user/project/merge_requests/reviews/" target="_blank" rel="noopener">Merge request reviews — GitLab Docs</a><span class="ref-meta">review、comment 與 thread</span></li>
+        <li><a href="https://docs.gitlab.com/user/project/merge_requests/reviews/suggestions/" target="_blank" rel="noopener">Suggest changes — GitLab Docs</a><span class="ref-meta">suggestion 語法與批次套用</span></li>
+        <li><a href="https://docs.gitlab.com/user/project/merge_requests/methods/" target="_blank" rel="noopener">Merge methods — GitLab Docs</a><span class="ref-meta">三種 merge method 的精確行為</span></li>
+        <li><a href="https://docs.gitlab.com/user/project/merge_requests/squash_and_merge/" target="_blank" rel="noopener">Squash and merge — GitLab Docs</a><span class="ref-meta">squash 的四種 project 政策</span></li>
+        <li><a href="https://docs.gitlab.com/user/project/issues/managing_issues/#closing-issues-automatically" target="_blank" rel="noopener">Closing issues automatically — GitLab Docs</a><span class="ref-meta">closing pattern 完整清單</span></li>
+        <li><a href="https://docs.gitlab.com/topics/git/commit/#push-options" target="_blank" rel="noopener">Push options — GitLab Docs</a><span class="ref-meta">-o merge_request.* 選項</span></li>
+      </ul>
+    </section>
+
+    <nav class="lesson-nav" aria-label="上一課/下一課">
+      <a class="lesson-nav-card lesson-nav-prev" href="gitlab_02_groups_projects_permissions.html">
+        <div class="lesson-nav-eyebrow">← 上一課</div>
+        <div class="lesson-nav-title">Lesson 02 · Group、Project 與權限模型</div>
+      </a>
+      <a class="lesson-nav-card lesson-nav-next" href="gitlab_04_issues_boards.html">
+        <div class="lesson-nav-eyebrow">下一課 →</div>
+        <div class="lesson-nav-title">Lesson 04 · Issue 追蹤與專案管理</div>
+      </a>
+    </nav>
+
+  </article>
+
+  <aside class="lesson-aside">
+    <div class="aside-card">
+      <div class="aside-title">7 堂課程系列 <span class="progress-pill">3 / 7</span></div>
+      <ul class="course-nav">
+        <li><a class="course-nav-item" href="gitlab_01_overview_mapping.html"><span class="course-nav-num">01</span><span>GitLab 總覽與三平台對照</span></a></li>
+        <li><a class="course-nav-item" href="gitlab_02_groups_projects_permissions.html"><span class="course-nav-num">02</span><span>Group、Project 與權限</span></a></li>
+        <li><a class="course-nav-item current" href="gitlab_03_merge_request.html"><span class="course-nav-num">03</span><span>Merge Request 工作流程</span></a></li>
+        <li><a class="course-nav-item" href="gitlab_04_issues_boards.html"><span class="course-nav-num">04</span><span>Issue 追蹤與專案管理</span></a></li>
+        <li><a class="course-nav-item" href="gitlab_05_cicd_first_pipeline.html"><span class="course-nav-num">05</span><span>CI/CD 入門：第一條 pipeline</span></a></li>
+        <li><a class="course-nav-item" href="gitlab_06_cicd_core_syntax.html"><span class="course-nav-num">06</span><span>CI/CD 核心語法</span></a></li>
+        <li><a class="course-nav-item" href="gitlab_07_cicd_practice.html"><span class="course-nav-num">07</span><span>CI/CD 實戰與 environments</span></a></li>
+      </ul>
+    </div>
+  </aside>
+</main>
+
+<footer class="lesson-footer">
+  Jason 的 GitLab 課程系列 · Lesson 03
+</footer>
+
+<script src="../_shared.js"></script>
+</body>
+</html>

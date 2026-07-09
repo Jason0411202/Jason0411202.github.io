@@ -1,0 +1,535 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Lesson 06｜CI/CD 核心語法 — GitLab 課程</title>
+<meta name="description" content=".gitlab-ci.yml 的核心語法：default 與 before_script、image 與 services、variables 的三層來源（yml / 預定義 / CI/CD settings）、rules 觸發控制與 workflow、artifacts 與 cache 的分工、needs DAG，以及 hidden job + extends 的設定重用。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;500;600;700;800&family=Noto+Sans+TC:wght@300;400;500;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../_shared.css">
+</head>
+<body>
+<div class="reading-progress"></div>
+
+<header class="lesson-hero">
+  <div class="hero-inner">
+    <a class="hero-back" href="../../index.html">← 回到文章入口</a>
+    <div class="hero-eyebrow">Lesson 06 · GitLab CI/CD 篇</div>
+    <h1 class="hero-title">CI/CD<span> 核心語法</span></h1>
+    <p class="hero-desc">上一課的 pipeline 只有 <code>stage</code> 與 <code>script</code>。實際的 <code>.gitlab-ci.yml</code> 還需要回答四個問題：<strong>在什麼環境跑</strong>（image / services）、<strong>用什麼參數跑</strong>（variables）、<strong>什麼條件下跑</strong>（rules），以及 <strong>job 之間如何傳遞東西</strong>（artifacts / cache / needs）。本課逐一補齊這些核心語法，最後以 extends 收束設定重用的方法。</p>
+    <div class="hero-badges">
+      <span class="hero-badge"><span class="dot"></span>第 6 / 7 堂</span>
+      <span class="hero-badge"><span class="dot"></span>約 20 分鐘</span>
+      <span class="hero-badge"><span class="dot"></span>GitLab 18.x</span>
+    </div>
+  </div>
+</header>
+
+<nav class="sticky-nav">
+  <div class="sticky-nav-inner">
+    <span class="toc-label">章節</span>
+    <ul class="toc-list">
+      <li><a class="toc-link" href="#anatomy">job 的完整樣貌</a></li>
+      <li><a class="toc-link" href="#services">image 與 services</a></li>
+      <li><a class="toc-link" href="#variables">Variables</a></li>
+      <li><a class="toc-link" href="#rules">Rules</a></li>
+      <li><a class="toc-link" href="#artifacts-cache">Artifacts 與 Cache</a></li>
+      <li><a class="toc-link" href="#needs">needs 與 when</a></li>
+      <li><a class="toc-link" href="#reuse">設定重用</a></li>
+    </ul>
+  </div>
+</nav>
+
+<main class="lesson-main">
+  <article class="lesson-article">
+
+    <section id="anatomy">
+      <span class="section-eyebrow">01 — job 的完整樣貌</span>
+      <h2>default、before_script 與 after_script</h2>
+
+      <p>多個 job 之間重複的設定（image、前置指令等），可抽到頂層的 <code>default</code> 區塊，成為<strong>所有 job 的預設值</strong>；job 內宣告同名 key 時，以 job 的版本覆寫。搭配 <code>before_script</code> 與 <code>after_script</code>，一個 job 的完整執行序如下：</p>
+
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-block-lang">.gitlab-ci.yml</span>
+          <button class="code-copy-btn" type="button">複製</button>
+        </div>
+<pre><code><span class="tk-fn">default</span>:
+  <span class="tk-fn">image</span>: node:22
+  <span class="tk-fn">before_script</span>:
+    - npm ci                <span class="tk-cm"># 每個 job 執行 script 前先跑這裡</span>
+
+<span class="tk-fn">unit-test</span>:
+  <span class="tk-fn">stage</span>: test
+  <span class="tk-fn">script</span>:
+    - npm test
+  <span class="tk-fn">after_script</span>:
+    - echo <span class="tk-st">"job finished with status: $CI_JOB_STATUS"</span>
+
+<span class="tk-fn">no-deps-check</span>:
+  <span class="tk-fn">stage</span>: test
+  <span class="tk-fn">before_script</span>: []        <span class="tk-cm"># 覆寫 default：此 job 不需要安裝依賴</span>
+  <span class="tk-fn">script</span>:
+    - ./scripts/check-license-headers.sh</code></pre>
+      </div>
+
+      <p>三段 script 的行為差異值得精確理解：<code>before_script</code> 與 <code>script</code> <strong>串接在同一個 shell 中依序執行</strong>，任一行失敗即中止並使 job 失敗；<code>after_script</code> 則在<strong>獨立的 shell</strong> 中執行，且<strong>無論 job 成功或失敗都會執行</strong>——適合上傳報告、清理資源這類收尾工作，其失敗預設不影響 job 狀態。</p>
+    </section>
+
+    <section id="services">
+      <span class="section-eyebrow">02 — image 與 services</span>
+      <h2>job 的執行環境，與陪跑的相依服務</h2>
+
+      <p><code>image</code> 決定 job 的 container 環境。而當 job 需要一個「正在運行的外部服務」——最典型的是整合測試需要資料庫——<code>services</code> 可以為 job 附加一個以上的陪跑 container，與 job container 網路互通：</p>
+
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-block-lang">.gitlab-ci.yml</span>
+          <button class="code-copy-btn" type="button">複製</button>
+        </div>
+<pre><code><span class="tk-fn">integration-test</span>:
+  <span class="tk-fn">stage</span>: test
+  <span class="tk-fn">image</span>: node:22
+  <span class="tk-fn">services</span>:
+    - postgres:16           <span class="tk-cm"># 啟動一個 PostgreSQL 陪跑 container</span>
+  <span class="tk-fn">variables</span>:
+    <span class="tk-fn">POSTGRES_PASSWORD</span>: <span class="tk-st">"test-only-password"</span>
+    <span class="tk-fn">DATABASE_URL</span>: <span class="tk-st">"postgres://postgres:test-only-password@postgres:5432/postgres"</span>
+  <span class="tk-fn">script</span>:
+    - npm run test:integration</code></pre>
+      </div>
+
+      <p>連線位址的規則：<strong>service 的 hostname 即其 image 名稱</strong>（<code>postgres:16</code> → hostname <code>postgres</code>；含斜線的 image 名會轉換，亦可用 <code>alias</code> 自訂）。service container 在 job 開始前啟動、結束後銷毀，每次執行都是全新的資料庫——測試之間不會殘留狀態。</p>
+    </section>
+
+    <section id="variables">
+      <span class="section-eyebrow">03 — Variables</span>
+      <h2>三層來源：yml、預定義、CI/CD settings</h2>
+
+      <p>pipeline 中的變數統一以 <code>$變數名</code> 取用，但依來源分三層，各有明確的適用範圍：</p>
+
+      <h3>① 寫在 yml 裡：非機密的設定值</h3>
+
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-block-lang">.gitlab-ci.yml</span>
+          <button class="code-copy-btn" type="button">複製</button>
+        </div>
+<pre><code><span class="tk-fn">variables</span>:                  <span class="tk-cm"># 頂層：所有 job 可見</span>
+  <span class="tk-fn">NODE_ENV</span>: <span class="tk-st">"test"</span>
+
+<span class="tk-fn">build-app</span>:
+  <span class="tk-fn">stage</span>: build
+  <span class="tk-fn">variables</span>:                <span class="tk-cm"># job 層：僅此 job，可覆寫頂層同名變數</span>
+    <span class="tk-fn">NODE_ENV</span>: <span class="tk-st">"production"</span>
+  <span class="tk-fn">script</span>:
+    - echo <span class="tk-st">"building with NODE_ENV=$NODE_ENV"</span>
+    - npm run build</code></pre>
+      </div>
+
+      <h3>② 預定義變數：GitLab 自動注入的環境資訊</h3>
+
+      <p>每個 job 執行時，GitLab 自動注入數十個描述當前情境的變數。以下是使用頻率最高的一組：</p>
+
+      <table>
+        <thead>
+          <tr><th>變數</th><th>內容</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><code>CI_COMMIT_BRANCH</code></td><td>branch 名稱（僅 branch pipeline 存在）</td></tr>
+          <tr><td><code>CI_DEFAULT_BRANCH</code></td><td>project 的 default branch 名（如 <code>main</code>）</td></tr>
+          <tr><td><code>CI_COMMIT_SHA</code> / <code>CI_COMMIT_SHORT_SHA</code></td><td>完整 / 前 8 碼的 commit SHA</td></tr>
+          <tr><td><code>CI_COMMIT_REF_SLUG</code></td><td>branch 或 tag 名的 URL 安全版本（適合當檔名、環境名）</td></tr>
+          <tr><td><code>CI_PIPELINE_SOURCE</code></td><td>pipeline 觸發來源：<code>push</code>、<code>merge_request_event</code>、<code>schedule</code>、<code>web</code>…</td></tr>
+          <tr><td><code>CI_MERGE_REQUEST_IID</code></td><td>MR 編號（僅 MR pipeline 存在）</td></tr>
+          <tr><td><code>CI_PROJECT_PATH</code> / <code>CI_PROJECT_DIR</code></td><td>project 的 namespace 路徑 / 程式碼在 Runner 上的所在目錄</td></tr>
+          <tr><td><code>CI_JOB_NAME</code> / <code>CI_JOB_STAGE</code></td><td>當前 job 名稱 / 所屬 stage</td></tr>
+        </tbody>
+      </table>
+
+      <p>這一層是下一節 rules 的判斷素材——「是不是 default branch」「是不是 MR pipeline」全部由預定義變數回答。</p>
+
+      <h3>③ CI/CD settings：機密與跨 pipeline 共用值</h3>
+
+      <p>token、密碼等<strong>不應出現在 repo 裡</strong>的值，定義於 <strong>Settings → CI/CD → Variables</strong>（group 層級亦可定義，供底下所有 projects 繼承）。每個變數有三個關鍵屬性：</p>
+
+      <table>
+        <thead>
+          <tr><th>屬性</th><th>效果</th><th>注意</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><strong>Protected</strong></td><td>只注入 protected branch / tag 觸發的 pipeline</td><td>feature branch 的 pipeline 拿不到——部署類機密建議開啟</td></tr>
+          <tr><td><strong>Masked</strong></td><td>值在 job log 中以 <code>[MASKED]</code> 顯示</td><td>值需符合格式限制（單行、長度足夠）才能勾選</td></tr>
+          <tr><td><strong>File</strong></td><td>變數內容寫入暫存檔，變數值為檔案路徑</td><td>適合 kubeconfig、憑證這類多行內容</td></tr>
+        </tbody>
+      </table>
+
+      <div class="callout callout-warn">
+        <div class="callout-icon">!</div>
+        <div class="callout-body">
+          <strong>兩個常見誤解</strong>
+          ① <strong>Protected 變數在 feature branch 上「不存在」</strong>——部署 script 在 feature branch 突然抱怨變數為空，多半是這個原因，屬於設計行為而非故障。② <strong>Masked 只是 log 遮蔽，不是加密</strong>——script 仍能取得完整的值，任何能修改 <code>.gitlab-ci.yml</code> 的人都可能把值繞道輸出。真正的防線是 protected flag 加上 protected branch 的 merge 權限控管。
+        </div>
+      </div>
+    </section>
+
+    <section id="rules">
+      <span class="section-eyebrow">04 — Rules</span>
+      <h2>什麼條件下，這個 job 才存在</h2>
+
+      <p><code>rules</code> 決定 job 是否被納入 pipeline。它是一個<strong>由上而下逐條評估</strong>的清單：第一條匹配的規則生效（決定 job 以何種 <code>when</code> 建立），其後的規則不再看；<strong>全部不匹配時，job 不會出現在這條 pipeline 中</strong>。</p>
+
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-block-lang">.gitlab-ci.yml</span>
+          <button class="code-copy-btn" type="button">複製</button>
+        </div>
+<pre><code><span class="tk-fn">deploy-staging</span>:
+  <span class="tk-fn">stage</span>: deploy
+  <span class="tk-fn">script</span>:
+    - ./scripts/deploy.sh staging
+  <span class="tk-fn">rules</span>:
+    <span class="tk-cm"># 規則 1：default branch 的 pipeline → 自動執行</span>
+    - <span class="tk-fn">if</span>: <span class="tk-st">$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH</span>
+    <span class="tk-cm"># 規則 2：打 tag 時 → 轉為手動觸發</span>
+    - <span class="tk-fn">if</span>: <span class="tk-st">$CI_COMMIT_TAG</span>
+      <span class="tk-fn">when</span>: manual
+    <span class="tk-cm"># 其他情況（feature branch 等）：無規則匹配 → job 不建立</span></code></pre>
+      </div>
+
+      <p>條件除了 <code>if</code>（判斷變數）之外，還有兩個常用維度：</p>
+
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-block-lang">.gitlab-ci.yml</span>
+          <button class="code-copy-btn" type="button">複製</button>
+        </div>
+<pre><code><span class="tk-fn">build-docs</span>:
+  <span class="tk-fn">stage</span>: build
+  <span class="tk-fn">script</span>:
+    - npm run docs:build
+  <span class="tk-fn">rules</span>:
+    - <span class="tk-fn">changes</span>:              <span class="tk-cm"># 這次 push 有動到 docs/ 才執行</span>
+        - docs/**/*
+    - <span class="tk-fn">when</span>: never           <span class="tk-cm"># 明確表達「其餘情況不跑」（可省略，語意相同）</span>
+
+<span class="tk-fn">deploy-review</span>:
+  <span class="tk-fn">stage</span>: deploy
+  <span class="tk-fn">script</span>:
+    - ./scripts/deploy-preview.sh
+  <span class="tk-fn">rules</span>:
+    - <span class="tk-fn">if</span>: <span class="tk-st">$CI_PIPELINE_SOURCE == "merge_request_event"</span>
+      <span class="tk-fn">exists</span>:              <span class="tk-cm"># 且 repo 中存在 Dockerfile 才執行</span>
+        - Dockerfile</code></pre>
+      </div>
+
+      <h3>workflow：控制整條 pipeline 的存在</h3>
+
+      <p>job 層級的 rules 決定單一 job；頂層的 <code>workflow: rules</code> 則決定<strong>整條 pipeline 是否建立</strong>。最常見的用途是解決「重複 pipeline」問題——分支已開 MR 時，一次 push 會同時觸發 branch pipeline 與 MR pipeline。慣用的基準寫法：</p>
+
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-block-lang">.gitlab-ci.yml</span>
+          <button class="code-copy-btn" type="button">複製</button>
+        </div>
+<pre><code><span class="tk-fn">workflow</span>:
+  <span class="tk-fn">rules</span>:
+    <span class="tk-cm"># 1. MR pipeline 一律建立</span>
+    - <span class="tk-fn">if</span>: <span class="tk-st">$CI_PIPELINE_SOURCE == "merge_request_event"</span>
+    <span class="tk-cm"># 2. 分支已開啟 MR 時，不再建立 branch pipeline（避免重複）</span>
+    - <span class="tk-fn">if</span>: <span class="tk-st">$CI_COMMIT_BRANCH &amp;&amp; $CI_OPEN_MERGE_REQUESTS</span>
+      <span class="tk-fn">when</span>: never
+    <span class="tk-cm"># 3. 其餘 branch push 與 tag 照常建立</span>
+    - <span class="tk-fn">if</span>: <span class="tk-st">$CI_COMMIT_BRANCH</span>
+    - <span class="tk-fn">if</span>: <span class="tk-st">$CI_COMMIT_TAG</span></code></pre>
+      </div>
+
+      <div class="callout callout-warn">
+        <div class="callout-icon">!</div>
+        <div class="callout-body">
+          <strong>first match wins：規則順序即優先順序</strong>
+          rules 由上而下評估、第一條匹配即定案。把寬鬆條件放在前面會吞掉後面的精確條件——例如先寫 <code>if: $CI_COMMIT_BRANCH</code> 再寫 <code>if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH</code>，第二條永遠不會生效。原則：<strong>特例在前、通則在後</strong>。
+        </div>
+      </div>
+
+      <p>舊版設定檔中常見的 <code>only</code> / <code>except</code> 是 rules 的前身，功能受限且不再發展；閱讀舊檔需要認得它們，新寫的設定一律使用 rules。</p>
+    </section>
+
+    <section id="artifacts-cache">
+      <span class="section-eyebrow">05 — Artifacts 與 Cache</span>
+      <h2>兩種「把檔案留下來」的機制，用途完全不同</h2>
+
+      <p>job 結束時 container 即銷毀，任何產出預設隨之消失。GitLab 提供兩種保存機制，經常被混用，但設計目的截然不同：<strong>artifacts 傳遞工作成果，cache 加速重複勞動</strong>。</p>
+
+      <div class="diagram">
+        <svg viewBox="0 0 720 310" xmlns="http://www.w3.org/2000/svg" aria-label="artifacts 在同一條 pipeline 的 stage 之間傳遞；cache 跨 pipeline 共用">
+          <defs>
+            <marker id="a-arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto">
+              <path d="M0,0 L10,5 L0,10 Z" fill="#7c3aed"/>
+            </marker>
+            <marker id="c-arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+              <path d="M0,0 L10,5 L0,10 Z" fill="#16a34a"/>
+            </marker>
+          </defs>
+          <g font-family="JetBrains Mono, monospace" font-size="11">
+            <!-- pipeline 1 -->
+            <rect x="20" y="30" width="330" height="130" rx="10" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.5"/>
+            <text x="40" y="54" font-weight="700" fill="#0a0a0f">Pipeline #1024</text>
+            <rect x="40" y="70" width="130" height="66" rx="8" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.4"/>
+            <text x="105" y="97" text-anchor="middle" font-weight="700" fill="#4c1d95">build-app</text>
+            <text x="105" y="115" text-anchor="middle" fill="#6b6b7e" font-size="9">產出 dist/</text>
+            <rect x="204" y="70" width="130" height="66" rx="8" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.4"/>
+            <text x="269" y="97" text-anchor="middle" font-weight="700" fill="#4c1d95">deploy-job</text>
+            <text x="269" y="115" text-anchor="middle" fill="#6b6b7e" font-size="9">自動下載 dist/</text>
+            <line x1="170" y1="103" x2="200" y2="103" stroke="#7c3aed" stroke-width="1.8" marker-end="url(#a-arr)"/>
+            <text x="186" y="92" text-anchor="middle" fill="#7c3aed" font-size="9">artifacts</text>
+
+            <!-- pipeline 2 -->
+            <rect x="370" y="30" width="330" height="130" rx="10" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.5"/>
+            <text x="390" y="54" font-weight="700" fill="#0a0a0f">Pipeline #1025（下一次 push）</text>
+            <rect x="390" y="70" width="130" height="66" rx="8" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.4"/>
+            <text x="455" y="97" text-anchor="middle" font-weight="700" fill="#4c1d95">unit-test</text>
+            <text x="455" y="115" text-anchor="middle" fill="#6b6b7e" font-size="9">npm ci 變快了</text>
+            <rect x="554" y="70" width="130" height="66" rx="8" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.4"/>
+            <text x="619" y="97" text-anchor="middle" font-weight="700" fill="#4c1d95">lint</text>
+            <text x="619" y="115" text-anchor="middle" fill="#6b6b7e" font-size="9">npm ci 變快了</text>
+
+            <!-- cache cylinder -->
+            <ellipse cx="360" cy="222" rx="110" ry="16" fill="#dcfce7" stroke="#16a34a" stroke-width="1.5"/>
+            <rect x="250" y="222" width="220" height="48" fill="#dcfce7" stroke="none"/>
+            <line x1="250" y1="222" x2="250" y2="270" stroke="#16a34a" stroke-width="1.5"/>
+            <line x1="470" y1="222" x2="470" y2="270" stroke="#16a34a" stroke-width="1.5"/>
+            <ellipse cx="360" cy="270" rx="110" ry="16" fill="#dcfce7" stroke="#16a34a" stroke-width="1.5"/>
+            <text x="360" y="252" text-anchor="middle" font-weight="700" fill="#166534">cache（.npm/）</text>
+
+            <line x1="180" y1="140" x2="300" y2="214" stroke="#16a34a" stroke-width="1.5" stroke-dasharray="5 4" marker-end="url(#c-arr)"/>
+            <line x1="420" y1="214" x2="500" y2="142" stroke="#16a34a" stroke-width="1.5" stroke-dasharray="5 4" marker-end="url(#c-arr)"/>
+            <text x="360" y="300" text-anchor="middle" fill="#16a34a" font-size="10">cache 跨 pipeline 共用：前一條 pipeline 存入，後續 pipeline 還原（best-effort）</text>
+          </g>
+        </svg>
+        <div class="diagram-caption">圖 6.1 — artifacts 在同一條 pipeline 內向後傳遞；cache 跨 pipeline 重複利用</div>
+      </div>
+
+      <h3>Artifacts：job 的正式產出</h3>
+
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-block-lang">.gitlab-ci.yml</span>
+          <button class="code-copy-btn" type="button">複製</button>
+        </div>
+<pre><code><span class="tk-fn">build-app</span>:
+  <span class="tk-fn">stage</span>: build
+  <span class="tk-fn">script</span>:
+    - npm run build
+  <span class="tk-fn">artifacts</span>:
+    <span class="tk-fn">paths</span>:
+      - dist/               <span class="tk-cm"># 保存 build 產物</span>
+    <span class="tk-fn">expire_in</span>: 1 week      <span class="tk-cm"># 一週後自動清除，避免堆積</span>
+
+<span class="tk-fn">unit-test</span>:
+  <span class="tk-fn">stage</span>: test
+  <span class="tk-fn">script</span>:
+    - npm test
+  <span class="tk-fn">artifacts</span>:
+    <span class="tk-fn">when</span>: always            <span class="tk-cm"># 測試失敗也要保存報告</span>
+    <span class="tk-fn">reports</span>:
+      <span class="tk-fn">junit</span>: junit.xml      <span class="tk-cm"># GitLab 解析後顯示於 MR 的測試摘要</span></code></pre>
+      </div>
+
+      <p>artifacts 上傳到 GitLab 伺服器，行為有三個保證：<strong>後續 stage 的 job 自動下載</strong>前面 jobs 的 artifacts；可從 pipeline / job 頁面<strong>手動下載或瀏覽</strong>；<code>reports</code> 類 artifacts（如 junit）由 GitLab 解析並顯示在 MR 介面。</p>
+
+      <h3>Cache：加速用的暫存</h3>
+
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-block-lang">.gitlab-ci.yml</span>
+          <button class="code-copy-btn" type="button">複製</button>
+        </div>
+<pre><code><span class="tk-fn">default</span>:
+  <span class="tk-fn">cache</span>:
+    <span class="tk-fn">key</span>:
+      <span class="tk-fn">files</span>:
+        - package-lock.json   <span class="tk-cm"># lockfile 內容不變 → 沿用同一份 cache</span>
+    <span class="tk-fn">paths</span>:
+      - .npm/                 <span class="tk-cm"># npm 的下載快取目錄</span>
+  <span class="tk-fn">before_script</span>:
+    - npm ci <span class="tk-op">--cache</span> .npm <span class="tk-op">--prefer-offline</span></code></pre>
+      </div>
+
+      <p>cache 的 <code>key</code> 決定共用範圍：以 <code>files</code> 綁定 lockfile 是依賴快取的慣用法；另一常見選擇是 <code>key: $CI_COMMIT_REF_SLUG</code>（每條分支一份）。cache 是 <strong>best-effort</strong>——設計上必須假設它可能不存在，job 沒有 cache 也要能正確執行（只是比較慢）。</p>
+
+      <div class="callout callout-info">
+        <div class="callout-icon">i</div>
+        <div class="callout-body">
+          <strong>為什麼 cache 的對象是 <code>.npm/</code> 而不是 <code>node_modules/</code></strong>
+          <code>npm ci</code> 依規格會先刪除 <code>node_modules/</code> 再全量安裝，快取它形同無效。正確做法是快取 npm 的<strong>下載目錄</strong>（<code>--cache .npm</code>），讓重新安裝時跳過網路下載。其他語言的依賴快取同理——快取「套件管理器的下載層」，而非最終安裝結果。
+        </div>
+      </div>
+
+      <table>
+        <thead>
+          <tr><th></th><th>Artifacts</th><th>Cache</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><strong>目的</strong></td><td>傳遞 job 的工作成果</td><td>加速重複性工作（依賴下載）</td></tr>
+          <tr><td><strong>流向</strong></td><td>同一條 pipeline，前 stage → 後 stage</td><td>跨 pipeline 重複使用</td></tr>
+          <tr><td><strong>可靠性</strong></td><td>保證存在（上傳成功即可下載）</td><td>best-effort，可能未命中</td></tr>
+          <tr><td><strong>存放位置</strong></td><td>GitLab 伺服器</td><td>Runner 本機或其分散式儲存</td></tr>
+          <tr><td><strong>UI 下載</strong></td><td>可</td><td>不可</td></tr>
+        </tbody>
+      </table>
+
+      <div class="callout callout-tip">
+        <div class="callout-icon">i</div>
+        <div class="callout-body">
+          <strong>一句話的選擇準則</strong>
+          問自己：這些檔案是下一個 job「<strong>沒有就不能做事</strong>」（→ artifacts），還是「<strong>有了可以更快</strong>」（→ cache）？build 產物、測試報告屬前者；依賴下載、編譯中間檔屬後者。
+        </div>
+      </div>
+    </section>
+
+    <section id="needs">
+      <span class="section-eyebrow">06 — needs 與 when</span>
+      <h2>打破 stage 順序，與控制 job 的觸發方式</h2>
+
+      <p>stage 是全體 job 的同步柵欄：test stage 的<strong>所有</strong> jobs 完成前，deploy stage 完全不動。當某個 job 其實只依賴特定前置 job 時，<code>needs</code> 可以宣告精確的依賴關係，讓 job <strong>不等 stage、只等它 needs 的對象</strong>：</p>
+
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-block-lang">.gitlab-ci.yml</span>
+          <button class="code-copy-btn" type="button">複製</button>
+        </div>
+<pre><code><span class="tk-fn">stages</span>: [build, test, deploy]
+
+<span class="tk-fn">build-app</span>:
+  <span class="tk-fn">stage</span>: build
+  <span class="tk-fn">script</span>: [<span class="tk-st">"npm run build"</span>]
+  <span class="tk-fn">artifacts</span>:
+    <span class="tk-fn">paths</span>: [dist/]
+
+<span class="tk-fn">slow-e2e-test</span>:
+  <span class="tk-fn">stage</span>: test
+  <span class="tk-fn">script</span>: [<span class="tk-st">"npm run test:e2e"</span>]
+
+<span class="tk-fn">deploy-docs</span>:
+  <span class="tk-fn">stage</span>: deploy
+  <span class="tk-fn">needs</span>: [build-app]      <span class="tk-cm"># build-app 一完成即開跑，不等 slow-e2e-test</span>
+  <span class="tk-fn">script</span>: [<span class="tk-st">"./scripts/publish-docs.sh"</span>]
+
+<span class="tk-fn">quick-check</span>:
+  <span class="tk-fn">stage</span>: test
+  <span class="tk-fn">needs</span>: []               <span class="tk-cm"># 空清單：pipeline 一開始立即執行，不等 build stage</span>
+  <span class="tk-fn">script</span>: [<span class="tk-st">"./scripts/verify-changelog.sh"</span>]</code></pre>
+      </div>
+
+      <p>寫了 <code>needs</code> 的 job，artifacts 的下載範圍也隨之改變——只下載 needs 清單中 jobs 的 artifacts，不再是「前面所有 stages 的全部」。大型 pipeline 以 needs 織成 DAG（有向無環圖）後，整體時間由「最長的依賴鏈」決定，而非各 stage 最慢者的總和。</p>
+
+      <h3>when 與 allow_failure</h3>
+
+      <table>
+        <thead>
+          <tr><th>Key</th><th>常用值</th><th>效果</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><code>when</code></td><td><code>on_success</code>（預設）</td><td>前置 jobs 全數成功才執行</td></tr>
+          <tr><td></td><td><code>manual</code></td><td>等待有權限者於 UI 手動觸發（下一課的部署關卡）</td></tr>
+          <tr><td></td><td><code>on_failure</code> / <code>always</code></td><td>前面有失敗才執行 / 無論如何都執行（通知、清理類 job）</td></tr>
+          <tr><td><code>allow_failure</code></td><td><code>true</code></td><td>此 job 失敗不影響 pipeline 狀態，僅顯示警告——適合尚在導入期的檢查</td></tr>
+        </tbody>
+      </table>
+    </section>
+
+    <section id="reuse">
+      <span class="section-eyebrow">07 — 設定重用</span>
+      <h2>hidden job 與 extends</h2>
+
+      <p>多個 job 共用同一組設定時，除了 <code>default</code>（作用於全部 job）之外，更精確的工具是 <strong>hidden job + extends</strong>：以 <code>.</code> 開頭命名的 job 不會被執行，僅作為範本存在；其他 job 以 <code>extends</code> 繼承它，再覆寫差異部分：</p>
+
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-block-lang">.gitlab-ci.yml</span>
+          <button class="code-copy-btn" type="button">複製</button>
+        </div>
+<pre><code><span class="tk-fn">.node-job</span>:                  <span class="tk-cm"># hidden job：不執行，純範本</span>
+  <span class="tk-fn">image</span>: node:22
+  <span class="tk-fn">cache</span>:
+    <span class="tk-fn">key</span>:
+      <span class="tk-fn">files</span>: [package-lock.json]
+    <span class="tk-fn">paths</span>: [.npm/]
+  <span class="tk-fn">before_script</span>:
+    - npm ci <span class="tk-op">--cache</span> .npm <span class="tk-op">--prefer-offline</span>
+
+<span class="tk-fn">unit-test</span>:
+  <span class="tk-fn">extends</span>: .node-job
+  <span class="tk-fn">stage</span>: test
+  <span class="tk-fn">script</span>: [<span class="tk-st">"npm test"</span>]
+
+<span class="tk-fn">lint</span>:
+  <span class="tk-fn">extends</span>: .node-job
+  <span class="tk-fn">stage</span>: test
+  <span class="tk-fn">script</span>: [<span class="tk-st">"npm run lint"</span>]</code></pre>
+      </div>
+
+      <p>YAML 原生的 anchors（<code>&amp;</code> / <code>*</code> / <code>&lt;&lt;:</code>）也能達到類似效果，但僅限同一檔案內；<code>extends</code> 是 GitLab 的原生機制，<strong>跨 include 檔案仍然有效</strong>——下一課把設定拆分為多檔時，這個差異就是選擇 extends 的理由。</p>
+
+      <div class="callout callout-success">
+        <div class="callout-icon">✓</div>
+        <div class="callout-body">
+          <strong>本課語法收束成四個問題</strong>
+          讀或寫任何 job 時依序自問：① 在什麼環境跑？（<code>image</code> / <code>services</code>）② 用什麼參數？（三層 variables，機密一律放 CI/CD settings）③ 什麼條件下存在？（<code>rules</code>，記得 first match wins）④ 產出與加速怎麼處理？（成果 → <code>artifacts</code>，提速 → <code>cache</code>，精確依賴 → <code>needs</code>）。四題都有答案，job 的行為就完全確定。
+        </div>
+      </div>
+    </section>
+
+    <section id="references" class="references">
+      <h2>參考資料</h2>
+      <p>本課內容已完整內嵌於本頁，以下官方文件供延伸閱讀：</p>
+      <ul class="ref-list">
+        <li><a href="https://docs.gitlab.com/ci/yaml/" target="_blank" rel="noopener">CI/CD YAML syntax reference — GitLab Docs</a><span class="ref-meta">.gitlab-ci.yml 全部 keyword 的權威參考</span></li>
+        <li><a href="https://docs.gitlab.com/ci/variables/" target="_blank" rel="noopener">CI/CD variables — GitLab Docs</a><span class="ref-meta">變數優先序與 protected / masked</span></li>
+        <li><a href="https://docs.gitlab.com/ci/variables/predefined_variables/" target="_blank" rel="noopener">Predefined variables — GitLab Docs</a><span class="ref-meta">預定義變數完整清單</span></li>
+        <li><a href="https://docs.gitlab.com/ci/jobs/job_rules/" target="_blank" rel="noopener">Specify when jobs run with rules — GitLab Docs</a><span class="ref-meta">rules 的評估規則與範例</span></li>
+        <li><a href="https://docs.gitlab.com/ci/jobs/job_artifacts/" target="_blank" rel="noopener">Job artifacts — GitLab Docs</a><span class="ref-meta">artifacts 與 reports</span></li>
+        <li><a href="https://docs.gitlab.com/ci/caching/" target="_blank" rel="noopener">Caching in GitLab CI/CD — GitLab Docs</a><span class="ref-meta">cache key 策略與各語言範例</span></li>
+        <li><a href="https://docs.gitlab.com/ci/yaml/needs/" target="_blank" rel="noopener">Needs — GitLab Docs</a><span class="ref-meta">DAG 與 artifacts 下載行為</span></li>
+        <li><a href="https://docs.gitlab.com/ci/services/" target="_blank" rel="noopener">Services — GitLab Docs</a><span class="ref-meta">service container 與連線方式</span></li>
+      </ul>
+    </section>
+
+    <nav class="lesson-nav" aria-label="上一課/下一課">
+      <a class="lesson-nav-card lesson-nav-prev" href="gitlab_05_cicd_first_pipeline.html">
+        <div class="lesson-nav-eyebrow">← 上一課</div>
+        <div class="lesson-nav-title">Lesson 05 · CI/CD 入門：第一條 pipeline</div>
+      </a>
+      <a class="lesson-nav-card lesson-nav-next" href="gitlab_07_cicd_practice.html">
+        <div class="lesson-nav-eyebrow">下一課 →</div>
+        <div class="lesson-nav-title">Lesson 07 · CI/CD 實戰與 environments</div>
+      </a>
+    </nav>
+
+  </article>
+
+  <aside class="lesson-aside">
+    <div class="aside-card">
+      <div class="aside-title">7 堂課程系列 <span class="progress-pill">6 / 7</span></div>
+      <ul class="course-nav">
+        <li><a class="course-nav-item" href="gitlab_01_overview_mapping.html"><span class="course-nav-num">01</span><span>GitLab 總覽與三平台對照</span></a></li>
+        <li><a class="course-nav-item" href="gitlab_02_groups_projects_permissions.html"><span class="course-nav-num">02</span><span>Group、Project 與權限</span></a></li>
+        <li><a class="course-nav-item" href="gitlab_03_merge_request.html"><span class="course-nav-num">03</span><span>Merge Request 工作流程</span></a></li>
+        <li><a class="course-nav-item" href="gitlab_04_issues_boards.html"><span class="course-nav-num">04</span><span>Issue 追蹤與專案管理</span></a></li>
+        <li><a class="course-nav-item" href="gitlab_05_cicd_first_pipeline.html"><span class="course-nav-num">05</span><span>CI/CD 入門：第一條 pipeline</span></a></li>
+        <li><a class="course-nav-item current" href="gitlab_06_cicd_core_syntax.html"><span class="course-nav-num">06</span><span>CI/CD 核心語法</span></a></li>
+        <li><a class="course-nav-item" href="gitlab_07_cicd_practice.html"><span class="course-nav-num">07</span><span>CI/CD 實戰與 environments</span></a></li>
+      </ul>
+    </div>
+  </aside>
+</main>
+
+<footer class="lesson-footer">
+  Jason 的 GitLab 課程系列 · Lesson 06
+</footer>
+
+<script src="../_shared.js"></script>
+</body>
+</html>

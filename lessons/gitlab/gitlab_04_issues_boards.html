@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Lesson 04｜Issue 追蹤與專案管理 — GitLab 課程</title>
+<meta name="description" content="GitLab 的 issue 欄位與 confidential issue、#/!/~/% reference 語法、project 與 group labels（含 scoped labels）、milestone 時間盒、issue board 看板、quick actions 斜線指令與 time tracking、linked issues 與 epics。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;500;600;700;800&family=Noto+Sans+TC:wght@300;400;500;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../_shared.css">
+</head>
+<body>
+<div class="reading-progress"></div>
+
+<header class="lesson-hero">
+  <div class="hero-inner">
+    <a class="hero-back" href="../../index.html">← 回到文章入口</a>
+    <div class="hero-eyebrow">Lesson 04 · GitLab 協作篇</div>
+    <h1 class="hero-title">Issue 追蹤<span>與專案管理</span></h1>
+    <p class="hero-desc">GitLab 的規劃功能以 issue 為原子單位，往上以 label 分類、以 milestone 定時程、以 board 呈現流動狀態。本課依序建立這四層，並介紹兩個貫穿 GitLab 全站的效率機制——<strong>reference 語法</strong>與 <strong>quick actions</strong>。上一課的 MR 流程加上本課，即構成「需求進、程式碼出」的完整閉環。</p>
+    <div class="hero-badges">
+      <span class="hero-badge"><span class="dot"></span>第 4 / 7 堂</span>
+      <span class="hero-badge"><span class="dot"></span>約 14 分鐘</span>
+      <span class="hero-badge"><span class="dot"></span>GitLab 18.x</span>
+    </div>
+  </div>
+</header>
+
+<nav class="sticky-nav">
+  <div class="sticky-nav-inner">
+    <span class="toc-label">章節</span>
+    <ul class="toc-list">
+      <li><a class="toc-link" href="#anatomy">Issue 的結構</a></li>
+      <li><a class="toc-link" href="#refs">Reference 語法</a></li>
+      <li><a class="toc-link" href="#labels">Labels</a></li>
+      <li><a class="toc-link" href="#milestones">Milestones</a></li>
+      <li><a class="toc-link" href="#boards">Issue Boards</a></li>
+      <li><a class="toc-link" href="#quick-actions">Quick Actions</a></li>
+      <li><a class="toc-link" href="#relations">關聯與 Epics</a></li>
+    </ul>
+  </div>
+</nav>
+
+<main class="lesson-main">
+  <article class="lesson-article">
+
+    <section id="anatomy">
+      <span class="section-eyebrow">01 — Issue 的結構</span>
+      <h2>一張 issue 上有什麼</h2>
+
+      <p>issue 是 GitLab 中「一件待辦事項」的載體——需求、缺陷、技術債、討論主題都以 issue 承載。位置在 <strong>Plan → Issues</strong>，每張 issue 由描述本體與一組側欄欄位組成：</p>
+
+      <table>
+        <thead>
+          <tr><th>欄位</th><th>用途</th><th>備註</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><strong>Title / Description</strong></td><td>事項的標題與完整脈絡</td><td>支援 Markdown 與 <code>.gitlab/issue_templates/</code> 範本</td></tr>
+          <tr><td><strong>Assignee</strong></td><td>負責人</td><td>多重 assignee 屬 Premium</td></tr>
+          <tr><td><strong>Labels</strong></td><td>分類標籤</td><td>本課第三節</td></tr>
+          <tr><td><strong>Milestone</strong></td><td>時程歸屬</td><td>本課第四節</td></tr>
+          <tr><td><strong>Due date</strong></td><td>到期日</td><td>逾期時列表中以紅字提示</td></tr>
+          <tr><td><strong>Weight</strong></td><td>工作量估點</td><td>Premium</td></tr>
+          <tr><td><strong>Confidential</strong></td><td>機密 issue</td><td>勾選後僅 project 成員（Reporter 以上）可見</td></tr>
+        </tbody>
+      </table>
+
+      <p>description 中的 Markdown checklist（<code>- [ ]</code>）會在 issue 列表與卡片上顯示完成進度（如 <code>3 of 5</code>），適合把一件事拆成幾個可勾選的步驟；需要更正式的拆解時，issue 內可再建立 <strong>child tasks</strong>（Description 區塊下方的 Child items → Add），每個 task 是一筆可獨立指派與關閉的工作項目。</p>
+
+      <div class="callout callout-info">
+        <div class="callout-icon">i</div>
+        <div class="callout-body">
+          <strong>Confidential issue 的典型用途</strong>
+          安全性弱點回報、尚未公開的機敏事項。confidential 只影響「誰看得到」，其餘行為與一般 issue 相同；於留言輸入 <code>/confidential</code> 也可將既有 issue 轉為機密。
+        </div>
+      </div>
+    </section>
+
+    <section id="refs">
+      <span class="section-eyebrow">02 — Reference 語法</span>
+      <h2>#、!、~、%：全站通用的引用符號</h2>
+
+      <p>在 GitLab 的任何文字輸入區（issue、MR、commit message、留言），一組特殊字首會自動連結到對應物件，並在被引用的物件上留下反向紀錄。這套語法是 GitLab 可追溯性的基礎：</p>
+
+      <table>
+        <thead>
+          <tr><th>語法</th><th>指向</th><th>範例</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><code>#123</code></td><td>Issue</td><td><code>詳見 #123 的討論</code></td></tr>
+          <tr><td><code>!45</code></td><td>Merge Request</td><td><code>已由 !45 修正</code></td></tr>
+          <tr><td><code>~bug</code>、<code>~"needs review"</code></td><td>Label</td><td>含空白的 label 名以引號包住</td></tr>
+          <tr><td><code>%"v2.0"</code></td><td>Milestone</td><td><code>排入 %"v2.0"</code></td></tr>
+          <tr><td><code>@username</code></td><td>使用者（會通知對方）</td><td><code>@alice 麻煩確認</code></td></tr>
+          <tr><td><code>group/project#123</code></td><td>跨 project 的 issue</td><td>MR 同理：<code>group/project!45</code></td></tr>
+        </tbody>
+      </table>
+
+      <p>特別值得養成的習慣是<strong>在 commit message 中引用 issue</strong>：commit 進入 repo 後，被引用的 issue 會自動列出這筆 commit，日後從 issue 即可回溯所有相關變更。上一課的 closing pattern（<code>Closes #123</code>）正是這套語法的延伸——在 MR description 或 commit message 中皆有效。</p>
+
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-block-lang">bash</span>
+          <button class="code-copy-btn" type="button">複製</button>
+        </div>
+<pre><code><span class="tk-cm"># commit message 引用 issue：#124 的頁面會自動列出此 commit</span>
+<span class="tk-pn">$</span> <span class="tk-fn">git</span> commit <span class="tk-op">-m</span> <span class="tk-st">"fix(auth): reject expired session tokens (#124)"</span>
+
+<span class="tk-cm"># 帶 closing pattern：此 commit 進入 default branch 時，#124 自動關閉</span>
+<span class="tk-pn">$</span> <span class="tk-fn">git</span> commit <span class="tk-op">-m</span> <span class="tk-st">"fix(auth): reject expired session tokens
+
+Closes #124"</span></code></pre>
+      </div>
+    </section>
+
+    <section id="labels">
+      <span class="section-eyebrow">03 — Labels</span>
+      <h2>分類的骨架：project label 與 group label</h2>
+
+      <p>label 是 issue 與 MR 的主要分類機制，管理位置在 <strong>Manage → Labels</strong>。label 分兩個層級：<strong>project label</strong> 只在單一 project 可用；<strong>group label</strong> 定義在 group 層級、底下所有 project 共用。跨 repo 一致的分類體系（如 <code>bug</code> / <code>feature</code> / <code>tech-debt</code>）應定義為 group label，避免各 project 各自發明相似卻不同名的標籤。</p>
+
+      <p>常見的 label 體系會混合幾個維度——類型（<code>bug</code>、<code>feature</code>）、狀態（<code>todo</code>、<code>doing</code>、<code>review</code>）、優先級（<code>P1</code>、<code>P2</code>）。label 列表中可對重要 label 按星號設為 <strong>prioritized label</strong>，issue 列表以「Label priority」排序時它們會浮到最上方。</p>
+
+      <h3>Scoped labels：同組互斥（Premium）</h3>
+
+      <p>名稱含雙冒號的 label（如 <code>workflow::doing</code>）稱為 <strong>scoped label</strong>：同一 scope（<code>workflow::</code>）底下的 label 在一張 issue 上<strong>只能存在一個</strong>——掛上 <code>workflow::review</code> 時，原有的 <code>workflow::doing</code> 自動移除。這讓「狀態」這類單選屬性不會出現自相矛盾的組合。scoped labels 屬 Premium；Free tier 以一般 label 搭配團隊紀律可達到近似效果，只是互斥不由系統強制。</p>
+    </section>
+
+    <section id="milestones">
+      <span class="section-eyebrow">04 — Milestones</span>
+      <h2>時間盒：sprint 的 GitLab 對應物</h2>
+
+      <p>milestone 代表一段有起訖日期的時間盒或一個版本目標，位置在 <strong>Plan → Milestones</strong>。issue 與 MR 掛上 milestone 後，milestone 頁面即呈現：時間軸位置、issue 完成比例、尚未完成的清單。與 label 相同，milestone 也分 project 與 group 兩個層級——跨多個 repo 的迭代規劃使用 <strong>group milestone</strong>，單一 repo 的版本目標使用 project milestone。</p>
+
+      <p>以固定節奏迭代的團隊，慣例是每個迭代建一個 milestone（如 <code>2026-W28</code>、<code>Sprint 14</code> 或 <code>v2.3</code>），規劃時把 issue 掛入、迭代結束時檢視完成率。燃盡圖（burndown chart）為 Premium 功能；Free tier 以完成百分比與剩餘清單掌握進度。Premium 另提供 <strong>iterations</strong>——依固定節奏（cadence）自動產生的連續時間盒，較 milestone 更貼近原生 sprint 的概念，適合嚴格執行 Scrum 的團隊。</p>
+    </section>
+
+    <section id="boards">
+      <span class="section-eyebrow">05 — Issue Boards</span>
+      <h2>看板：label 的另一種視圖</h2>
+
+      <p>issue board（<strong>Plan → Issue boards</strong>）以看板欄位呈現 issue 的流動。理解 GitLab board 的關鍵在於：<strong>board 不是獨立的資料，而是 label 的視圖</strong>。每個 list（欄）綁定一個 label，issue 掛著哪個 label 就出現在哪個 list；預設另有 Open 與 Closed 兩個固定 list。</p>
+
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-block-lang">how-to</span>
+          <button class="code-copy-btn" type="button">複製</button>
+        </div>
+<pre><code><span class="tk-cm"># 建立典型的三欄工作流看板：</span>
+Plan → Issue boards → <span class="tk-fn">Create list</span>
+  <span class="tk-op">List 1</span>: label = todo
+  <span class="tk-op">List 2</span>: label = doing
+  <span class="tk-op">List 3</span>: label = review
+
+<span class="tk-cm"># 之後：拖曳卡片 = 移除舊 list 的 label、加上新 list 的 label</span></code></pre>
+      </div>
+
+      <div class="callout callout-warn">
+        <div class="callout-icon">!</div>
+        <div class="callout-body">
+          <strong>拖曳卡片會實際改動 issue 的 labels</strong>
+          board 上的拖曳不是視覺排列，而是資料操作：把卡片從 <code>doing</code> 拖到 <code>review</code>，等於對該 issue 執行「移除 <code>doing</code>、加上 <code>review</code>」。反過來說，在 issue 頁面改 label，board 上的卡片也會即時移動。兩者是同一份資料的兩種視圖。
+        </div>
+      </div>
+
+      <p>board 亦可依 milestone、assignee 或 label 做全板過濾（頂部搜尋列），例如「只看目前 milestone 的看板」。每個 project 與 group 在 Free tier 各有一個 board；多個 board（如「開發板」與「維運板」並存）與 assignee / milestone 型 list 屬 Premium。</p>
+    </section>
+
+    <section id="quick-actions">
+      <span class="section-eyebrow">06 — Quick Actions</span>
+      <h2>斜線指令：不離開鍵盤完成側欄操作</h2>
+
+      <p>在 issue 或 MR 的 description 與留言框中，<strong>以 <code>/</code> 開頭獨立成行</strong>的文字會被解讀為 quick action——送出時執行對應操作，指令本身不會留在留言內容中。所有側欄欄位的滑鼠操作幾乎都有對應指令：</p>
+
+      <table>
+        <thead>
+          <tr><th>Quick action</th><th>效果</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><code>/assign @alice</code>、<code>/assign me</code></td><td>指派 assignee</td></tr>
+          <tr><td><code>/label ~bug ~"P1"</code></td><td>加 label（<code>/unlabel</code> 移除）</td></tr>
+          <tr><td><code>/milestone %"v2.0"</code></td><td>掛入 milestone</td></tr>
+          <tr><td><code>/due 2026-08-01</code></td><td>設定到期日</td></tr>
+          <tr><td><code>/estimate 2d</code> / <code>/spend 3h</code></td><td>time tracking：預估與實際花費</td></tr>
+          <tr><td><code>/close</code> / <code>/reopen</code></td><td>關閉、重開</td></tr>
+          <tr><td><code>/relate #124</code></td><td>建立關聯（下一節）</td></tr>
+          <tr><td><code>/draft</code> / <code>/ready</code></td><td>MR 專用：切換 draft 狀態</td></tr>
+          <tr><td><code>/approve</code></td><td>MR 專用：核准</td></tr>
+        </tbody>
+      </table>
+
+      <p>一則留言可以疊多行指令，一次完成整組欄位設定：</p>
+
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-block-lang">markdown</span>
+          <button class="code-copy-btn" type="button">複製</button>
+        </div>
+<pre><code>已確認可穩定重現，排入本迭代處理。
+
+/label ~bug ~"P1"
+/milestone %"2026-W28"
+/assign @alice
+/estimate 1d</code></pre>
+      </div>
+
+      <p>time tracking 的兩個指令中，<code>/estimate</code> 設定總預估（重複執行為覆寫），<code>/spend</code> 為累加登記實際花費；側欄即時顯示兩者的比例。時間單位為 <code>mo</code> / <code>w</code> / <code>d</code> / <code>h</code> / <code>m</code>，預設換算 1d = 8h。</p>
+
+      <div class="callout callout-tip">
+        <div class="callout-icon">i</div>
+        <div class="callout-body">
+          <strong>把 quick actions 當成主要操作方式</strong>
+          留言框輸入 <code>/</code> 即彈出指令自動補全，記不住完整語法也能用。熟練後，「回覆內容＋更新狀態＋轉指派」在一則留言內一次完成，比逐一點擊側欄快得多——這是 GitLab 日常操作效率差距最大的一個功能。
+        </div>
+      </div>
+    </section>
+
+    <section id="relations">
+      <span class="section-eyebrow">07 — 關聯與 Epics</span>
+      <h2>issue 之間的關係，與更大的規劃單位</h2>
+
+      <p>issue 頁面的 <strong>Linked items</strong> 區塊維護 issue 之間的關係。Free tier 提供 <strong>relates to</strong>（一般關聯，<code>/relate #124</code>）；<strong>blocks / is blocked by</strong>（阻擋關係，被阻擋的 issue 會顯著標示）屬 Premium。關聯是雙向的——在任一側建立，另一側自動出現。</p>
+
+      <p>當多個 issue 服務於同一個大目標、甚至橫跨多個 project 時，Premium 的 <strong>Epic</strong>（group 層級）可作為上層容器聚合 issues，呈現整體進度與時間軸。Free tier 的替代做法：建立一張「傘狀 issue」，在 description 以 checklist 列出所有子項的 reference（<code>- [ ] #101</code>），子 issue 關閉時 checklist 自動勾選——涵蓋多數輕量情境。</p>
+
+      <div class="callout callout-success">
+        <div class="callout-icon">✓</div>
+        <div class="callout-body">
+          <strong>issue 驅動的完整閉環</strong>
+          需求以 issue 進場，label 定分類、milestone 定時程、board 呈現流動；開發從 issue 的 Create merge request 展開，MR 帶著 <code>Closes #&lt;iid&gt;</code> 走完審查；merge 的瞬間 issue 自動關閉、board 卡片消失。整個過程狀態只維護一次，其餘皆為自動連動——這是 GitLab 規劃功能設計的中心思想。
+        </div>
+      </div>
+    </section>
+
+    <section id="references" class="references">
+      <h2>參考資料</h2>
+      <p>本課內容已完整內嵌於本頁，以下官方文件供延伸閱讀：</p>
+      <ul class="ref-list">
+        <li><a href="https://docs.gitlab.com/user/project/issues/" target="_blank" rel="noopener">Issues — GitLab Docs</a><span class="ref-meta">issue 功能總覽</span></li>
+        <li><a href="https://docs.gitlab.com/user/markdown/#gitlab-specific-references" target="_blank" rel="noopener">GitLab-specific references — GitLab Docs</a><span class="ref-meta">reference 語法完整清單</span></li>
+        <li><a href="https://docs.gitlab.com/user/project/labels/" target="_blank" rel="noopener">Labels — GitLab Docs</a><span class="ref-meta">label 層級、priority 與 scoped labels</span></li>
+        <li><a href="https://docs.gitlab.com/user/project/milestones/" target="_blank" rel="noopener">Milestones — GitLab Docs</a><span class="ref-meta">project / group milestone</span></li>
+        <li><a href="https://docs.gitlab.com/user/project/issue_board/" target="_blank" rel="noopener">Issue boards — GitLab Docs</a><span class="ref-meta">board 與 list 的行為</span></li>
+        <li><a href="https://docs.gitlab.com/user/project/quick_actions/" target="_blank" rel="noopener">Quick actions — GitLab Docs</a><span class="ref-meta">quick actions 完整清單</span></li>
+        <li><a href="https://docs.gitlab.com/user/project/time_tracking/" target="_blank" rel="noopener">Time tracking — GitLab Docs</a><span class="ref-meta">estimate / spend 與單位換算</span></li>
+      </ul>
+    </section>
+
+    <nav class="lesson-nav" aria-label="上一課/下一課">
+      <a class="lesson-nav-card lesson-nav-prev" href="gitlab_03_merge_request.html">
+        <div class="lesson-nav-eyebrow">← 上一課</div>
+        <div class="lesson-nav-title">Lesson 03 · Merge Request 工作流程</div>
+      </a>
+      <a class="lesson-nav-card lesson-nav-next" href="gitlab_05_cicd_first_pipeline.html">
+        <div class="lesson-nav-eyebrow">下一課 →</div>
+        <div class="lesson-nav-title">Lesson 05 · CI/CD 入門：第一條 pipeline</div>
+      </a>
+    </nav>
+
+  </article>
+
+  <aside class="lesson-aside">
+    <div class="aside-card">
+      <div class="aside-title">7 堂課程系列 <span class="progress-pill">4 / 7</span></div>
+      <ul class="course-nav">
+        <li><a class="course-nav-item" href="gitlab_01_overview_mapping.html"><span class="course-nav-num">01</span><span>GitLab 總覽與三平台對照</span></a></li>
+        <li><a class="course-nav-item" href="gitlab_02_groups_projects_permissions.html"><span class="course-nav-num">02</span><span>Group、Project 與權限</span></a></li>
+        <li><a class="course-nav-item" href="gitlab_03_merge_request.html"><span class="course-nav-num">03</span><span>Merge Request 工作流程</span></a></li>
+        <li><a class="course-nav-item current" href="gitlab_04_issues_boards.html"><span class="course-nav-num">04</span><span>Issue 追蹤與專案管理</span></a></li>
+        <li><a class="course-nav-item" href="gitlab_05_cicd_first_pipeline.html"><span class="course-nav-num">05</span><span>CI/CD 入門：第一條 pipeline</span></a></li>
+        <li><a class="course-nav-item" href="gitlab_06_cicd_core_syntax.html"><span class="course-nav-num">06</span><span>CI/CD 核心語法</span></a></li>
+        <li><a class="course-nav-item" href="gitlab_07_cicd_practice.html"><span class="course-nav-num">07</span><span>CI/CD 實戰與 environments</span></a></li>
+      </ul>
+    </div>
+  </aside>
+</main>
+
+<footer class="lesson-footer">
+  Jason 的 GitLab 課程系列 · Lesson 04
+</footer>
+
+<script src="../_shared.js"></script>
+</body>
+</html>

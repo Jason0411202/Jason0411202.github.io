@@ -1,0 +1,439 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Lesson 02｜Group、Project 與權限模型 — GitLab 課程</title>
+<meta name="description" content="GitLab 的 Group → Subgroup → Project 階層與 namespace、Private / Internal / Public 三種 visibility、Guest 到 Owner 的角色權限表與 membership 繼承、protected branches 的預設行為，以及 SSH key 與 Personal Access Token 的初始設定。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;500;600;700;800&family=Noto+Sans+TC:wght@300;400;500;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../_shared.css">
+</head>
+<body>
+<div class="reading-progress"></div>
+
+<header class="lesson-hero">
+  <div class="hero-inner">
+    <a class="hero-back" href="../../index.html">← 回到文章入口</a>
+    <div class="hero-eyebrow">Lesson 02 · GitLab 基礎篇</div>
+    <h1 class="hero-title">Group、Project<span> 與權限模型</span></h1>
+    <p class="hero-desc">在 GitLab 中，「誰能對什麼做什麼」由三個機制共同決定：<strong>階層</strong>（group / subgroup / project）、<strong>visibility</strong>（誰看得到）與 <strong>role</strong>（能做什麼）。本課依序建立這三層認知，說明 protected branches 的預設行為，最後以一段初始設定演練收尾——SSH key、Personal Access Token 與第一次 clone。</p>
+    <div class="hero-badges">
+      <span class="hero-badge"><span class="dot"></span>第 2 / 7 堂</span>
+      <span class="hero-badge"><span class="dot"></span>約 16 分鐘</span>
+      <span class="hero-badge"><span class="dot"></span>GitLab 18.x</span>
+    </div>
+  </div>
+</header>
+
+<nav class="sticky-nav">
+  <div class="sticky-nav-inner">
+    <span class="toc-label">章節</span>
+    <ul class="toc-list">
+      <li><a class="toc-link" href="#hierarchy">階層與 namespace</a></li>
+      <li><a class="toc-link" href="#anatomy">Project 的內容物</a></li>
+      <li><a class="toc-link" href="#visibility">Visibility</a></li>
+      <li><a class="toc-link" href="#roles">角色與權限</a></li>
+      <li><a class="toc-link" href="#protected">Protected Branches</a></li>
+      <li><a class="toc-link" href="#setup">初始設定演練</a></li>
+    </ul>
+  </div>
+</nav>
+
+<main class="lesson-main">
+  <article class="lesson-article">
+
+    <section id="hierarchy">
+      <span class="section-eyebrow">01 — 階層與 namespace</span>
+      <h2>Group → Subgroup → Project</h2>
+
+      <p>GitLab 的所有內容都掛在一棵樹上：instance 之下是若干<strong>頂層 group</strong>，group 之下可以巢狀<strong>subgroup</strong>（最多 20 層），最末端是 <strong>project</strong>。group 的角色不只是資料夾——成員、權限、labels、milestones、CI/CD variables 等設定都可以定義在 group 層級，由底下所有 subgroup 與 project 繼承。</p>
+
+      <div class="diagram">
+        <svg viewBox="0 0 720 330" xmlns="http://www.w3.org/2000/svg" aria-label="GitLab instance、group、subgroup、project 的階層關係與 URL namespace">
+          <g font-family="JetBrains Mono, monospace" font-size="12">
+            <rect x="20" y="20" width="680" height="250" rx="12" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.5"/>
+            <text x="44" y="46" font-weight="700" fill="#0a0a0f">Instance</text>
+            <text x="120" y="46" fill="#6b6b7e" font-size="10">gitlab.example.com（self-managed 由組織營運）</text>
+
+            <rect x="44" y="62" width="632" height="186" rx="10" fill="#fde7c7" stroke="#fc6d26" stroke-width="1.5"/>
+            <text x="66" y="86" font-weight="700" fill="#7c2d12">Group：platform</text>
+            <text x="210" y="86" fill="#6b6b7e" font-size="10">成員與設定由此往下繼承</text>
+
+            <rect x="66" y="100" width="368" height="130" rx="9" fill="#fde7c7" stroke="#fc6d26" stroke-width="1.5" stroke-dasharray="5 3"/>
+            <text x="88" y="124" font-weight="700" fill="#7c2d12">Subgroup：payment</text>
+
+            <rect x="88" y="140" width="150" height="70" rx="8" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.5"/>
+            <text x="163" y="168" text-anchor="middle" font-weight="700" fill="#4c1d95">Project</text>
+            <text x="163" y="186" text-anchor="middle" fill="#6b6b7e" font-size="10">api-server</text>
+
+            <rect x="258" y="140" width="150" height="70" rx="8" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.5"/>
+            <text x="333" y="168" text-anchor="middle" font-weight="700" fill="#4c1d95">Project</text>
+            <text x="333" y="186" text-anchor="middle" fill="#6b6b7e" font-size="10">web-app</text>
+
+            <rect x="466" y="100" width="188" height="130" rx="9" fill="#fde7c7" stroke="#fc6d26" stroke-width="1.5" stroke-dasharray="5 3"/>
+            <text x="488" y="124" font-weight="700" fill="#7c2d12">Subgroup：infra</text>
+            <rect x="488" y="140" width="150" height="70" rx="8" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.5"/>
+            <text x="563" y="168" text-anchor="middle" font-weight="700" fill="#4c1d95">Project</text>
+            <text x="563" y="186" text-anchor="middle" fill="#6b6b7e" font-size="10">deploy-scripts</text>
+
+            <text x="44" y="300" fill="#0a0a0f" font-size="12" font-weight="700">URL 即階層：</text>
+            <text x="150" y="300" fill="#7c3aed" font-size="12">gitlab.example.com/platform/payment/api-server</text>
+          </g>
+        </svg>
+        <div class="diagram-caption">圖 2.1 — 階層即 namespace：project 的完整路徑由所屬 group / subgroup 逐層組成</div>
+      </div>
+
+      <p>這棵樹直接反映在 URL 上。<strong>namespace</strong> 指的就是 project 完整路徑中「project 名稱之前」的部分：</p>
+
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-block-lang">url</span>
+          <button class="code-copy-btn" type="button">複製</button>
+        </div>
+<pre><code><span class="tk-cm"># 佔位符格式：</span>
+https://gitlab.example.com/<span class="tk-fn">&lt;group&gt;</span>/<span class="tk-fn">&lt;subgroup&gt;</span>/<span class="tk-fn">&lt;project&gt;</span>
+
+<span class="tk-cm"># 實際範例：platform group 底下 payment subgroup 中的 api-server</span>
+https://gitlab.example.com/platform/payment/api-server
+
+<span class="tk-cm"># 個人 namespace：使用者名稱底下也能建立 project</span>
+https://gitlab.example.com/<span class="tk-fn">&lt;username&gt;</span>/sandbox</code></pre>
+      </div>
+
+      <div class="callout callout-info">
+        <div class="callout-icon">i</div>
+        <div class="callout-body">
+          <strong>group 層級能定義什麼</strong>
+          除了成員與權限之外，group 層級還可定義共用的 labels、milestones、CI/CD variables 與 runners，供底下所有 project 使用。實務上「跨多個 repo 共用的設定」幾乎都放在 group 層級，避免逐 project 重複維護——後續課程遇到這類設定時會再指出。
+        </div>
+      </div>
+    </section>
+
+    <section id="anatomy">
+      <span class="section-eyebrow">02 — Project 的內容物</span>
+      <h2>一個 project 不只是一個 repo</h2>
+
+      <p>GitLab 的 project 以一個 Git repository 為核心，並固定附帶一組協作與交付功能。上一課介紹的左側選單分區，實際上就是 project 內容物的目錄：</p>
+
+      <table>
+        <thead>
+          <tr><th>內容物</th><th>位置（左側選單）</th><th>說明</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><strong>Repository</strong></td><td>Code → Repository</td><td>Git repository 本體：檔案、branches、commits、tags</td></tr>
+          <tr><td><strong>Merge Requests</strong></td><td>Code → Merge requests</td><td>變更審查與合併（第三課）</td></tr>
+          <tr><td><strong>Issues / Boards</strong></td><td>Plan → Issues / Issue boards</td><td>需求與缺陷追蹤（第四課）</td></tr>
+          <tr><td><strong>CI/CD</strong></td><td>Build → Pipelines</td><td>自動化建置、測試與部署（第五～七課）</td></tr>
+          <tr><td><strong>Registry</strong></td><td>Deploy → Package / Container Registry</td><td>套件與 container image 的存放處</td></tr>
+          <tr><td><strong>Wiki / Snippets</strong></td><td>Plan → Wiki、Code → Snippets</td><td>文件與程式碼片段</td></tr>
+          <tr><td><strong>Settings</strong></td><td>Settings</td><td>project 的所有設定，需 Maintainer 以上</td></tr>
+        </tbody>
+      </table>
+
+      <p>建立 project 的入口在頂部的 <strong>＋</strong> 按鈕 → <strong>New project/repository</strong>，可選擇空白 project、由範本建立，或自既有 repo 匯入（支援自 GitHub、Bitbucket 等平台匯入，含 issues 與 MR 歷史）。建立時的關鍵決定有兩個：<strong>所屬 namespace</strong>（放在哪個 group 底下）與 <strong>visibility</strong>——下一節說明。</p>
+    </section>
+
+    <section id="visibility">
+      <span class="section-eyebrow">03 — Visibility</span>
+      <h2>Private、Internal、Public：誰看得到</h2>
+
+      <p>visibility 決定「未被加為成員的人」能否看見這個 project 或 group，共三個層級：</p>
+
+      <table>
+        <thead>
+          <tr><th>層級</th><th>誰看得到</th><th>典型用途</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>Private</strong></td>
+            <td>僅限被加入的成員</td>
+            <td>預設選擇；絕大多數業務程式碼</td>
+          </tr>
+          <tr>
+            <td><strong>Internal</strong></td>
+            <td>該 instance 上任何登入的使用者</td>
+            <td>self-managed 環境的「組織內公開」：共用工具、文件、範例程式碼</td>
+          </tr>
+          <tr>
+            <td><strong>Public</strong></td>
+            <td>任何人，無須登入</td>
+            <td>開源專案、對外文件</td>
+          </tr>
+        </tbody>
+      </table>
+
+      <p><strong>Internal</strong> 是 self-managed 環境特有的實用層級：instance 的使用者本來就是同一個組織的人，internal 等於「組織內全員可讀、但外界不可見」。這個層級能大幅減少「想看別的團隊的程式碼還要逐一申請權限」的摩擦。（GitLab.com 上新建的 project 已不提供 internal 選項，因為「登入 GitLab.com 的任何人」約等於整個網際網路。）</p>
+
+      <div class="callout callout-warn">
+        <div class="callout-icon">!</div>
+        <div class="callout-body">
+          <strong>visibility 受上層限制</strong>
+          project 的 visibility 不能比其所屬 group 更開放：private group 底下不能建立 public project。規劃 group 結構時，visibility 的上限即已隨之決定。此外 instance 管理者可全域停用特定層級（例如禁止 public），故選單中缺少某個選項不一定是權限問題。
+        </div>
+      </div>
+    </section>
+
+    <section id="roles">
+      <span class="section-eyebrow">04 — 角色與權限</span>
+      <h2>五種 role：從 Guest 到 Owner</h2>
+
+      <p>成員被加入 group 或 project 時，必須指定一個 <strong>role</strong>。role 決定此人「能做什麼」，五種 role 由低到高呈嚴格的能力包含關係——高階 role 涵蓋低階 role 的全部能力：</p>
+
+      <table>
+        <thead>
+          <tr><th>Role</th><th>定位</th><th>新增的關鍵能力（相對前一級）</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>Guest</strong></td>
+            <td>利害關係人</td>
+            <td>檢視與建立 issue、留言。<strong>private project 中看不到原始碼</strong></td>
+          </tr>
+          <tr>
+            <td><strong>Reporter</strong></td>
+            <td>唯讀參與者</td>
+            <td>讀取原始碼（clone / pull）、檢視 pipelines 與 MR 內容、管理 issue 的 label 與指派</td>
+          </tr>
+          <tr>
+            <td><strong>Developer</strong></td>
+            <td>日常開發者</td>
+            <td>push 分支（未受保護者）、建立 branch 與 MR、執行 pipeline、approve MR</td>
+          </tr>
+          <tr>
+            <td><strong>Maintainer</strong></td>
+            <td>project 管理者</td>
+            <td>管理成員與 project settings、protected branches、CI/CD variables、runners；預設可 merge 進 protected branch</td>
+          </tr>
+          <tr>
+            <td><strong>Owner</strong></td>
+            <td>最終擁有者</td>
+            <td>刪除或轉移 project / group、管理 group 層級的一切</td>
+          </tr>
+        </tbody>
+      </table>
+
+      <p>對多數開發者而言，日常拿到的是 <strong>Developer</strong>：足以完成「開分支 → push → 開 MR → 跑 pipeline」的完整循環，但不能動 project 設定、也不能直接對 protected branch 出手——這正是下一節的主題。</p>
+
+      <h3>Membership 繼承</h3>
+
+      <p>成員關係沿著階層<strong>向下繼承</strong>：被加入 group 的成員，自動以相同 role 成為底下所有 subgroup 與 project 的成員。在下層可以把某人的 role <strong>往上調</strong>（例如 group 給 Reporter、某個 project 另外給 Developer），但不能調得比繼承來的低。因此常見的授權策略是：group 層級給保守的基準 role，需要更高權限的 project 再個別提升。</p>
+
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-block-lang">how-to</span>
+          <button class="code-copy-btn" type="button">複製</button>
+        </div>
+<pre><code><span class="tk-cm"># 檢視成員與其 role 來源（direct 或繼承自哪個 group）</span>
+Project 頁面 → <span class="tk-fn">Manage → Members</span>
+
+<span class="tk-cm"># 表格中的 Source 欄位：</span>
+<span class="tk-op">Direct member</span>    <span class="tk-cm"># 直接加在此 project 上</span>
+<span class="tk-op">Inherited</span>        <span class="tk-cm"># 繼承自上層 group（顯示來源 group 名稱）</span></code></pre>
+      </div>
+
+      <div class="callout callout-info">
+        <div class="callout-icon">i</div>
+        <div class="callout-body">
+          <strong>五種之外的 role</strong>
+          完整的 role 清單還有三種較少接觸的成員身分：<strong>Minimal Access</strong>（Premium，能看見 group 存在但看不到內容）、<strong>Planner</strong>（17.7 起新增，介於 Guest 與 Reporter 之間、聚焦規劃功能），以及 <strong>Custom roles</strong>（Ultimate，自訂權限組合）。日常協作以表中五種為主。
+        </div>
+      </div>
+    </section>
+
+    <section id="protected">
+      <span class="section-eyebrow">05 — Protected Branches</span>
+      <h2>預設分支天生受保護</h2>
+
+      <p>每個 project 的 default branch（通常是 <code>main</code>）<strong>建立時即自動成為 protected branch</strong>。保護的意義是：把「誰能 push、誰能 merge、能否 force push」從 role 的一般規則中抽出來，交由分支層級的設定單獨控制。預設值如下：</p>
+
+      <table>
+        <thead>
+          <tr><th>設定項</th><th>預設值</th><th>效果</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><strong>Allowed to merge</strong></td><td>Maintainers</td><td>只有 Maintainer 以上能把 MR merge 進此分支</td></tr>
+          <tr><td><strong>Allowed to push and merge</strong></td><td>Maintainers</td><td>只有 Maintainer 以上能直接 push；Developer 直接 push 會被拒絕</td></tr>
+          <tr><td><strong>Allowed to force push</strong></td><td>關閉</td><td>任何人都不能對此分支 force push</td></tr>
+        </tbody>
+      </table>
+
+      <p>這組預設值直接定義了 GitLab 團隊的日常節奏：<strong>Developer 永遠走「開分支 → push → MR」的路徑</strong>，主線的變更一律經過審查。嘗試直接 push 到 protected branch 時，會看到如下錯誤：</p>
+
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-block-lang">output</span>
+          <button class="code-copy-btn" type="button">複製</button>
+        </div>
+<pre><code><span class="tk-pn">$</span> <span class="tk-fn">git</span> push origin main
+remote: <span class="tk-op">GitLab: You are not allowed to push code to protected branches on this project.</span>
+To gitlab.example.com:platform/payment/api-server.git
+ ! [remote rejected] main -&gt; main (pre-receive hook declined)</code></pre>
+      </div>
+
+      <p>調整保護規則的位置在 <strong>Settings → Repository → Protected branches</strong>（需 Maintainer）。常見的調整有二：把 Allowed to merge 放寬為 <strong>Developers + Maintainers</strong>（讓 Developer 在 MR 通過審查後可自行 merge），以及把 Allowed to push and merge 設為 <strong>No one</strong>（連 Maintainer 也必須走 MR，所有變更皆有審查紀錄）。除 default branch 外，也可再以 wildcard（如 <code>release/*</code>）保護其他分支。</p>
+
+      <div class="callout callout-danger">
+        <div class="callout-icon">!</div>
+        <div class="callout-body">
+          <strong>不要為了方便解除主線保護</strong>
+          遇到「push 被拒」時，正確做法是改走 MR 流程，而非要求 Maintainer 開放 push 權限或允許 force push。主線一旦被 force push 覆寫，所有以舊歷史為基底的分支與本地 clone 都會與遠端對不上，修復成本遠高於多開一個 MR。
+        </div>
+      </div>
+    </section>
+
+    <section id="setup">
+      <span class="section-eyebrow">06 — 初始設定演練</span>
+      <h2>SSH key、Personal Access Token 與第一次 clone</h2>
+
+      <p>第一次使用一個 GitLab instance 時，帳號能登入網頁不代表 Git 操作已可用——push / pull 需要另外設定憑證。GitLab 支援兩種方式：<strong>SSH key</strong>（日常 Git 操作的首選）與 <strong>Personal Access Token</strong>（HTTPS 與 API 使用）。</p>
+
+      <div class="timeline">
+        <div class="timeline-step">
+          <div class="timeline-num">1</div>
+          <div class="timeline-content">
+            <div class="timeline-title">產生 SSH key</div>
+            <div class="timeline-desc">已有可用的 key 時可跳過此步，直接沿用 <code>~/.ssh/id_ed25519.pub</code>。</div>
+          </div>
+        </div>
+        <div class="timeline-step">
+          <div class="timeline-num">2</div>
+          <div class="timeline-content">
+            <div class="timeline-title">把公鑰加入 GitLab</div>
+            <div class="timeline-desc">右上角頭像 → <strong>Edit profile</strong> → 左側 <strong>SSH Keys</strong> → Add new key，貼上公鑰內容。</div>
+          </div>
+        </div>
+        <div class="timeline-step">
+          <div class="timeline-num">3</div>
+          <div class="timeline-content">
+            <div class="timeline-title">驗證連線</div>
+            <div class="timeline-desc"><code>ssh -T git@gitlab.example.com</code>，看到 Welcome 訊息即成功。</div>
+          </div>
+        </div>
+        <div class="timeline-step">
+          <div class="timeline-num">4</div>
+          <div class="timeline-content">
+            <div class="timeline-title">clone 第一個 project</div>
+            <div class="timeline-desc">project 頁面右上角 <strong>Code</strong> 按鈕提供 SSH 與 HTTPS 兩種 URL。</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-block-lang">bash</span>
+          <button class="code-copy-btn" type="button">複製</button>
+        </div>
+<pre><code><span class="tk-cm"># 1. 產生 ed25519 金鑰（一路 Enter 使用預設路徑即可）</span>
+<span class="tk-pn">$</span> <span class="tk-fn">ssh-keygen</span> <span class="tk-op">-t</span> ed25519 <span class="tk-op">-C</span> <span class="tk-st">"work-laptop"</span>
+
+<span class="tk-cm"># 2. 顯示公鑰內容，複製整行貼到 Edit profile → SSH Keys</span>
+<span class="tk-pn">$</span> <span class="tk-fn">cat</span> ~/.ssh/id_ed25519.pub
+
+<span class="tk-cm"># 3. 驗證（第一次連線會詢問是否信任主機，輸入 yes）</span>
+<span class="tk-pn">$</span> <span class="tk-fn">ssh</span> <span class="tk-op">-T</span> git@gitlab.example.com
+Welcome to GitLab, @username!
+
+<span class="tk-cm"># 4. 以 SSH URL clone</span>
+<span class="tk-pn">$</span> <span class="tk-fn">git</span> clone git@gitlab.example.com:platform/payment/api-server.git</code></pre>
+      </div>
+
+      <h3>Personal Access Token（PAT）</h3>
+
+      <p>SSH 覆蓋日常 Git 操作，但兩類情境需要 <strong>Personal Access Token</strong>：① 只能走 HTTPS 的環境（SSH port 被防火牆封鎖）；② 呼叫 GitLab API 的工具與 script（含官方 CLI 工具 <code>glab</code>）。帳號密碼在啟用 2FA 或受 instance 政策限制時無法用於 Git over HTTPS，API 則一律以 token 認證——實務上把 token 視為 HTTPS 與 API 的標準憑證即可。</p>
+
+      <p>建立位置：右上角頭像 → <strong>Edit profile</strong> → 左側 <strong>Access tokens</strong> → Add new token。關鍵欄位是 <strong>scopes</strong>（此 token 的能力範圍）與 <strong>expiration date</strong>（必填，上限由 instance 政策決定，一般為一年內）：</p>
+
+      <table>
+        <thead>
+          <tr><th>Scope</th><th>授權範圍</th><th>典型用途</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><code>read_repository</code></td><td>經 HTTPS 讀取 repo</td><td>唯讀 clone / pull</td></tr>
+          <tr><td><code>write_repository</code></td><td>經 HTTPS 讀寫 repo</td><td>HTTPS 環境的日常 push / pull</td></tr>
+          <tr><td><code>read_api</code></td><td>唯讀 API</td><td>查詢類的 script 與整合</td></tr>
+          <tr><td><code>api</code></td><td>完整 API 讀寫</td><td>CLI 工具、自動化整合（能力最大，非必要不選）</td></tr>
+        </tbody>
+      </table>
+
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-block-lang">bash</span>
+          <button class="code-copy-btn" type="button">複製</button>
+        </div>
+<pre><code><span class="tk-cm"># HTTPS clone：username 填 GitLab 使用者名稱，password 貼上 token</span>
+<span class="tk-pn">$</span> <span class="tk-fn">git</span> clone https://gitlab.example.com/platform/payment/api-server.git
+Username for 'https://gitlab.example.com': <span class="tk-st">username</span>
+Password for 'https://username@gitlab.example.com': <span class="tk-st">&lt;貼上 token&gt;</span>
+
+<span class="tk-cm"># 以 token 呼叫 API：以 header 帶入</span>
+<span class="tk-pn">$</span> <span class="tk-fn">curl</span> <span class="tk-op">--header</span> <span class="tk-st">"PRIVATE-TOKEN: &lt;token&gt;"</span> \
+    <span class="tk-st">"https://gitlab.example.com/api/v4/projects"</span></code></pre>
+      </div>
+
+      <div class="callout callout-warn">
+        <div class="callout-icon">!</div>
+        <div class="callout-body">
+          <strong>token 只在建立當下顯示一次</strong>
+          離開頁面後即無法再次檢視，遺失只能重建。token 等同於「具備所選 scopes 的密碼」，應交由密碼管理器或作業系統的 credential manager 保管，絕不可寫入程式碼、commit 或貼進聊天工具；懷疑外洩時立即在同一頁面 revoke。
+        </div>
+      </div>
+
+      <div class="callout callout-success">
+        <div class="callout-icon">✓</div>
+        <div class="callout-body">
+          <strong>初始設定完成的檢查清單</strong>
+          ① <code>ssh -T</code> 看得到 Welcome 訊息；② 能 clone 至少一個 project；③ 建好一把日後備用的 PAT 並妥善保存。完成這三項，即可進入下一課的 Merge Request 工作流程。
+        </div>
+      </div>
+    </section>
+
+    <section id="references" class="references">
+      <h2>參考資料</h2>
+      <p>本課內容已完整內嵌於本頁，以下官方文件供延伸閱讀：</p>
+      <ul class="ref-list">
+        <li><a href="https://docs.gitlab.com/user/group/" target="_blank" rel="noopener">Groups — GitLab Docs</a><span class="ref-meta">group / subgroup 與繼承機制</span></li>
+        <li><a href="https://docs.gitlab.com/user/permissions/" target="_blank" rel="noopener">Roles and permissions — GitLab Docs</a><span class="ref-meta">各 role 的完整權限矩陣</span></li>
+        <li><a href="https://docs.gitlab.com/user/public_access/" target="_blank" rel="noopener">Project and group visibility — GitLab Docs</a><span class="ref-meta">Private / Internal / Public 的精確定義</span></li>
+        <li><a href="https://docs.gitlab.com/user/project/repository/branches/protected/" target="_blank" rel="noopener">Protected branches — GitLab Docs</a><span class="ref-meta">保護規則的所有選項</span></li>
+        <li><a href="https://docs.gitlab.com/user/ssh/" target="_blank" rel="noopener">Use SSH keys — GitLab Docs</a><span class="ref-meta">金鑰類型與疑難排解</span></li>
+        <li><a href="https://docs.gitlab.com/user/profile/personal_access_tokens/" target="_blank" rel="noopener">Personal access tokens — GitLab Docs</a><span class="ref-meta">scopes 完整清單與有效期政策</span></li>
+      </ul>
+    </section>
+
+    <nav class="lesson-nav" aria-label="上一課/下一課">
+      <a class="lesson-nav-card lesson-nav-prev" href="gitlab_01_overview_mapping.html">
+        <div class="lesson-nav-eyebrow">← 上一課</div>
+        <div class="lesson-nav-title">Lesson 01 · GitLab 總覽與三平台對照</div>
+      </a>
+      <a class="lesson-nav-card lesson-nav-next" href="gitlab_03_merge_request.html">
+        <div class="lesson-nav-eyebrow">下一課 →</div>
+        <div class="lesson-nav-title">Lesson 03 · Merge Request 工作流程</div>
+      </a>
+    </nav>
+
+  </article>
+
+  <aside class="lesson-aside">
+    <div class="aside-card">
+      <div class="aside-title">7 堂課程系列 <span class="progress-pill">2 / 7</span></div>
+      <ul class="course-nav">
+        <li><a class="course-nav-item" href="gitlab_01_overview_mapping.html"><span class="course-nav-num">01</span><span>GitLab 總覽與三平台對照</span></a></li>
+        <li><a class="course-nav-item current" href="gitlab_02_groups_projects_permissions.html"><span class="course-nav-num">02</span><span>Group、Project 與權限</span></a></li>
+        <li><a class="course-nav-item" href="gitlab_03_merge_request.html"><span class="course-nav-num">03</span><span>Merge Request 工作流程</span></a></li>
+        <li><a class="course-nav-item" href="gitlab_04_issues_boards.html"><span class="course-nav-num">04</span><span>Issue 追蹤與專案管理</span></a></li>
+        <li><a class="course-nav-item" href="gitlab_05_cicd_first_pipeline.html"><span class="course-nav-num">05</span><span>CI/CD 入門：第一條 pipeline</span></a></li>
+        <li><a class="course-nav-item" href="gitlab_06_cicd_core_syntax.html"><span class="course-nav-num">06</span><span>CI/CD 核心語法</span></a></li>
+        <li><a class="course-nav-item" href="gitlab_07_cicd_practice.html"><span class="course-nav-num">07</span><span>CI/CD 實戰與 environments</span></a></li>
+      </ul>
+    </div>
+  </aside>
+</main>
+
+<footer class="lesson-footer">
+  Jason 的 GitLab 課程系列 · Lesson 02
+</footer>
+
+<script src="../_shared.js"></script>
+</body>
+</html>
