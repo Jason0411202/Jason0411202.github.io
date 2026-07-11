@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Lesson 09｜中英雙語站：mkdocs-static-i18n — MkDocs 文件網站實戰課程</title>
-<meta name="description" content="以 mkdocs-static-i18n 建置中英雙語文件站：比較 suffix 與 folder 目錄結構、設定 fallback 與翻譯工作流，並以 template override 為原生 theme 手寫語言切換器，最後補上 hreflang。">
+<meta name="description" content="以 mkdocs-static-i18n 在 Material for MkDocs 上建置中英雙語文件站：比較單站雙語與雙站策略、設定 suffix 結構與 languages、理解 fallback 行為，並運用內建語言選單、nav_translations 與自動 hreflang 完成 SEO。">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;500;600;700;800&family=Noto+Sans+TC:wght@300;400;500;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="../_shared.css">
@@ -15,12 +15,12 @@
 <header class="lesson-hero">
   <div class="hero-inner">
     <a class="hero-back" href="../../index.html">← 回到文章入口</a>
-    <div class="hero-eyebrow">Lesson 09 · 進階功能篇</div>
+    <div class="hero-eyebrow">Lesson 09 · 國際化與版本篇</div>
     <h1 class="hero-title">中英雙語站：<span>mkdocs-static-i18n</span></h1>
-    <p class="hero-desc">在同一份 <code>orbit-docs</code> 專案內建置中英雙語文件站。本章比較 suffix 與 folder 兩種目錄結構、設定 fallback 與翻譯工作流，並補上原生 theme 缺少的兩塊：<strong>以 template override 手寫語言切換器，以及讓搜尋引擎正確理解語言版本的 hreflang 標記</strong>。</p>
+    <p class="hero-desc">在同一份 <code>orbit-docs</code> 專案內建置中英雙語文件站。本章比較單站雙語與雙站兩種策略、以 suffix 結構管理翻譯檔、設定 <code>languages</code> 與 fallback 行為，並運用 <strong>Material for MkDocs 內建的語言選單與自動 hreflang 整合</strong>，讓雙語站從第一天就對讀者與搜尋引擎都正確。</p>
     <div class="hero-badges">
       <span class="hero-badge"><span class="dot"></span>第 9 / 16 堂</span>
-      <span class="hero-badge"><span class="dot"></span>約 20 分鐘</span>
+      <span class="hero-badge"><span class="dot"></span>約 19 分鐘</span>
       <span class="hero-badge"><span class="dot"></span>中階</span>
     </div>
   </div>
@@ -30,13 +30,13 @@
   <div class="sticky-nav-inner">
     <span class="toc-label">章節</span>
     <ul class="toc-list">
-      <li><a class="toc-link" href="#i18n-arch">雙語站架構</a></li>
-      <li><a class="toc-link" href="#structure">目錄結構</a></li>
-      <li><a class="toc-link" href="#setup">安裝設定</a></li>
-      <li><a class="toc-link" href="#fallback">fallback 與工作流</a></li>
-      <li><a class="toc-link" href="#switcher">語言切換器</a></li>
-      <li><a class="toc-link" href="#search-i18n">搜尋互動</a></li>
-      <li><a class="toc-link" href="#hreflang">hreflang</a></li>
+      <li><a class="toc-link" href="#strategy">多語策略</a></li>
+      <li><a class="toc-link" href="#structure">安裝與目錄結構</a></li>
+      <li><a class="toc-link" href="#config">語言設定</a></li>
+      <li><a class="toc-link" href="#fallback">fallback 行為</a></li>
+      <li><a class="toc-link" href="#selector">語言選單</a></li>
+      <li><a class="toc-link" href="#workflow">翻譯工作流</a></li>
+      <li><a class="toc-link" href="#seo">SEO 與 hreflang</a></li>
       <li><a class="toc-link" href="#references">參考資料</a></li>
     </ul>
   </div>
@@ -45,12 +45,25 @@
 <main class="lesson-main">
   <article class="lesson-article">
 
-    <section id="i18n-arch">
-      <span class="section-eyebrow">01 — 雙語站架構</span>
-      <h2>一份來源，兩個子站</h2>
-      <p>靜態網站沒有後端，無法在同一個 URL 上依讀者偏好動態切換語言。因此靜態站的多語系只有一種可行模型：<strong>每個語言各 build 出一個完整的靜態子站，以路徑前綴區隔</strong>。<a class="inline-link" href="https://github.com/ultrabug/mkdocs-static-i18n" target="_blank" rel="noopener">mkdocs-static-i18n</a> 這個 plugin 實作的正是這件事：對每個語言各執行一輪完整 build，<strong>預設語言輸出到網站根目錄，其他語言輸出到 <code>/&lt;locale&gt;/</code> 前綴之下</strong>。每個語言子站都有自己的導覽、sitemap 與搜尋索引，彼此獨立。</p>
+    <section id="strategy">
+      <span class="section-eyebrow">01 — 多語策略</span>
+      <h2>單站雙語，還是兩個獨立站</h2>
+      <p>文件站要支援第二種語言時，第一個決策不是選工具，而是選架構。可行方案有兩種：<strong>單站雙語</strong>——同一個 repo、同一次 build，各語言以路徑前綴區隔（<code>/</code> 與 <code>/en/</code>）；<strong>雙站</strong>——兩個獨立 repo、各自部署到不同網域或子網域。兩者的取捨如下：</p>
 
-      <p>這個 plugin 作用在 build 流程層，與 theme 無關，因此可以與原生 <code>mkdocs</code> theme 搭配。但要先認清一個界線：<strong>plugin 提供的「自動語言選單」UI 僅支援 Material for MkDocs</strong>；原生 theme 上，語言切換器需要自行實作——這正是第 05 節的主題，也再次示範本系列「缺什麼補什麼」的路線。</p>
+      <table>
+        <thead>
+          <tr><th></th><th>單站雙語（路徑前綴）</th><th>雙站（獨立部署）</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>內容同步</td><td><strong>原文與譯文同 repo、同 MR，容易對齊</strong></td><td>跨 repo 同步，翻譯落後難以察覺</td></tr>
+          <tr><td>設定維護</td><td><strong>一份 <code>mkdocs.yml</code>、一條 CI pipeline</strong></td><td>theme、plugin、CI 全部乘以語言數</td></tr>
+          <tr><td>語言切換</td><td>換路徑前綴即可，同頁互跳</td><td>跨站跳轉，難以停留在對應頁</td></tr>
+          <tr><td>內容差異化</td><td>結構需鏡像，深度客製受限</td><td><strong>各語言可有完全不同的內容與結構</strong></td></tr>
+          <tr><td>適合場景</td><td>翻譯站：內容一致、語言不同</td><td>各地區內容本質不同的產品線</td></tr>
+        </tbody>
+      </table>
+
+      <p>Orbit 文件站的英文版是中文版的翻譯，內容結構一致，因此採<strong>單站雙語</strong>。實作這個模型的標準工具是 <a class="inline-link" href="https://github.com/ultrabug/mkdocs-static-i18n" target="_blank" rel="noopener">mkdocs-static-i18n</a>：對每個語言各執行一輪完整 build，<strong>預設語言輸出到網站根目錄，其他語言輸出到 <code>/&lt;locale&gt;/</code> 前綴之下</strong>。每個語言子站都有自己的導覽、搜尋索引與介面語言，彼此獨立。plugin 並且針對 Material for MkDocs 做了深度整合——語言選單、介面字串切換、hreflang 標記都會自動配置，這是本章後半的主軸。</p>
 
       <div class="diagram">
         <svg viewBox="0 0 720 270" xmlns="http://www.w3.org/2000/svg" aria-label="mkdocs-static-i18n 的雙語 build 架構圖">
@@ -92,14 +105,32 @@
         <div class="callout-icon">i</div>
         <div class="callout-body">
           <strong>為什麼是「路徑前綴」而不是「同頁切換」</strong>
-          每個語言版本都是獨立的靜態頁面，各有穩定的 URL（<code>/guide/install/</code> 與 <code>/en/guide/install/</code>）。這對分享連結、書籤與 SEO 都是正確做法——搜尋引擎需要「每個語言版本各有一個可索引的 URL」，才能把對的語言版本呈現給對的讀者（第 07 節的 hreflang 建立在此之上）。
+          靜態網站沒有後端，無法在同一個 URL 上依讀者偏好動態切換語言。每個語言版本各自擁有穩定的 URL（<code>/guide/install/</code> 與 <code>/en/guide/install/</code>），對分享連結、書籤與 SEO 都是正確做法——搜尋引擎需要「每個語言版本各有一個可索引的 URL」，才能把對的語言版本呈現給對的讀者（第 07 節的 hreflang 建立在此之上）。
         </div>
       </div>
     </section>
 
     <section id="structure">
-      <span class="section-eyebrow">02 — 目錄結構</span>
-      <h2>suffix 與 folder 兩種結構</h2>
+      <span class="section-eyebrow">02 — 安裝與目錄結構</span>
+      <h2>安裝與 suffix 目錄結構</h2>
+      <p>照既有慣例，先在 <code>requirements.txt</code> 登記並鎖定版本，再安裝：</p>
+
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-block-lang">requirements.txt（新增）</span>
+          <button class="code-copy-btn" type="button">複製</button>
+        </div>
+<pre><code>mkdocs-static-i18n==1.2.3</code></pre>
+      </div>
+
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-block-lang">bash</span>
+          <button class="code-copy-btn" type="button">複製</button>
+        </div>
+<pre><code><span class="tk-pn">$</span> <span class="tk-fn">pip</span> install <span class="tk-op">-r</span> requirements.txt</code></pre>
+      </div>
+
       <p>翻譯檔案怎麼擺，plugin 提供兩種結構，由 <code>docs_structure</code> 選項決定。<strong>suffix 結構</strong>把譯文放在原文旁邊，以檔名後綴區分語言；<strong>folder 結構</strong>則讓每個語言擁有一棵完整鏡像的目錄樹：</p>
 
       <div class="code-block">
@@ -154,20 +185,10 @@ docs/
       </div>
     </section>
 
-    <section id="setup">
-      <span class="section-eyebrow">03 — 安裝設定</span>
-      <h2>安裝與 languages 設定</h2>
-      <p>照既有慣例，先在 <code>requirements.txt</code> 登記並鎖定版本，再安裝：</p>
-
-      <div class="code-block">
-        <div class="code-block-header">
-          <span class="code-block-lang">requirements.txt（新增）</span>
-          <button class="code-copy-btn" type="button">複製</button>
-        </div>
-<pre><code>mkdocs-static-i18n==1.2.3</code></pre>
-      </div>
-
-      <p>核心設定是 <code>plugins</code> 下的 <code>i18n</code> 區塊。<code>languages</code> 為語言清單：每個語言以 <code>locale</code> 識別（同時決定 URL 前綴）、<code>default: true</code> 標記預設語言（部署在根目錄）、<code>build: true</code> 決定是否輸出該語言。<code>nav_translations</code> 用來翻譯 <code>nav</code> 中手寫的標題文字——Markdown 內容由翻譯檔負責，但導覽列的分類標題定義在 <code>mkdocs.yml</code>，需要在這裡對應：</p>
+    <section id="config">
+      <span class="section-eyebrow">03 — 語言設定</span>
+      <h2>languages 設定與介面語言切換</h2>
+      <p>核心設定是 <code>plugins</code> 下的 <code>i18n</code> 區塊。<code>languages</code> 為語言清單：每個語言以 <code>locale</code> 識別（同時決定 URL 前綴）、<code>name</code> 是語言選單上顯示的名稱、<code>default: true</code> 標記預設語言（部署在根目錄）、<code>build: true</code> 決定是否輸出該語言：</p>
 
       <div class="code-block">
         <div class="code-block-header">
@@ -175,25 +196,21 @@ docs/
           <button class="code-copy-btn" type="button">複製</button>
         </div>
 <pre><code><span class="tk-fn">plugins</span>:
-  - search
+  - search                        <span class="tk-cm"># 顯式宣告 plugins 後必須保留（第 2 章）</span>
   - <span class="tk-fn">i18n</span>:
       <span class="tk-fn">docs_structure</span>: suffix
-      <span class="tk-fn">fallback_to_default</span>: true      <span class="tk-cm"># 未翻譯頁以預設語言內容輸出（下一節）</span>
+      <span class="tk-fn">fallback_to_default</span>: true    <span class="tk-cm"># 未翻譯頁以預設語言內容輸出（下一節）</span>
       <span class="tk-fn">languages</span>:
         - <span class="tk-fn">locale</span>: zh
           <span class="tk-fn">name</span>: 中文
-          <span class="tk-fn">default</span>: true            <span class="tk-cm"># 預設語言：部署在網站根目錄</span>
+          <span class="tk-fn">default</span>: true          <span class="tk-cm"># 預設語言：部署在網站根目錄</span>
           <span class="tk-fn">build</span>: true
         - <span class="tk-fn">locale</span>: en
-          <span class="tk-fn">name</span>: English            <span class="tk-cm"># 輸出到 /en/ 前綴之下</span>
-          <span class="tk-fn">build</span>: true
-          <span class="tk-fn">nav_translations</span>:        <span class="tk-cm"># 翻譯 nav 中手寫的標題</span>
-            <span class="tk-st">首頁</span>: Home
-            <span class="tk-st">使用指南</span>: User Guide
-            <span class="tk-st">快速開始</span>: Getting Started</code></pre>
+          <span class="tk-fn">name</span>: English          <span class="tk-cm"># 輸出到 /en/ 前綴之下</span>
+          <span class="tk-fn">build</span>: true</code></pre>
       </div>
 
-      <p>注意 <code>mkdocs.yml</code> 原本已有 <code>plugins</code> 區塊時，只需把 <code>i18n</code> 加進清單；一旦顯式宣告 <code>plugins</code>，內建的 <code>search</code> 必須一併列出，否則會被停用。設定完成後執行 build，可以看到兩個子站的輸出：</p>
+      <p>設定完成後執行 build，可以看到兩個子站的輸出——包含各自的搜尋索引：</p>
 
       <div class="code-block">
         <div class="code-block-header">
@@ -215,21 +232,25 @@ site/
         └── search_index.json <span class="tk-cm"># 英文子站自己的索引</span></code></pre>
       </div>
 
+      <p>本機預覽不需要額外步驟：<code>mkdocs serve</code> 會一併 build 所有 <code>build: true</code> 的語言，開啟 <code>http://127.0.0.1:8000/en/</code> 即可檢視英文子站。語言數量多、頁面量大時，開發期間可暫時將次要語言設為 <code>build: false</code> 縮短重建時間，交付 build 時再全數開啟。</p>
+
       <div class="callout callout-info">
         <div class="callout-icon">i</div>
         <div class="callout-body">
-          <strong>與第 3 章 theme <code>locale</code> 的關係</strong>
-          第 3 章設定的 <code>theme.locale</code> 影響的是 theme 介面字串（如搜尋框提示文字）。啟用 i18n 後，plugin 會在 build 各語言子站時套用對應的 locale，讓每個子站的介面語言與內容語言一致。加入其他 plugin 時，順序與相容性請查閱 mkdocs-static-i18n 官方文件的 compatibility 章節。
+          <strong>介面語言隨子站自動切換</strong>
+          Material 的 <code>theme.language</code> 控制介面字串（搜尋框提示、目錄標題、上一頁／下一頁等）。啟用 i18n 後，plugin 在 build 各語言子站時會自動套用對應的語言——中文子站的介面是中文、<code>/en/</code> 子站的介面是英文，不需要逐一手動設定。與其他 plugin 並用時的宣告順序與相容性，請查閱 mkdocs-static-i18n 官方文件的 compatibility 章節。
         </div>
       </div>
     </section>
 
     <section id="fallback">
-      <span class="section-eyebrow">04 — fallback 與工作流</span>
-      <h2>fallback 行為與翻譯工作流</h2>
+      <span class="section-eyebrow">04 — fallback 行為</span>
+      <h2>未翻譯頁的 fallback</h2>
       <p>雙語站最現實的問題是：翻譯永遠落後於原文。<code>fallback_to_default: true</code>（預設開啟）定義了此時的行為——<strong>某頁缺少某語言的翻譯檔時，該語言子站仍會產出這一頁，內容以預設語言呈現</strong>。以 suffix 結構為例：<code>guide/install.md</code> 存在而 <code>guide/install.en.md</code> 不存在時，<code>/en/guide/install/</code> 這個 URL 依然存在，只是頁面內容是中文。</p>
 
-      <p>這個設計帶來兩個直接好處：其一，英文子站的導覽結構永遠完整，不會因缺譯出現斷頁；其二，語言切換不會落到 404（第 05 節的切換器依賴這一點）。若將 <code>fallback_to_default</code> 設為 <code>false</code>，未翻譯頁在該語言子站中不會被 build，適合「寧缺勿混」的站；多數情況下建議維持預設。</p>
+      <p>這個設計帶來兩個直接好處：其一，英文子站的導覽結構永遠完整，不會因缺譯出現斷頁；其二，語言選單的切換不會落到 404——Material 的語言選單（下一節）正依賴這一點。若將 <code>fallback_to_default</code> 設為 <code>false</code>，未翻譯頁在該語言子站中不會被 build，適合「寧缺勿混」的站；多數情況下建議維持預設。</p>
+
+      <p>fallback 與搜尋的互動值得先知道一件事：未翻譯頁在英文子站的內容其實是中文，若照單全收，同一段中文會同時進入兩份搜尋索引。<strong>plugin 會對這種因 fallback 複製出來的預設語言內容做去重處理</strong>，避免搜尋結果充滿重複。搜尋本身的調校（含中文分詞）是下一章的主題。</p>
 
       <div class="callout callout-tip">
         <div class="callout-icon">i</div>
@@ -238,9 +259,63 @@ site/
           啟用 i18n 的第一天，不需要任何一頁英文翻譯——整個 <code>/en/</code> 子站先以 fallback 全量上線，之後每補一個 <code>.en.md</code>，對應頁面即自動切換為英文。翻譯進度因此變得可量測：「還有多少頁在 fallback」就是翻譯債的即時清單。
         </div>
       </div>
+    </section>
 
-      <h3>翻譯工作流建議</h3>
-      <p>翻譯品質的關鍵不在工具，而在流程紀律。建議把以下三條寫進文件專案的貢獻指南：</p>
+    <section id="selector">
+      <span class="section-eyebrow">05 — 語言選單</span>
+      <h2>內建語言選單</h2>
+      <p>語言選單是 i18n plugin 與 Material 深度整合的第一個成果：<strong>只要 theme 是 Material，plugin 會自動設定 <code>extra.alternate</code>，header 上隨即出現語言選單</strong>——點開可在中文與 English 之間切換，並停留在對應頁面。不需要任何額外設定，也不需要覆寫 template。過去在原生 theme 上，這個選單必須以 template override 手寫 dropdown 與切換 JS；Material 路線把整段工程收斂成零設定。</p>
+
+      <p><code>extra.alternate</code> 本身是 Material 的通用機制，也可以手動宣告。手動宣告的場景是「語言版本不在同一次 build 內」——例如某語言由另一個獨立站承載，或想在選單中加入尚未遷移的舊站：</p>
+
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-block-lang">mkdocs.yml（手動宣告的寫法，僅供對照）</span>
+          <button class="code-copy-btn" type="button">複製</button>
+        </div>
+<pre><code><span class="tk-fn">extra</span>:
+  <span class="tk-fn">alternate</span>:
+    - <span class="tk-fn">name</span>: 中文
+      <span class="tk-fn">link</span>: <span class="tk-st">/</span>          <span class="tk-cm"># 站內相對路徑或絕對網址皆可</span>
+      <span class="tk-fn">lang</span>: zh
+    - <span class="tk-fn">name</span>: English
+      <span class="tk-fn">link</span>: <span class="tk-st">/en/</span>
+      <span class="tk-fn">lang</span>: en</code></pre>
+      </div>
+
+      <p>使用 mkdocs-static-i18n 時不需要寫這一段——plugin 產生的版本會依當前頁面對應到目標語言的同一頁，比手寫的固定連結更精確。手動宣告只在「不使用 i18n plugin、或選單需要指向外部站」時登場。</p>
+
+      <div class="callout callout-info">
+        <div class="callout-icon">i</div>
+        <div class="callout-body">
+          <strong>語言選單的圖示可以更換</strong>
+          選單預設顯示地球圖示，可透過 <code>theme.icon.alternate</code> 指定其他內建 icon（第 3 章介紹的 icon 生態）。<code>name</code> 建議使用該語言的自稱（中文、English、日本語），而非翻譯後的名稱——讀者找自己的語言時，認的是母語寫法。
+        </div>
+      </div>
+    </section>
+
+    <section id="workflow">
+      <span class="section-eyebrow">06 — 翻譯工作流</span>
+      <h2>nav 翻譯與 per-locale 覆寫</h2>
+      <p>Markdown 內容由翻譯檔負責，但有兩類文字定義在 <code>mkdocs.yml</code>，需要另外處理。其一是 <code>nav</code> 中手寫的分類標題，以 <code>nav_translations</code> 對應；其二是 <code>site_name</code>、<code>site_description</code> 這類站台層級的字串，可在語言項目下直接覆寫：</p>
+
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-block-lang">mkdocs.yml（en 語言項目擴充）</span>
+          <button class="code-copy-btn" type="button">複製</button>
+        </div>
+<pre><code>        - <span class="tk-fn">locale</span>: en
+          <span class="tk-fn">name</span>: English
+          <span class="tk-fn">build</span>: true
+          <span class="tk-fn">site_name</span>: <span class="tk-st">"Orbit Docs"</span>        <span class="tk-cm"># per-locale 覆寫站名</span>
+          <span class="tk-fn">site_description</span>: <span class="tk-st">"Orbit product documentation"</span>
+          <span class="tk-fn">nav_translations</span>:              <span class="tk-cm"># 翻譯 nav 中手寫的標題</span>
+            <span class="tk-st">首頁</span>: Home
+            <span class="tk-st">使用指南</span>: User Guide
+            <span class="tk-st">快速開始</span>: Getting Started</code></pre>
+      </div>
+
+      <p>設定之外，翻譯品質的關鍵在流程紀律。建議把以下三條寫進文件專案的貢獻指南：</p>
 
       <ul>
         <li><strong>原文與譯文同 commit 更新</strong>：修改 <code>install.md</code> 的 MR，應同時更新 <code>install.en.md</code>。兩份檔案在同一個 diff 中並排，review 時最容易發現不同步。</li>
@@ -257,127 +332,31 @@ site/
       </div>
     </section>
 
-    <section id="switcher">
-      <span class="section-eyebrow">05 — 語言切換器</span>
-      <h2>手寫語言切換器</h2>
-      <p>mkdocs-static-i18n 能在 Material for MkDocs 上自動產生語言選單，但<strong>原生 theme 沒有這個待遇</strong>——plugin 只負責 build 出兩個子站，navbar 上不會出現任何切換 UI。解法是第 4 章學過的 template override：在 <code>overrides/main.html</code> 覆寫 <code>site_nav</code> block，先以 <code>{{ super() }}</code> 保留原有導覽，再附加一個 Bootstrap dropdown 與一段 JS。</p>
+    <section id="seo">
+      <span class="section-eyebrow">07 — SEO 與 hreflang</span>
+      <h2>hreflang 與 sitemap</h2>
+      <p>雙語站上線後，同一頁存在兩個語言版本的 URL。若不加說明，搜尋引擎可能把它們視為重複內容，或是把中文版呈現給英文讀者。<strong><code>hreflang</code> 標記的作用就是宣告「這一頁有哪些語言版本、各自的 URL 是什麼」</strong>：在每一頁的 <code>&lt;head&gt;</code> 中，以 <code>&lt;link rel="alternate" hreflang="…"&gt;</code> 列出所有語言版本的網址。</p>
 
-      <p>切換邏輯的核心是<strong>換路徑前綴</strong>：中文版 <code>/guide/install/</code> 與英文版 <code>/en/guide/install/</code> 只差一個 <code>en/</code> 前綴。JS 需要做三件事——判斷目前語言、算出頁面相對路徑、換上目標語言的前綴。其中「網站根目錄」不能寫死（GitLab Pages 的專案站部署在 <code>/&lt;project&gt;/</code> 子路徑下），因此用 theme 提供的 <code>{{ base_url }}</code> 動態推導。完整可抄的程式如下：</p>
-
-      <div class="code-block">
-        <div class="code-block-header">
-          <span class="code-block-lang">overrides/main.html（新增 site_nav block）</span>
-          <button class="code-copy-btn" type="button">複製</button>
-        </div>
-<pre><code><span class="tk-cm">{# main.html 已於第 4 章建立（extends "base.html"），此處僅新增這個 block #}</span>
-<span class="tk-kw">{% block site_nav %}</span>
-<span class="tk-kw">{{ super() }}</span>
-&lt;<span class="tk-fn">ul</span> <span class="tk-op">class</span>=<span class="tk-st">"nav navbar-nav"</span>&gt;
-  &lt;<span class="tk-fn">li</span> <span class="tk-op">class</span>=<span class="tk-st">"dropdown"</span>&gt;
-    &lt;<span class="tk-fn">a</span> <span class="tk-op">href</span>=<span class="tk-st">"#"</span> <span class="tk-op">class</span>=<span class="tk-st">"nav-link dropdown-toggle"</span>
-       <span class="tk-op">data-bs-toggle</span>=<span class="tk-st">"dropdown"</span> <span class="tk-op">role</span>=<span class="tk-st">"button"</span> <span class="tk-op">aria-expanded</span>=<span class="tk-st">"false"</span>&gt;Language&lt;/<span class="tk-fn">a</span>&gt;
-    &lt;<span class="tk-fn">ul</span> <span class="tk-op">class</span>=<span class="tk-st">"dropdown-menu dropdown-menu-end"</span>&gt;
-      &lt;<span class="tk-fn">li</span>&gt;&lt;<span class="tk-fn">a</span> <span class="tk-op">class</span>=<span class="tk-st">"dropdown-item"</span> <span class="tk-op">href</span>=<span class="tk-st">"#"</span> <span class="tk-op">data-lang</span>=<span class="tk-st">"zh"</span>&gt;中文&lt;/<span class="tk-fn">a</span>&gt;&lt;/<span class="tk-fn">li</span>&gt;
-      &lt;<span class="tk-fn">li</span>&gt;&lt;<span class="tk-fn">a</span> <span class="tk-op">class</span>=<span class="tk-st">"dropdown-item"</span> <span class="tk-op">href</span>=<span class="tk-st">"#"</span> <span class="tk-op">data-lang</span>=<span class="tk-st">"en"</span>&gt;English&lt;/<span class="tk-fn">a</span>&gt;&lt;/<span class="tk-fn">li</span>&gt;
-    &lt;/<span class="tk-fn">ul</span>&gt;
-  &lt;/<span class="tk-fn">li</span>&gt;
-&lt;/<span class="tk-fn">ul</span>&gt;
-
-&lt;<span class="tk-fn">script</span>&gt;
-document.addEventListener(<span class="tk-st">"DOMContentLoaded"</span>, <span class="tk-kw">function</span> () {
-  <span class="tk-kw">var</span> DEFAULT_LANG = <span class="tk-st">"zh"</span>;
-  <span class="tk-kw">var</span> PREFIXED_LANGS = [<span class="tk-st">"en"</span>];  <span class="tk-cm">// 以路徑前綴部署的非預設語言</span>
-
-  <span class="tk-cm">// 1. 由 base_url 推得「目前語言子站」根目錄的絕對路徑（含尾斜線）</span>
-  <span class="tk-kw">var</span> langRoot = <span class="tk-kw">new</span> <span class="tk-fn">URL</span>(<span class="tk-st">"{{ base_url }}/"</span>, window.location.href).pathname;
-
-  <span class="tk-cm">// 2. 若語言子站根目錄以 /&lt;lang&gt;/ 結尾，去掉它即為整個網站的根目錄</span>
-  <span class="tk-kw">var</span> currentLang = DEFAULT_LANG;
-  <span class="tk-kw">var</span> siteRoot = langRoot;
-  PREFIXED_LANGS.forEach(<span class="tk-kw">function</span> (lang) {
-    <span class="tk-kw">var</span> suffix = lang + <span class="tk-st">"/"</span>;
-    <span class="tk-kw">if</span> (langRoot.endsWith(suffix)) {
-      currentLang = lang;
-      siteRoot = langRoot.slice(<span class="tk-num">0</span>, -suffix.length);
-    }
-  });
-
-  <span class="tk-cm">// 3. 目前頁面相對於語言子站根目錄的路徑</span>
-  <span class="tk-kw">var</span> pagePath = window.location.pathname.slice(langRoot.length);
-
-  <span class="tk-cm">// 4. 點選語言時，換上目標語言的前綴後導向</span>
-  document.querySelectorAll(<span class="tk-st">"[data-lang]"</span>).forEach(<span class="tk-kw">function</span> (el) {
-    el.addEventListener(<span class="tk-st">"click"</span>, <span class="tk-kw">function</span> (ev) {
-      ev.preventDefault();
-      <span class="tk-kw">var</span> target = el.getAttribute(<span class="tk-st">"data-lang"</span>);
-      <span class="tk-kw">if</span> (target === currentLang) <span class="tk-kw">return</span>;
-      <span class="tk-kw">var</span> prefix = (target === DEFAULT_LANG) ? <span class="tk-st">""</span> : target + <span class="tk-st">"/"</span>;
-      window.location.href = siteRoot + prefix + pagePath;
-    });
-  });
-});
-&lt;/<span class="tk-fn">script</span>&gt;
-<span class="tk-kw">{% endblock %}</span></code></pre>
-      </div>
-
-      <p>幾個實作要點：dropdown 的展開行為由原生 theme 內建的 Bootstrap bundle 處理，不需額外引入 JS；<code>{{ base_url }}</code> 是 theme 對每一頁計算的相對路徑，在 <code>/en/</code> 子站的頁面上會解析到 <code>/en/</code>，據此即可同時得出「目前語言」與「網站真正的根目錄」；新增語言時，只需在 <code>PREFIXED_LANGS</code> 陣列與 dropdown 清單各加一項。</p>
-
-      <div class="callout callout-warn">
-        <div class="callout-icon">!</div>
-        <div class="callout-body">
-          <strong>此切換器依賴 fallback 保證頁面存在</strong>
-          「換前綴直接導向」之所以安全，是因為 <code>fallback_to_default: true</code> 保證每個語言子站都有全部頁面。若停用 fallback，未翻譯頁在目標語言不存在，切換會得到 404——此時應改為導向目標語言的首頁，或先以 <code>fetch</code> 檢查目標 URL 是否存在再導向。
-        </div>
-      </div>
-    </section>
-
-    <section id="search-i18n">
-      <span class="section-eyebrow">06 — 搜尋互動</span>
-      <h2>搜尋與 i18n 的互動</h2>
-      <p>第 03 節的 build 輸出已透露答案：<strong>每個語言子站都有自己的 <code>search_index.json</code></strong>。讀者在中文站搜尋時查的是中文索引，切到 <code>/en/</code> 後搜尋的是英文索引——兩者互不干擾，搜尋結果的連結也自然停留在當前語言子站內。這是 plugin 對內建 <code>search</code> plugin 的自動重新設定，不需要額外配置。</p>
-
-      <p>fallback 在這裡衍生一個細節：未翻譯頁在英文子站的內容其實是中文（預設語言），若照單全收，同一段中文會同時出現在兩份索引中，搜尋結果將充滿重複。<strong>plugin 會對這種因 fallback 複製出來的預設語言內容做去重處理</strong>，避免其重複進入索引。理解到這一層即可；搜尋本身的調校（<code>separator</code>、<code>lang</code>，以及 lunr.js 面對中文分詞的限制與對策）是下一章的主題。</p>
-
-      <div class="callout callout-info">
-        <div class="callout-icon">i</div>
-        <div class="callout-body">
-          <strong>搜尋範圍以語言子站為界</strong>
-          站內搜尋不會跨語言：在英文子站搜不到只存在於中文版的補充段落。若某段資訊希望兩種語言的讀者都能搜尋到，正確做法是完成該頁翻譯，而不是在單一頁面內混排兩種語言。
-        </div>
-      </div>
-    </section>
-
-    <section id="hreflang">
-      <span class="section-eyebrow">07 — hreflang</span>
-      <h2>SEO：以 hreflang 標記語言版本</h2>
-      <p>雙語站上線後，同一頁存在兩個語言版本的 URL。若不加說明，搜尋引擎可能把它們視為重複內容，或是把中文版呈現給英文讀者。<strong><code>hreflang</code> 標記的作用就是宣告「這一頁有哪些語言版本、各自的 URL 是什麼」</strong>：每一頁的 <code>&lt;head&gt;</code> 中列出所有語言版本的絕對網址，並以 <code>x-default</code> 指定語言不匹配時的預設版本。</p>
-
-      <p>原生 theme 沒有內建這件事，但第 4 章已經鋪好路——<code>extrahead</code> block。做法是從 <code>page.canonical_url</code>（依賴 <code>site_url</code>，第 1 章已設定）反推「去除語言前綴的頁面路徑」，再組出各語言版本的網址。在既有的 <code>extrahead</code> block 中加入：</p>
+      <p>這件事在 Material 路線上同樣不需要手工處理：i18n plugin 設定的 <code>extra.alternate</code> 會讓 Material 在每頁的 <code>&lt;head&gt;</code> 輸出對應的 alternate 標記，sitemap 也會涵蓋所有語言的頁面。build 後檢視任一頁的 HTML，可以看到類似以下的輸出：</p>
 
       <div class="code-block">
         <div class="code-block-header">
-          <span class="code-block-lang">overrides/main.html（extrahead block 內新增）</span>
+          <span class="code-block-lang">site/guide/install/index.html（節錄）</span>
           <button class="code-copy-btn" type="button">複製</button>
         </div>
-<pre><code><span class="tk-cm">{# 加在第 4 章建立的 {% block extrahead %} 內既有內容之後 #}</span>
-<span class="tk-kw">{% if config.site_url and page and page.canonical_url %}</span>
-  <span class="tk-kw">{% set root = config.site_url.rstrip("/") ~ "/" %}</span>
-  <span class="tk-kw">{% set path = page.canonical_url | replace(root, "") %}</span>
-  <span class="tk-cm">{# 若目前在英文子站，去掉 en/ 前綴，得到語言無關的頁面路徑 #}</span>
-  <span class="tk-kw">{% if path.startswith("en/") %}{% set path = path[3:] %}{% endif %}</span>
-  &lt;<span class="tk-fn">link</span> <span class="tk-op">rel</span>=<span class="tk-st">"alternate"</span> <span class="tk-op">hreflang</span>=<span class="tk-st">"zh"</span> <span class="tk-op">href</span>=<span class="tk-st">"{{ root ~ path }}"</span>&gt;
-  &lt;<span class="tk-fn">link</span> <span class="tk-op">rel</span>=<span class="tk-st">"alternate"</span> <span class="tk-op">hreflang</span>=<span class="tk-st">"en"</span> <span class="tk-op">href</span>=<span class="tk-st">"{{ root ~ 'en/' ~ path }}"</span>&gt;
-  &lt;<span class="tk-fn">link</span> <span class="tk-op">rel</span>=<span class="tk-st">"alternate"</span> <span class="tk-op">hreflang</span>=<span class="tk-st">"x-default"</span> <span class="tk-op">href</span>=<span class="tk-st">"{{ root ~ path }}"</span>&gt;
-<span class="tk-kw">{% endif %}</span></code></pre>
+<pre><code>&lt;<span class="tk-fn">link</span> <span class="tk-op">rel</span>=<span class="tk-st">"alternate"</span> <span class="tk-op">hreflang</span>=<span class="tk-st">"zh"</span> <span class="tk-op">href</span>=<span class="tk-st">"https://docs.example.com/guide/install/"</span>&gt;
+&lt;<span class="tk-fn">link</span> <span class="tk-op">rel</span>=<span class="tk-st">"alternate"</span> <span class="tk-op">hreflang</span>=<span class="tk-st">"en"</span> <span class="tk-op">href</span>=<span class="tk-st">"https://docs.example.com/en/guide/install/"</span>&gt;</code></pre>
       </div>
 
-      <p>三行 <code>&lt;link&gt;</code> 的語義：<code>hreflang="zh"</code> 與 <code>hreflang="en"</code> 分別指向中英文版本；<code>x-default</code> 指定「讀者語言與兩者皆不匹配」時的預設版本，此處與預設語言一致指向中文版。語言代碼可依站點實際語言別使用更精確的值（如繁體中文用 <code>zh-TW</code>）。注意 hreflang 必須是<strong>絕對網址</strong>，這正是本系列從第 1 章就要求填寫 <code>site_url</code> 的原因之一。</p>
+      <p>hreflang 規範中另有 <code>x-default</code> 值，用於指定「讀者語言與任何版本皆不匹配」時的預設版本；對翻譯型雙語站，慣例是與預設語言指向同一 URL。這類細部微調屬於進階題，Google Search Central 的官方文件（見參考資料）有完整規範。</p>
+
+      <p>兩個前提值得留意。其一，hreflang 必須是<strong>絕對網址</strong>，這正是本系列從第 1 章就要求填寫 <code>site_url</code> 的原因之一——<code>site_url</code> 缺漏或錯誤時，輸出的 alternate 連結也會跟著錯。其二，語言代碼依站點實際語言別選用：繁體中文站可將 <code>locale</code> 設為 <code>zh-TW</code>（Material 介面字串也有對應的繁體中文翻譯），URL 前綴與 hreflang 會一致採用該代碼。部署後可用 Google Search Console 的國際指向報告驗證 hreflang 是否被正確識別。</p>
 
       <div class="callout callout-success">
         <div class="callout-icon">✓</div>
         <div class="callout-body">
           <strong>本章結束時的狀態</strong>
-          <code>orbit-docs</code> 已是中英雙語站：suffix 結構管理翻譯檔、fallback 讓英文子站可漸進補齊、navbar 有手寫的語言切換器、每頁 <code>&lt;head&gt;</code> 帶有 hreflang 標記，且兩個語言子站各自擁有獨立的搜尋索引。下一章深入搜尋本身：內建 search plugin 的架構，以及中文搜尋的現實與對策。
+          <code>orbit-docs</code> 已是中英雙語站：suffix 結構管理翻譯檔、fallback 讓英文子站可漸進補齊、header 有 Material 內建的語言選單、每頁 <code>&lt;head&gt;</code> 帶有 hreflang 標記，且兩個語言子站各自擁有獨立的搜尋索引與介面語言。下一章深入搜尋本身：Material 內建 search plugin 的架構，以及以 jieba 分詞讓中文可搜尋。
         </div>
       </div>
     </section>
@@ -386,10 +365,10 @@ document.addEventListener(<span class="tk-st">"DOMContentLoaded"</span>, <span c
       <h2>參考資料</h2>
       <p>本課內容已完整內嵌於本頁，以下官方文件供延伸閱讀：</p>
       <ul class="ref-list">
-        <li><a href="https://ultrabug.github.io/mkdocs-static-i18n/" target="_blank" rel="noopener">mkdocs-static-i18n — Official Documentation</a><span class="ref-meta">結構、languages 設定與 plugin 相容性</span></li>
+        <li><a href="https://ultrabug.github.io/mkdocs-static-i18n/" target="_blank" rel="noopener">mkdocs-static-i18n — Official Documentation</a><span class="ref-meta">docs_structure、languages 設定與 plugin 相容性</span></li>
         <li><a href="https://github.com/ultrabug/mkdocs-static-i18n" target="_blank" rel="noopener">ultrabug/mkdocs-static-i18n — GitHub</a><span class="ref-meta">原始碼、issue 與版本紀錄</span></li>
-        <li><a href="https://pypi.org/project/mkdocs-static-i18n/" target="_blank" rel="noopener">mkdocs-static-i18n — PyPI</a><span class="ref-meta">套件版本與安裝</span></li>
-        <li><a href="https://www.mkdocs.org/user-guide/customizing-your-theme/" target="_blank" rel="noopener">Customizing Your Theme — MkDocs</a><span class="ref-meta">custom_dir 與 template override 機制</span></li>
+        <li><a href="https://squidfunk.github.io/mkdocs-material/setup/changing-the-language/" target="_blank" rel="noopener">Changing the language — Material for MkDocs</a><span class="ref-meta">theme.language、extra.alternate 與語言選單</span></li>
+        <li><a href="https://squidfunk.github.io/mkdocs-material/setup/setting-up-site-search/" target="_blank" rel="noopener">Setting up site search — Material for MkDocs</a><span class="ref-meta">search plugin 與多語言索引（下一章展開）</span></li>
         <li><a href="https://developers.google.com/search/docs/specialized/international/localized-versions" target="_blank" rel="noopener">Localized Versions of Your Pages — Google Search Central</a><span class="ref-meta">hreflang 與 x-default 的官方規範</span></li>
       </ul>
     </section>
@@ -401,7 +380,7 @@ document.addEventListener(<span class="tk-st">"DOMContentLoaded"</span>, <span c
       </a>
       <a class="lesson-nav-card lesson-nav-next" href="mkdocs_10_search.html">
         <div class="lesson-nav-eyebrow">下一課 →</div>
-        <div class="lesson-nav-title">Lesson 10 · 全文搜尋與中文搜尋對策</div>
+        <div class="lesson-nav-title">Lesson 10 · 全文搜尋：內建 search 與中文分詞</div>
       </a>
     </nav>
 

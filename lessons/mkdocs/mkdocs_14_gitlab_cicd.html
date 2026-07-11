@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Lesson 14｜GitLab CI/CD：Pages 部署、存取控制與 Review Apps — MkDocs 文件網站實戰課程</title>
-<meta name="description" content="以 GitLab CI/CD 自動部署 MkDocs 文件站：完整 .gitlab-ci.yml 逐段解析、GitLab Pages 網址規則與存取控制，並為每個 Merge Request 建立可預覽的 Review App。">
+<meta name="description" content="以 GitLab CI/CD 自動部署 Material for MkDocs 文件站：完整 .gitlab-ci.yml 逐段解析（含 social cards 的 cairo 系統相依）、GitLab Pages 網址規則與存取控制、Merge Request 預覽（Review Apps），以及 mike 多版本部署 job。">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;500;600;700;800&family=Noto+Sans+TC:wght@300;400;500;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="../_shared.css">
@@ -15,12 +15,12 @@
 <header class="lesson-hero">
   <div class="hero-inner">
     <a class="hero-back" href="../../index.html">← 回到文章入口</a>
-    <div class="hero-eyebrow">Lesson 14 · 交付篇</div>
+    <div class="hero-eyebrow">Lesson 14 · 交付與維運篇</div>
     <h1 class="hero-title">GitLab CI/CD：<span>Pages 部署</span>、存取控制與 Review Apps</h1>
-    <p class="hero-desc">docs-as-code 的最後一哩是自動化交付：<strong>每次 merge 都自動建置並上線，任何人都不需要手動部署</strong>。本章把 <code>orbit-docs</code> 接上 GitLab CI/CD——以 pages job 發佈到 GitLab Pages、用 Pages Access Control 建立非公開的文件站，並為每個 Merge Request 產生可直接點開的預覽（Review App）。</p>
+    <p class="hero-desc">docs-as-code 的最後一哩是自動化交付：<strong>每次 merge 都自動建置並上線，任何人都不需要手動部署</strong>。本章把 <code>orbit-docs</code> 接上 GitLab CI/CD——以 pages job 發佈到 GitLab Pages（含 social cards 需要的系統相依）、用 Pages Access Control 建立非公開的文件站、為每個 Merge Request 產生可直接點開的預覽，並補上 mike 多版本的部署 job。</p>
     <div class="hero-badges">
       <span class="hero-badge"><span class="dot"></span>第 14 / 16 堂</span>
-      <span class="hero-badge"><span class="dot"></span>約 21 分鐘</span>
+      <span class="hero-badge"><span class="dot"></span>約 20 分鐘</span>
       <span class="hero-badge"><span class="dot"></span>中階</span>
     </div>
   </div>
@@ -36,7 +36,7 @@
       <li><a class="toc-link" href="#pages-url">Pages 網址</a></li>
       <li><a class="toc-link" href="#access-control">存取控制</a></li>
       <li><a class="toc-link" href="#review-apps">Review Apps</a></li>
-      <li><a class="toc-link" href="#path-prefix">path_prefix</a></li>
+      <li><a class="toc-link" href="#mike-deploy">mike 部署</a></li>
       <li><a class="toc-link" href="#wrap-up">本章總結</a></li>
       <li><a class="toc-link" href="#references">參考資料</a></li>
     </ul>
@@ -116,7 +116,7 @@
 
 <span class="tk-fn">variables</span>:
   <span class="tk-fn">PIP_CACHE_DIR</span>: <span class="tk-st">"$CI_PROJECT_DIR/.cache/pip"</span>
-  <span class="tk-fn">GIT_DEPTH</span>: <span class="tk-st">"0"</span>    <span class="tk-cm"># 完整 git 歷史；git-revision-date plugin 需要（第 12 章）</span>
+  <span class="tk-fn">GIT_DEPTH</span>: <span class="tk-st">"0"</span>    <span class="tk-cm"># 完整 git 歷史；git-revision-date-localized plugin 需要（第 12 章）</span>
 
 <span class="tk-fn">default</span>:
   <span class="tk-fn">image</span>: python:3.12-slim
@@ -124,6 +124,9 @@
     <span class="tk-fn">paths</span>:
       - .cache/pip
   <span class="tk-fn">before_script</span>:
+    <span class="tk-cm"># social plugin（第 13 章）的圖片產生依賴 cairo 系統函式庫</span>
+    - apt-get update &amp;&amp; apt-get install --no-install-recommends -y
+        libcairo2 libfreetype6-dev libffi-dev libjpeg-dev libpng-dev libz-dev
     - pip install -r requirements.txt
 
 <span class="tk-fn">pages</span>:
@@ -137,7 +140,24 @@
     - <span class="tk-fn">if</span>: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH</code></pre>
       </div>
 
-      <p>commit 並 push 這份檔案後，主分支的 pipeline 會自動執行；pages job 成功後，Pages 網站即完成第一次部署（網址規則見第 04 節）。MkDocs 預設輸出到 <code>site/</code>，此處以 <code>--site-dir public</code> 改為輸出到 Pages 約定的 <code>public</code> 資料夾；<code>.gitignore</code> 也應一併加入 <code>public/</code>。</p>
+      <p>Python 相依全部由 <code>requirements.txt</code> 定義。到本章為止，<code>orbit-docs</code> 累積的清單大致如下（版本以第 1 章鎖定的為準）：</p>
+
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-block-lang">requirements.txt（節選）</span>
+          <button class="code-copy-btn" type="button">複製</button>
+        </div>
+<pre><code><span class="tk-fn">mkdocs-material</span>==<span class="tk-st">9.7.6</span>          <span class="tk-cm"># theme 本體（一併帶入相容的 mkdocs）</span>
+<span class="tk-fn">mkdocs-static-i18n</span>==<span class="tk-st">1.3.0</span>       <span class="tk-cm"># 中英雙語（第 9 章）</span>
+<span class="tk-fn">jieba</span>==<span class="tk-st">0.42.1</span>                   <span class="tk-cm"># 中文分詞，search plugin 使用（第 10 章）</span>
+<span class="tk-fn">mike</span>==<span class="tk-st">2.1.3</span>                     <span class="tk-cm"># 多版本部署（第 11 章）</span>
+<span class="tk-fn">mkdocs-git-revision-date-localized-plugin</span>==<span class="tk-st">1.4.7</span>
+<span class="tk-fn">mkdocs-glightbox</span>==<span class="tk-st">0.4.0</span>         <span class="tk-cm"># 圖片燈箱（第 8 章）</span>
+<span class="tk-fn">pillow</span>==<span class="tk-st">11.1.0</span>                  <span class="tk-cm"># social cards 影像處理（第 13 章）</span>
+<span class="tk-fn">cairosvg</span>==<span class="tk-st">2.7.1</span>                 <span class="tk-cm"># social cards SVG 轉檔（第 13 章）</span></code></pre>
+      </div>
+
+      <p>commit 並 push 這兩份檔案後，主分支的 pipeline 會自動執行；pages job 成功後，Pages 網站即完成第一次部署（網址規則見第 04 節）。MkDocs 預設輸出到 <code>site/</code>，此處以 <code>--site-dir public</code> 改為輸出到 Pages 約定的 <code>public</code> 資料夾；<code>.gitignore</code> 也應一併加入 <code>public/</code>。</p>
 
       <p>較新版本的 GitLab 額外支援以 <code>pages: true</code> 屬性標記任意名稱的 job 作為 Pages 部署 job，不再強制命名為 <code>pages</code>；本課程沿用「job 名為 <code>pages</code>」的傳統約定，相容範圍最廣。</p>
     </section>
@@ -146,14 +166,14 @@
       <span class="section-eyebrow">03 — 逐段解析</span>
       <h2>每一段設定的作用</h2>
 
-      <h3>image：可重現的建置環境</h3>
-      <p><code>python:3.12-slim</code> 是官方 Python image 的精簡版本，體積小、啟動快，對純 MkDocs 建置已經足夠。所有依賴由 <code>before_script</code> 中的 <code>pip install -r requirements.txt</code> 安裝——與本機開發使用同一份鎖版清單，這正是第 1 章要求「從第一天就鎖定版本」的回報：<strong>CI 環境與本機環境由同一份檔案定義，不存在「本機能 build、CI 卻失敗」的環境漂移</strong>。</p>
+      <h3>image 與系統相依：可重現的建置環境</h3>
+      <p><code>python:3.12-slim</code> 是官方 Python image 的精簡版本，體積小、啟動快。多數 Material 生態的相依是純 Python 套件（包含 jieba），<code>pip install -r requirements.txt</code> 即可安裝完成；唯一的例外是第 13 章的 social plugin——它以 cairo 繪製社群卡片圖片，<strong>cairo 是系統函式庫，不在 pip 的管轄範圍</strong>，因此 <code>before_script</code> 先以 <code>apt-get</code> 安裝 <code>libcairo2</code> 與相關開發函式庫，再安裝 Python 相依。未啟用 social plugin 的專案可省略 <code>apt-get</code> 這一行，pipeline 會快上不少。</p>
 
       <div class="callout callout-success">
         <div class="callout-icon">✓</div>
         <div class="callout-body">
           <strong>requirements.txt 鎖版是 CI 穩定性的地基</strong>
-          pipeline 每次都從乾淨的 image 開始，若依賴未以 <code>==</code> 固定版本，任何一個 plugin 發新版都可能讓隔天的 pipeline 無預警失敗，且難以追查。鎖版之後，依賴升級成為一個「有 diff、有 pipeline 驗證、可 revert」的 MR——與其他程式碼變更完全相同。
+          pipeline 每次都從乾淨的 image 開始，若依賴未以 <code>==</code> 固定版本，任何一個 plugin 發新版都可能讓隔天的 pipeline 無預警失敗，且難以追查。鎖版之後，依賴升級成為一個「有 diff、有 pipeline 驗證、可 revert」的 MR——與其他程式碼變更完全相同。Material 處於 maintenance mode 期間，鎖定 <code>9.7.x</code> 尤其重要（第 16 章詳述升級策略）。
         </div>
       </div>
 
@@ -191,7 +211,7 @@
         </tbody>
       </table>
 
-      <p>自架的 GitLab instance 則以管理員設定的 Pages domain 取代 <code>gitlab.io</code>，路徑規則相同。確認網址後，<strong>回頭把 <code>mkdocs.yml</code> 的 <code>site_url</code> 更新為實際的 Pages 網址</strong>——sitemap、canonical 連結、RSS（第 13 章）與 og tags（第 4 章）產生的絕對網址都依賴它：</p>
+      <p>自架的 GitLab instance 則以管理員設定的 Pages domain 取代 <code>gitlab.io</code>，路徑規則相同。確認網址後，<strong>回頭把 <code>mkdocs.yml</code> 的 <code>site_url</code> 更新為實際的 Pages 網址</strong>——sitemap、canonical 連結、social cards（第 13 章）與 og tags 產生的絕對網址都依賴它：</p>
 
       <div class="code-block">
         <div class="code-block-header">
@@ -206,7 +226,7 @@
         <div class="callout-icon">i</div>
         <div class="callout-body">
           <strong>子路徑部署為何能直接運作</strong>
-          MkDocs 產出的頁面間連結預設是相對路徑，因此站台掛在 <code>/orbit-docs/</code> 這類子路徑下不需要額外設定；只有「產生絕對網址」的功能（sitemap、canonical、RSS、og tags）依賴 <code>site_url</code>。這也是 <code>site_url</code> 填錯時網站看起來一切正常、SEO 與訂閱卻悄悄出錯的原因。
+          MkDocs 產出的頁面間連結預設是相對路徑，因此站台掛在 <code>/orbit-docs/</code> 這類子路徑下不需要額外設定；只有「產生絕對網址」的功能（sitemap、canonical、social cards、og tags）依賴 <code>site_url</code>。這也是 <code>site_url</code> 填錯時網站看起來一切正常、SEO 與分享預覽卻悄悄出錯的原因。
         </div>
       </div>
 
@@ -234,9 +254,9 @@
     <section id="review-apps">
       <span class="section-eyebrow">06 — Review Apps</span>
       <h2>Merge Request 預覽站</h2>
-      <p>review 文件 MR 時，逐行看 Markdown diff 並不足夠——admonition 是否正確渲染、Mermaid 圖是否如預期、導覽是否出現在正確位置，都要看到建置後的頁面才能確認。<strong>Review App 的目標是在每個 MR 上提供一個可直接點開的預覽站</strong>。</p>
+      <p>review 文件 MR 時，逐行看 Markdown diff 並不足夠——admonition 是否正確渲染、Mermaid 圖是否如預期、導覽是否出現在正確位置，都要看到建置後的頁面才能確認。<strong>Review App 的目標是在每個 MR 上提供一個可直接點開的預覽站</strong>。以下介紹兩種做法。</p>
 
-      <h3>原理：artifact 本身就可以瀏覽</h3>
+      <h3>做法一：artifact 本身就可以瀏覽</h3>
       <p>GitLab 會把 job 的 artifact 透過 Pages 網域對外服務，其中的 HTML 可以直接以瀏覽器開啟。也就是說，<strong>MR pipeline 只要照常 build 出 <code>public</code> 資料夾並宣告為 artifact，預覽站就已經存在</strong>，網址格式如下：</p>
 
       <div class="code-block">
@@ -290,18 +310,7 @@
         <li><code>stop_review</code> 是 <code>on_stop</code> 指向的收尾 job：MR 合併或關閉、或手動點擊 Stop 時，GitLab 會執行它並把 environment 標記為 stopped，environment 清單不會累積殭屍項目。設為 <code>when: manual</code> + <code>allow_failure: true</code> 是此類 stop job 的標準寫法，避免它擋住 pipeline。</li>
       </ul>
 
-      <div class="callout callout-tip">
-        <div class="callout-icon">i</div>
-        <div class="callout-body">
-          <strong>靜態站的 Review App 幾乎是免費的</strong>
-          動態應用的 Review App 需要為每個 MR 啟動一套執行環境，成本高、清理麻煩；靜態文件站的預覽只是「把本來就要 build 的 artifact 直接當網站瀏覽」——不佔任何伺服器資源、不需額外基礎設施、過期自動消失。這是 docs-as-code 選擇靜態產物的又一次回報。
-        </div>
-      </div>
-    </section>
-
-    <section id="path-prefix">
-      <span class="section-eyebrow">07 — path_prefix</span>
-      <h2>另一條路：Pages parallel deployments</h2>
+      <h3>做法二：Pages parallel deployments</h3>
       <p>較新版本的 GitLab 提供第二種預覽做法——<strong>parallel deployments</strong>：在部署 job 上以 <code>pages.path_prefix</code> 指定路徑前綴，同一個 Pages 站台便能同時掛載多個部署版本，例如把每個 MR 部署到 <code>&lt;pages 網址&gt;/mr-123/</code>：</p>
 
       <div class="code-block">
@@ -322,13 +331,69 @@
     - <span class="tk-fn">if</span>: $CI_MERGE_REQUEST_IID</code></pre>
       </div>
 
-      <p>相較 artifact browse URL，這個做法的預覽網址更乾淨、行為與正式站完全一致（同網域、同 Pages 設定），並同樣可搭配 environment 與到期自動清理。代價是功能門檻：<strong><code>pages.path_prefix</code> 屬於較新的 GitLab 功能，使用前需確認 instance 版本與方案是否支援</strong>。</p>
+      <p>相較 artifact browse URL，這個做法的預覽網址更乾淨、行為與正式站完全一致（同網域、同 Pages 設定），並同樣可搭配 environment 與到期自動清理。代價是功能門檻：<strong><code>pages.path_prefix</code> 屬於較新的 GitLab 功能，使用前需確認 instance 版本與方案是否支援</strong>。本課程以做法一為主線——artifact 預覽法在新舊版本的 GitLab 上行為一致，不依賴任何較新功能；兩種做法也可以並存。</p>
+
+      <div class="callout callout-tip">
+        <div class="callout-icon">i</div>
+        <div class="callout-body">
+          <strong>靜態站的 Review App 幾乎是免費的</strong>
+          動態應用的 Review App 需要為每個 MR 啟動一套執行環境，成本高、清理麻煩；靜態文件站的預覽只是「把本來就要 build 的 artifact 直接當網站瀏覽」——不佔任何伺服器資源、不需額外基礎設施、過期自動消失。這是 docs-as-code 選擇靜態產物的又一次回報。
+        </div>
+      </div>
+    </section>
+
+    <section id="mike-deploy">
+      <span class="section-eyebrow">07 — mike 部署</span>
+      <h2>多版本文件的 CI 部署</h2>
+      <p>第 11 章以 mike 建立了多版本文件：<code>mike deploy</code> 把每個版本的建置產物 commit 到 <code>gh-pages</code> 分支，並維護 <code>versions.json</code> 供 Material 的版本選單讀取。接上 CI 後，部署分成兩段：<strong>tag pipeline 執行 <code>mike deploy --push</code> 更新 <code>gh-pages</code> 分支；<code>gh-pages</code> 分支的 pipeline 再由 pages job 把整棵樹發佈到 Pages</strong>。</p>
+
+      <p>mike 需要在 CI 內以 git 身分 commit 並 push，這帶出兩個前置條件：git 身分設定（<code>user.name</code>／<code>user.email</code>），以及 push 憑證——<strong>CI 預設的 <code>CI_JOB_TOKEN</code> 一般不具備 push 回 repository 的權限</strong>，常見做法是建立具 <code>write_repository</code> 權限的 project access token，存入 CI/CD variable（masked），或改用具寫入權限的 deploy key（SSH 路線）。以下以 project access token（變數名 <code>DOCS_PUSH_TOKEN</code>）示範：</p>
+
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-block-lang">.gitlab-ci.yml（mike 多版本部署）</span>
+          <button class="code-copy-btn" type="button">複製</button>
+        </div>
+<pre><code><span class="tk-cm"># tag pipeline：以 mike 建置該版本並 push 到 gh-pages 分支</span>
+<span class="tk-fn">mike-deploy</span>:
+  <span class="tk-fn">stage</span>: deploy
+  <span class="tk-fn">script</span>:
+    - git config user.name <span class="tk-st">"orbit-docs-ci"</span>
+    - git config user.email <span class="tk-st">"ci@example.com"</span>
+    - git remote set-url origin <span class="tk-st">"https://oauth2:${DOCS_PUSH_TOKEN}@${CI_SERVER_HOST}/${CI_PROJECT_PATH}.git"</span>
+    - git fetch origin gh-pages --depth=1 || true   <span class="tk-cm"># 取回既有版本樹（首次部署時分支尚不存在）</span>
+    - mike deploy --push --update-aliases <span class="tk-st">"$CI_COMMIT_TAG"</span> latest
+  <span class="tk-fn">rules</span>:
+    - <span class="tk-fn">if</span>: $CI_COMMIT_TAG
+
+<span class="tk-cm"># gh-pages pipeline：分支內容已是完整網站，直接發佈</span>
+<span class="tk-fn">pages</span>:
+  <span class="tk-fn">stage</span>: deploy
+  <span class="tk-fn">before_script</span>: []          <span class="tk-cm"># 覆寫 default：此 job 不需安裝任何相依</span>
+  <span class="tk-fn">script</span>:
+    - mkdir .public
+    - cp -r ./* .public
+    - mv .public public
+  <span class="tk-fn">artifacts</span>:
+    <span class="tk-fn">paths</span>:
+      - public
+  <span class="tk-fn">rules</span>:
+    - <span class="tk-fn">if</span>: $CI_COMMIT_BRANCH == <span class="tk-st">"gh-pages"</span></code></pre>
+      </div>
+
+      <p>幾個要點：</p>
+      <ul>
+        <li><strong>觸發條件是 tag</strong>（<code>$CI_COMMIT_TAG</code>）：發佈 <code>2.0</code> 這個 tag 時，pipeline 以該版本內容執行 <code>mike deploy --push --update-aliases 2.0 latest</code>，同時把 <code>latest</code> alias 指向新版本——與第 11 章的本機指令完全相同。</li>
+        <li><strong>採用 mike 後，pages job 的角色改變</strong>：不再從原始碼 build，而是直接發佈 <code>gh-pages</code> 分支的內容（該分支由 mike 維護，已包含所有版本與 <code>versions.json</code>）。原本「主分支觸發 pages job」的 rule 需替換為上述 <code>gh-pages</code> 條件，兩者擇一，避免互相覆蓋。</li>
+        <li><code>GIT_DEPTH: "0"</code> 已在全域 variables 設定，mike 在 tag pipeline 中能取得完整歷史；<code>git fetch origin gh-pages</code> 確保本地看得到既有的版本樹，mike 才能在其上疊加新版本。</li>
+        <li>單版本文件站不需要這一節——維持第 02 節的 pages job 即可；等產品出現「多個並行維護的版本」再引入 mike，成本最低。</li>
+      </ul>
 
       <div class="callout callout-info">
         <div class="callout-icon">i</div>
         <div class="callout-body">
-          <strong>本課程以 artifact browse URL 為主線</strong>
-          artifact 預覽法在新舊版本的 GitLab 上行為一致、不依賴任何較新功能，作為教材主線最為穩妥。若使用的 GitLab 版本支援 parallel deployments，兩種做法可以並存，也可以直接以 <code>path_prefix</code> 取代 review job 的 environment url。
+          <strong>push 憑證的保護</strong>
+          <code>DOCS_PUSH_TOKEN</code> 應以 CI/CD variable 儲存並勾選 <em>Masked</em>（避免出現在 job log）；token 權限收斂到 <code>write_repository</code>、角色給到能 push 的最低限度，並設定到期日。憑證只存在於 GitLab 的變數設定中，不出現在 <code>.gitlab-ci.yml</code> 或任何 commit。
         </div>
       </div>
     </section>
@@ -336,13 +401,13 @@
     <section id="wrap-up">
       <span class="section-eyebrow">08 — 本章總結</span>
       <h2>交付主線完成</h2>
-      <p>至此 <code>orbit-docs</code> 的交付流程已經自動化：主分支的每次 merge 觸發 pages job 部署上線；每個 MR 自帶 <code>--strict</code> 驗證與一鍵預覽；文件站的存取權限跟隨專案成員資格。整條 pipeline 只有一份 <code>.gitlab-ci.yml</code> 與一份 <code>requirements.txt</code>，沒有任何需要手動維護的部署腳本。</p>
+      <p>至此 <code>orbit-docs</code> 的交付流程已經自動化：主分支的每次 merge 觸發 pages job 部署上線；每個 MR 自帶 <code>--strict</code> 驗證與一鍵預覽；文件站的存取權限跟隨專案成員資格；發佈 tag 時由 mike 自動疊加新版本。整條 pipeline 只有一份 <code>.gitlab-ci.yml</code> 與一份 <code>requirements.txt</code>，沒有任何需要手動維護的部署腳本。</p>
 
       <div class="callout callout-success">
         <div class="callout-icon">✓</div>
         <div class="callout-body">
           <strong>本章結束時的狀態</strong>
-          <code>.gitlab-ci.yml</code> 具備 pages 部署 job 與 review / stop_review 預覽 job；pip cache 與 <code>GIT_DEPTH: "0"</code> 已設定；<code>site_url</code> 已更新為 Pages 實際網址；如有需要，Pages Access Control 已限制為僅專案成員可讀。下一章在 MR 階段疊加更多品質關卡：strict 的細粒度設定、死連結檢查與 Markdown lint。
+          <code>.gitlab-ci.yml</code> 具備 pages 部署 job（含 social cards 的 cairo 系統相依）與 review / stop_review 預覽 job；pip cache 與 <code>GIT_DEPTH: "0"</code> 已設定；<code>site_url</code> 已更新為 Pages 實際網址；多版本專案另有 tag 觸發的 mike-deploy job；如有需要，Pages Access Control 已限制為僅專案成員可讀。下一章在 MR 階段疊加更多品質關卡：strict 的細粒度設定、死連結檢查與 Markdown lint。
         </div>
       </div>
     </section>
@@ -353,17 +418,17 @@
       <ul class="ref-list">
         <li><a href="https://docs.gitlab.com/ee/user/project/pages/" target="_blank" rel="noopener">GitLab Pages — GitLab Docs</a><span class="ref-meta">Pages 總覽、網址規則與 parallel deployments</span></li>
         <li><a href="https://docs.gitlab.com/ee/user/project/pages/pages_access_control.html" target="_blank" rel="noopener">GitLab Pages access control — GitLab Docs</a><span class="ref-meta">僅限成員存取的設定與 instance 前提</span></li>
-        <li><a href="https://docs.gitlab.com/ee/user/project/pages/custom_domains_ssl_tls_certification/" target="_blank" rel="noopener">Custom domains and SSL/TLS — GitLab Docs</a><span class="ref-meta">自訂 domain 與 Let's Encrypt 憑證</span></li>
         <li><a href="https://docs.gitlab.com/ee/ci/yaml/" target="_blank" rel="noopener">CI/CD YAML syntax reference — GitLab Docs</a><span class="ref-meta">rules、artifacts、cache、environment 等關鍵字</span></li>
         <li><a href="https://docs.gitlab.com/ee/ci/environments/" target="_blank" rel="noopener">Environments and deployments — GitLab Docs</a><span class="ref-meta">environment、Review Apps 與 on_stop 機制</span></li>
-        <li><a href="https://www.mkdocs.org/user-guide/deploying-your-docs/" target="_blank" rel="noopener">Deploying Your Docs — MkDocs</a><span class="ref-meta">MkDocs 官方的部署指南</span></li>
+        <li><a href="https://squidfunk.github.io/mkdocs-material/publishing-your-site/" target="_blank" rel="noopener">Publishing your site — Material for MkDocs</a><span class="ref-meta">官方的 GitLab Pages 部署範例與相依說明</span></li>
+        <li><a href="https://squidfunk.github.io/mkdocs-material/setup/setting-up-versioning/" target="_blank" rel="noopener">Setting up versioning — Material for MkDocs</a><span class="ref-meta">mike 與版本選單整合的官方指南</span></li>
       </ul>
     </section>
 
     <nav class="lesson-nav" aria-label="上一課/下一課">
       <a class="lesson-nav-card lesson-nav-prev" href="mkdocs_13_export_integration.html">
         <div class="lesson-nav-eyebrow">← 上一課</div>
-        <div class="lesson-nav-title">Lesson 13 · PDF 匯出、RSS 與 API 文件整合</div>
+        <div class="lesson-nav-title">Lesson 13 · Social cards、PDF 匯出與 API 文件整合</div>
       </a>
       <a class="lesson-nav-card lesson-nav-next" href="mkdocs_15_quality_gates.html">
         <div class="lesson-nav-eyebrow">下一課 →</div>

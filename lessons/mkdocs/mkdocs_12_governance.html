@@ -3,8 +3,8 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Lesson 12｜文件治理：更新時間、作者、redirect 與 macros — MkDocs 文件網站實戰課程</title>
-<meta name="description" content="以 git 歷史自動標註每頁更新時間與作者、用 mkdocs-redirects 守住既有 URL、用 macros plugin 讓資料驅動內容並產生 tag 索引頁，最後建立全站詞彙表與頁面 ownership 慣例。">
+<title>Lesson 12｜文件治理：更新時間、tags、redirect 與 macros — MkDocs 文件網站實戰課程</title>
+<meta name="description" content="以 git 歷史自動標註每頁更新時間與作者、用 Material 內建 tags plugin 建立主題索引、用 mkdocs-redirects 守住既有 URL、用 macros plugin 讓資料驅動內容，最後以 snippets auto_append 建立全站詞彙表。">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;500;600;700;800&family=Noto+Sans+TC:wght@300;400;500;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="../_shared.css">
@@ -16,11 +16,11 @@
   <div class="hero-inner">
     <a class="hero-back" href="../../index.html">← 回到文章入口</a>
     <div class="hero-eyebrow">Lesson 12 · 治理與整合篇</div>
-    <h1 class="hero-title">文件治理：更新時間、作者、<span>redirect 與 macros</span></h1>
-    <p class="hero-desc">前十一章把文件站的「功能」補齊；本章轉向「內容如何長期保持可信」：<strong>以 git 歷史自動標註每頁的更新時間與作者、以 redirect 守住既有 URL、以 macros 讓資料驅動內容</strong>，並建立全站詞彙表與每頁 ownership 慣例——這些機制合稱文件治理。</p>
+    <h1 class="hero-title">文件治理：更新時間、tags、<span>redirect 與 macros</span></h1>
+    <p class="hero-desc">前十一章把 Orbit 文件站的功能補齊；本章轉向「內容如何長期保持可信」：<strong>以 git 歷史自動標註每頁的更新時間與作者、以內建 tags plugin 建立主題索引、以 redirect 守住既有 URL、以 macros 讓單一來源驅動內容</strong>，並建立全站詞彙表——這些機制合稱文件治理。</p>
     <div class="hero-badges">
       <span class="hero-badge"><span class="dot"></span>第 12 / 16 堂</span>
-      <span class="hero-badge"><span class="dot"></span>約 19 分鐘</span>
+      <span class="hero-badge"><span class="dot"></span>約 18 分鐘</span>
       <span class="hero-badge"><span class="dot"></span>中階</span>
     </div>
   </div>
@@ -33,11 +33,10 @@
       <li><a class="toc-link" href="#governance-overview">治理總覽</a></li>
       <li><a class="toc-link" href="#revision-date">更新時間</a></li>
       <li><a class="toc-link" href="#authors">頁面作者</a></li>
+      <li><a class="toc-link" href="#tags">Tags 索引</a></li>
       <li><a class="toc-link" href="#redirects">Redirect</a></li>
-      <li><a class="toc-link" href="#macros-basics">macros 變數</a></li>
-      <li><a class="toc-link" href="#custom-macros">自訂 macro</a></li>
+      <li><a class="toc-link" href="#macros">macros 變數</a></li>
       <li><a class="toc-link" href="#glossary">全站詞彙表</a></li>
-      <li><a class="toc-link" href="#ownership">Ownership</a></li>
       <li><a class="toc-link" href="#references">參考資料</a></li>
     </ul>
   </div>
@@ -49,7 +48,7 @@
     <section id="governance-overview">
       <span class="section-eyebrow">01 — 治理總覽</span>
       <h2>文件治理要回答的問題</h2>
-      <p>文件網站上線只是起點。隨著頁數增加、貢獻者變多、內容存活數年，真正的挑戰從「怎麼做出來」變成「怎麼保持可信」。讀者打開一頁時心中的疑問很具體：這頁多久沒更新了？出了問題找誰？而維護者的痛點同樣具體：頁面搬移後散落在外的舊連結全數失效、版本號寫死在十幾頁裡改不勝改。本章以五個 plugin 級機制逐一回應：</p>
+      <p>文件網站上線只是起點。隨著頁數增加、貢獻者變多、內容存活數年，真正的挑戰從「怎麼做出來」變成「怎麼保持可信」。讀者打開一頁時心中的疑問很具體：這頁多久沒更新了？相關主題的頁面在哪裡？而維護者的痛點同樣具體：頁面搬移後散落在外的舊連結全數失效、版本號寫死在十幾頁裡難以同步。本章以五個機制逐一回應，其中 tags 由 Material 內建 plugin 直接提供：</p>
 
       <table>
         <thead>
@@ -57,33 +56,36 @@
         </thead>
         <tbody>
           <tr><td>這頁多久沒更新了</td><td><code>git-revision-date-localized</code></td><td>git 歷史</td></tr>
-          <tr><td>這頁由誰貢獻、誰負責維護</td><td><code>git-authors</code> + frontmatter <code>owner</code></td><td>git 歷史 + 頁面 metadata</td></tr>
-          <tr><td>頁面搬移後舊連結 404</td><td><code>mkdocs-redirects</code></td><td>redirect_maps 設定</td></tr>
+          <tr><td>這頁由誰貢獻</td><td><code>git-committers</code> 或 <code>git-authors</code></td><td>API 或 git 歷史</td></tr>
+          <tr><td>缺少跨章節的主題索引</td><td><strong>tags plugin（Material 內建）</strong></td><td>front matter <code>tags</code></td></tr>
+          <tr><td>頁面搬移後舊連結 404</td><td><code>mkdocs-redirects</code></td><td><code>redirect_maps</code> 設定</td></tr>
           <tr><td>版本號等資訊散落各頁、難以同步</td><td><code>mkdocs-macros-plugin</code> + <code>extra</code> 變數</td><td>mkdocs.yml</td></tr>
-          <tr><td>缺少跨章節的主題索引</td><td>自訂 Python macro + frontmatter <code>tags</code></td><td>頁面 metadata</td></tr>
           <tr><td>術語縮寫全站解釋不一致</td><td><code>abbr</code> + snippets <code>auto_append</code></td><td>單一詞彙表檔</td></tr>
         </tbody>
       </table>
 
-      <p>共同原則是：<strong>治理資訊不靠人工維護，而是從既有的單一來源（git 歷史、設定檔、頁面 metadata）自動產生</strong>。人工維護的「最後更新日期」欄位注定過時，從 commit 記錄算出來的日期永遠正確。先在 <code>requirements.txt</code> 登記本章新增的依賴（版本以撰寫當下的穩定版為例，實際以 PyPI 最新版鎖定）：</p>
+      <p>共同原則是：<strong>治理資訊不靠人工維護，而是從既有的單一來源（git 歷史、設定檔、頁面 metadata）自動產生</strong>。人工維護的「最後更新日期」欄位注定過時，從 commit 記錄計算的日期永遠正確。tags plugin 隨 <code>mkdocs-material</code> 內建、無需額外安裝；其餘三個外部 plugin 先登記進 <code>requirements.txt</code>（版本以撰寫當下的穩定版為例，實際以 PyPI 最新版鎖定）：</p>
 
       <div class="code-block">
         <div class="code-block-header">
           <span class="code-block-lang">requirements.txt</span>
           <button class="code-copy-btn" type="button">複製</button>
         </div>
-<pre><code><span class="tk-cm"># --- 第 12 章新增：文件治理 ---</span>
+<pre><code>mkdocs-material==9.7.6
+<span class="tk-cm"># --- 第 12 章新增：文件治理 ---</span>
 mkdocs-git-revision-date-localized-plugin==1.3.0
 mkdocs-git-authors-plugin==0.9.0
 mkdocs-redirects==1.2.1
 mkdocs-macros-plugin==1.3.7</code></pre>
       </div>
+
+      <p>以下各節依「git 歷史 → 頁面 metadata → URL → 內容單一來源」的順序逐一實作，全部完成後，Orbit 文件站的可信度資訊都由機制自動維持。</p>
     </section>
 
     <section id="revision-date">
       <span class="section-eyebrow">02 — 更新時間</span>
       <h2>從 git 歷史產生每頁更新時間</h2>
-      <p><code>mkdocs-git-revision-date-localized-plugin</code> 在 build 時對每個 Markdown 檔查詢 git 歷史，取得最後一次 commit 的日期並依 locale 格式化。日期不寫在檔案裡、不需要任何人記得去改——<strong>只要頁面有 commit，日期就是對的</strong>。在 <code>mkdocs.yml</code> 註冊 plugin：</p>
+      <p><code>mkdocs-git-revision-date-localized-plugin</code> 在 build 時對每個 Markdown 檔查詢 git 歷史，取得最後一次 commit 的日期並依 locale 格式化。日期不寫在檔案裡、不需要任何人記得去改——<strong>只要頁面有 commit，日期就是對的</strong>。Material 原生支援此 plugin：啟用後，「最後更新」自動顯示在每頁正文底部，無需覆寫任何 template。在 <code>mkdocs.yml</code> 註冊：</p>
 
       <div class="code-block">
         <div class="code-block-header">
@@ -93,9 +95,10 @@ mkdocs-macros-plugin==1.3.7</code></pre>
 <pre><code><span class="tk-fn">plugins</span>:
   - search                              <span class="tk-cm"># 既有 plugin 保留，此處省略其餘</span>
   - <span class="tk-fn">git-revision-date-localized</span>:
-      <span class="tk-fn">enabled</span>: true                     <span class="tk-cm"># 可搭配 !ENV 在本機關閉以加速 serve</span>
+      <span class="tk-fn">enabled</span>: <span class="tk-op">!ENV</span> [CI, false]        <span class="tk-cm"># 只在 CI 啟用，加速本機 serve</span>
       <span class="tk-fn">type</span>: date
       <span class="tk-fn">locale</span>: zh
+      <span class="tk-fn">enable_creation_date</span>: true       <span class="tk-cm"># 一併顯示「建立日期」</span>
       <span class="tk-fn">fallback_to_build_date</span>: true     <span class="tk-cm"># 無 git 歷史時退回 build 時間，避免報錯</span></code></pre>
       </div>
 
@@ -113,22 +116,9 @@ mkdocs-macros-plugin==1.3.7</code></pre>
         </tbody>
       </table>
 
-      <p>Material 會自動把日期顯示在頁尾，但原生 theme 不會——plugin 只負責把結果放進 <code>page.meta.git_revision_date_localized</code>，顯示位置由 template 決定。用第 4 章的 override 手法，在 <code>overrides/main.html</code> 覆寫 <code>content</code> block，於正文之後補上日期（本章結尾會把作者與 owner 一併收斂進這個 block）：</p>
+      <p><code>enable_creation_date</code> 讓頁尾同時顯示「建立日期」與「最後更新」，讀者可以判斷一頁是長期維護的文件、還是寫完即凍結的公告。部分頁面不適合顯示日期（例如由工具自動產生、每次 build 都會變動的頁面），可用 <code>exclusion</code> 選項以 glob pattern 排除。若需要在正文或 template 中取用，plugin 也把結果放進 <code>page.meta.git_revision_date_localized</code>——第 4 章的 override 手法仍然適用，只是 Material 上通常不需要。</p>
 
-      <div class="code-block">
-        <div class="code-block-header">
-          <span class="code-block-lang">overrides/main.html</span>
-          <button class="code-copy-btn" type="button">複製</button>
-        </div>
-<pre><code><span class="tk-kw">{% extends "base.html" %}</span>
-
-<span class="tk-kw">{% block content %}</span>
-  <span class="tk-fn">{{ super() }}</span>
-  <span class="tk-kw">{% if page.meta.git_revision_date_localized %}</span>
-    &lt;p class="page-meta"&gt;最後更新：<span class="tk-fn">{{ page.meta.git_revision_date_localized }}</span>&lt;/p&gt;
-  <span class="tk-kw">{% endif %}</span>
-<span class="tk-kw">{% endblock %}</span></code></pre>
-      </div>
+      <p>本機開發時另有一個取捨：plugin 逐檔查詢 git 歷史，站點頁數多時會拖慢 <code>mkdocs serve</code> 的重載速度。上方設定以 <code>!ENV [CI, false]</code> 讓 plugin 只在 CI 環境（<code>CI</code> 環境變數存在時）啟用——本機預覽看不到日期，但換得即時重載；正式 build 的產物仍然完整。這個「本機關閉重型 plugin」的手法，之後第 13 章的 social cards 也會用到。</p>
 
       <div class="callout callout-warn">
         <div class="callout-icon">!</div>
@@ -141,8 +131,23 @@ mkdocs-macros-plugin==1.3.7</code></pre>
 
     <section id="authors">
       <span class="section-eyebrow">03 — 頁面作者</span>
-      <h2>從 git 歷史彙整每頁貢獻者</h2>
-      <p>同樣的思路可以延伸到「這頁是誰寫的」。<code>mkdocs-git-authors-plugin</code> 掃描每個頁面的 commit 記錄，彙整出貢獻者清單，並以 Jinja2 變數 <code>{{ git_page_authors }}</code> 提供給 template 使用。註冊方式最簡單，不需要任何選項：</p>
+      <h2>頁面貢獻者：git-committers 與 git-authors 的取捨</h2>
+      <p>同樣的思路可以延伸到「這頁是誰寫的」。Material 原生支援兩個作者類 plugin，都會把貢獻者顯示在頁面底部，但資料來源與成本不同：</p>
+
+      <table>
+        <thead>
+          <tr><th></th><th><code>git-committers</code></th><th><code>git-authors</code></th></tr>
+        </thead>
+        <tbody>
+          <tr><td>資料來源</td><td>GitHub / GitLab <strong>API</strong></td><td>本地 <code>git log</code></td></tr>
+          <tr><td>呈現</td><td>頭像 + 個人頁連結</td><td>姓名（可含 email 連結）</td></tr>
+          <tr><td>前置需求</td><td>API token、受 rate limit 限制</td><td>無，只需完整 git 歷史</td></tr>
+          <tr><td>build 成本</td><td>逐頁呼叫 API，較慢且可能失敗</td><td>本地計算，快速穩定</td></tr>
+          <tr><td>適用</td><td>公開站、重視頭像視覺</td><td><strong>一般文件站的務實選擇</strong></td></tr>
+        </tbody>
+      </table>
+
+      <p><code>git-committers</code> 的頭像效果好，但 token 管理與 rate limit 讓 CI 多一個失敗點；Orbit 文件站選擇輕量路線 <code>git-authors</code>，註冊不需要任何選項：</p>
 
       <div class="code-block">
         <div class="code-block-header">
@@ -153,19 +158,7 @@ mkdocs-macros-plugin==1.3.7</code></pre>
   - <span class="tk-fn">git-authors</span></code></pre>
       </div>
 
-      <p>顯示位置同樣由 template override 決定。在剛才的 <code>content</code> block 內、更新日期之前加入一行：</p>
-
-      <div class="code-block">
-        <div class="code-block-header">
-          <span class="code-block-lang">overrides/main.html（節錄）</span>
-          <button class="code-copy-btn" type="button">複製</button>
-        </div>
-<pre><code>  <span class="tk-kw">{% if git_page_authors %}</span>
-    &lt;p class="page-meta"&gt;貢獻者：<span class="tk-fn">{{ git_page_authors }}</span>&lt;/p&gt;
-  <span class="tk-kw">{% endif %}</span></code></pre>
-      </div>
-
-      <p>輸出是含 email 連結的作者名單。要注意「貢獻者」與「維護者」是兩件事：git 歷史回答「誰動過這頁」，但修正錯字的人未必是內容的負責人。負責人（owner）需要另外宣告，這是第 08 節的主題。</p>
+      <p>啟用後每頁底部出現貢獻者名單，與上一節的更新日期並列。要注意「貢獻者」與「維護者」是兩件事：git 歷史回答「誰動過這頁」，但修正錯字的人未必是內容的負責人。負責人適合以 front matter 欄位（例如 <code>owner:</code>）另行宣告，並在 review 流程中要求填寫——metadata 的顯示與檢查手法，第 15 章的品質關卡會再延伸。</p>
 
       <div class="callout callout-info">
         <div class="callout-icon">i</div>
@@ -176,8 +169,85 @@ mkdocs-macros-plugin==1.3.7</code></pre>
       </div>
     </section>
 
+    <section id="tags">
+      <span class="section-eyebrow">04 — Tags 索引</span>
+      <h2>內建 tags plugin：跨章節的主題索引</h2>
+      <p>導覽樹（nav）是文件的「單一官方分類」，但一個主題常常橫跨多個章節：與「安裝」相關的內容可能同時散在教學、部署指南與 FAQ。Material <strong>內建的 tags plugin</strong> 提供第二個分類維度：各頁在 front matter 宣告 <code>tags</code>，plugin 自動把 tag 顯示在頁面標題上方（可點擊），並在索引頁彙整全站所有 tag 與對應頁面。啟用只需一行：</p>
+
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-block-lang">mkdocs.yml（本章增量）</span>
+          <button class="code-copy-btn" type="button">複製</button>
+        </div>
+<pre><code><span class="tk-fn">plugins</span>:
+  - <span class="tk-fn">tags</span>                          <span class="tk-cm"># Material 內建，無需 pip 安裝</span></code></pre>
+      </div>
+
+      <p>接著在需要分類的頁面 front matter 標註 tags：</p>
+
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-block-lang">docs/guides/installation.md（front matter）</span>
+          <button class="code-copy-btn" type="button">複製</button>
+        </div>
+<pre><code><span class="tk-pn">---</span>
+<span class="tk-fn">title</span>: 安裝指南
+<span class="tk-fn">tags</span>:
+  - getting-started
+  - install
+<span class="tk-pn">---</span></code></pre>
+      </div>
+
+      <p>索引頁（tag listing）用一個 HTML 註解標記宣告位置：build 時 plugin 會把「依 tag 分組的頁面清單」渲染到標記處，並自動在該頁產生各 tag 的錨點——頁面上方的 tag 點擊後即跳轉到對應區塊：</p>
+
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-block-lang">docs/tags.md</span>
+          <button class="code-copy-btn" type="button">複製</button>
+        </div>
+<pre><code># 主題索引
+
+以下索引依各頁 front matter 的 tags 自動產生。
+
+<span class="tk-cm">&lt;!-- material/tags --&gt;</span></code></pre>
+      </div>
+
+      <p>最後把 <code>tags.md</code> 加進 nav（例如放在最末端）即完成：</p>
+
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-block-lang">mkdocs.yml（nav 節錄）</span>
+          <button class="code-copy-btn" type="button">複製</button>
+        </div>
+<pre><code><span class="tk-fn">nav</span>:
+  <span class="tk-cm"># ⋯既有 nav 結構⋯</span>
+  - <span class="tk-st">主題索引</span>: tags.md</code></pre>
+      </div>
+
+      <p>新增或搬移頁面時不需要回頭維護索引——front matter 是唯一要維護的資料，索引在每次 build 重新計算。較舊的教學常見 <code>tags_file</code> 選項；tags plugin 重寫後以 listing 標記為主，能力也更完整：</p>
+
+      <table>
+        <thead>
+          <tr><th>能力</th><th>說明</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>多個 listing 頁</td><td>任何頁面都能放 listing 標記，大型站可依篇章拆分多份索引</td></tr>
+          <tr><td>限定收錄範圍</td><td>listing 可透過設定限定只收錄特定 tag 或特定目錄下的頁面</td></tr>
+          <tr><td>tag 白名單</td><td><code>tags_allowed</code> 列出允許的 tag，拼錯的 tag 在 build 時報錯，避免 <code>install</code>／<code>installation</code> 這類同義分裂</td></tr>
+        </tbody>
+      </table>
+
+      <div class="callout callout-info">
+        <div class="callout-icon">i</div>
+        <div class="callout-body">
+          <strong>tags 同時納入搜尋</strong>
+          tags plugin 與第 10 章的 search plugin 整合：tag 會被納入搜尋索引，讀者搜尋 tag 名稱時，帶有該 tag 的頁面會被優先呈現。front matter 因此值得當作正式的內容 metadata 經營，而不是可有可無的註記。
+        </div>
+      </div>
+    </section>
+
     <section id="redirects">
-      <span class="section-eyebrow">04 — Redirect</span>
+      <span class="section-eyebrow">05 — Redirect</span>
       <h2>頁面搬移時守住既有 URL</h2>
       <p>文件站的 URL 是一種對外承諾：讀者的書籤、搜尋引擎的索引、其他系統與文件中的引用，都指向既有路徑。第 2 章那樣的導覽重構、頁面改名、內容合併，都會讓舊 URL 變成 404——而站外的連結沒有任何機制會自動更新。<code>mkdocs-redirects</code> 的做法是：<strong>build 時為每個舊路徑額外產生一頁自動跳轉的 HTML</strong>，讓舊連結繼續可用。</p>
 
@@ -196,7 +266,21 @@ mkdocs-macros-plugin==1.3.7</code></pre>
         <span class="tk-st">legacy-api.md</span>: <span class="tk-st">https://legacy.example.com/</span> <span class="tk-cm"># 亦可導向外部網址</span></code></pre>
       </div>
 
-      <p>需要加 redirect 的時機可以歸納為四種：搬移頁面到別的資料夾、重新命名檔案、把多頁合併成一頁（舊頁全部導向合併後的頁面），以及刪除頁面（導向最接近的替代內容，而不是留下 404）。</p>
+      <p>需要加 redirect 的時機可以歸納為四種：</p>
+
+      <table>
+        <thead>
+          <tr><th>情境</th><th>redirect 目標</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>頁面搬移到別的資料夾</td><td>新路徑</td></tr>
+          <tr><td>檔案重新命名</td><td>新檔名</td></tr>
+          <tr><td>多頁合併成一頁</td><td>舊頁全部導向合併後的頁面</td></tr>
+          <tr><td>頁面刪除</td><td>最接近的替代內容——而不是留下 404</td></tr>
+        </tbody>
+      </table>
+
+      <p>多版本站（第 11 章）的 redirect 屬於各版本 build 的一部分，mike 部署時自然包含；新版本的路徑調整不會影響已凍結的舊版本。</p>
 
       <div class="callout callout-success">
         <div class="callout-icon">✓</div>
@@ -207,9 +291,9 @@ mkdocs-macros-plugin==1.3.7</code></pre>
       </div>
     </section>
 
-    <section id="macros-basics">
-      <span class="section-eyebrow">05 — macros 變數</span>
-      <h2>macros plugin：讓變數驅動內容</h2>
+    <section id="macros">
+      <span class="section-eyebrow">06 — macros 變數</span>
+      <h2>macros plugin：讓單一來源驅動內容</h2>
       <p>版本號、支援的最低 Python 版本、下載連結——這類資訊會出現在許多頁面，每次發版都要人工逐頁修改，漏改一處就產生互相矛盾的文件。<code>mkdocs-macros-plugin</code> 的解法是把每頁 Markdown <strong>先當作 Jinja2 template 渲染一次</strong>，再交給 Markdown 引擎。渲染順序值得先建立心智模型：</p>
 
       <div class="diagram">
@@ -273,91 +357,42 @@ mkdocs-macros-plugin==1.3.7</code></pre>
 
       <p>發版時只改 <code>mkdocs.yml</code> 一處，全站所有引用同步更新。<code>extra</code> 支援巢狀結構（<code>{{ product.name }}</code> 這樣的存取），適合把相關變數整理成群組。</p>
 
-      <div class="callout callout-warn">
-        <div class="callout-icon">!</div>
-        <div class="callout-body">
-          <strong>頁面本身含 <code>{{ }}</code> 時會被誤解析</strong>
-          啟用 macros 後，全站頁面都會經過 Jinja2。若某頁的<em>內容</em>本來就含 <code>{{ }}</code> 或 <code>{%%}</code> 語法（例如講解 Helm、Ansible、Jinja2 的教學頁），會被當成變數解析——輕則輸出空白，重則 build 失敗。對策有二：用 <code>{% raw %}⋯{% endraw %}</code> 包住示例區段；或在該頁 frontmatter 設 <code>render_macros: false</code> 讓整頁跳過 Jinja2 渲染。
-        </div>
-      </div>
-    </section>
-
-    <section id="custom-macros">
-      <span class="section-eyebrow">06 — 自訂 macro</span>
-      <h2>用 Python 寫 macro：實作 tag 索引頁</h2>
-      <p>變數只能代入固定值；macros plugin 真正的擴充點是<strong>自訂 Python macro</strong>——在專案根目錄放一個 <code>main.py</code>（模組名可透過 <code>module_name</code> 選項更改），plugin 會呼叫其中的 <code>define_env(env)</code>，以 <code>@env.macro</code> 註冊的函式即可在任何頁面中呼叫，回傳值（Markdown 字串）會被插入頁面繼續渲染。</p>
-
-      <p>以一個實際的治理需求示範：<strong>tag 索引頁</strong>。各頁在 frontmatter 宣告 <code>tags</code>，macro 掃描 <code>docs/</code> 下所有 Markdown 的 frontmatter，自動產生「依主題分類的頁面索引」：</p>
+      <p>變數只能代入固定值；macros plugin 真正的擴充點是<strong>自訂 Python macro</strong>：專案根目錄放一個 <code>main.py</code>（模組名可透過 <code>module_name</code> 選項更改），plugin 會呼叫其中的 <code>define_env(env)</code>，以 <code>@env.macro</code> 註冊的函式即可在任何頁面呼叫，回傳的 Markdown 字串會被插入頁面繼續渲染。適合產生支援矩陣、版本對照表這類「由資料計算出來」的內容：</p>
 
       <div class="code-block">
         <div class="code-block-header">
           <span class="code-block-lang">main.py</span>
           <button class="code-copy-btn" type="button">複製</button>
         </div>
-<pre><code><span class="tk-kw">import</span> pathlib
-<span class="tk-kw">import</span> yaml
-
-
-<span class="tk-kw">def</span> <span class="tk-fn">define_env</span>(env):
-    docs_dir = pathlib.Path(env.conf[<span class="tk-st">"docs_dir"</span>])
+<pre><code><span class="tk-kw">def</span> <span class="tk-fn">define_env</span>(env):
 
     <span class="tk-op">@env.macro</span>
-    <span class="tk-kw">def</span> <span class="tk-fn">tag_index</span>():
-        <span class="tk-st">"""掃描全部頁面的 frontmatter，產生依 tag 分組的 Markdown 索引。"""</span>
-        tags = {}
-        <span class="tk-kw">for</span> md <span class="tk-kw">in</span> sorted(docs_dir.rglob(<span class="tk-st">"*.md"</span>)):
-            text = md.read_text(encoding=<span class="tk-st">"utf-8"</span>)
-            <span class="tk-kw">if not</span> text.startswith(<span class="tk-st">"---"</span>):
-                <span class="tk-kw">continue</span>
-            parts = text.split(<span class="tk-st">"---"</span>, <span class="tk-num">2</span>)
-            <span class="tk-kw">if</span> len(parts) &lt; <span class="tk-num">3</span>:
-                <span class="tk-kw">continue</span>
-            meta = yaml.safe_load(parts[<span class="tk-num">1</span>]) <span class="tk-kw">or</span> {}
-            title = meta.get(<span class="tk-st">"title"</span>, md.stem)
-            rel = md.relative_to(docs_dir).as_posix()
-            <span class="tk-kw">for</span> tag <span class="tk-kw">in</span> meta.get(<span class="tk-st">"tags"</span>, []):
-                tags.setdefault(tag, []).append((title, rel))
-
-        lines = []
-        <span class="tk-kw">for</span> tag <span class="tk-kw">in</span> sorted(tags):
-            lines.append(<span class="tk-st">f"## {tag}"</span>)
-            lines += [<span class="tk-st">f"- [{t}]({r})"</span> <span class="tk-kw">for</span> t, r <span class="tk-kw">in</span> tags[tag]]
-            lines.append(<span class="tk-st">""</span>)
+    <span class="tk-kw">def</span> <span class="tk-fn">support_matrix</span>():
+        <span class="tk-st">"""由 extra 變數計算支援矩陣，回傳 Markdown 表格。"""</span>
+        rows = [
+            (<span class="tk-st">"Python"</span>, env.variables[<span class="tk-st">"min_python"</span>] + <span class="tk-st">" 以上"</span>),
+            (<span class="tk-st">"Orbit"</span>, env.variables[<span class="tk-st">"orbit_version"</span>]),
+        ]
+        lines = [<span class="tk-st">"| 項目 | 支援範圍 |"</span>, <span class="tk-st">"| --- | --- |"</span>]
+        lines += [<span class="tk-st">f"| {k} | {v} |"</span> <span class="tk-kw">for</span> k, v <span class="tk-kw">in</span> rows]
         <span class="tk-kw">return</span> <span class="tk-st">"\n"</span>.join(lines)</code></pre>
       </div>
 
-      <p>接著在頁面 frontmatter 標註 tags，並建立索引頁。索引頁的內容只有一行 macro 呼叫，其餘全部自動產生（範例中的連結為相對於 <code>docs/</code> 根的路徑，索引頁因此建議放在 <code>docs/</code> 根目錄）：</p>
+      <p>頁面中以 <code>{{ support_matrix() }}</code> 呼叫即可。<code>main.py</code> 改動時 <code>mkdocs serve</code> 會自動重載，開發體驗與改 Markdown 一致。macro 能讀取 <code>env.variables</code>（即 <code>extra</code> 的全部內容）與 <code>env.conf</code>（整份 mkdocs.yml 設定），資料與呈現因此徹底分離。</p>
 
-      <div class="code-block">
-        <div class="code-block-header">
-          <span class="code-block-lang">docs/guides/installation.md（frontmatter）</span>
-          <button class="code-copy-btn" type="button">複製</button>
+      <div class="callout callout-warn">
+        <div class="callout-icon">!</div>
+        <div class="callout-body">
+          <strong>頁面本身含 <code>{{ }}</code> 時會被誤解析</strong>
+          啟用 macros 後，全站頁面都會經過 Jinja2。若某頁的<em>內容</em>本來就含 <code>{{ }}</code> 或 <code>{%%}</code> 語法（例如講解 Helm、Ansible、Jinja2 的教學頁），會被當成變數解析——輕則輸出空白，重則 build 失敗。對策有二：用 <code>{% raw %}⋯{% endraw %}</code> 包住示例區段；或在該頁 front matter 設 <code>render_macros: false</code> 讓整頁跳過 Jinja2 渲染。
         </div>
-<pre><code><span class="tk-pn">---</span>
-<span class="tk-fn">title</span>: 安裝指南
-<span class="tk-fn">tags</span>: [getting-started, install]
-<span class="tk-pn">---</span></code></pre>
       </div>
-
-      <div class="code-block">
-        <div class="code-block-header">
-          <span class="code-block-lang">docs/tags.md</span>
-          <button class="code-copy-btn" type="button">複製</button>
-        </div>
-<pre><code># 主題索引
-
-以下索引依各頁 frontmatter 的 tags 自動產生。
-
-<span class="tk-fn">{{ tag_index() }}</span></code></pre>
-      </div>
-
-      <p>新增或搬移頁面時不需要記得回來維護索引——frontmatter 是唯一要維護的資料，索引在每次 build 重新計算。<code>main.py</code> 改動時 <code>mkdocs serve</code> 會自動重載，開發體驗與改 Markdown 一致。</p>
 
       <div class="callout callout-tip">
         <div class="callout-icon">i</div>
         <div class="callout-body">
           <strong>macro 的判斷準則：消滅「需要人工同步」的內容</strong>
-          凡是「A 處改了，B 處要記得跟著改」的內容——索引頁、版本對照表、支援矩陣、plugin 清單——都是 macro 的候選。把 B 改寫成「由 A 自動產生」，同步問題就從紀律問題變成機制問題。這是本章「單一來源」原則最強的一種形式。
+          凡是「A 處改了，B 處要記得跟著改」的內容——版本號、支援矩陣、下載連結、plugin 清單——都是 <code>extra</code> 變數或 macro 的候選。把 B 改寫成「由 A 自動產生」，同步問題就從紀律問題變成機制問題。這是本章「單一來源」原則最強的一種形式。
         </div>
       </div>
     </section>
@@ -365,7 +400,7 @@ mkdocs-macros-plugin==1.3.7</code></pre>
     <section id="glossary">
       <span class="section-eyebrow">07 — 全站詞彙表</span>
       <h2>abbr + snippets：全站生效的詞彙表</h2>
-      <p>技術文件充滿縮寫，而讀者未必從第一頁開始讀。第 6 章啟用的 <code>abbr</code> 擴充能為縮寫加上定義——內文出現該縮寫時自動包成 HTML 的 <code>&lt;abbr&gt;</code> 元素，游標停留即顯示 tooltip。問題在於 <code>abbr</code> 的定義預設只在當頁有效，逐頁重複定義並不可行。</p>
+      <p>技術文件充滿縮寫，而讀者未必從第一頁開始讀。第 6 章啟用的 <code>abbr</code> 擴充能為縮寫加上定義——內文出現該縮寫時自動包成 HTML 的 <code>&lt;abbr&gt;</code> 元素，游標停留即顯示 tooltip（搭配第 6 章的 <code>content.tooltips</code> feature，tooltip 呈現為 Material 樣式而非瀏覽器原生框）。問題在於 <code>abbr</code> 的定義預設只在當頁有效，逐頁重複定義並不可行。</p>
 
       <p>解法是搭配第 7 章的 <code>pymdownx.snippets</code>：其 <code>auto_append</code> 選項會把指定檔案<strong>自動附加到每一頁的末端</strong>。把所有縮寫定義集中在一個檔案，全站每一頁都自動獲得完整詞彙表。定義檔放在 <code>docs/</code> 之外的 <code>includes/</code>（避免被 MkDocs 當成一般頁面 build），並以 <code>watch</code> 讓 <code>mkdocs serve</code> 監看其變動：</p>
 
@@ -395,82 +430,13 @@ mkdocs-macros-plugin==1.3.7</code></pre>
 <span class="tk-pn">*[SLA]:</span> Service Level Agreement，服務水準協議</code></pre>
       </div>
 
-      <p>此後任何頁面的內文出現 SSG、MR 等縮寫時，讀者游標停留即可看到定義。新增術語只需修改這一個檔案，下次 build 全站生效。</p>
-
-      <div class="callout callout-info">
-        <div class="callout-icon">i</div>
-        <div class="callout-body">
-          <strong>tooltip 來自瀏覽器原生行為</strong>
-          <code>abbr</code> 的輸出是標準的 <code>&lt;abbr title="⋯"&gt;</code> 元素，tooltip 由瀏覽器原生提供，無需任何 JS。多數瀏覽器預設以虛線底線標示 <code>&lt;abbr&gt;</code>；若要提高可發現性，可在 <code>extra_css</code>（第 3 章）中自訂其底線與游標樣式。
-        </div>
-      </div>
-    </section>
-
-    <section id="ownership">
-      <span class="section-eyebrow">08 — Ownership</span>
-      <h2>每頁 owner：讓維護責任可見</h2>
-      <p>git-authors 回答「誰動過這頁」，但治理需要的是「這頁的內容由誰負責」——頁面過時、讀者提問、review 指派，都需要一個明確的維護者。慣例很簡單：<strong>每頁 frontmatter 加一個 <code>owner</code> 欄位</strong>，值為維護者的帳號或小組名稱：</p>
-
-      <div class="code-block">
-        <div class="code-block-header">
-          <span class="code-block-lang">docs/guides/installation.md（frontmatter）</span>
-          <button class="code-copy-btn" type="button">複製</button>
-        </div>
-<pre><code><span class="tk-pn">---</span>
-<span class="tk-fn">title</span>: 安裝指南
-<span class="tk-fn">tags</span>: [getting-started, install]
-<span class="tk-fn">owner</span>: docs-platform-team
-<span class="tk-pn">---</span></code></pre>
-      </div>
-
-      <p>顯示方式與更新日期相同：frontmatter 的欄位可在 template 以 <code>page.meta.owner</code> 取得（啟用 macros 後，頁面內文中也能直接引用 <code>{{ page.meta.owner }}</code>）。把本章的三項頁面資訊——owner、貢獻者、更新日期——收斂成 <code>overrides/main.html</code> 的最終版本：</p>
-
-      <div class="code-block">
-        <div class="code-block-header">
-          <span class="code-block-lang">overrides/main.html（本章最終版）</span>
-          <button class="code-copy-btn" type="button">複製</button>
-        </div>
-<pre><code><span class="tk-kw">{% extends "base.html" %}</span>
-
-<span class="tk-kw">{% block content %}</span>
-  <span class="tk-fn">{{ super() }}</span>
-  &lt;div class="page-meta"&gt;
-    <span class="tk-kw">{% if page.meta.owner %}</span>
-      &lt;p&gt;維護者：<span class="tk-fn">{{ page.meta.owner }}</span>&lt;/p&gt;
-    <span class="tk-kw">{% endif %}</span>
-    <span class="tk-kw">{% if git_page_authors %}</span>
-      &lt;p&gt;貢獻者：<span class="tk-fn">{{ git_page_authors }}</span>&lt;/p&gt;
-    <span class="tk-kw">{% endif %}</span>
-    <span class="tk-kw">{% if page.meta.git_revision_date_localized %}</span>
-      &lt;p&gt;最後更新：<span class="tk-fn">{{ page.meta.git_revision_date_localized }}</span>&lt;/p&gt;
-    <span class="tk-kw">{% endif %}</span>
-  &lt;/div&gt;
-<span class="tk-kw">{% endblock %}</span></code></pre>
-      </div>
-
-      <p>樣式沿用第 3、5 章的做法——以 Bootstrap 5 的 CSS variables 撰寫，兩個主題自動適配：</p>
-
-      <div class="code-block">
-        <div class="code-block-header">
-          <span class="code-block-lang">docs/css/extra.css（節錄）</span>
-          <button class="code-copy-btn" type="button">複製</button>
-        </div>
-<pre><code><span class="tk-fn">.page-meta</span> {
-  <span class="tk-kw">margin-top</span>: 3rem;
-  <span class="tk-kw">padding-top</span>: 1rem;
-  <span class="tk-kw">border-top</span>: 1px solid <span class="tk-st">var(--bs-border-color)</span>;
-  <span class="tk-kw">font-size</span>: .875rem;
-  <span class="tk-kw">color</span>: <span class="tk-st">var(--bs-secondary-color)</span>;
-}</code></pre>
-      </div>
-
-      <p><code>owner</code> 欄位的價值不只在顯示：它是機器可讀的 metadata。第 06 節的 macro 手法同樣適用於它——例如寫一個 <code>owner_index()</code> macro 產生「各維護者負責頁面一覽」，或在 CI 中檢查「每一頁都必須有 owner」作為品質關卡（第 15 章的延伸練習）。</p>
+      <p>此後任何頁面的內文出現 SSG、MR 等縮寫時，讀者游標停留即可看到定義。新增術語只需修改這一個檔案，下次 build 全站生效。與第 9 章的 i18n 並用時，可依語言準備各自的定義檔，讓中英兩個版本各有對應的詞彙表。</p>
 
       <div class="callout callout-success">
         <div class="callout-icon">✓</div>
         <div class="callout-body">
           <strong>本章結束時的狀態</strong>
-          每一頁自動顯示維護者、貢獻者與最後更新日期（資料來自 frontmatter 與 git 歷史，零人工維護）；頁面搬移有 redirect 守住舊 URL；版本號等共用資訊集中於 <code>extra</code> 一處；tag 索引頁由 macro 自動產生；全站詞彙表以單一檔案維護。下一章處理文件的對外輸出：PDF 匯出、RSS 與 API 文件整合。
+          每一頁自動顯示建立日期、最後更新與貢獻者（資料來自 git 歷史，零人工維護）；內建 tags plugin 依 front matter 產生主題索引頁；頁面搬移有 redirect 守住舊 URL；版本號等共用資訊集中於 <code>extra</code> 一處由 macros 代入；全站詞彙表以單一檔案維護。下一章處理文件的對外輸出：social cards、PDF 匯出與 API 文件整合。
         </div>
       </div>
     </section>
@@ -479,23 +445,23 @@ mkdocs-macros-plugin==1.3.7</code></pre>
       <h2>參考資料</h2>
       <p>本課內容已完整內嵌於本頁，以下官方文件供延伸閱讀：</p>
       <ul class="ref-list">
+        <li><a href="https://squidfunk.github.io/mkdocs-material/setup/adding-a-git-repository/" target="_blank" rel="noopener">Adding a git repository — Material for MkDocs</a><span class="ref-meta">revision date、creation date、git-committers／git-authors 的原生整合</span></li>
+        <li><a href="https://squidfunk.github.io/mkdocs-material/plugins/tags/" target="_blank" rel="noopener">Built-in tags plugin — Material for MkDocs</a><span class="ref-meta">tags 設定、listing 標記與進階選項</span></li>
         <li><a href="https://timvink.github.io/mkdocs-git-revision-date-localized-plugin/" target="_blank" rel="noopener">mkdocs-git-revision-date-localized-plugin</a><span class="ref-meta">type、locale、fallback 等全部選項</span></li>
-        <li><a href="https://timvink.github.io/mkdocs-git-authors-plugin/" target="_blank" rel="noopener">mkdocs-git-authors-plugin</a><span class="ref-meta">git_page_authors 變數與進階選項</span></li>
         <li><a href="https://github.com/mkdocs/mkdocs-redirects" target="_blank" rel="noopener">mkdocs-redirects — GitHub</a><span class="ref-meta">redirect_maps 語法與行為</span></li>
         <li><a href="https://mkdocs-macros-plugin.readthedocs.io/" target="_blank" rel="noopener">mkdocs-macros-plugin</a><span class="ref-meta">變數、自訂 macro、define_env 完整文件</span></li>
         <li><a href="https://facelessuser.github.io/pymdown-extensions/extensions/snippets/" target="_blank" rel="noopener">Snippets — PyMdown Extensions</a><span class="ref-meta">auto_append 與 --8&lt;-- 語法</span></li>
-        <li><a href="https://python-markdown.github.io/extensions/abbreviations/" target="_blank" rel="noopener">Abbreviations — Python-Markdown</a><span class="ref-meta">abbr 擴充的定義語法</span></li>
       </ul>
     </section>
 
     <nav class="lesson-nav" aria-label="上一課/下一課">
       <a class="lesson-nav-card lesson-nav-prev" href="mkdocs_11_versioning.html">
         <div class="lesson-nav-eyebrow">← 上一課</div>
-        <div class="lesson-nav-title">Lesson 11 · mike 多版本文件</div>
+        <div class="lesson-nav-title">Lesson 11 · mike 多版本文件與版本選單</div>
       </a>
       <a class="lesson-nav-card lesson-nav-next" href="mkdocs_13_export_integration.html">
         <div class="lesson-nav-eyebrow">下一課 →</div>
-        <div class="lesson-nav-title">Lesson 13 · PDF 匯出、RSS 與 API 文件整合</div>
+        <div class="lesson-nav-title">Lesson 13 · Social cards、PDF 匯出與 API 文件整合</div>
       </a>
     </nav>
 

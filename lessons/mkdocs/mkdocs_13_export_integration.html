@@ -3,8 +3,8 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Lesson 13｜PDF 匯出、RSS 與 API 文件整合 — MkDocs 文件網站實戰課程</title>
-<meta name="description" content="以 mkdocs-with-pdf 產出全站 PDF、以 rss plugin 提供更新訂閱、以 mkdocstrings 與 swagger-ui-tag 整合 API 文件，並手寫 OG meta tags 完善社群分享。">
+<title>Lesson 13｜Social cards、PDF 匯出與 API 文件整合 — MkDocs 文件網站實戰課程</title>
+<meta name="description" content="啟用 Material 內建 social plugin 自動生成社群分享卡片、以 blog plugin 經營 release notes 並提供 RSS 訂閱、比較兩種 PDF 匯出方案，並以 mkdocstrings 與 swagger-ui-tag 整合 API 文件。">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;500;600;700;800&family=Noto+Sans+TC:wght@300;400;500;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="../_shared.css">
@@ -16,8 +16,8 @@
   <div class="hero-inner">
     <a class="hero-back" href="../../index.html">← 回到文章入口</a>
     <div class="hero-eyebrow">Lesson 13 · 治理與整合篇</div>
-    <h1 class="hero-title">PDF 匯出、RSS 與 <span>API 文件整合</span></h1>
-    <p class="hero-desc">同一份 Markdown 來源不只產出 HTML 網站。本章讓 <code>orbit-docs</code> 額外輸出<strong>可離線閱讀的全站 PDF、可訂閱的 RSS feed、由 Python docstring 自動生成的 API 參考頁，以及嵌入頁面的 OpenAPI 互動文件</strong>，最後以 template override 手寫 OG meta tags，讓文件連結在社群平台上正確展開預覽。</p>
+    <h1 class="hero-title">Social cards、PDF 匯出與 <span>API 文件整合</span></h1>
+    <p class="hero-desc">同一份 Markdown 來源不只產出 HTML 網站。本章讓 <code>orbit-docs</code> 額外獲得<strong>自動生成的社群分享卡片、以 blog plugin 經營並可 RSS 訂閱的 release notes、可離線閱讀的全站 PDF、由 Python docstring 自動生成的 API 參考頁，以及嵌入頁面的 OpenAPI 互動文件</strong>。其中 social cards 是 Material 內建 plugin，一行設定即涵蓋卡片圖生成與 meta tags 注入。</p>
     <div class="hero-badges">
       <span class="hero-badge"><span class="dot"></span>第 13 / 16 堂</span>
       <span class="hero-badge"><span class="dot"></span>約 18 分鐘</span>
@@ -31,12 +31,11 @@
     <span class="toc-label">章節</span>
     <ul class="toc-list">
       <li><a class="toc-link" href="#overview">輸出全景</a></li>
-      <li><a class="toc-link" href="#pdf-setup">PDF 匯出</a></li>
-      <li><a class="toc-link" href="#pdf-ci">PDF 與 CI</a></li>
-      <li><a class="toc-link" href="#rss">RSS feed</a></li>
+      <li><a class="toc-link" href="#social-cards">Social cards</a></li>
+      <li><a class="toc-link" href="#blog-rss">Blog 與 RSS</a></li>
+      <li><a class="toc-link" href="#pdf-export">PDF 匯出</a></li>
       <li><a class="toc-link" href="#mkdocstrings">mkdocstrings</a></li>
       <li><a class="toc-link" href="#swagger">OpenAPI 嵌入</a></li>
-      <li><a class="toc-link" href="#og-meta">OG meta tags</a></li>
       <li><a class="toc-link" href="#references">參考資料</a></li>
     </ul>
   </div>
@@ -55,18 +54,19 @@
           <tr><th>需求</th><th>工具</th><th>形式</th></tr>
         </thead>
         <tbody>
-          <tr><td>離線閱讀、交付固定版本快照</td><td><code>mkdocs-with-pdf</code></td><td>全站合併為單一 PDF</td></tr>
-          <tr><td>讀者追蹤文件更新（release notes）</td><td><code>mkdocs-rss-plugin</code></td><td>RSS feed（XML）</td></tr>
+          <tr><td>社群分享時的連結預覽卡片</td><td><code>social</code> plugin（<strong>Material 內建</strong>）</td><td>每頁專屬 PNG ＋ 自動注入 meta tags</td></tr>
+          <tr><td>逐則發佈的 release notes</td><td><code>blog</code> plugin（<strong>Material 內建</strong>）</td><td>依日期排序的文章串、封存頁</td></tr>
+          <tr><td>讀者追蹤文件更新</td><td><code>mkdocs-rss-plugin</code></td><td>RSS feed（XML）</td></tr>
+          <tr><td>離線閱讀、交付固定版本快照</td><td><code>mkdocs-with-pdf</code> 或 <code>print-site</code></td><td>全站合併為單一 PDF</td></tr>
           <tr><td>Python API 參考頁自動生成</td><td><code>mkdocstrings[python]</code></td><td>docstring → HTML 頁面</td></tr>
           <tr><td>REST API 互動文件</td><td><code>mkdocs-swagger-ui-tag</code></td><td>OpenAPI 規格嵌入頁面</td></tr>
-          <tr><td>社群分享時的連結預覽</td><td>template override（<code>extrahead</code>）</td><td>OG meta tags</td></tr>
         </tbody>
       </table>
 
-      <p>前四項都是 plugin，安裝後在 <code>mkdocs.yml</code> 註冊即可；第五項延續第 4 章的 template override 手法。五者彼此獨立，可依需求挑選啟用。</p>
+      <p>六項全部以 plugin 形式掛進 build 流程，彼此獨立，可依需求挑選啟用。前兩項是 Material 內建功能，不需額外安裝 plugin 本體；其餘四項為第三方 plugin，安裝後在 <code>mkdocs.yml</code> 註冊即可。</p>
 
       <div class="diagram">
-        <svg viewBox="0 0 720 300" xmlns="http://www.w3.org/2000/svg" aria-label="一份來源多種輸出示意圖">
+        <svg viewBox="0 0 720 356" xmlns="http://www.w3.org/2000/svg" aria-label="一份來源多種輸出示意圖">
           <defs>
             <marker id="arr13" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto">
               <path d="M0,0 L10,5 L0,10 Z" fill="#7c3aed"/>
@@ -75,53 +75,65 @@
           <g font-family="JetBrains Mono, monospace" font-size="13">
             <text x="360" y="36" text-anchor="middle" font-family="Syne, sans-serif" font-size="18" font-weight="700" fill="#0a0a0f">同一次 build，多種產物</text>
 
-            <rect x="24" y="130" width="170" height="80" rx="10" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.5"/>
-            <text x="109" y="162" text-anchor="middle" font-weight="700" fill="#0a0a0f">Markdown</text>
-            <text x="109" y="182" text-anchor="middle" fill="#6b6b7e" font-size="11">+ docstring + openapi</text>
+            <rect x="24" y="150" width="170" height="80" rx="10" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.5"/>
+            <text x="109" y="182" text-anchor="middle" font-weight="700" fill="#0a0a0f">Markdown</text>
+            <text x="109" y="202" text-anchor="middle" fill="#6b6b7e" font-size="11">+ docstring + openapi</text>
 
-            <rect x="260" y="130" width="160" height="80" rx="10" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.5"/>
-            <text x="340" y="162" text-anchor="middle" font-weight="700" fill="#4c1d95">mkdocs build</text>
-            <text x="340" y="182" text-anchor="middle" fill="#6b6b7e" font-size="11">plugins 掛載其中</text>
+            <rect x="260" y="150" width="160" height="80" rx="10" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.5"/>
+            <text x="340" y="182" text-anchor="middle" font-weight="700" fill="#4c1d95">mkdocs build</text>
+            <text x="340" y="202" text-anchor="middle" fill="#6b6b7e" font-size="11">plugins 掛載其中</text>
 
-            <line x1="194" y1="170" x2="260" y2="170" stroke="#7c3aed" stroke-width="1.8" marker-end="url(#arr13)"/>
+            <line x1="194" y1="190" x2="260" y2="190" stroke="#7c3aed" stroke-width="1.8" marker-end="url(#arr13)"/>
 
             <rect x="500" y="62"  width="196" height="46" rx="9" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.5"/>
-            <text x="598" y="90"  text-anchor="middle" fill="#0a0a0f" font-size="12">HTML 網站（含 OG meta）</text>
+            <text x="598" y="90"  text-anchor="middle" fill="#0a0a0f" font-size="12">HTML 網站（含 meta tags）</text>
 
             <rect x="500" y="118" width="196" height="46" rx="9" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.5"/>
-            <text x="598" y="146" text-anchor="middle" fill="#0a0a0f" font-size="12">site/pdf/orbit-docs.pdf</text>
+            <text x="598" y="146" text-anchor="middle" fill="#0a0a0f" font-size="12">assets/images/social/*.png</text>
 
             <rect x="500" y="174" width="196" height="46" rx="9" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.5"/>
             <text x="598" y="202" text-anchor="middle" fill="#0a0a0f" font-size="12">feed_rss_*.xml</text>
 
             <rect x="500" y="230" width="196" height="46" rx="9" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.5"/>
-            <text x="598" y="258" text-anchor="middle" fill="#0a0a0f" font-size="12">API 參考頁（自動生成）</text>
+            <text x="598" y="258" text-anchor="middle" fill="#0a0a0f" font-size="12">site/pdf/orbit-docs.pdf</text>
 
-            <line x1="420" y1="150" x2="500" y2="86"  stroke="#7c3aed" stroke-width="1.6" marker-end="url(#arr13)"/>
-            <line x1="420" y1="164" x2="500" y2="141" stroke="#7c3aed" stroke-width="1.6" marker-end="url(#arr13)"/>
-            <line x1="420" y1="180" x2="500" y2="197" stroke="#7c3aed" stroke-width="1.6" marker-end="url(#arr13)"/>
-            <line x1="420" y1="194" x2="500" y2="253" stroke="#7c3aed" stroke-width="1.6" marker-end="url(#arr13)"/>
+            <rect x="500" y="286" width="196" height="46" rx="9" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.5"/>
+            <text x="598" y="314" text-anchor="middle" fill="#0a0a0f" font-size="12">API 參考頁（自動生成）</text>
+
+            <line x1="420" y1="164" x2="500" y2="86"  stroke="#7c3aed" stroke-width="1.6" marker-end="url(#arr13)"/>
+            <line x1="420" y1="178" x2="500" y2="141" stroke="#7c3aed" stroke-width="1.6" marker-end="url(#arr13)"/>
+            <line x1="420" y1="192" x2="500" y2="197" stroke="#7c3aed" stroke-width="1.6" marker-end="url(#arr13)"/>
+            <line x1="420" y1="206" x2="500" y2="253" stroke="#7c3aed" stroke-width="1.6" marker-end="url(#arr13)"/>
+            <line x1="420" y1="220" x2="500" y2="309" stroke="#7c3aed" stroke-width="1.6" marker-end="url(#arr13)"/>
           </g>
         </svg>
         <div class="diagram-caption">圖 13.1 — 一份來源在同一次 build 產出多種產物</div>
       </div>
     </section>
 
-    <section id="pdf-setup">
-      <span class="section-eyebrow">02 — PDF 匯出</span>
-      <h2>mkdocs-with-pdf：全站合併為一份 PDF</h2>
-      <p>HTML 網站適合線上查閱，但有些場景需要一份「固定、完整、可離線」的文件：隨產品版本交付的手冊、稽核存檔、無網路環境的閱讀。<code>mkdocs-with-pdf</code> 在 build 過程中把全站頁面<strong>依 nav 順序合併為單一 PDF</strong>，並自動加上封面與目錄；HTML 轉 PDF 的排版引擎是 <a class="inline-link" href="https://weasyprint.org/" target="_blank" rel="noopener">WeasyPrint</a>。</p>
+    <section id="social-cards">
+      <span class="section-eyebrow">02 — Social cards</span>
+      <h2>social plugin：自動生成社群分享卡片</h2>
+      <p>文件連結被貼到通訊軟體或社群平台時，平台依頁面 <code>&lt;head&gt;</code> 中的 <a class="inline-link" href="https://ogp.me/" target="_blank" rel="noopener">Open Graph meta tags</a> 產生預覽卡片：標題、描述與縮圖。Material 內建的 <code>social</code> plugin 在 build 時一次完成兩件事：<strong>為每一頁生成專屬的卡片圖</strong>（套用站台的 palette 配色與字型），並<strong>自動注入完整的 <code>og:</code> 與 <code>twitter:</code> meta tags</strong>——不需覆寫任何 template。卡片圖的標題與描述取自頁面標題與 frontmatter 的 <code>description</code>，未填時退回 <code>site_description</code>。</p>
+
+      <p>plugin 生成圖片時依賴影像處理套件。Python 端以 extras 一次安裝，系統端則需要 cairo 等原生函式庫：</p>
 
       <div class="code-block">
         <div class="code-block-header">
           <span class="code-block-lang">bash</span>
           <button class="code-copy-btn" type="button">複製</button>
         </div>
-<pre><code><span class="tk-pn">$</span> <span class="tk-fn">pip</span> install mkdocs-with-pdf
-<span class="tk-cm"># 安裝完成後，把實際裝到的版本以 == 鎖進 requirements.txt</span></code></pre>
+<pre><code><span class="tk-cm"># Python 端：pillow 與 cairosvg</span>
+<span class="tk-pn">$</span> <span class="tk-fn">pip</span> install <span class="tk-st">"mkdocs-material[imaging]"</span>
+
+<span class="tk-cm"># 系統端（Linux / Debian 系）：cairo 與相關函式庫</span>
+<span class="tk-pn">$</span> <span class="tk-fn">apt-get</span> install -y libcairo2 libfreetype6-dev libffi-dev libjpeg-dev libpng-dev zlib1g-dev
+
+<span class="tk-cm"># macOS 以 Homebrew 安裝對應套件</span>
+<span class="tk-pn">$</span> <span class="tk-fn">brew</span> install cairo freetype libffi libjpeg libpng zlib</code></pre>
       </div>
 
-      <p>在 <code>mkdocs.yml</code> 註冊 plugin（名稱為 <code>with-pdf</code>）。常用選項分三類：封面資訊、輸出位置與排除規則：</p>
+      <p>在 <code>mkdocs.yml</code> 註冊 plugin。<code>cards_layout</code> 可切換內建版型（<code>default</code>、<code>default/variant</code>、<code>default/accent</code>、<code>default/invert</code> 等），<code>cards_layout_options</code> 可微調背景色、文字色與字型；9.7.0 起連完全自訂的 custom layouts（<code>cards_layout_dir</code>）也併入免費版：</p>
 
       <div class="code-block">
         <div class="code-block-header">
@@ -129,43 +141,136 @@
           <button class="code-copy-btn" type="button">複製</button>
         </div>
 <pre><code><span class="tk-fn">plugins</span>:
-  <span class="tk-cm"># ...既有 plugins 保持不變...</span>
+  <span class="tk-cm"># ...既有 plugins（search、i18n、tags 等）保持不變...</span>
+  - <span class="tk-fn">social</span>:
+      <span class="tk-fn">enabled</span>: <span class="tk-op">!ENV [CI, false]</span>       <span class="tk-cm"># 只在 CI 環境生成卡片，本機預設停用</span>
+      <span class="tk-fn">cards_layout</span>: <span class="tk-st">default/accent</span>     <span class="tk-cm"># 以 accent 色作為卡片主視覺</span>
+      <span class="tk-fn">cards_layout_options</span>:
+        <span class="tk-fn">font_family</span>: <span class="tk-st">Noto Sans TC</span>      <span class="tk-cm"># 中文標題需指定 CJK 字型</span></code></pre>
+      </div>
+
+      <p>build 後卡片圖輸出於 <code>site/assets/images/social/</code>，路徑與每頁一一對應；檢視任一頁面的 HTML 原始碼，可確認 <code>og:title</code>、<code>og:description</code>、<code>og:image</code> 與 <code>twitter:card</code> 均已注入。個別頁面若不需要卡片，可在 frontmatter 以 <code>social: cards: false</code> 關閉。<code>enabled: !ENV [CI, false]</code> 讓 plugin 只在環境變數 <code>CI</code> 存在時啟用——圖片生成明顯拉長 build 時間，日常 <code>mkdocs serve</code> 不應承擔這個成本。</p>
+
+      <div class="callout callout-warn">
+        <div class="callout-icon">!</div>
+        <div class="callout-body">
+          <strong>系統相依不是 pip 能涵蓋的</strong>
+          cairo 屬於系統層原生函式庫，各平台安裝方式各異；缺少時 plugin 會在 build 階段直接報錯。與其要求每位撰寫者在本機備妥，不如以上例的 <code>enabled</code> 條件讓卡片生成只發生在 CI——容器 image 內的系統相依安裝於第 14 章的 pipeline 一併處理。
+        </div>
+      </div>
+    </section>
+
+    <section id="blog-rss">
+      <span class="section-eyebrow">03 — Blog 與 RSS</span>
+      <h2>blog plugin 經營 release notes，rss plugin 提供訂閱</h2>
+      <p>release notes、版本公告這類內容與一般文件頁性質不同：<strong>逐則發佈、以日期為序、發佈後極少修改</strong>。Material 內建的 <code>blog</code> plugin 正是為此設計——文章放在指定目錄下的 <code>posts/</code>，frontmatter 標註 <code>date</code>，plugin 自動生成依日期排序的文章串、封存頁與分類頁；9.7.0 起 pinned posts（置頂文章）也併入免費版。把 blog plugin 當作 changelog 引擎使用：</p>
+
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-block-lang">mkdocs.yml（本章新增）</span>
+          <button class="code-copy-btn" type="button">複製</button>
+        </div>
+<pre><code><span class="tk-fn">plugins</span>:
+  - <span class="tk-fn">blog</span>:
+      <span class="tk-fn">blog_dir</span>: <span class="tk-st">changelog</span>            <span class="tk-cm"># 文章放 docs/changelog/posts/</span>
+      <span class="tk-fn">blog_toc</span>: <span class="tk-st">true</span>
+      <span class="tk-fn">post_url_format</span>: <span class="tk-st">"{slug}"</span>      <span class="tk-cm"># 網址不帶日期層級</span></code></pre>
+      </div>
+
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-block-lang">docs/changelog/posts/v2-4-0.md</span>
+          <button class="code-copy-btn" type="button">複製</button>
+        </div>
+<pre><code><span class="tk-op">---</span>
+<span class="tk-fn">date</span>: <span class="tk-st">2026-07-01</span>
+<span class="tk-fn">categories</span>:
+  - <span class="tk-st">release</span>
+<span class="tk-op">---</span>
+
+<span class="tk-kw"># Orbit 2.4.0 釋出</span>
+
+本版本新增排程匯出功能，並修正三項同步問題。
+
+<span class="tk-cm">&lt;!-- more --&gt;</span>
+
+完整變更清單如下……</code></pre>
+      </div>
+
+      <p><code>&lt;!-- more --&gt;</code> 分隔符之前的段落作為列表頁的摘要。文章持續累積，讀者卻未必定期回訪——<code>mkdocs-rss-plugin</code>（第三方）在 build 時產生標準 RSS feed，讀者以任何 RSS 閱讀器訂閱後，新公告會主動送達。plugin 依賴第 1 章已填妥的 <code>site_url</code> 與 <code>site_description</code> 組出 feed 內容：</p>
+
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-block-lang">bash + mkdocs.yml（本章新增）</span>
+          <button class="code-copy-btn" type="button">複製</button>
+        </div>
+<pre><code><span class="tk-pn">$</span> <span class="tk-fn">pip</span> install mkdocs-rss-plugin
+
+<span class="tk-cm"># mkdocs.yml</span>
+<span class="tk-fn">plugins</span>:
+  - <span class="tk-fn">rss</span>:
+      <span class="tk-fn">match_path</span>: <span class="tk-st">"changelog/posts/.*"</span>   <span class="tk-cm"># 只把 release notes 收進 feed</span>
+      <span class="tk-fn">abstract_chars_count</span>: <span class="tk-num">160</span>            <span class="tk-cm"># 摘要長度</span>
+      <span class="tk-fn">date_from_meta</span>:
+        <span class="tk-fn">as_creation</span>: <span class="tk-st">date</span>                  <span class="tk-cm"># 發佈日期取自 frontmatter 的 date 欄位</span></code></pre>
+      </div>
+
+      <p>build 後 feed 位於站台根目錄：<code>feed_rss_created.xml</code>（依建立日期排序）與 <code>feed_rss_updated.xml</code>（依更新日期排序），plugin 也會自動在頁面 <code>&lt;head&gt;</code> 加入 feed 的 <code>&lt;link&gt;</code> 宣告，閱讀器能自動探索。<code>match_path</code> 是關鍵設計：不加限制時全站每頁都會進 feed，訂閱訊號被雜訊淹沒；收斂到 blog plugin 管理的 <code>posts/</code> 路徑，feed 才有訂閱價值。</p>
+
+      <div class="callout callout-info">
+        <div class="callout-icon">i</div>
+        <div class="callout-body">
+          <strong>日期來源預設是 git 歷史</strong>
+          未設定 <code>date_from_meta</code> 時，rss plugin 以 git log 的首末 commit 時間作為建立與更新日期——這與第 12 章的 git-revision-date-localized plugin 是同一類機制，因此同樣受淺 clone 影響：CI 需要完整歷史（GitLab 設 <code>GIT_DEPTH: 0</code>），否則日期會失真。改用 frontmatter 的 <code>date</code> 欄位（如上例）則不受此限，且 blog plugin 本來就要求每篇文章標註 <code>date</code>，兩個 plugin 共用同一個欄位即可。
+        </div>
+      </div>
+    </section>
+
+    <section id="pdf-export">
+      <span class="section-eyebrow">04 — PDF 匯出</span>
+      <h2>全站合併為一份 PDF：兩條路線的取捨</h2>
+      <p>HTML 網站適合線上查閱，但有些場景需要一份「固定、完整、可離線」的文件：隨產品版本交付的手冊、稽核存檔、無網路環境的閱讀。MkDocs 生態有兩條主流路線，取捨點在於<strong>轉檔發生在何處</strong>：</p>
+
+      <table>
+        <thead>
+          <tr><th></th><th><code>mkdocs-with-pdf</code></th><th><code>mkdocs-print-site-plugin</code></th></tr>
+        </thead>
+        <tbody>
+          <tr><td>原理</td><td>build 時以 WeasyPrint 直接排版產出 PDF</td><td>生成一頁合併的「可列印頁」，由瀏覽器列印為 PDF</td></tr>
+          <tr><td>產物</td><td>單一 PDF 檔，隨站發佈</td><td>一個 <code>/print_page/</code> 頁面，PDF 由讀者自行產生</td></tr>
+          <tr><td>系統相依</td><td>需要 Pango 等原生函式庫與 CJK 字型</td><td>純 Python，無系統相依</td></tr>
+          <tr><td>自動化程度</td><td>CI 可直接產出並交付 PDF artifact</td><td>產 PDF 一步需人工（或另接 headless browser）</td></tr>
+          <tr><td>適用</td><td>需要固定交付物：版本手冊、稽核存檔</td><td>只需「讓讀者能自行列印」的輕量需求</td></tr>
+        </tbody>
+      </table>
+
+      <p>需求若是「CI 自動產出、隨版本交付」，選 <code>mkdocs-with-pdf</code>；以下以它示範。plugin 在 build 過程中把全站頁面<strong>依 nav 順序合併為單一 PDF</strong>，自動加上封面與目錄：</p>
+
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-block-lang">bash + mkdocs.yml（本章新增）</span>
+          <button class="code-copy-btn" type="button">複製</button>
+        </div>
+<pre><code><span class="tk-pn">$</span> <span class="tk-fn">pip</span> install mkdocs-with-pdf
+
+<span class="tk-cm"># mkdocs.yml：plugin 名稱為 with-pdf</span>
+<span class="tk-fn">plugins</span>:
   - <span class="tk-fn">with-pdf</span>:
       <span class="tk-fn">author</span>: <span class="tk-st">Orbit Maintainers</span>
-      <span class="tk-fn">copyright</span>: <span class="tk-st">© 2026 Orbit</span>
       <span class="tk-fn">cover_title</span>: <span class="tk-st">Orbit Docs</span>
       <span class="tk-fn">cover_subtitle</span>: <span class="tk-st">操作手冊與開發指南</span>
       <span class="tk-fn">toc_title</span>: <span class="tk-st">目錄</span>
       <span class="tk-fn">toc_level</span>: <span class="tk-num">2</span>
       <span class="tk-fn">output_path</span>: <span class="tk-st">pdf/orbit-docs.pdf</span>   <span class="tk-cm"># 相對於 site/，build 後隨站發佈</span>
-      <span class="tk-fn">exclude_pages</span>:               <span class="tk-cm"># 不適合印刷的頁面以 pattern 排除</span>
+      <span class="tk-fn">exclude_pages</span>:                     <span class="tk-cm"># 不適合印刷的頁面以 pattern 排除</span>
         - <span class="tk-st">'changelog/'</span>
         - <span class="tk-st">'api/'</span>
-      <span class="tk-fn">enabled_if_env</span>: <span class="tk-st">ENABLE_PDF_EXPORT</span>   <span class="tk-cm"># 下一節說明</span></code></pre>
+      <span class="tk-fn">enabled_if_env</span>: <span class="tk-st">ENABLE_PDF_EXPORT</span>  <span class="tk-cm"># 只在環境變數存在時啟用</span></code></pre>
       </div>
 
-      <p><code>output_path</code> 位於 <code>site/</code> 之內，因此 PDF 會與網站一起部署，頁面上放一個「下載 PDF」連結即可指向 <code>/pdf/orbit-docs.pdf</code>。<code>exclude_pages</code> 用於排除只對線上閱讀有意義的頁面——例如互動式的 API 文件（本章第 5、6 節）在紙本上沒有意義，changelog 則會讓 PDF 每次都大量變動。</p>
+      <p><code>output_path</code> 位於 <code>site/</code> 之內，因此 PDF 與網站一起部署，頁面上放一個「下載 PDF」連結指向 <code>/pdf/orbit-docs.pdf</code> 即可。<code>exclude_pages</code> 排除只對線上閱讀有意義的頁面——互動式的 API 文件（本章第 5、6 節）在紙本上沒有意義，changelog 則會讓 PDF 每次都大量變動。合併順序完全依照 nav 展開，這是第 2 章「nav 顯式手寫」的另一個回報：nav 同時定義了網站導覽與紙本閱讀動線。</p>
 
-      <div class="callout callout-info">
-        <div class="callout-icon">i</div>
-        <div class="callout-body">
-          <strong>合併順序即 nav 順序</strong>
-          PDF 的章節順序完全依照 <code>mkdocs.yml</code> 的 nav 展開，封面之後接自動產生的目錄（深度由 <code>toc_level</code> 控制）。這也是第 2 章「nav 顯式手寫」的另一個回報：nav 同時定義了網站導覽與紙本閱讀動線。
-        </div>
-      </div>
-    </section>
-
-    <section id="pdf-ci">
-      <span class="section-eyebrow">03 — PDF 與 CI</span>
-      <h2>WeasyPrint 的系統依賴與 CI 佈局</h2>
-      <p>WeasyPrint 與先前所有 plugin 有個本質差異：它<strong>不是純 Python 套件</strong>，排版依賴 Pango 等系統層原生函式庫，<code>pip install</code> 無法涵蓋。缺少系統依賴時，plugin 會在 build 階段直接報錯。這帶來兩個工程決策：</p>
-
-      <ul>
-        <li><strong>在容器內執行 PDF build</strong>：與其要求每位撰寫者在本機安裝 Pango（macOS、Windows、Linux 安裝方式各異），不如把系統依賴固定在 CI 的容器 image 中，本機開發預設不產 PDF。</li>
-        <li><strong>以環境變數作為開關</strong>：上一節的 <code>enabled_if_env: ENABLE_PDF_EXPORT</code> 表示——只有環境變數 <code>ENABLE_PDF_EXPORT</code> 被設定時 plugin 才啟用。未設定時 plugin 完全跳過，<code>mkdocs serve</code> 與日常 build 不受影響。</li>
-      </ul>
-
-      <p>本機若臨時需要驗證 PDF 輸出，在已安裝系統依賴的環境下打開開關即可：</p>
+      <p>排版引擎 WeasyPrint 與 social plugin 同屬「帶系統相依的重量級 plugin」：依賴 Pango 等原生函式庫，且產出耗時明顯較長。處理方式也相同——<code>enabled_if_env: ENABLE_PDF_EXPORT</code> 讓日常開發完全跳過，需要時才打開開關：</p>
 
       <div class="code-block">
         <div class="code-block-header">
@@ -175,73 +280,25 @@
 <pre><code><span class="tk-cm"># 日常開發：plugin 停用，速度不受影響</span>
 <span class="tk-pn">$</span> <span class="tk-fn">mkdocs</span> serve
 
-<span class="tk-cm"># 需要產 PDF 時才打開開關</span>
+<span class="tk-cm"># 需要產 PDF 時才打開開關（環境需已安裝 Pango 與 CJK 字型）</span>
 <span class="tk-pn">$</span> <span class="tk-op">ENABLE_PDF_EXPORT=1</span> <span class="tk-fn">mkdocs</span> build</code></pre>
       </div>
 
-      <p>CI 上則把 PDF 放進<strong>獨立 job</strong>，與部署用的 build 分離：PDF 產出耗時明顯較長，獨立 job 讓網站部署不必等待 PDF，PDF 失敗也不會擋住網站更新。以 GitLab CI 為例（完整 pipeline 佈局於第 14 章展開）：</p>
-
-      <div class="code-block">
-        <div class="code-block-header">
-          <span class="code-block-lang">.gitlab-ci.yml（pdf job）</span>
-          <button class="code-copy-btn" type="button">複製</button>
-        </div>
-<pre><code><span class="tk-fn">pdf</span>:
-  <span class="tk-fn">image</span>: <span class="tk-st">python:3.12-slim</span>
-  <span class="tk-fn">script</span>:
-    <span class="tk-cm"># WeasyPrint 的系統依賴 + 中文字型，固定在 job 內安裝</span>
-    - <span class="tk-fn">apt-get</span> update &amp;&amp; <span class="tk-fn">apt-get</span> install -y libpango-1.0-0 libpangoft2-1.0-0 fonts-noto-cjk
-    - <span class="tk-fn">pip</span> install -r requirements.txt
-    - <span class="tk-op">ENABLE_PDF_EXPORT=1</span> <span class="tk-fn">mkdocs</span> build
-  <span class="tk-fn">artifacts</span>:
-    <span class="tk-fn">paths</span>:
-      - <span class="tk-st">site/pdf/orbit-docs.pdf</span>
-  <span class="tk-fn">rules</span>:
-    - <span class="tk-fn">if</span>: <span class="tk-st">$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH</span></code></pre>
-      </div>
+      <p>CI 上則把 PDF 放進獨立 job：與部署用的 build 分離，網站部署不必等待 PDF，PDF 失敗也不會擋住網站更新，產物以 artifact 交付。完整的 pipeline 佈局（含系統相依安裝）於第 14 章展開。</p>
 
       <div class="callout callout-warn">
         <div class="callout-icon">!</div>
         <div class="callout-body">
-          <strong>中文內容必須確認容器內有 CJK 字型</strong>
-          WeasyPrint 使用系統字型排版。容器 image（如 <code>python:3.12-slim</code>）預設不含中文字型，缺字時 PDF 中的中文會全部變成方框。上例的 <code>fonts-noto-cjk</code> 即為此而裝；產出後應實際打開 PDF 抽查中文頁面。
+          <strong>中文內容必須確認執行環境有 CJK 字型</strong>
+          WeasyPrint 使用系統字型排版。容器 image（如 <code>python:3.12-slim</code>）預設不含中文字型，缺字時 PDF 中的中文會全部變成方框；Debian 系需另裝 <code>fonts-noto-cjk</code>。產出後應實際打開 PDF 抽查中文頁面。
         </div>
       </div>
 
       <div class="callout callout-tip">
         <div class="callout-icon">i</div>
         <div class="callout-body">
-          <strong>「環境變數開關 + 獨立 CI job」是重量級 plugin 的通用解法</strong>
-          任何顯著拉長 build 時間、或需要額外系統依賴的 plugin，都適用同一套佈局：以 <code>enabled_if_env</code>（或 plugin 對應的 enable 條件）預設關閉，日常寫作零成本；在 CI 用獨立 job、專屬容器環境打開它，產物以 artifact 交付。文件站因此能同時保有「秒級的本機預覽」與「完整的正式產物」。
-        </div>
-      </div>
-    </section>
-
-    <section id="rss">
-      <span class="section-eyebrow">04 — RSS feed</span>
-      <h2>rss plugin：讓讀者訂閱文件更新</h2>
-      <p>文件持續更新，讀者卻未必會定期回訪。<code>mkdocs-rss-plugin</code> 在 build 時產生標準 RSS feed，讀者以任何 RSS 閱讀器訂閱後，release notes、重要公告的新增與更新會主動送達。plugin 依賴兩個既有設定：<code>site_url</code>（組出 feed 內的絕對連結）與 <code>site_description</code>（feed 的頻道描述），這兩項第 1 章已填妥。</p>
-
-      <div class="code-block">
-        <div class="code-block-header">
-          <span class="code-block-lang">mkdocs.yml（本章新增）</span>
-          <button class="code-copy-btn" type="button">複製</button>
-        </div>
-<pre><code><span class="tk-fn">plugins</span>:
-  - <span class="tk-fn">rss</span>:
-      <span class="tk-fn">match_path</span>: <span class="tk-st">"changelog/.*"</span>     <span class="tk-cm"># 只把 release notes 收進 feed</span>
-      <span class="tk-fn">abstract_chars_count</span>: <span class="tk-num">160</span>      <span class="tk-cm"># 摘要長度</span>
-      <span class="tk-fn">date_from_meta</span>:
-        <span class="tk-fn">as_creation</span>: <span class="tk-st">date</span>           <span class="tk-cm"># 發佈日期取自 frontmatter 的 date 欄位</span></code></pre>
-      </div>
-
-      <p>build 後 feed 位於站台根目錄：<code>feed_rss_created.xml</code>（依建立日期排序）與 <code>feed_rss_updated.xml</code>（依更新日期排序），plugin 也會自動在頁面 <code>&lt;head&gt;</code> 加入 feed 的 <code>&lt;link&gt;</code> 宣告，閱讀器能自動探索。<code>match_path</code> 是關鍵設計：不加限制時全站每頁都會進 feed，訂閱訊號被雜訊淹沒；收斂到 changelog 之類「一頁一則公告」的路徑，feed 才有訂閱價值。</p>
-
-      <div class="callout callout-info">
-        <div class="callout-icon">i</div>
-        <div class="callout-body">
-          <strong>日期來源預設是 git 歷史</strong>
-          未設定 <code>date_from_meta</code> 時，plugin 以 git log 的首末 commit 時間作為建立與更新日期——這與第 12 章的 git-revision-date plugin 是同一類機制，因此同樣受淺 clone 影響：CI 需要完整歷史（GitLab 設 <code>GIT_DEPTH: 0</code>），否則日期會失真。改用 frontmatter 的 <code>date</code> 欄位（如上例）則不受此限，代價是每篇公告需手動維護日期。
+          <strong>「環境變數開關 + CI 專屬環境」是重量級 plugin 的通用解法</strong>
+          social 的 <code>enabled: !ENV [CI, false]</code> 與 with-pdf 的 <code>enabled_if_env</code> 是同一套思路：任何顯著拉長 build 時間、或需要系統相依的 plugin，預設關閉，讓日常寫作保有秒級的本機預覽；在 CI 以備妥相依的容器環境打開它，產出完整的正式產物。後續遇到同類 plugin 時，優先尋找它的 enable 條件設定。
         </div>
       </div>
     </section>
@@ -249,7 +306,7 @@
     <section id="mkdocstrings">
       <span class="section-eyebrow">05 — mkdocstrings</span>
       <h2>mkdocstrings：docstring 自動生成 API 參考</h2>
-      <p>若文件站服務的產品含 Python 套件，API 參考頁不應手寫——函式簽名與參數說明的正確來源是<strong>程式碼本身的 docstring</strong>，手抄一份到 Markdown 只會隨時間脫節。<a class="inline-link" href="https://mkdocstrings.github.io/" target="_blank" rel="noopener">mkdocstrings</a> 在 build 時讀取原始碼，把 docstring 渲染成 API 參考頁；它<strong>原生支援 <code>mkdocs</code> theme</strong>（另支援 material 與 readthedocs），與本系列的技術路線相容。</p>
+      <p>若文件站服務的產品含 Python 套件，API 參考頁不應手寫——函式簽名與參數說明的正確來源是<strong>程式碼本身的 docstring</strong>，手抄一份到 Markdown 只會隨時間脫節。<a class="inline-link" href="https://mkdocstrings.github.io/" target="_blank" rel="noopener">mkdocstrings</a> 在 build 時讀取原始碼，把 docstring 渲染成 API 參考頁；它對 Material theme 有完整的樣式支援，產出的參考頁與站台外觀一致。</p>
 
       <div class="code-block">
         <div class="code-block-header">
@@ -290,7 +347,7 @@
       <span class="tk-fn">show_source</span>: <span class="tk-st">true</span>       <span class="tk-cm"># 每個成員附可展開的原始碼</span></code></pre>
       </div>
 
-      <p>build 時該區塊被替換為完整的 API 參考：class 說明、每個 method 的簽名、參數表與回傳值，全部來自 docstring。產出的標題會納入頁面 toc，與一般 Markdown 標題無異。</p>
+      <p>build 時該區塊被替換為完整的 API 參考：class 說明、每個 method 的簽名、參數表與回傳值，全部來自 docstring。產出的標題會納入頁面 toc，與一般 Markdown 標題無異；第 7 章啟用的 code highlight 與 annotations 樣式也自動套用其中。</p>
 
       <div class="callout callout-success">
         <div class="callout-icon">✓</div>
@@ -332,7 +389,7 @@
 <span class="tk-fn">&lt;swagger-ui</span> <span class="tk-op">src</span>=<span class="tk-st">"../assets/openapi/orbit-api.yaml"</span><span class="tk-fn">/&gt;</span></code></pre>
       </div>
 
-      <p>頁面上會出現熟悉的 Swagger UI：endpoint 依 tag 分組、可展開檢視 request/response schema。規格檔與文件同 repo 之後，API 變更的 review 也自然涵蓋規格更新。</p>
+      <p>頁面上會出現熟悉的 Swagger UI：endpoint 依 tag 分組、可展開檢視 request/response schema，且介面會跟隨第 5 章設定的亮暗主題。規格檔與文件同 repo 之後，API 變更的 review 也自然涵蓋規格更新。</p>
 
       <div class="callout callout-info">
         <div class="callout-icon">i</div>
@@ -341,54 +398,12 @@
           Swagger UI 在瀏覽器端渲染，<code>mkdocs build --strict</code> 不會檢查 <code>openapi.yaml</code> 的內容是否合法——規格檔有語法錯誤時，build 照樣成功，頁面卻渲染失敗。建議在 CI 以 OpenAPI lint 工具（如 Spectral）驗證規格檔，作為第 15 章品質關卡的一環。
         </div>
       </div>
-    </section>
-
-    <section id="og-meta">
-      <span class="section-eyebrow">07 — OG meta tags</span>
-      <h2>手寫 OG meta tags：讓分享連結正確展開</h2>
-      <p>文件連結被貼到通訊軟體或社群平台時，平台依頁面 <code>&lt;head&gt;</code> 中的 <a class="inline-link" href="https://ogp.me/" target="_blank" rel="noopener">Open Graph（OG）meta tags</a> 產生預覽卡片：標題、描述與縮圖。原生 theme <strong>沒有</strong> social cards 產生器，這組 tags 需以第 4 章建立的 template override 手寫——延續 <code>overrides/main.html</code>，把 <code>extrahead</code> block 擴充為完整的 OG 組合：</p>
-
-      <div class="code-block">
-        <div class="code-block-header">
-          <span class="code-block-lang">overrides/main.html（extrahead block）</span>
-          <button class="code-copy-btn" type="button">複製</button>
-        </div>
-<pre><code><span class="tk-kw">{% block extrahead %}</span>
-  <span class="tk-fn">&lt;meta</span> <span class="tk-op">property</span>=<span class="tk-st">"og:type"</span> <span class="tk-op">content</span>=<span class="tk-st">"website"</span><span class="tk-fn">&gt;</span>
-  <span class="tk-fn">&lt;meta</span> <span class="tk-op">property</span>=<span class="tk-st">"og:site_name"</span> <span class="tk-op">content</span>=<span class="tk-st">"{{ config.site_name }}"</span><span class="tk-fn">&gt;</span>
-  <span class="tk-fn">&lt;meta</span> <span class="tk-op">property</span>=<span class="tk-st">"og:title"</span> <span class="tk-op">content</span>=<span class="tk-st">"{% if page and page.title %}{{ page.title }} · {% endif %}{{ config.site_name }}"</span><span class="tk-fn">&gt;</span>
-  <span class="tk-kw">{% if page and page.meta.description %}</span>
-  <span class="tk-fn">&lt;meta</span> <span class="tk-op">property</span>=<span class="tk-st">"og:description"</span> <span class="tk-op">content</span>=<span class="tk-st">"{{ page.meta.description }}"</span><span class="tk-fn">&gt;</span>
-  <span class="tk-kw">{% elif config.site_description %}</span>
-  <span class="tk-fn">&lt;meta</span> <span class="tk-op">property</span>=<span class="tk-st">"og:description"</span> <span class="tk-op">content</span>=<span class="tk-st">"{{ config.site_description }}"</span><span class="tk-fn">&gt;</span>
-  <span class="tk-kw">{% endif %}</span>
-  <span class="tk-fn">&lt;meta</span> <span class="tk-op">property</span>=<span class="tk-st">"og:url"</span> <span class="tk-op">content</span>=<span class="tk-st">"{{ page.canonical_url }}"</span><span class="tk-fn">&gt;</span>
-  <span class="tk-fn">&lt;meta</span> <span class="tk-op">property</span>=<span class="tk-st">"og:image"</span> <span class="tk-op">content</span>=<span class="tk-st">"{{ config.site_url }}img/og-cover.png"</span><span class="tk-fn">&gt;</span>
-  <span class="tk-fn">&lt;meta</span> <span class="tk-op">name</span>=<span class="tk-st">"twitter:card"</span> <span class="tk-op">content</span>=<span class="tk-st">"summary_large_image"</span><span class="tk-fn">&gt;</span>
-<span class="tk-kw">{% endblock %}</span></code></pre>
-      </div>
-
-      <p>幾個設計要點：<code>og:title</code> 組合「頁面標題 · 站名」；<code>og:description</code> 優先取每頁 frontmatter 的 <code>description</code>，未填時退回全站的 <code>site_description</code>；<code>og:url</code> 使用 <code>page.canonical_url</code>——它由 <code>site_url</code> 組出，這是第 1 章要求填寫 <code>site_url</code> 的又一個回報。<code>og:image</code> 先以一張全站共用的封面圖（放在 <code>docs/img/og-cover.png</code>）起步即可。</p>
-
-      <p>每頁的 <code>description</code> 寫在 Markdown frontmatter，與第 12 章的 owner 欄位並列，成為每頁 metadata 的一部分：</p>
-
-      <div class="code-block">
-        <div class="code-block-header">
-          <span class="code-block-lang">docs/guide/install.md（frontmatter）</span>
-          <button class="code-copy-btn" type="button">複製</button>
-        </div>
-<pre><code><span class="tk-op">---</span>
-<span class="tk-fn">description</span>: <span class="tk-st">Orbit CLI 的安裝步驟、系統需求與版本相容性說明。</span>
-<span class="tk-op">---</span></code></pre>
-      </div>
-
-      <p>驗證方式：build 後檢視任一頁面的 HTML 原始碼，確認 <code>&lt;head&gt;</code> 內出現上述 tags 且值正確；部署後可用各社群平台提供的分享偵錯工具實測預覽卡片。</p>
 
       <div class="callout callout-success">
         <div class="callout-icon">✓</div>
         <div class="callout-body">
           <strong>本章結束時的狀態</strong>
-          <code>orbit-docs</code> 現在能輸出全站 PDF（CI 獨立 job、<code>ENABLE_PDF_EXPORT</code> 開關）、提供 changelog 的 RSS 訂閱、以 mkdocstrings 自動生成 Python API 參考、嵌入 OpenAPI 互動文件，且每頁帶有完整 OG meta tags。下一章把累積至今的所有 build 需求整併進 GitLab CI/CD，完成自動化部署。
+          <code>orbit-docs</code> 現在每頁附自動生成的 social card 與 meta tags（CI 環境生成）、以 blog plugin 經營 release notes 並提供 RSS 訂閱、能輸出全站 PDF（<code>ENABLE_PDF_EXPORT</code> 開關）、以 mkdocstrings 自動生成 Python API 參考，並嵌入 OpenAPI 互動文件。下一章把累積至今的所有 build 需求——含 social cards 與 PDF 的系統相依——整併進 GitLab CI/CD，完成自動化部署。
         </div>
       </div>
     </section>
@@ -397,20 +412,19 @@
       <h2>參考資料</h2>
       <p>本課內容已完整內嵌於本頁，以下官方文件供延伸閱讀：</p>
       <ul class="ref-list">
-        <li><a href="https://github.com/orzih/mkdocs-with-pdf" target="_blank" rel="noopener">mkdocs-with-pdf — GitHub</a><span class="ref-meta">全部設定選項與範例</span></li>
-        <li><a href="https://doc.courtbouillon.org/weasyprint/stable/first_steps.html" target="_blank" rel="noopener">WeasyPrint — First Steps</a><span class="ref-meta">各平台系統依賴的安裝方式</span></li>
+        <li><a href="https://squidfunk.github.io/mkdocs-material/setup/setting-up-social-cards/" target="_blank" rel="noopener">Material for MkDocs — Setting up social cards</a><span class="ref-meta">social plugin 的相依安裝、layout 與全部選項</span></li>
+        <li><a href="https://squidfunk.github.io/mkdocs-material/setup/setting-up-a-blog/" target="_blank" rel="noopener">Material for MkDocs — Setting up a blog</a><span class="ref-meta">blog plugin 的目錄結構、frontmatter 與設定</span></li>
         <li><a href="https://guts.github.io/mkdocs-rss-plugin/" target="_blank" rel="noopener">mkdocs-rss-plugin — 官方文件</a><span class="ref-meta">feed 設定、日期來源與選項</span></li>
-        <li><a href="https://mkdocstrings.github.io/" target="_blank" rel="noopener">mkdocstrings — 官方文件</a><span class="ref-meta">::: 語法與 theme 支援</span></li>
-        <li><a href="https://mkdocstrings.github.io/python/" target="_blank" rel="noopener">mkdocstrings — Python handler</a><span class="ref-meta">paths、docstring_style 等 handler 選項</span></li>
+        <li><a href="https://github.com/orzih/mkdocs-with-pdf" target="_blank" rel="noopener">mkdocs-with-pdf — GitHub</a><span class="ref-meta">全部設定選項；系統相依參見 WeasyPrint 文件</span></li>
+        <li><a href="https://mkdocstrings.github.io/" target="_blank" rel="noopener">mkdocstrings — 官方文件</a><span class="ref-meta">::: 語法與 Python handler 選項</span></li>
         <li><a href="https://blueswen.github.io/mkdocs-swagger-ui-tag/" target="_blank" rel="noopener">mkdocs-swagger-ui-tag — 官方文件</a><span class="ref-meta">swagger-ui tag 的屬性與 plugin 選項</span></li>
-        <li><a href="https://ogp.me/" target="_blank" rel="noopener">The Open Graph protocol</a><span class="ref-meta">OG meta tags 的完整規格</span></li>
       </ul>
     </section>
 
     <nav class="lesson-nav" aria-label="上一課/下一課">
       <a class="lesson-nav-card lesson-nav-prev" href="mkdocs_12_governance.html">
         <div class="lesson-nav-eyebrow">← 上一課</div>
-        <div class="lesson-nav-title">Lesson 12 · 文件治理：更新時間、作者、redirect 與 macros</div>
+        <div class="lesson-nav-title">Lesson 12 · 文件治理：更新時間、tags、redirect 與 macros</div>
       </a>
       <a class="lesson-nav-card lesson-nav-next" href="mkdocs_14_gitlab_cicd.html">
         <div class="lesson-nav-eyebrow">下一課 →</div>
