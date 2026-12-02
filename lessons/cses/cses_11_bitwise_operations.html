@@ -1,0 +1,833 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Lesson 11｜位元運算：Bitwise Operations — CSES 題解系列</title>
+<meta name="description" content="位元計數、前綴 XOR、線性基、SOS DP 與二項式係數的奇偶性。把整數視為位元向量，許多問題可以逐位元處理，或在 XOR 的空間中處理。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;500;600;700;800&family=Noto+Sans+TC:wght@300;400;500;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../_shared.css">
+<link rel="stylesheet" href="cses.css">
+</head>
+<body>
+<div class="reading-progress"></div>
+
+<header class="lesson-hero">
+  <div class="hero-inner">
+    <a class="hero-back" href="../../index.html">← 回到文章入口</a>
+    <div class="hero-eyebrow">Lesson 11 · CSES Problem Set</div>
+    <h1 class="hero-title">位元運算：<span>Bitwise Operations</span></h1>
+    <p class="hero-desc">位元計數、前綴 XOR、線性基、SOS DP 與二項式係數的奇偶性。<strong>把整數視為位元向量，許多問題可以逐位元處理，或在 XOR 的空間中處理。</strong></p>
+    <div class="hero-badges">
+      <span class="hero-badge"><span class="dot"></span>第 11 / 14 堂</span>
+      <span class="hero-badge"><span class="dot"></span>約 45 分鐘</span>
+      <span class="hero-badge"><span class="dot"></span>11 題</span>
+    </div>
+  </div>
+</header>
+
+<nav class="sticky-nav">
+  <div class="sticky-nav-inner">
+    <span class="toc-label">題目</span>
+    <ul class="toc-list">
+      <li><a class="toc-link" href="#p1146">01 Counting Bits</a></li>
+      <li><a class="toc-link" href="#p1655">02 Maximum Xor Subarray</a></li>
+      <li><a class="toc-link" href="#p3191">03 Maximum Xor Subset</a></li>
+      <li><a class="toc-link" href="#p3211">04 Number of Subset Xors</a></li>
+      <li><a class="toc-link" href="#p3192">05 K Subset Xors</a></li>
+      <li><a class="toc-link" href="#p3233">06 All Subarray Xors</a></li>
+      <li><a class="toc-link" href="#p2419">07 Xor Pyramid Peak</a></li>
+      <li><a class="toc-link" href="#p3194">08 Xor Pyramid Diagonal</a></li>
+      <li><a class="toc-link" href="#p3195">09 Xor Pyramid Row</a></li>
+      <li><a class="toc-link" href="#p1654">10 SOS Bit Problem</a></li>
+      <li><a class="toc-link" href="#p3141">11 And Subset Count</a></li>
+    </ul>
+  </div>
+</nav>
+
+<main class="lesson-main">
+  <article class="lesson-article">
+
+    <div class="callout callout-info"><div class="callout-icon">i</div><div class="callout-body"><strong>閱讀方式</strong>本堂收錄 CSES「Bitwise Operations」全部 11 題，順序與 CSES 題目列表相同。每題的「解題思路」與「AC 程式」預設摺疊，可先自行思考再展開對照。</div></div>
+
+    <section id="p1146" class="cses-problem">
+      <span class="section-eyebrow">第 01 題 · 位元運算 · 找規律</span>
+      <h2>Counting Bits</h2>
+      <div class="cses-meta"><span class="cses-tag">位元運算</span><span class="cses-tag">找規律</span><span class="cses-limit">時限 1.00 s · 記憶體 512 MB</span><a class="cses-link" href="https://cses.fi/problemset/task/1146" target="_blank" rel="noopener">CSES 1146 ↗</a></div>
+      <h3>題目敘述</h3>
+      <p>計算1到n之間所有整數的二進位表示中，總共有幾個位元是1。</p>
+      <p>輸入只有一行，包含一個整數n。輸出這些二進位表示中1的總個數。範例中1到7的二進位表示依序為1、10、11、100、101、110、111，總共有12個1。</p>
+      <p class="cses-label">測資範圍</p>
+      <ul class="cses-ranges"><li>1 ≤ n ≤ 10<sup>15</sup></li></ul>
+      <h3>範例測資</h3>
+      <div class="cses-samples"><div class="cses-sample"><div class="cses-sample-head">Input</div><pre>7</pre></div><div class="cses-sample"><div class="cses-sample-head">Output</div><pre>12</pre></div></div>
+      
+      <details class="collapse cses-fold">
+        <summary>解題思路 <span class="collapse-tag">17 個重點</span></summary>
+        <div class="collapse-body"><ul class="cses-ideas"><li>n 最大 10<sup>15</sup>，若逐一檢查每個數的每個位元，需要約 10<sup>15</sup> × 50 次運算，會超時。</li><li>換個方向計數，對每個位元分別計算有幾個數在該位元為 1，所有位元的結果加總即為答案。</li><li>位元從最低位往高位編號，最低位是第 0 個位元，代表 2<sup>0</sup> = 1，第 b 個位元代表 2<sup>b</sup>。</li><li>0 的所有位元都是 0，把範圍改成 0 到 n 不影響答案，0 到 n 共 n+1 個數，從 0 開始的範圍較容易找出規律。</li><li>由 0 往上數時，第 b 個位元先連續 2<sup>b</sup> 個數為 0，再連續 2<sup>b</sup> 個數為 1，以 2<sup>b+1</sup> 個數為週期不斷重複。</li><li>這是因為比第 b 個位元低的 b 個位元只能表示 0 到 2<sup>b</sup> - 1，共 2<sup>b</sup> 種值，每往上數 2<sup>b</sup> 個數就會進位到第 b 個位元一次，使它在 0 與 1 之間切換。</li><li>例如第 1 個位元在 0 到 7 依序為 0、0、1、1、0、0、1、1，週期為 4，每個週期是 2 個 0 接著 2 個 1。</li><li>程式中以 <code>half</code> 表示 2<sup>b</sup>，以 <code>period</code> 表示週期長度 2<sup>b+1</sup>。</li><li>0 到 n 的 n+1 個數可以切成 <code>full = (n + 1) / period</code> 個完整的週期，每個完整週期恰好有 <code>half</code> 個數在該位元為 1。</li><li>最後剩下 <code>rest = (n + 1) % period</code> 個數，它們是下一個週期的開頭，前 <code>half</code> 個數在該位元為 0，因此只有超過 <code>half</code> 的 <code>rest - half</code> 個數為 1，<code>rest</code> 不超過 <code>half</code> 時沒有 1。</li><li>以 n = 6、b = 1 為例，0 到 6 共 7 個數，切成 1 個完整週期後剩下 3 個數，1 的個數是完整週期的 2 個加上剩餘部分的 3 - 2 = 1 個，共 3 個，與 0、0、1、1、0、0、1 相符。</li><li>範例 n = 7 時，0 到 7 的 8 個數在第 0、1、2 個位元都恰好切成完整的週期，各有 4 個 1，總共 12 個。</li><li>第 b 個位元為 1 的數至少是 2<sup>b</sup>，因此只需考慮 2<sup>b</sup> ≤ n 的位元，n 最大 10<sup>15</sup> &lt; 2<sup>50</sup>，最多只有 50 個位元。</li><li>每個位元只需常數次計算，時間複雜度為 O(log n)。</li><li>n 最大 10<sup>15</sup>，超過 <code>int</code> 的範圍，n、答案與每個位元的中間結果都需使用 <code>long long</code>。</li><li>2<sup>b</sup> 需寫成 <code>1LL &lt;&lt; b</code>，若寫成 <code>1 &lt;&lt; b</code> 會以 <code>int</code> 計算，b ≥ 31 時會溢位。</li><li>答案最大約 2.5·10<sup>16</sup>，在 <code>long long</code> 約 9.2·10<sup>18</sup> 的範圍內。</li></ul></div>
+      </details>
+      <details class="collapse cses-fold">
+        <summary>AC 程式 <span class="collapse-tag">C++ · 21 行</span></summary>
+        <div class="collapse-body">
+<div class="code-block">
+  <div class="code-block-header"><span class="code-block-lang">cpp</span><button class="code-copy-btn" type="button">複製</button></div>
+<pre><code><span class="tk-kw">#include</span><span class="tk-st"> &lt;bits/stdc++.h&gt;</span>
+<span class="tk-kw">using</span> <span class="tk-kw">namespace</span> std;
+<span class="tk-kw">typedef</span> <span class="tk-kw">long</span> <span class="tk-kw">long</span> <span class="tk-kw">int</span> <span class="tk-kw">llt</span>;
+
+<span class="tk-kw">int</span> <span class="tk-fn">main</span>() {
+    <span class="tk-kw">llt</span> n;
+    cin &gt;&gt; n;
+    <span class="tk-kw">llt</span> ans = <span class="tk-num">0</span>;
+    <span class="tk-cm">// 逐一計算每個位元在 0 到 n 之中為 1 的次數，只需考慮 2^b ≤ n 的位元</span>
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> b = <span class="tk-num">0</span>; (<span class="tk-num">1LL</span> &lt;&lt; b) &lt;= n; b++) {
+        <span class="tk-kw">llt</span> half = <span class="tk-num">1LL</span> &lt;&lt; b;  <span class="tk-cm">// 第 b 個位元先連續 half 個 0，再連續 half 個 1</span>
+        <span class="tk-kw">llt</span> period = <span class="tk-num">2</span> * half;  <span class="tk-cm">// 週期長度 2^(b+1)</span>
+        <span class="tk-kw">llt</span> full = (n + <span class="tk-num">1</span>) / period;  <span class="tk-cm">// 0 到 n 共 n+1 個數，完整週期的個數</span>
+        <span class="tk-kw">llt</span> rest = (n + <span class="tk-num">1</span>) % period;  <span class="tk-cm">// 最後不完整週期的長度</span>
+        <span class="tk-cm">// 每個完整週期有 half 個 1</span>
+        ans += full * half;
+        <span class="tk-cm">// 不完整的週期只有超過前 half 個的部分是 1</span>
+        <span class="tk-kw">if</span> (rest &gt; half) ans += rest - half;
+    }
+    cout &lt;&lt; ans &lt;&lt; endl;
+}</code></pre>
+</div>
+        </div>
+      </details>
+    </section>
+    <section id="p1655" class="cses-problem">
+      <span class="section-eyebrow">第 02 題 · 前綴和 · Trie</span>
+      <h2>Maximum Xor Subarray</h2>
+      <div class="cses-meta"><span class="cses-tag">前綴和</span><span class="cses-tag">Trie</span><span class="cses-limit">時限 1.00 s · 記憶體 512 MB</span><a class="cses-link" href="https://cses.fi/problemset/task/1655" target="_blank" rel="noopener">CSES 1655 ↗</a></div>
+      <h3>題目敘述</h3>
+      <p>給定一個包含n個整數x<sub>1</sub>, x<sub>2</sub>, …, x<sub>n</sub>的陣列，求所有子陣列之中最大的 XOR 和。子陣列的 XOR 和是指子陣列中所有元素做 XOR 運算的結果。</p>
+      <p class="cses-label">測資範圍</p>
+      <ul class="cses-ranges"><li>1 ≤ n ≤ 2·10<sup>5</sup></li><li>0 ≤ x<sub>i</sub> ≤ 10<sup>9</sup></li></ul>
+      <h3>範例測資</h3>
+      <div class="cses-samples"><div class="cses-sample"><div class="cses-sample-head">Input</div><pre>4
+5 1 5 9</pre></div><div class="cses-sample"><div class="cses-sample-head">Output</div><pre>13</pre></div></div>
+      
+      <details class="collapse cses-fold">
+        <summary>解題思路 <span class="collapse-tag">23 個重點</span></summary>
+        <div class="collapse-body"><ul class="cses-ideas"><li>子陣列是陣列中連續的一段，範例中子陣列 [1, 5, 9] 的 XOR 和為 1 XOR 5 XOR 9 = 13，是所有子陣列中最大的。</li><li>XOR 是逐位元進行的運算，兩個位元相同得 0、不同得 1，並滿足 a XOR a = 0 與 a XOR 0 = a。</li><li>位元從最低位往高位編號，最低位是第 0 個位元，第 b 個位元代表 2<sup>b</sup>。</li><li>枚舉所有子陣列共約 n<sup>2</sup>/2 = 2·10<sup>10</sup> 個，會超時。</li><li>令前綴 XOR p<sub>i</sub> 為前 i 個元素的 XOR 和，其中 p<sub>0</sub> = 0，概念與前綴和相同，前綴和是陣列開頭到每個位置的累加總和，這裡只是把加法換成 XOR。</li><li>子陣列 x<sub>l</sub>, …, x<sub>r</sub> 的 XOR 和等於 p<sub>r</sub> XOR p<sub>l-1</sub>，因為前 l-1 個元素在兩個前綴中各出現一次，XOR 兩次會互相抵消。</li><li>因此問題轉換成對每個 r，在 p<sub>0</sub>, p<sub>1</sub>, …, p<sub>r-1</sub> 之中找出與 p<sub>r</sub> 做 XOR 後最大的值，所有 r 的結果取最大值即為答案。</li><li>比較兩個數的大小時，由最高位元往下找第一個不同的位元，該位元為 1 的數較大，因為第 b 個位元代表的 2<sup>b</sup> 比所有更低位元合計的 2<sup>b</sup> - 1 還大。</li><li>所以由最高位元往低位元逐位決定，每一位都盡量讓 XOR 結果為 1，也就是盡量挑選該位元與 p<sub>r</sub> 相反的數，這種每一步都做當下最好選擇的做法稱為貪心。</li><li>為了快速挑選，把先前的前綴 XOR 存進 Trie，Trie 是把字串逐字元存成一棵樹的結構，從根往下走的每條路徑代表一個前綴，有共同前綴的字串會共用同一段路徑。</li><li>這裡把每個數看成由高位到低位排列的 0、1 字串，因此每個節點最多只有 0 與 1 兩個子節點。</li><li>x<sub>i</sub> ≤ 10<sup>9</sup> &lt; 2<sup>30</sup>，前綴 XOR 也都小於 2<sup>30</sup>，因此只需要第 29 個位元到第 0 個位元，程式中以 <code>B = 30</code> 表示 Trie 的層數。</li><li>查詢 p<sub>r</sub> 時從根出發，處理第 b 個位元時，若存在與 p<sub>r</sub> 該位元相反的子節點就往那裡走，並讓結果的第 b 個位元為 1，否則只能走相同的子節點。</li><li>每個插入的數都恰好走滿 30 層，所以未滿 30 層的節點一定有子節點，查詢時每一層都有路可走。</li><li>範例的前綴 XOR 依序為 0、5、4、1、8，查詢 8 時在第 3、2、0 個位元都走到相反的子節點，最後走到 5，得到 8 XOR 5 = 13，對應子陣列 [1, 5, 9]。</li><li>先查詢再插入 p<sub>r</sub>，查到的一定是更前面的前綴，對應的子陣列至少包含一個元素。</li><li>一開始先插入 p<sub>0</sub> = 0，對應從第一個元素開始的子陣列。</li><li>程式中 <code>pre</code> 是目前的前綴 XOR，讀入每個元素後更新 <code>pre</code>，再用 <code>queryMax(pre)</code> 查詢並用 <code>insertNum(pre)</code> 插入。</li><li><code>trie[v][c]</code> 是節點 v 往位元 c 走的子節點編號，根節點的編號是 0，而根不會是任何節點的子節點，所以用 0 代表子節點不存在。</li><li>每插入一個數最多新增 30 個節點，總共插入 n+1 個數，節點最多 30(n+1)+1 個，約 6·10<sup>6</sup> 個，因此事先一次開好 <code>vector&lt;array&lt;int, 2&gt;&gt;</code>，約佔 48 MB，在記憶體限制 512 MB 之內。</li><li>每次插入與查詢都走 30 層，總共約 2·10<sup>5</sup> × 30 × 2 = 1.2·10<sup>7</sup> 次運算，不會超時。</li><li>所有前綴 XOR 與答案都小於 2<sup>30</sup>，使用 <code>int</code> 即可。</li><li>輸入量大，需關閉同步以加快讀取。</li></ul></div>
+      </details>
+      <details class="collapse cses-fold">
+        <summary>AC 程式 <span class="collapse-tag">C++ · 54 行</span></summary>
+        <div class="collapse-body">
+<div class="code-block">
+  <div class="code-block-header"><span class="code-block-lang">cpp</span><button class="code-copy-btn" type="button">複製</button></div>
+<pre><code><span class="tk-kw">#include</span><span class="tk-st"> &lt;bits/stdc++.h&gt;</span>
+<span class="tk-kw">using</span> <span class="tk-kw">namespace</span> std;
+
+<span class="tk-kw">const</span> <span class="tk-kw">int</span> B = <span class="tk-num">30</span>;  <span class="tk-cm">// x_i ≤ 10^9 &lt; 2^30，只需要第 29 到第 0 個位元</span>
+
+vector&lt;array&lt;<span class="tk-kw">int</span>, <span class="tk-num">2</span>&gt;&gt; trie;  <span class="tk-cm">// trie[v][c] 是節點 v 往位元 c 走的子節點編號，0 代表不存在</span>
+<span class="tk-kw">int</span> nodes = <span class="tk-num">1</span>;  <span class="tk-cm">// 已使用的節點數，根節點的編號是 0</span>
+
+<span class="tk-cm">// 把 x 由最高位元到最低位元插入 Trie，子節點不存在就新增</span>
+<span class="tk-kw">void</span> <span class="tk-fn">insertNum</span>(<span class="tk-kw">int</span> x) {
+    <span class="tk-kw">int</span> v = <span class="tk-num">0</span>;
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> b = B - <span class="tk-num">1</span>; b &gt;= <span class="tk-num">0</span>; b--) {
+        <span class="tk-kw">int</span> c = (x &gt;&gt; b) &amp; <span class="tk-num">1</span>;
+        <span class="tk-kw">if</span> (trie[v][c] == <span class="tk-num">0</span>) trie[v][c] = nodes++;
+        v = trie[v][c];
+    }
+}
+
+<span class="tk-cm">// 回傳 x 與 Trie 中的數做 XOR 的最大值</span>
+<span class="tk-kw">int</span> <span class="tk-fn">queryMax</span>(<span class="tk-kw">int</span> x) {
+    <span class="tk-kw">int</span> v = <span class="tk-num">0</span>, res = <span class="tk-num">0</span>;
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> b = B - <span class="tk-num">1</span>; b &gt;= <span class="tk-num">0</span>; b--) {
+        <span class="tk-kw">int</span> c = (x &gt;&gt; b) &amp; <span class="tk-num">1</span>;
+        <span class="tk-cm">// 優先走與 x 的第 b 個位元相反的子節點，讓結果的第 b 個位元為 1</span>
+        <span class="tk-kw">if</span> (trie[v][c ^ <span class="tk-num">1</span>] != <span class="tk-num">0</span>) {
+            res |= <span class="tk-num">1</span> &lt;&lt; b;
+            v = trie[v][c ^ <span class="tk-num">1</span>];
+        } <span class="tk-kw">else</span> {
+            v = trie[v][c];
+        }
+    }
+    <span class="tk-kw">return</span> res;
+}
+
+<span class="tk-kw">int</span> <span class="tk-fn">main</span>() {
+    ios::<span class="tk-fn">sync_with_stdio</span>(<span class="tk-kw">false</span>);
+    cin.<span class="tk-fn">tie</span>(<span class="tk-kw">nullptr</span>);
+    <span class="tk-kw">int</span> n;
+    cin &gt;&gt; n;
+    <span class="tk-cm">// 每插入一個數最多新增 B 個節點，共插入 n+1 個數，子節點編號全部先設為 0</span>
+    trie.<span class="tk-fn">assign</span>(B * (n + <span class="tk-num">1</span>) + <span class="tk-num">1</span>, array&lt;<span class="tk-kw">int</span>, <span class="tk-num">2</span>&gt;());
+    <span class="tk-cm">// 先插入 p_0 = 0，對應從第一個元素開始的子陣列</span>
+    <span class="tk-fn">insertNum</span>(<span class="tk-num">0</span>);
+    <span class="tk-kw">int</span> pre = <span class="tk-num">0</span>, ans = <span class="tk-num">0</span>;  <span class="tk-cm">// pre 是目前的前綴 XOR</span>
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> i = <span class="tk-num">0</span>; i &lt; n; i++) {
+        <span class="tk-kw">int</span> x;
+        cin &gt;&gt; x;
+        pre ^= x;
+        <span class="tk-cm">// 先查詢再插入，查到的都是更前面的前綴</span>
+        ans = <span class="tk-fn">max</span>(ans, <span class="tk-fn">queryMax</span>(pre));
+        <span class="tk-fn">insertNum</span>(pre);
+    }
+    cout &lt;&lt; ans &lt;&lt; endl;
+}</code></pre>
+</div>
+        </div>
+      </details>
+    </section>
+    <section id="p3191" class="cses-problem">
+      <span class="section-eyebrow">第 03 題 · 線性基 · 貪心</span>
+      <h2>Maximum Xor Subset</h2>
+      <div class="cses-meta"><span class="cses-tag">線性基</span><span class="cses-tag">貪心</span><span class="cses-limit">時限 1.00 s · 記憶體 512 MB</span><a class="cses-link" href="https://cses.fi/problemset/task/3191" target="_blank" rel="noopener">CSES 3191 ↗</a></div>
+      <h3>題目敘述</h3>
+      <p>給定一個包含n個整數x<sub>1</sub>, x<sub>2</sub>, …, x<sub>n</sub>的陣列，從中選出一個子集合，使子集合中所有元素做 XOR 運算的結果最大，輸出這個最大值。</p>
+      <p class="cses-label">測資範圍</p>
+      <ul class="cses-ranges"><li>1 ≤ n ≤ 2·10<sup>5</sup></li><li>0 ≤ x<sub>i</sub> ≤ 10<sup>9</sup></li></ul>
+      <h3>範例測資</h3>
+      <div class="cses-samples"><div class="cses-sample"><div class="cses-sample-head">Input</div><pre>4
+1 6 12 6</pre></div><div class="cses-sample"><div class="cses-sample-head">Output</div><pre>13</pre></div></div>
+      
+      <details class="collapse cses-fold">
+        <summary>解題思路 <span class="collapse-tag">23 個重點</span></summary>
+        <div class="collapse-body"><ul class="cses-ideas"><li>範例中選出 1 與 12，1 XOR 12 = 13，是所有子集合中最大的結果。</li><li>子集合共有 2<sup>n</sup> 個，n 最大 2·10<sup>5</sup>，無法逐一枚舉。</li><li>XOR 是逐位元進行的運算，兩個位元相同得 0、不同得 1，並滿足 a XOR a = 0 與 a XOR 0 = a。</li><li>位元從最低位往高位編號，最低位是第 0 個位元，x<sub>i</sub> ≤ 10<sup>9</sup> &lt; 2<sup>30</sup>，因此每個數只會用到第 0 到第 29 個位元。</li><li>解法使用線性基，線性基是一組最高位元互不相同的數，從中選出若干個數做 XOR 能得到的值，與原陣列的子集合 XOR 能得到的值完全相同。</li><li>最高位元互不相同，所以線性基最多只有 30 個數，程式中以 <code>basis[b]</code> 存最高位元為 b 的數，0 代表目前沒有。</li><li>依序把每個 x 插入線性基，從第 29 個位元往下，只處理 x 中為 1 的位元 b。</li><li>若 <code>basis[b]</code> 為 0，就把 x 放進 <code>basis[b]</code> 並結束插入，此時 x 比 b 高的位元都已是 0，最高位元正好是 b。</li><li>若 <code>basis[b]</code> 不為 0，就把 x 換成 x XOR <code>basis[b]</code>，兩者的第 b 個位元都是 1，XOR 後第 b 個位元變成 0，再繼續處理更低的位元。</li><li><code>basis[b]</code> 的最高位元是 b，XOR 它不會改變比 b 高的位元，所以已經消成 0 的高位元不會再變回 1。</li><li>這個替換不會改變能得到的值，因為替換後的數再 XOR 一次 <code>basis[b]</code> 就能還原出 x，能用 x 得到的值都能改用替換後的數與 <code>basis[b]</code> 得到，反之亦然。</li><li>若 x 一路被消成 0，代表 x 能由線性基中的數 XOR 得到，加入 x 不會產生新的值，因此不必放進線性基。</li><li>範例依序插入 1、6、12 後得到 <code>basis[0] = 1</code>、<code>basis[2] = 6</code>、<code>basis[3] = 12</code>，最後的 6 與 <code>basis[2]</code> 做 XOR 後變成 0，不放進線性基。</li><li>全部插入後，原陣列所有子集合的 XOR 值，恰好就是從線性基中選出若干個數做 XOR 能得到的值。</li><li>求最大值時由第 29 個位元往下逐位決定，<code>ans</code> 從 0 開始，每個位元都執行 <code>ans = max(ans, ans ^ basis[b])</code>，<code>basis[b]</code> 為 0 時 <code>ans</code> 不會改變。</li><li><code>basis[b]</code> 的最高位元是 b，XOR 它只會改變第 b 個位元與更低的位元，所以 <code>ans ^ basis[b]</code> 比 <code>ans</code> 大，恰好代表 <code>ans</code> 的第 b 個位元原本是 0，XOR 後變成 1。</li><li>第 b 個位元代表的 2<sup>b</sup> 比所有更低位元合計的 2<sup>b</sup> - 1 還大，所以能把第 b 個位元變成 1 時一定要選，第 b 個位元已經是 1 時一定不選。</li><li><code>basis[b]</code> 為 0 時無法讓第 b 個位元變成 1，因為由高到低看，第 29 個位元只由 <code>basis[29]</code> 是否選取決定，確定之後第 28 個位元只剩 <code>basis[28]</code> 能改變，依此類推，比 b 高的位元一確定，第 b 個位元也就跟著確定。</li><li>之後剩下的數最高位元都比 b 低，不會再改變第 b 個位元以上的部分，因此每一步都做當下最好的選擇即可得到最大值，這種做法稱為貪心。</li><li>範例中先選 12 得到 12，12 XOR 6 = 10 比 12 小所以不選 6，<code>basis[1]</code> 為 0，最後 12 XOR 1 = 13，答案為 13。</li><li>每個數插入時最多處理 30 個位元，總共約 30n = 6·10<sup>6</sup> 次運算，不會超時。</li><li>所有數與 XOR 結果都小於 2<sup>30</sup>，使用 <code>int</code> 即可。</li><li>輸入量大，需關閉同步以加快讀取。</li></ul></div>
+      </details>
+      <details class="collapse cses-fold">
+        <summary>AC 程式 <span class="collapse-tag">C++ · 30 行</span></summary>
+        <div class="collapse-body">
+<div class="code-block">
+  <div class="code-block-header"><span class="code-block-lang">cpp</span><button class="code-copy-btn" type="button">複製</button></div>
+<pre><code><span class="tk-kw">#include</span><span class="tk-st"> &lt;bits/stdc++.h&gt;</span>
+<span class="tk-kw">using</span> <span class="tk-kw">namespace</span> std;
+
+<span class="tk-kw">int</span> <span class="tk-fn">main</span>() {
+    ios::<span class="tk-fn">sync_with_stdio</span>(<span class="tk-kw">false</span>);
+    cin.<span class="tk-fn">tie</span>(<span class="tk-kw">nullptr</span>);
+    <span class="tk-kw">int</span> n;
+    cin &gt;&gt; n;
+    <span class="tk-cm">// basis[b] 是最高位元為 b 的數，0 代表目前沒有</span>
+    vector&lt;<span class="tk-kw">int</span>&gt; <span class="tk-fn">basis</span>(<span class="tk-num">30</span>, <span class="tk-num">0</span>);
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> i = <span class="tk-num">0</span>; i &lt; n; i++) {
+        <span class="tk-kw">int</span> x;
+        cin &gt;&gt; x;
+        <span class="tk-cm">// 由高位往低位消去 x 的位元，遇到空位就放進線性基</span>
+        <span class="tk-kw">for</span> (<span class="tk-kw">int</span> b = <span class="tk-num">29</span>; b &gt;= <span class="tk-num">0</span>; b--) {
+            <span class="tk-kw">if</span> (((x &gt;&gt; b) &amp; <span class="tk-num">1</span>) == <span class="tk-num">0</span>) <span class="tk-kw">continue</span>;
+            <span class="tk-kw">if</span> (basis[b] == <span class="tk-num">0</span>) {
+                basis[b] = x;
+                <span class="tk-kw">break</span>;
+            }
+            x ^= basis[b];  <span class="tk-cm">// 消去第 b 個位元，能得到的值不變</span>
+        }
+    }
+    <span class="tk-cm">// 由高位往低位貪心，XOR 後變大就選這個數</span>
+    <span class="tk-kw">int</span> ans = <span class="tk-num">0</span>;
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> b = <span class="tk-num">29</span>; b &gt;= <span class="tk-num">0</span>; b--) {
+        ans = <span class="tk-fn">max</span>(ans, ans ^ basis[b]);
+    }
+    cout &lt;&lt; ans &lt;&lt; endl;
+}</code></pre>
+</div>
+        </div>
+      </details>
+    </section>
+    <section id="p3211" class="cses-problem">
+      <span class="section-eyebrow">第 04 題 · 線性基</span>
+      <h2>Number of Subset Xors</h2>
+      <div class="cses-meta"><span class="cses-tag">線性基</span><span class="cses-limit">時限 1.00 s · 記憶體 512 MB</span><a class="cses-link" href="https://cses.fi/problemset/task/3211" target="_blank" rel="noopener">CSES 3211 ↗</a></div>
+      <h3>題目敘述</h3>
+      <p>給定一個包含n個整數x<sub>1</sub>, x<sub>2</sub>, …, x<sub>n</sub>的陣列，計算所有子集合做 XOR 運算的結果共有幾種不同的值。空集合也算一個子集合，其 XOR 結果為0。</p>
+      <p>範例中能得到的值為0、3、5、6，其中0是空集合的 XOR 結果，3 = 3，5 = 3 XOR 6，6 = 3 XOR 5，除此之外沒有其他可能的值。</p>
+      <p class="cses-label">測資範圍</p>
+      <ul class="cses-ranges"><li>1 ≤ n ≤ 2·10<sup>5</sup></li><li>0 ≤ x<sub>i</sub> ≤ 10<sup>9</sup></li></ul>
+      <h3>範例測資</h3>
+      <div class="cses-samples"><div class="cses-sample"><div class="cses-sample-head">Input</div><pre>3
+3 6 5</pre></div><div class="cses-sample"><div class="cses-sample-head">Output</div><pre>4</pre></div></div>
+      
+      <details class="collapse cses-fold">
+        <summary>解題思路 <span class="collapse-tag">19 個重點</span></summary>
+        <div class="collapse-body"><ul class="cses-ideas"><li>子集合共有 2<sup>n</sup> 個，n 最大 2·10<sup>5</sup>，無法逐一枚舉。</li><li>XOR 是逐位元進行的運算，兩個位元相同得 0、不同得 1，並滿足 a XOR a = 0 與 a XOR 0 = a。</li><li>位元從最低位往高位編號，最低位是第 0 個位元，x<sub>i</sub> ≤ 10<sup>9</sup> &lt; 2<sup>30</sup>，因此每個數只會用到第 0 到第 29 個位元。</li><li>解法使用線性基，線性基是一組最高位元互不相同的數，從中選出若干個數做 XOR 能得到的值，與原陣列的子集合 XOR 能得到的值完全相同。</li><li>最高位元互不相同，所以線性基最多只有 30 個數，程式中以 <code>basis[b]</code> 存最高位元為 b 的數，0 代表目前沒有。</li><li>依序把每個 x 插入線性基，從第 29 個位元往下，只處理 x 中為 1 的位元 b。</li><li>若 <code>basis[b]</code> 為 0，就把 x 放進 <code>basis[b]</code> 並結束插入，此時 x 比 b 高的位元都已是 0，最高位元正好是 b。</li><li>若 <code>basis[b]</code> 不為 0，就把 x 換成 x XOR <code>basis[b]</code> 以消去第 b 個位元，再繼續處理更低的位元，<code>basis[b]</code> 的最高位元是 b，不會讓已經消成 0 的高位元變回 1。</li><li>這個替換不會改變能得到的值，因為替換後的數再 XOR 一次 <code>basis[b]</code> 就能還原出 x，能用 x 得到的值都能改用替換後的數與 <code>basis[b]</code> 得到，反之亦然。</li><li>若 x 一路被消成 0，代表 x 能由線性基中的數 XOR 得到，加入 x 不會產生新的值，因此不必放進線性基。</li><li>範例插入 3 時放進 <code>basis[1]</code>，插入 6 時放進 <code>basis[2]</code>，插入 5 時先 XOR 6 得到 3，再 XOR 3 得到 0，因此線性基只有 3 與 6 兩個數。</li><li>令 r 為線性基中數的個數，程式中以 <code>counter</code> 在每次放進新數時加一，r 最多 30。</li><li>原陣列所有子集合的 XOR 值，恰好就是從線性基中選出若干個數做 XOR 能得到的值，而線性基的選法共有 2<sup>r</sup> 種，什麼都不選對應空集合的 0。</li><li>不同的選法一定得到不同的值，若兩種不同的選法結果相同，把兩個結果做 XOR 會得到 0，兩邊都選的數會互相抵消，等於只把兩邊選擇不同的那些數做 XOR 得到 0。</li><li>但這些數之中最高位元最大的那一個，它的最高位元在其他數中都是 0，XOR 的結果在這個位元必定是 1，不可能等於 0，因此不同的選法不會得到相同的值。</li><li>所以不同的子集合 XOR 值恰好有 2<sup>r</sup> 種，範例中 r = 2，答案為 2<sup>2</sup> = 4。</li><li>r 最多 30，答案最大為 2<sup>30</sup> = 1073741824，仍在 <code>int</code> 的範圍內，因此直接輸出 <code>1 &lt;&lt; counter</code>。</li><li>每個數插入時最多處理 30 個位元，總共約 30n = 6·10<sup>6</sup> 次運算，不會超時。</li><li>輸入量大，需關閉同步以加快讀取。</li></ul></div>
+      </details>
+      <details class="collapse cses-fold">
+        <summary>AC 程式 <span class="collapse-tag">C++ · 28 行</span></summary>
+        <div class="collapse-body">
+<div class="code-block">
+  <div class="code-block-header"><span class="code-block-lang">cpp</span><button class="code-copy-btn" type="button">複製</button></div>
+<pre><code><span class="tk-kw">#include</span><span class="tk-st"> &lt;bits/stdc++.h&gt;</span>
+<span class="tk-kw">using</span> <span class="tk-kw">namespace</span> std;
+
+<span class="tk-kw">int</span> <span class="tk-fn">main</span>() {
+    ios::<span class="tk-fn">sync_with_stdio</span>(<span class="tk-kw">false</span>);
+    cin.<span class="tk-fn">tie</span>(<span class="tk-kw">nullptr</span>);
+    <span class="tk-kw">int</span> n;
+    cin &gt;&gt; n;
+    <span class="tk-cm">// basis[b] 是最高位元為 b 的數，0 代表目前沒有</span>
+    vector&lt;<span class="tk-kw">int</span>&gt; <span class="tk-fn">basis</span>(<span class="tk-num">30</span>, <span class="tk-num">0</span>);
+    <span class="tk-kw">int</span> counter = <span class="tk-num">0</span>;  <span class="tk-cm">// 線性基中數的個數</span>
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> i = <span class="tk-num">0</span>; i &lt; n; i++) {
+        <span class="tk-kw">int</span> x;
+        cin &gt;&gt; x;
+        <span class="tk-cm">// 由高位往低位消去 x 的位元，遇到空位就放進線性基</span>
+        <span class="tk-kw">for</span> (<span class="tk-kw">int</span> b = <span class="tk-num">29</span>; b &gt;= <span class="tk-num">0</span>; b--) {
+            <span class="tk-kw">if</span> (((x &gt;&gt; b) &amp; <span class="tk-num">1</span>) == <span class="tk-num">0</span>) <span class="tk-kw">continue</span>;
+            <span class="tk-kw">if</span> (basis[b] == <span class="tk-num">0</span>) {
+                basis[b] = x;
+                counter++;
+                <span class="tk-kw">break</span>;
+            }
+            x ^= basis[b];  <span class="tk-cm">// 消去第 b 個位元，能得到的值不變</span>
+        }
+    }
+    <span class="tk-cm">// 線性基的每種選法得到的值都不同，共 2^counter 種</span>
+    cout &lt;&lt; (<span class="tk-num">1</span> &lt;&lt; counter) &lt;&lt; endl;
+}</code></pre>
+</div>
+        </div>
+      </details>
+    </section>
+    <section id="p3192" class="cses-problem">
+      <span class="section-eyebrow">第 05 題 · 線性基 · XOR</span>
+      <h2>K Subset Xors</h2>
+      <div class="cses-meta"><span class="cses-tag">線性基</span><span class="cses-tag">XOR</span><span class="cses-limit">時限 1.00 s · 記憶體 512 MB</span><a class="cses-link" href="https://cses.fi/problemset/task/3192" target="_blank" rel="noopener">CSES 3192 ↗</a></div>
+      <h3>題目敘述</h3>
+      <p>給定一個包含n個整數的陣列。考慮陣列全部2<sup>n</sup>個子集合各自的 XOR 值，其中也包含空集合，空集合的 XOR 值為0。</p>
+      <p>目標是找出這些子集合 XOR 值中最小的k個。不同的子集合即使 XOR 值相同也分別計算，因此答案中可能有重複的數值。</p>
+      <p>輸入第一行有兩個整數n和k，分別代表陣列的大小與要輸出的子集合 XOR 值個數。第二行有n個整數x<sub>1</sub>, x<sub>2</sub>, …, x<sub>n</sub>，代表陣列的內容。</p>
+      <p>輸出k個整數，也就是最小的k個子集合 XOR 值，由小到大排列。</p>
+      <p class="cses-label">測資範圍</p>
+      <ul class="cses-ranges"><li>1 ≤ n ≤ 2·10<sup>5</sup></li><li>1 ≤ k ≤ min(2<sup>n</sup>, 2·10<sup>5</sup>)</li><li>0 ≤ x<sub>i</sub> ≤ 10<sup>9</sup></li></ul>
+      <h3>範例測資</h3>
+      <div class="cses-samples"><div class="cses-sample"><div class="cses-sample-head">Input</div><pre>4 9
+3 5 14 8</pre></div><div class="cses-sample"><div class="cses-sample-head">Output</div><pre>0 0 3 3 5 5 6 6 8</pre></div></div>
+      
+      <details class="collapse cses-fold">
+        <summary>解題思路 <span class="collapse-tag">29 個重點</span></summary>
+        <div class="collapse-body"><ul class="cses-ideas"><li>範例中 3 XOR 5 XOR 14 XOR 8 = 0，空集合與四個數全選的 XOR 值都是 0，因此 0 出現兩次，其餘每個值也都恰好出現兩次，例如 3 可以由 {3} 或 {5, 14, 8} 得到。</li><li>n 最大 2·10<sup>5</sup>，子集合共有 2<sup>n</sup> 個，無法逐一枚舉，需要先掌握子集合 XOR 值的結構。</li><li>線性基，也就是一組能以 XOR 湊出所有子集合 XOR 值、而且數量最少的數字，是處理子集合 XOR 問題的標準工具。</li><li>x<sub>i</sub> ≤ 10<sup>9</sup> &lt; 2<sup>30</sup>，每個數只有第 0 到第 29 個位元，程式以 <code>basis[b]</code> 存放最高位元為 b 的基底，0 代表不存在。</li><li>加入一個數 x 時，由高位往低位檢查 x 每個為 1 的位元 b，若 <code>basis[b]</code> 已存在，就讓 x XOR 上 <code>basis[b]</code> 消去位元 b，再繼續往低位檢查。</li><li>若 <code>basis[b]</code> 不存在，就把目前的 x 存為 <code>basis[b]</code>，線性基的大小 r 加一。</li><li>若 x 在過程中被消成 0，代表它能由現有的基底 XOR 而得，不需要加入。</li><li>消去過程只和基底做 XOR，因此每個原始數字都能由基底湊出，反過來每個基底也是一些原始數字的 XOR，所以子集合的 XOR 值與基底各種選法的 XOR 值是同一批數。</li><li>各個基底的最高位元互不相同，選取的基底中最高位元最大的那一個，它的最高位元在 XOR 結果中一定是 1，因此只要選了至少一個基底，XOR 結果就不是 0。</li><li>若兩種不同的選法得到相同的值，把只被其中一種選法選到的基底 XOR 起來會得到 0，與前述性質矛盾，因此 r 個基底的 2<sup>r</sup> 種選法得到 2<sup>r</sup> 個不同的值。</li><li>兩個子集合 S 與 T 合併後移除同時屬於兩者的元素，新子集合的 XOR 值等於 S 與 T 的 XOR 值再做 XOR，因為同時屬於兩者的元素被 XOR 兩次而互相抵消。</li><li>固定一個 XOR 值為 v 的子集合 S，S 與每個 XOR 值為 0 的子集合 Z 依上述方式合併，都會得到 XOR 值為 v 的子集合，而且不同的 Z 得到不同的結果。</li><li>反過來，任一個 XOR 值為 v 的子集合 T 與 S 合併會得到 XOR 值為 0 的 Z，而 S 與這個 Z 合併正好得到 T，因此 XOR 值為 v 的子集合與 XOR 值為 0 的子集合一樣多。</li><li>所以 2<sup>r</sup> 個不同的值出現的次數都相同，平分全部 2<sup>n</sup> 個子集合，每個值恰好出現 2<sup>n-r</sup> 次。</li><li>要由小到大列出這些值，先把線性基化成最簡形式，也就是每個基底的最高位元只在該基底中為 1，在其他基底中都是 0。</li><li>化簡時由低位往高位處理每個存在的 <code>basis[b]</code>，對每個更高位的 <code>basis[c]</code>，若它的第 b 個位元為 1，就讓它 XOR 上 <code>basis[b]</code>。</li><li>XOR 上較低位的基底不會改變 <code>basis[c]</code> 的最高位元，基底能湊出的值也不變。</li><li>輪到 <code>basis[b]</code> 時，它在更低的各個基底最高位元上都已經是 0，因此 XOR 進 <code>basis[c]</code> 不會讓先前消去的位元重新變成 1。</li><li>化簡後依最高位元由小到大把基底存成 <code>v[0]</code>、<code>v[1]</code>、…、<code>v[r-1]</code>。</li><li>任選一些基底做 XOR，結果在 <code>v[i]</code> 的最高位元上是 1 若且唯若選了 <code>v[i]</code>，因為只有 <code>v[i]</code> 在這個位元上是 1。</li><li>比較兩種不同的選法時，找出只被其中一方選到的基底中最高位元最大的 <code>v[i]</code>，比它的最高位元更高的位元只受最高位元更大的基底影響，兩種選法對這些基底的選擇相同，所以這些位元都相同。</li><li>在 <code>v[i]</code> 的最高位元上，選了 <code>v[i]</code> 的一方是 1，另一方是 0，因此選了 <code>v[i]</code> 的一方 XOR 值較大。</li><li>把選法寫成整數 j，j 的第 i 個位元為 1 代表選取 <code>v[i]</code>，依上述比較方式，j 越大 XOR 值就越大。</li><li>因此 j 由 0 往上數，依序算出的 <code>val</code> 就是由小到大排列的相異 XOR 值，j = 0 對應最小值 0。</li><li>每個相異值要輸出 2<sup>n-r</sup> 次，但 n-r 可能高達 2·10<sup>5</sup>，直接計算 2<sup>n-r</sup> 會溢位。</li><li>輸出總數只有 k 個，因此 <code>rep</code> 從 1 開始倍增，乘滿 n-r 次或已經不小於 k 時就停止，每個相異值輸出 <code>rep</code> 次，以 <code>counter</code> 計算已輸出的個數，滿 k 個即結束。</li><li>k ≤ 2<sup>n</sup> 保證需要的相異值不超過 2<sup>r</sup> 個，j 不會超出 r 個位元能表示的範圍。</li><li>建立線性基時每個數最多檢查 30 個位元，約 6·10<sup>6</sup> 步，輸出時最多算出 k 個相異值，每個需要 r ≤ 30 步，也約 6·10<sup>6</sup> 步，不會超時。</li><li>輸入量大，需關閉同步以加快讀取。</li></ul></div>
+      </details>
+      <details class="collapse cses-fold">
+        <summary>AC 程式 <span class="collapse-tag">C++ · 54 行</span></summary>
+        <div class="collapse-body">
+<div class="code-block">
+  <div class="code-block-header"><span class="code-block-lang">cpp</span><button class="code-copy-btn" type="button">複製</button></div>
+<pre><code><span class="tk-kw">#include</span><span class="tk-st"> &lt;bits/stdc++.h&gt;</span>
+<span class="tk-kw">using</span> <span class="tk-kw">namespace</span> std;
+
+<span class="tk-kw">int</span> <span class="tk-fn">main</span>() {
+    ios::<span class="tk-fn">sync_with_stdio</span>(<span class="tk-kw">false</span>);
+    cin.<span class="tk-fn">tie</span>(<span class="tk-kw">nullptr</span>);
+    <span class="tk-kw">int</span> n, k;
+    cin &gt;&gt; n &gt;&gt; k;
+    <span class="tk-cm">// basis[b] 是最高位元為 b 的基底，0 代表不存在</span>
+    vector&lt;<span class="tk-kw">int</span>&gt; <span class="tk-fn">basis</span>(<span class="tk-num">30</span>, <span class="tk-num">0</span>);
+    <span class="tk-kw">int</span> r = <span class="tk-num">0</span>;  <span class="tk-cm">// 線性基的大小</span>
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> i = <span class="tk-num">0</span>; i &lt; n; i++) {
+        <span class="tk-kw">int</span> x;
+        cin &gt;&gt; x;
+        <span class="tk-cm">// 由高位往低位消去 x 的位元，遇到不存在的基底就把 x 存進去</span>
+        <span class="tk-kw">for</span> (<span class="tk-kw">int</span> b = <span class="tk-num">29</span>; b &gt;= <span class="tk-num">0</span>; b--) {
+            <span class="tk-kw">if</span> (((x &gt;&gt; b) &amp; <span class="tk-num">1</span>) == <span class="tk-num">0</span>) <span class="tk-kw">continue</span>;
+            <span class="tk-kw">if</span> (basis[b] == <span class="tk-num">0</span>) {
+                basis[b] = x;
+                r++;
+                <span class="tk-kw">break</span>;
+            }
+            x ^= basis[b];
+        }
+    }
+    <span class="tk-cm">// 化成最簡形式，由低位往高位讓每個基底的最高位元只在該基底中為 1</span>
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> b = <span class="tk-num">0</span>; b &lt; <span class="tk-num">30</span>; b++) {
+        <span class="tk-kw">if</span> (basis[b] == <span class="tk-num">0</span>) <span class="tk-kw">continue</span>;
+        <span class="tk-kw">for</span> (<span class="tk-kw">int</span> c = b + <span class="tk-num">1</span>; c &lt; <span class="tk-num">30</span>; c++) {
+            <span class="tk-kw">if</span> ((basis[c] &gt;&gt; b) &amp; <span class="tk-num">1</span>) basis[c] ^= basis[b];
+        }
+    }
+    <span class="tk-cm">// v 依最高位元由小到大存放基底</span>
+    vector&lt;<span class="tk-kw">int</span>&gt; v;
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> b = <span class="tk-num">0</span>; b &lt; <span class="tk-num">30</span>; b++) {
+        <span class="tk-kw">if</span> (basis[b] != <span class="tk-num">0</span>) v.<span class="tk-fn">push_back</span>(basis[b]);
+    }
+    <span class="tk-cm">// 每個相異值出現 2^(n-r) 次，倍增到不小於 k 就停止以免溢位</span>
+    <span class="tk-kw">int</span> rep = <span class="tk-num">1</span>;
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> i = <span class="tk-num">0</span>; i &lt; n - r &amp;&amp; rep &lt; k; i++) rep *= <span class="tk-num">2</span>;
+    <span class="tk-cm">// j 的第 i 個位元為 1 代表選取 v[i]，j 由小到大依序得到由小到大的相異值</span>
+    <span class="tk-kw">int</span> counter = <span class="tk-num">0</span>;  <span class="tk-cm">// 已輸出的個數</span>
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> j = <span class="tk-num">0</span>; counter &lt; k; j++) {
+        <span class="tk-kw">int</span> val = <span class="tk-num">0</span>;
+        <span class="tk-kw">for</span> (<span class="tk-kw">int</span> i = <span class="tk-num">0</span>; i &lt; r; i++) {
+            <span class="tk-kw">if</span> ((j &gt;&gt; i) &amp; <span class="tk-num">1</span>) val ^= v[i];
+        }
+        <span class="tk-kw">for</span> (<span class="tk-kw">int</span> t = <span class="tk-num">0</span>; t &lt; rep &amp;&amp; counter &lt; k; t++) {
+            cout &lt;&lt; val &lt;&lt; <span class="tk-st">" "</span>;
+            counter++;
+        }
+    }
+    cout &lt;&lt; endl;
+}</code></pre>
+</div>
+        </div>
+      </details>
+    </section>
+    <section id="p3233" class="cses-problem">
+      <span class="section-eyebrow">第 06 題 · 前綴和 · FWHT</span>
+      <h2>All Subarray Xors</h2>
+      <div class="cses-meta"><span class="cses-tag">前綴和</span><span class="cses-tag">FWHT</span><span class="cses-limit">時限 1.00 s · 記憶體 512 MB</span><a class="cses-link" href="https://cses.fi/problemset/task/3233" target="_blank" rel="noopener">CSES 3233 ↗</a></div>
+      <h3>題目敘述</h3>
+      <p>給定一個包含n個整數的陣列，找出所有能成為某個子陣列 XOR 總和的整數。子陣列是陣列中連續且至少包含一個元素的一段。</p>
+      <p>輸入第一行有一個整數n，代表陣列的大小。第二行有n個整數x<sub>1</sub>, x<sub>2</sub>, …, x<sub>n</sub>，代表陣列的內容。</p>
+      <p>先輸出一個整數k，代表能成為某個子陣列 XOR 總和的相異整數個數。接著輸出這k個整數，由小到大排列。</p>
+      <p class="cses-label">測資範圍</p>
+      <ul class="cses-ranges"><li>1 ≤ n ≤ 2·10<sup>5</sup></li><li>0 ≤ x<sub>i</sub> ≤ 10<sup>6</sup></li></ul>
+      <h3>範例測資</h3>
+      <div class="cses-samples"><div class="cses-sample"><div class="cses-sample-head">Input</div><pre>4
+5 1 5 9</pre></div><div class="cses-sample"><div class="cses-sample-head">Output</div><pre>7
+1 4 5 8 9 12 13</pre></div></div>
+      
+      <details class="collapse cses-fold">
+        <summary>解題思路 <span class="collapse-tag">25 個重點</span></summary>
+        <div class="collapse-body"><ul class="cses-ideas"><li>前綴 XOR 是陣列開頭到每個位置的 XOR 總和，令 P<sub>i</sub> 為前 i 個數的 XOR 總和，其中 P<sub>0</sub> = 0。</li><li>第 l 個到第 r 個數的 XOR 總和等於 P<sub>r</sub> XOR P<sub>l-1</sub>，因為前 l-1 個數在兩個前綴中各出現一次而互相抵消。</li><li>因此答案就是從 P<sub>0</sub>, P<sub>1</sub>, …, P<sub>n</sub> 這 n+1 個值中選出兩個不同位置，兩者做 XOR 所能得到的所有值。</li><li>直接檢查每一對位置約需 n<sup>2</sup> / 2 = 2·10<sup>10</sup> 次運算，會超時。</li><li>x<sub>i</sub> ≤ 10<sup>6</sup> &lt; 2<sup>20</sup>，所有前綴 XOR 值以及它們兩兩 XOR 的結果都小於 N = 2<sup>20</sup>，因此改從數值的角度計算。</li><li>以 <code>freq[v]</code> 記錄數值 v 在 P<sub>0</sub> 到 P<sub>n</sub> 中出現的次數，並令 <code>f[v]</code> 在 v 出現過時為 1，否則為 0。</li><li>令 g(v) 為所有滿足 a XOR b = v 的數對 (a, b) 的 <code>f[a] * f[b]</code> 總和，也就是出現過的數值中 XOR 等於 v 的有序數對個數，這種運算稱為 XOR 卷積。</li><li>直接計算 g 需要 N<sup>2</sup> 次運算，仍然太慢。</li><li>FWHT，也就是快速沃爾什-哈達瑪轉換，能在 O(N log N) 時間內算出 XOR 卷積。</li><li>FWHT 把陣列 <code>f</code> 原地轉換成 F，F(k) 是所有 a 的 <code>f[a]</code> 乘上 (-1)<sup>t</sup> 後的總和，其中 t 是 a 與 k 同時為 1 的位元個數。</li><li>在 k 為 1 的每個位元上，a XOR b 為 1 若且唯若 a 與 b 恰好一個為 1，因此 a XOR b 與 k 同時為 1 的位元個數，和 a、b 各自與 k 同時為 1 的位元個數之和，奇偶性相同。</li><li>所以 a XOR b 對應的正負號等於 a 與 b 各自正負號的乘積。</li><li>g 轉換後的 G(k) 是所有數對 (a, b) 的 <code>f[a] * f[b]</code> 乘上 a XOR b 的正負號後的總和，把正負號拆成兩者各自的正負號後，總和恰好分解成 F(k) × F(k)。</li><li>同一個轉換做兩次後，位置 y 的值等於所有 a 的 <code>f[a]</code> 乘上 S(a XOR y) 的總和，其中 S(d) 是 d 對所有 k 的正負號總和。</li><li>d = 0 時每個 k 都是正號，S(d) = N，d ≠ 0 時翻轉 k 在 d 某個 1 位元上的值會改變奇偶性，恰好一半的 k 取負號，S(d) = 0，因此轉換做兩次會得到原陣列的 N 倍。</li><li>因此對 <code>f</code> 呼叫一次 <code>fwht</code>，每一項平方，再呼叫一次 <code>fwht</code> 並除以 N，就得到 g。</li><li>FWHT 逐一處理每個位元 b，把只差在第 b 個位元的兩格 u、w 換成 u + w 與 u - w，程式中 <code>len</code> 等於 2<sup>b</sup>，<code>j</code> 與 <code>j + len</code> 就是這樣的兩格。</li><li>在單一位元上，u + w 對應 k 在這一位為 0，兩項都取正號，u - w 對應 k 在這一位為 1，a 在這一位也為 1 的項取負號，處理完 20 個位元後，各位元的正負號相乘恰好是 (-1)<sup>t</sup>。</li><li>每次轉換有 20 輪，每輪處理 N / 2 對，約 10<sup>7</sup> 次運算，兩次轉換合計約 2·10<sup>7</sup> 次，不會超時。</li><li>v ≠ 0 時，滿足 a XOR b = v 的 a 與 b 一定是不同的數值，必定來自兩個不同的位置，因此 g(v) &gt; 0 就代表 v 是某個子陣列的 XOR 總和。</li><li>v = 0 時，每個出現過的數值與自己配對都會讓 g(0) 為正，但同一個位置與自己配對代表空的子陣列，不能計入。</li><li>0 能成為答案若且唯若某個數值在 P<sub>0</sub> 到 P<sub>n</sub> 中出現至少兩次，也就是存在 <code>freq[v]</code> ≥ 2，程式以 <code>zero</code> 記錄。</li><li>範例的前綴 XOR 值為 0、5、4、1、8，彼此不同，因此答案不含 0，其餘兩兩 XOR 得到 1、4、5、8、9、12、13，共 7 個。</li><li>F(k) 的絕對值不超過相異前綴 XOR 值的個數，最多 n+1，平方後約 4·10<sup>10</sup>，超過 <code>int</code> 的範圍，第二次轉換後的值最多約 N × 4·10<sup>10</sup> ≈ 4·10<sup>16</sup>，因此 <code>f</code> 使用 <code>long long</code>。</li><li>輸入量大，需關閉同步以加快讀取。</li></ul></div>
+      </details>
+      <details class="collapse cses-fold">
+        <summary>AC 程式 <span class="collapse-tag">C++ · 55 行</span></summary>
+        <div class="collapse-body">
+<div class="code-block">
+  <div class="code-block-header"><span class="code-block-lang">cpp</span><button class="code-copy-btn" type="button">複製</button></div>
+<pre><code><span class="tk-kw">#include</span><span class="tk-st"> &lt;bits/stdc++.h&gt;</span>
+<span class="tk-kw">using</span> <span class="tk-kw">namespace</span> std;
+<span class="tk-kw">typedef</span> <span class="tk-kw">long</span> <span class="tk-kw">long</span> <span class="tk-kw">int</span> <span class="tk-kw">llt</span>;
+
+<span class="tk-kw">const</span> <span class="tk-kw">int</span> N = <span class="tk-num">1</span> &lt;&lt; <span class="tk-num">20</span>;  <span class="tk-cm">// x_i ≤ 10^6 &lt; 2^20，所有 XOR 值都小於 N</span>
+
+<span class="tk-cm">// FWHT，逐一處理每個位元，把只差在該位元的兩格 u、w 換成 u + w 與 u - w</span>
+<span class="tk-kw">void</span> <span class="tk-fn">fwht</span>(vector&lt;<span class="tk-kw">llt</span>&gt;&amp; f) {
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> len = <span class="tk-num">1</span>; len &lt; N; len *= <span class="tk-num">2</span>) {
+        <span class="tk-kw">for</span> (<span class="tk-kw">int</span> i = <span class="tk-num">0</span>; i &lt; N; i += <span class="tk-num">2</span> * len) {
+            <span class="tk-kw">for</span> (<span class="tk-kw">int</span> j = i; j &lt; i + len; j++) {
+                <span class="tk-kw">llt</span> u = f[j], w = f[j + len];
+                f[j] = u + w;
+                f[j + len] = u - w;
+            }
+        }
+    }
+}
+
+<span class="tk-kw">int</span> <span class="tk-fn">main</span>() {
+    ios::<span class="tk-fn">sync_with_stdio</span>(<span class="tk-kw">false</span>);
+    cin.<span class="tk-fn">tie</span>(<span class="tk-kw">nullptr</span>);
+    <span class="tk-kw">int</span> n;
+    cin &gt;&gt; n;
+    <span class="tk-cm">// freq[v] 是數值 v 在 P_0 到 P_n 中出現的次數，P_0 = 0</span>
+    vector&lt;<span class="tk-kw">int</span>&gt; <span class="tk-fn">freq</span>(N, <span class="tk-num">0</span>);
+    <span class="tk-kw">int</span> prefix = <span class="tk-num">0</span>;
+    freq[<span class="tk-num">0</span>] = <span class="tk-num">1</span>;
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> i = <span class="tk-num">0</span>; i &lt; n; i++) {
+        <span class="tk-kw">int</span> x;
+        cin &gt;&gt; x;
+        prefix ^= x;
+        freq[prefix]++;
+    }
+    <span class="tk-cm">// f[v] 標記數值 v 是否出現過，zero 記錄是否有數值出現至少兩次</span>
+    vector&lt;<span class="tk-kw">llt</span>&gt; <span class="tk-fn">f</span>(N, <span class="tk-num">0</span>);
+    <span class="tk-kw">bool</span> zero = <span class="tk-kw">false</span>;
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> v = <span class="tk-num">0</span>; v &lt; N; v++) {
+        <span class="tk-kw">if</span> (freq[v] &gt; <span class="tk-num">0</span>) f[v] = <span class="tk-num">1</span>;
+        <span class="tk-kw">if</span> (freq[v] &gt;= <span class="tk-num">2</span>) zero = <span class="tk-kw">true</span>;
+    }
+    <span class="tk-cm">// 轉換後逐項平方，再轉換一次並除以 N 得到 XOR 卷積 g</span>
+    <span class="tk-fn">fwht</span>(f);
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> v = <span class="tk-num">0</span>; v &lt; N; v++) f[v] *= f[v];
+    <span class="tk-fn">fwht</span>(f);
+    <span class="tk-cm">// v = 0 需要某個數值出現在兩個位置，v ≠ 0 只需 g(v) &gt; 0</span>
+    vector&lt;<span class="tk-kw">int</span>&gt; ans;
+    <span class="tk-kw">if</span> (zero) ans.<span class="tk-fn">push_back</span>(<span class="tk-num">0</span>);
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> v = <span class="tk-num">1</span>; v &lt; N; v++) {
+        <span class="tk-kw">if</span> (f[v] / N &gt; <span class="tk-num">0</span>) ans.<span class="tk-fn">push_back</span>(v);
+    }
+    cout &lt;&lt; ans.<span class="tk-fn">size</span>() &lt;&lt; endl;
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> i = <span class="tk-num">0</span>; i &lt; (<span class="tk-kw">int</span>)ans.<span class="tk-fn">size</span>(); i++) cout &lt;&lt; ans[i] &lt;&lt; <span class="tk-st">" "</span>;
+    cout &lt;&lt; endl;
+}</code></pre>
+</div>
+        </div>
+      </details>
+    </section>
+    <section id="p2419" class="cses-problem">
+      <span class="section-eyebrow">第 07 題 · 二項式係數 · XOR</span>
+      <h2>Xor Pyramid Peak</h2>
+      <div class="cses-meta"><span class="cses-tag">二項式係數</span><span class="cses-tag">XOR</span><span class="cses-limit">時限 1.00 s · 記憶體 512 MB</span><a class="cses-link" href="https://cses.fi/problemset/task/2419" target="_blank" rel="noopener">CSES 2419 ↗</a></div>
+      <h3>題目敘述</h3>
+      <p>考慮一座 XOR 金字塔，其中每個數都是它左下方與右下方兩個數的 XOR。以下是一座金字塔的範例：</p>
+      <pre class="cses-figure">               9
+            15   6
+           4  11  13
+        11  15   4   9
+       1  10   5   1   8
+     7   6  12   9   8   0
+   8  15   9   5  12   4   4
+ 2  10   5  12   9   5   1   5</pre>
+      <p>給定金字塔的最底層，求最頂端的數。</p>
+      <p>輸入第一行有一個整數n，代表金字塔的大小，也就是最底層的數字個數。第二行有n個整數a<sub>1</sub>, a<sub>2</sub>, …, a<sub>n</sub>，代表金字塔的最底層。</p>
+      <p>輸出一個整數，也就是最頂端的數。</p>
+      <p class="cses-label">測資範圍</p>
+      <ul class="cses-ranges"><li>1 ≤ n ≤ 2·10<sup>5</sup></li><li>1 ≤ a<sub>i</sub> ≤ 10<sup>9</sup></li></ul>
+      <h3>範例測資</h3>
+      <div class="cses-samples"><div class="cses-sample"><div class="cses-sample-head">Input</div><pre>8
+2 10 5 12 9 5 1 5</pre></div><div class="cses-sample"><div class="cses-sample-head">Output</div><pre>9</pre></div></div>
+      
+      <details class="collapse cses-fold">
+        <summary>解題思路 <span class="collapse-tag">15 個重點</span></summary>
+        <div class="collapse-body"><ul class="cses-ideas"><li>金字塔的底層有 n 個數，往上每層少一個數，共 n 層，頂端位於底層往上 n-1 層的位置。</li><li>把頂端的數依照「等於左下與右下兩數的 XOR」一層一層往下展開，展開到底層後，頂端等於底層的數各自 XOR 若干次的結果。</li><li>從頂端往下走到底層第 i 個數，每一步走到左下或右下，總共 n-1 步，其中恰好 i-1 步往右下，因此路徑共有 C(n-1, i-1) 條。</li><li>每一條從頂端到 a<sub>i</sub> 的路徑都讓 a<sub>i</sub> 在展開式中出現一次，所以 a<sub>i</sub> 被 XOR 的次數就是 C(n-1, i-1)。</li><li>同一個數 XOR 偶數次會互相抵消，XOR 奇數次等於 XOR 一次，因此頂端等於所有 C(n-1, i-1) 為奇數的 a<sub>i</sub> 的 XOR。</li><li>例如 n = 3 時，頂端是 (a<sub>1</sub> XOR a<sub>2</sub>) XOR (a<sub>2</sub> XOR a<sub>3</sub>)，a<sub>2</sub> 出現兩次而抵消，結果為 a<sub>1</sub> XOR a<sub>3</sub>，對應 C(2, 1) = 2 為偶數。</li><li>二項式係數 C(n-1, i-1) 的數值遠超過 <code>long long</code> 的範圍，但這裡只需要它的奇偶。</li><li>令 m = n-1、k = i-1，Lucas 定理描述二項式係數除以質數的餘數，可以用來判斷 C(m, k) 的奇偶。</li><li>在除以 2 的情況下，以 m<sub>j</sub>、k<sub>j</sub> 表示 m 與 k 的第 j 個二進位位元，C(m, k) 除以 2 的餘數等於所有 C(m<sub>j</sub>, k<sub>j</sub>) 的乘積。</li><li>單一位元的組合數只有 C(0, 0) = C(1, 0) = C(1, 1) = 1 與 C(0, 1) = 0 這幾種，因此 C(m, k) 為奇數若且唯若不存在 m 的位元為 0 而 k 的位元為 1 的位置。</li><li>也就是 k 二進位中的每個 1 都落在 m 為 1 的位元上，稱 k 是 m 的子集合，程式中寫成 <code>(k &amp; m) == k</code>。</li><li>範例中 n = 8，m = 7 的二進位是 111，0 到 7 都是它的子集合，所以頂端是全部 8 個數的 XOR，結果為 9。</li><li>程式一邊讀入底層的數，一邊以 0 起算的索引 k 判斷是否要 XOR 進答案，時間複雜度 O(n)。</li><li>a<sub>i</sub> ≤ 10<sup>9</sup> &lt; 2<sup>30</sup>，XOR 的結果也小於 2<sup>30</sup>，使用 <code>int</code> 即可。</li><li>輸入量大，需關閉同步以加快讀取。</li></ul></div>
+      </details>
+      <details class="collapse cses-fold">
+        <summary>AC 程式 <span class="collapse-tag">C++ · 18 行</span></summary>
+        <div class="collapse-body">
+<div class="code-block">
+  <div class="code-block-header"><span class="code-block-lang">cpp</span><button class="code-copy-btn" type="button">複製</button></div>
+<pre><code><span class="tk-kw">#include</span><span class="tk-st"> &lt;bits/stdc++.h&gt;</span>
+<span class="tk-kw">using</span> <span class="tk-kw">namespace</span> std;
+
+<span class="tk-kw">int</span> <span class="tk-fn">main</span>() {
+    ios::<span class="tk-fn">sync_with_stdio</span>(<span class="tk-kw">false</span>);
+    cin.<span class="tk-fn">tie</span>(<span class="tk-kw">nullptr</span>);
+    <span class="tk-kw">int</span> n;
+    cin &gt;&gt; n;
+    <span class="tk-kw">int</span> m = n - <span class="tk-num">1</span>;  <span class="tk-cm">// 頂端位於底層往上 n-1 層</span>
+    <span class="tk-kw">int</span> ans = <span class="tk-num">0</span>;
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> k = <span class="tk-num">0</span>; k &lt; n; k++) {
+        <span class="tk-kw">int</span> a;
+        cin &gt;&gt; a;
+        <span class="tk-cm">// C(m, k) 為奇數若且唯若 k 是 m 的子集合，此時這個數會留在頂端</span>
+        <span class="tk-kw">if</span> ((k &amp; m) == k) ans ^= a;
+    }
+    cout &lt;&lt; ans &lt;&lt; endl;
+}</code></pre>
+</div>
+        </div>
+      </details>
+    </section>
+    <section id="p3194" class="cses-problem">
+      <span class="section-eyebrow">第 08 題 · SOS DP · 二項式係數</span>
+      <h2>Xor Pyramid Diagonal</h2>
+      <div class="cses-meta"><span class="cses-tag">SOS DP</span><span class="cses-tag">二項式係數</span><span class="cses-limit">時限 1.00 s · 記憶體 512 MB</span><a class="cses-link" href="https://cses.fi/problemset/task/3194" target="_blank" rel="noopener">CSES 3194 ↗</a></div>
+      <h3>題目敘述</h3>
+      <p>考慮一座 XOR 金字塔，其中每個數都是它左下方與右下方兩個數的 XOR。以下是一座金字塔的範例：</p>
+      <pre class="cses-figure">               9
+            15   6
+           4  11  13
+        11  15   4   9
+       1  10   5   1   8
+     7   6  12   9   8   0
+   8  15   9   5  12   4   4
+ 2  10   5  12   9   5   1   5</pre>
+      <p>給定金字塔的最底層，求每一層最左邊的數。</p>
+      <p>輸入第一行有一個整數n，代表金字塔的大小，也就是最底層的數字個數。第二行有n個整數a<sub>1</sub>, a<sub>2</sub>, …, a<sub>n</sub>，代表金字塔的最底層。</p>
+      <p>輸出n個整數，依序是由底層到頂端每一層最左邊的數。</p>
+      <p class="cses-label">測資範圍</p>
+      <ul class="cses-ranges"><li>1 ≤ n ≤ 2·10<sup>5</sup></li><li>1 ≤ a<sub>i</sub> ≤ 10<sup>9</sup></li></ul>
+      <h3>範例測資</h3>
+      <div class="cses-samples"><div class="cses-sample"><div class="cses-sample-head">Input</div><pre>8
+2 10 5 12 9 5 1 5</pre></div><div class="cses-sample"><div class="cses-sample-head">Output</div><pre>2 8 7 1 11 4 15 9</pre></div></div>
+      
+      <details class="collapse cses-fold">
+        <summary>解題思路 <span class="collapse-tag">20 個重點</span></summary>
+        <div class="collapse-body"><ul class="cses-ideas"><li>以下改用 0 起算的索引，底層的數記為 a<sub>0</sub>, a<sub>1</sub>, …, a<sub>n-1</sub>，底層是第 0 層，往上依序是第 1 層到第 n-1 層。</li><li>把第 j 層最左邊的數依照「等於左下與右下兩數的 XOR」往下展開 j 層，從它走到底層的 a<sub>k</sub> 需要 j 步，其中恰好 k 步往右下，路徑共有 C(j, k) 條。</li><li>每條路徑讓 a<sub>k</sub> 被 XOR 一次，XOR 偶數次會互相抵消，因此第 j 層最左邊的數等於所有 C(j, k) 為奇數的 a<sub>k</sub> 的 XOR，其中 0 ≤ k ≤ j。</li><li>Lucas 定理描述二項式係數除以質數的餘數，在除以 2 的情況下，C(j, k) 除以 2 的餘數等於 j 與 k 每個二進位位元上的組合數相乘。</li><li>單一位元的組合數中只有 C(0, 1) = 0，其餘 C(0, 0)、C(1, 0)、C(1, 1) 都是 1，因此 C(j, k) 為奇數若且唯若 k 二進位中的每個 1 都落在 j 為 1 的位元上，稱 k 是 j 的子集合。</li><li>所以第 j 層最左邊的數等於 j 所有子集合 k 的 a<sub>k</sub> 的 XOR，子集合一定不大於 j，k 都落在 0 到 n-1 之間。</li><li>以 j = 5 為例，二進位 101 的子集合是 0、1、4、5，答案為 a<sub>0</sub> XOR a<sub>1</sub> XOR a<sub>4</sub> XOR a<sub>5</sub> = 2 XOR 10 XOR 9 XOR 5 = 4，與範例輸出的第 6 個數相同。</li><li>j 的二進位有 c 個 1 時共有 2<sup>c</sup> 個子集合，對每個 j 直接枚舉子集合的總次數，在 n = 2·10<sup>5</sup> 時約 2.2·10<sup>8</sup> 次，偏慢。</li><li>SOS DP，也就是子集合和 DP，能一次對每個整數求出它所有子集合位置上的值的總和，這裡把總和換成 XOR。</li><li>取最小的 L 使 2<sup>L</sup> ≥ n，把陣列 <code>f</code> 補到長度 2<sup>L</sup>，多出的位置填 0，一開始 <code>f[k]</code> 就是 a<sub>k</sub>。</li><li>依序處理第 0 到第 L-1 個位元，處理第 b 個位元時，對每個第 b 個位元為 1 的 <code>mask</code>，讓 <code>f[mask]</code> XOR 上 <code>f[mask ^ (1 &lt;&lt; b)]</code>。</li><li>處理第 b 個位元之前，<code>f[mask]</code> 是 <code>mask</code> 的子集合中，只在第 0 到第 b-1 個位元上與 <code>mask</code> 不同的那些 k 的 a<sub>k</sub> 的 XOR。</li><li><code>mask</code> 的第 b 個位元為 1 時，只在第 0 到第 b 個位元上與 <code>mask</code> 不同的子集合依第 b 個位元分成兩組，為 1 的一組正是目前的 <code>f[mask]</code>，為 0 的一組正是 <code>f[mask ^ (1 &lt;&lt; b)]</code>，兩者 XOR 起來即可。</li><li><code>mask</code> 的第 b 個位元為 0 時，它的子集合第 b 個位元也都是 0，<code>f[mask]</code> 不需更新。</li><li>同一輪中只有第 b 個位元為 1 的 <code>mask</code> 會被修改，讀取的 <code>f[mask ^ (1 &lt;&lt; b)]</code> 在這一輪不會改變，因此可以直接在同一個陣列上更新。</li><li>處理完全部 L 個位元後，<code>f[j]</code> 就是 j 所有子集合 k 的 a<sub>k</sub> 的 XOR，也就是第 j 層最左邊的數。</li><li>補上的位置值為 0，XOR 進任何數都不會改變結果。</li><li>n ≤ 2·10<sup>5</sup> &lt; 2<sup>18</sup>，L 最多 18，總共約 18 × 2<sup>18</sup> ≈ 4.7·10<sup>6</sup> 步，不會超時。</li><li>a<sub>i</sub> ≤ 10<sup>9</sup> &lt; 2<sup>30</sup>，XOR 的結果也小於 2<sup>30</sup>，使用 <code>int</code> 即可。</li><li>輸入輸出量大，需關閉同步以加快讀寫。</li></ul></div>
+      </details>
+      <details class="collapse cses-fold">
+        <summary>AC 程式 <span class="collapse-tag">C++ · 23 行</span></summary>
+        <div class="collapse-body">
+<div class="code-block">
+  <div class="code-block-header"><span class="code-block-lang">cpp</span><button class="code-copy-btn" type="button">複製</button></div>
+<pre><code><span class="tk-kw">#include</span><span class="tk-st"> &lt;bits/stdc++.h&gt;</span>
+<span class="tk-kw">using</span> <span class="tk-kw">namespace</span> std;
+
+<span class="tk-kw">int</span> <span class="tk-fn">main</span>() {
+    ios::<span class="tk-fn">sync_with_stdio</span>(<span class="tk-kw">false</span>);
+    cin.<span class="tk-fn">tie</span>(<span class="tk-kw">nullptr</span>);
+    <span class="tk-kw">int</span> n;
+    cin &gt;&gt; n;
+    <span class="tk-cm">// 取最小的 L 使 2^L ≥ n，陣列補到長度 2^L，多出的位置為 0</span>
+    <span class="tk-kw">int</span> L = <span class="tk-num">0</span>;
+    <span class="tk-kw">while</span> ((<span class="tk-num">1</span> &lt;&lt; L) &lt; n) L++;
+    vector&lt;<span class="tk-kw">int</span>&gt; <span class="tk-fn">f</span>(<span class="tk-num">1</span> &lt;&lt; L, <span class="tk-num">0</span>);
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> k = <span class="tk-num">0</span>; k &lt; n; k++) cin &gt;&gt; f[k];
+    <span class="tk-cm">// SOS DP，處理第 b 個位元時把第 b 個位元為 0 的那一半子集合併進來</span>
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> b = <span class="tk-num">0</span>; b &lt; L; b++) {
+        <span class="tk-kw">for</span> (<span class="tk-kw">int</span> mask = <span class="tk-num">0</span>; mask &lt; (<span class="tk-num">1</span> &lt;&lt; L); mask++) {
+            <span class="tk-kw">if</span> ((mask &gt;&gt; b) &amp; <span class="tk-num">1</span>) f[mask] ^= f[mask ^ (<span class="tk-num">1</span> &lt;&lt; b)];
+        }
+    }
+    <span class="tk-cm">// f[j] 是 j 所有子集合 k 的 a_k 的 XOR，也就是第 j 層最左邊的數</span>
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> j = <span class="tk-num">0</span>; j &lt; n; j++) cout &lt;&lt; f[j] &lt;&lt; <span class="tk-st">" "</span>;
+    cout &lt;&lt; endl;
+}</code></pre>
+</div>
+        </div>
+      </details>
+    </section>
+    <section id="p3195" class="cses-problem">
+      <span class="section-eyebrow">第 09 題 · XOR · 倍增</span>
+      <h2>Xor Pyramid Row</h2>
+      <div class="cses-meta"><span class="cses-tag">XOR</span><span class="cses-tag">倍增</span><span class="cses-limit">時限 1.00 s · 記憶體 512 MB</span><a class="cses-link" href="https://cses.fi/problemset/task/3195" target="_blank" rel="noopener">CSES 3195 ↗</a></div>
+      <h3>題目敘述</h3>
+      <p>考慮一座 XOR 金字塔，其中每個數都是它左下方與右下方兩個數的 XOR。以下是一座金字塔的例子。</p>
+      <pre class="cses-figure">              9
+           15   6
+          4  11  13
+       11  15   4   9
+      1  10   5   1   8
+    7   6  12   9   8   0
+  8  15   9   5  12   4   4
+2  10   5  12   9   5   1   5</pre>
+      <p>金字塔的大小為n，也就是最底列有n個數，往上每一列少一個數，由上往下數第r列有r個數。給定金字塔的最底列，求由上往下數第k列的所有數。</p>
+      <p>輸入第一行有兩個整數n和k，分別代表金字塔的大小與要求的列。第二行有n個整數a<sub>1</sub>, a<sub>2</sub>, …, a<sub>n</sub>，代表金字塔的最底列。</p>
+      <p>輸出k個整數，也就是由上往下數第k列由左到右的k個數。</p>
+      <p class="cses-label">測資範圍</p>
+      <ul class="cses-ranges"><li>1 ≤ k ≤ n ≤ 2·10<sup>5</sup></li><li>1 ≤ a<sub>i</sub> ≤ 10<sup>9</sup></li></ul>
+      <h3>範例測資</h3>
+      <div class="cses-samples"><div class="cses-sample"><div class="cses-sample-head">Input</div><pre>8 5
+2 10 5 12 9 5 1 5</pre></div><div class="cses-sample"><div class="cses-sample-head">Output</div><pre>1 10 5 1 8</pre></div></div>
+      
+      <details class="collapse cses-fold">
+        <summary>解題思路 <span class="collapse-tag">21 個重點</span></summary>
+        <div class="collapse-body"><ul class="cses-ideas"><li>範例的金字塔共 8 列，由上往下數第 5 列是 1 10 5 1 8，位於最底列往上 3 層的位置。</li><li>一般而言，令 d = n - k，第 k 列就是從最底列往上 d 層得到的列。</li><li>k 很小時，逐層往上模擬需要約 n<sup>2</sup>/2 次 XOR，n 最大 2·10<sup>5</sup> 時約 2·10<sup>10</sup> 次，會超時。</li><li>把某一列的數由左到右從 0 開始編號為 b<sub>0</sub>, b<sub>1</sub>, b<sub>2</sub>, …，往上一層後的第 j 個數是 b<sub>j</sub> XOR b<sub>j+1</sub>。</li><li>往上兩層後的第 j 個數是 b<sub>j</sub> XOR b<sub>j+1</sub> 與 b<sub>j+1</sub> XOR b<sub>j+2</sub> 兩者的 XOR，b<sub>j+1</sub> 出現兩次而互相抵消，結果為 b<sub>j</sub> XOR b<sub>j+2</sub>。</li><li>往上四層等於往上兩層做兩次，第一次得到 c<sub>j</sub> = b<sub>j</sub> XOR b<sub>j+2</sub>，第二次得到 c<sub>j</sub> XOR c<sub>j+2</sub> = b<sub>j</sub> XOR b<sub>j+2</sub> XOR b<sub>j+2</sub> XOR b<sub>j+4</sub>，中間兩項抵消後剩下 b<sub>j</sub> XOR b<sub>j+4</sub>。</li><li>依同樣的方式歸納，往上 2<sup>t</sup> 層後的第 j 個數一定是 b<sub>j</sub> XOR b<sub>j+2<sup>t</sup></sub>，因為往上 2<sup>t+1</sup> 層就是往上 2<sup>t</sup> 層做兩次，中間的 b<sub>j+2<sup>t</sup></sub> 會出現兩次而抵消。</li><li>因此往上 2<sup>t</sup> 層時不必逐層模擬，只要把每個數與右邊相距 2<sup>t</sup> 的數做一次 XOR，就能直接算出新的一列。</li><li>這個規律也可以用二項式係數理解，往上 d 層後的第 j 個數，等於每個 b<sub>j+i</sub> 各 XOR 了 C(d, i) 次的結果。</li><li>C(d, i) 是從 b<sub>j+i</sub> 往上走 d 步到達該位置的路徑數，也就是在 d 步中選出 i 步往左上走的方法數，XOR 偶數次會互相抵消，只有 C(d, i) 為奇數的項會留下。</li><li>上面的推導等於說明 C(2<sup>t</sup>, i) 只有在 i = 0 或 i = 2<sup>t</sup> 時是奇數，所以往上 2<sup>t</sup> 層後只留下 b<sub>j</sub> 與 b<sub>j+2<sup>t</sup></sub> 兩項。</li><li>任何 d 都可以寫成二進位，拆成幾個相異的 2 的冪次相加，例如範例的 d = 3 = 2<sup>0</sup> + 2<sup>1</sup>，往上 d 層就是先往上 1 層、再往上 2 層。</li><li>程式由低位往高位檢查 d 的每個位元 t，第 t 個位元是 1 時就往上 2<sup>t</sup> 層，列的長度也隨之減少 2<sup>t</sup>。</li><li>所有段的層數總和為 d，最後列的長度恰好是 n - d = k，剩下的就是第 k 列。</li><li>範例先往上 1 層得到 8 15 9 5 12 4 4，再往上 2 層時每個數與右邊相距 2 的數做 XOR，得到 8 XOR 9 = 1、15 XOR 5 = 10、9 XOR 12 = 5、5 XOR 4 = 1、12 XOR 4 = 8，與答案相符。</li><li>程式直接在陣列 <code>a</code> 上更新，令 <code>s</code> 為 2<sup>t</sup>，j 從 0 開始遞增，只要 <code>j + s &lt; len</code> 就執行 <code>a[j] ^= a[j + s]</code>，其中 <code>len</code> 是目前這一列的長度。</li><li>j 由小到大更新時，<code>a[j + s]</code> 的索引比 j 大，還沒有被更新，讀到的仍是上一段的值，因此不需要另開一個陣列。</li><li>d 小於 2·10<sup>5</sup> &lt; 2<sup>18</sup>，最多只有 18 個位元，每一段最多處理 n 個數，總計不超過 18 × 2·10<sup>5</sup> = 3.6·10<sup>6</sup> 次 XOR，時間複雜度為 O(n log n)。</li><li>a<sub>i</sub> ≤ 10<sup>9</sup> &lt; 2<sup>30</sup>，XOR 的結果也小於 2<sup>30</sup>，使用 <code>int</code> 即可。</li><li>輸入量大，需關閉同步以加快讀取。</li><li>第 k 列的 k 個數以空白隔開輸出在同一行，最後只輸出一次 <code>endl</code>。</li></ul></div>
+      </details>
+      <details class="collapse cses-fold">
+        <summary>AC 程式 <span class="collapse-tag">C++ · 24 行</span></summary>
+        <div class="collapse-body">
+<div class="code-block">
+  <div class="code-block-header"><span class="code-block-lang">cpp</span><button class="code-copy-btn" type="button">複製</button></div>
+<pre><code><span class="tk-kw">#include</span><span class="tk-st"> &lt;bits/stdc++.h&gt;</span>
+<span class="tk-kw">using</span> <span class="tk-kw">namespace</span> std;
+
+<span class="tk-kw">int</span> <span class="tk-fn">main</span>() {
+    ios::<span class="tk-fn">sync_with_stdio</span>(<span class="tk-kw">false</span>);
+    cin.<span class="tk-fn">tie</span>(<span class="tk-kw">nullptr</span>);
+    <span class="tk-kw">int</span> n, k;
+    cin &gt;&gt; n &gt;&gt; k;
+    vector&lt;<span class="tk-kw">int</span>&gt; <span class="tk-fn">a</span>(n);
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> i = <span class="tk-num">0</span>; i &lt; n; i++) cin &gt;&gt; a[i];
+    <span class="tk-kw">int</span> d = n - k;  <span class="tk-cm">// 第 k 列位於最底列往上 d 層</span>
+    <span class="tk-kw">int</span> len = n;  <span class="tk-cm">// 目前這一列的長度</span>
+    <span class="tk-cm">// 由低位往高位檢查 d 的每個位元，第 t 個位元為 1 就往上 2^t 層</span>
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> t = <span class="tk-num">0</span>; (<span class="tk-num">1</span> &lt;&lt; t) &lt;= d; t++) {
+        <span class="tk-kw">if</span> (((d &gt;&gt; t) &amp; <span class="tk-num">1</span>) == <span class="tk-num">0</span>) <span class="tk-kw">continue</span>;
+        <span class="tk-kw">int</span> s = <span class="tk-num">1</span> &lt;&lt; t;
+        <span class="tk-cm">// 往上 2^t 層後，第 j 個數是原本第 j 個與第 j + s 個數的 XOR</span>
+        <span class="tk-kw">for</span> (<span class="tk-kw">int</span> j = <span class="tk-num">0</span>; j + s &lt; len; j++) a[j] ^= a[j + s];  <span class="tk-cm">// a[j + s] 尚未更新，仍是上一段的值</span>
+        len -= s;
+    }
+    <span class="tk-cm">// 剩下的 k 個數就是第 k 列</span>
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> j = <span class="tk-num">0</span>; j &lt; k; j++) cout &lt;&lt; a[j] &lt;&lt; <span class="tk-st">" "</span>;
+    cout &lt;&lt; endl;
+}</code></pre>
+</div>
+        </div>
+      </details>
+    </section>
+    <section id="p1654" class="cses-problem">
+      <span class="section-eyebrow">第 10 題 · SOS DP · 位元運算</span>
+      <h2>SOS Bit Problem</h2>
+      <div class="cses-meta"><span class="cses-tag">SOS DP</span><span class="cses-tag">位元運算</span><span class="cses-limit">時限 1.00 s · 記憶體 512 MB</span><a class="cses-link" href="https://cses.fi/problemset/task/1654" target="_blank" rel="noopener">CSES 1654 ↗</a></div>
+      <h3>題目敘述</h3>
+      <p>給定一個包含n個整數的串列，對串列中的每個元素x，計算以下三個值。</p>
+      <p>第一個值是滿足 x OR y = x 的元素y的個數。</p>
+      <p>第二個值是滿足 x AND y = x 的元素y的個數。</p>
+      <p>第三個值是滿足 x AND y ≠ 0 的元素y的個數。</p>
+      <p>其中 OR 與 AND 都是位元運算，y取遍串列中的每一個元素，包含x本身，數值相同的元素也分別計算。</p>
+      <p>輸入第一行有一個整數n，代表串列的大小。第二行有n個整數x<sub>1</sub>, x<sub>2</sub>, …, x<sub>n</sub>，代表串列的元素。</p>
+      <p>輸出n行，第i行依序輸出元素x<sub>i</sub>的三個值。</p>
+      <p class="cses-label">測資範圍</p>
+      <ul class="cses-ranges"><li>1 ≤ n ≤ 2·10<sup>5</sup></li><li>1 ≤ x<sub>i</sub> ≤ 10<sup>6</sup></li></ul>
+      <h3>範例測資</h3>
+      <div class="cses-samples"><div class="cses-sample"><div class="cses-sample-head">Input</div><pre>5
+3 7 2 9 2</pre></div><div class="cses-sample"><div class="cses-sample-head">Output</div><pre>3 2 5
+4 1 5
+2 4 4
+1 1 3
+2 4 4</pre></div></div>
+      
+      <details class="collapse cses-fold">
+        <summary>解題思路 <span class="collapse-tag">24 個重點</span></summary>
+        <div class="collapse-body"><ul class="cses-ideas"><li>範例中 x = 9 時，只有 9 本身滿足前兩個條件，而 3、7、9 與 9 做 AND 都不為 0，因此輸出 1 1 3。</li><li>直接對每個 x 掃過整個串列需要 n<sup>2</sup> = 4·10<sup>10</sup> 次運算，會超時，需要先找出三個值共同的結構。</li><li>把整數看成「哪些位元為 1」的集合，這種用法稱為遮罩。</li><li>x OR y = x 代表 y 為 1 的位元在 x 中也都是 1，稱 y 是 x 的子遮罩，因此第一個值是串列中 x 的子遮罩個數。</li><li>x AND y = x 代表 x 為 1 的位元在 y 中也都是 1，稱 y 是 x 的超遮罩，因此第二個值是串列中 x 的超遮罩個數。</li><li>x AND y ≠ 0 的反面是 x AND y = 0，也就是 y 為 1 的位元全都落在 x 為 0 的位元上。</li><li>把 x 的每個位元反轉得到的數稱為 x 的補數，x AND y = 0 等價於 y 是 x 的補數的子遮罩。</li><li>x<sub>i</sub> ≤ 10<sup>6</sup> &lt; 2<sup>20</sup>，所有數只用到第 0 到第 19 個位元，程式以 <code>FULL</code> 表示 20 個位元全為 1 的 2<sup>20</sup> - 1，與 <code>FULL</code> 做 XOR 會反轉這 20 個位元，因此 x 的補數就是 <code>x ^ FULL</code>。</li><li>第三個值等於 n 減去 <code>x ^ FULL</code> 的子遮罩個數，三個值都化為計算子遮罩或超遮罩的個數。</li><li>只要對全部 2<sup>20</sup> 個遮罩預先算好子遮罩與超遮罩的個數，每個元素的三個值都能在常數時間內查出。</li><li>若對每個遮罩逐一枚舉它的子遮罩，每個位元在遮罩與子遮罩中只有兩者皆 0、只有遮罩為 1、兩者皆 1 三種情形，總共要處理 3<sup>20</sup> ≈ 3.5·10<sup>9</sup> 組，仍然太慢。</li><li>SOS DP，也就是對每個遮罩累加其所有子遮罩上數值的 DP，改為一次只處理一個位元，逐步放寬條件。</li><li><code>sub[mask]</code> 一開始存放數值恰好等於 mask 的元素個數。</li><li>處理完第 0 到第 b-1 個位元後，<code>sub[mask]</code> 代表在第 0 到第 b-1 個位元上是 mask 的子遮罩、在其餘位元上與 mask 完全相同的元素個數。</li><li>處理第 b 個位元時，若 mask 的第 b 個位元是 1，元素在這個位元可以是 1 或 0，是 1 的部分已經算在 <code>sub[mask]</code> 中，是 0 的部分正好是 <code>sub[mask ^ (1 &lt;&lt; b)]</code>，把它加進 <code>sub[mask]</code> 即可。</li><li>若 mask 的第 b 個位元是 0，元素在這個位元也必須是 0，條件不變，<code>sub[mask]</code> 不需要更新。</li><li>處理完全部 20 個位元後，條件變成在所有位元上都是 mask 的子遮罩，<code>sub[mask]</code> 就是 mask 的子遮罩個數。</li><li>以範例的 x = 3 為例，一開始 <code>sub[3]</code> 為 1、<code>sub[2]</code> 為 2、<code>sub[1]</code> 與 <code>sub[0]</code> 為 0，處理第 0 個位元時 <code>sub[3]</code> 加上 <code>sub[2]</code> 變成 3，處理第 1 個位元時再加上 <code>sub[1]</code> 仍為 3，對應 3、2、2 三個元素。</li><li>同一輪只會更新第 b 個位元為 1 的遮罩，而讀取的 <code>mask ^ (1 &lt;&lt; b)</code> 第 b 個位元為 0，這一輪不會被改動，因此可以直接在同一個陣列上更新。</li><li>超遮罩的方向相反，若 mask 的第 b 個位元是 0，元素在這個位元可以是 0 或 1，因此把 <code>sup[mask | (1 &lt;&lt; b)]</code> 加進 <code>sup[mask]</code>，處理完後 <code>sup[mask]</code> 就是 mask 的超遮罩個數。</li><li>每次 SOS DP 需要 20 × 2<sup>20</sup> ≈ 2.1·10<sup>7</sup> 次運算，兩次合計約 4.2·10<sup>7</sup> 次，加上讀入與查詢的 O(n)，時間複雜度為 O(B · 2<sup>B</sup> + n)，其中 B = 20，不會超時。</li><li>計數最大為 n = 2·10<sup>5</sup>，使用 <code>int</code> 即可。</li><li>輸入與輸出量都大，需關閉同步以加快讀寫。</li><li>輸出多達 2·10<sup>5</sup> 行，每行都用 <code>endl</code> 會反覆 flush 輸出緩衝區，最大測資實測佔掉大半的時限，因此這裡改用 <code>"\n"</code>。</li></ul></div>
+      </details>
+      <details class="collapse cses-fold">
+        <summary>AC 程式 <span class="collapse-tag">C++ · 36 行</span></summary>
+        <div class="collapse-body">
+<div class="code-block">
+  <div class="code-block-header"><span class="code-block-lang">cpp</span><button class="code-copy-btn" type="button">複製</button></div>
+<pre><code><span class="tk-kw">#include</span><span class="tk-st"> &lt;bits/stdc++.h&gt;</span>
+<span class="tk-kw">using</span> <span class="tk-kw">namespace</span> std;
+
+<span class="tk-kw">const</span> <span class="tk-kw">int</span> B = <span class="tk-num">20</span>;  <span class="tk-cm">// x_i ≤ 10^6 &lt; 2^20</span>
+<span class="tk-kw">const</span> <span class="tk-kw">int</span> FULL = (<span class="tk-num">1</span> &lt;&lt; B) - <span class="tk-num">1</span>;  <span class="tk-cm">// 20 個位元全為 1</span>
+
+<span class="tk-kw">int</span> <span class="tk-fn">main</span>() {
+    ios::<span class="tk-fn">sync_with_stdio</span>(<span class="tk-kw">false</span>);
+    cin.<span class="tk-fn">tie</span>(<span class="tk-kw">nullptr</span>);
+    <span class="tk-kw">int</span> n;
+    cin &gt;&gt; n;
+    vector&lt;<span class="tk-kw">int</span>&gt; <span class="tk-fn">x</span>(n);
+    <span class="tk-cm">// sub 與 sup 一開始都存放每個數值出現的次數</span>
+    vector&lt;<span class="tk-kw">int</span>&gt; <span class="tk-fn">sub</span>(<span class="tk-num">1</span> &lt;&lt; B, <span class="tk-num">0</span>), <span class="tk-fn">sup</span>(<span class="tk-num">1</span> &lt;&lt; B, <span class="tk-num">0</span>);
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> i = <span class="tk-num">0</span>; i &lt; n; i++) {
+        cin &gt;&gt; x[i];
+        sub[x[i]]++;
+        sup[x[i]]++;
+    }
+    <span class="tk-cm">// SOS DP，第 b 個位元為 1 的遮罩加上去掉該位元後的值，最後 sub[mask] 是子遮罩個數</span>
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> b = <span class="tk-num">0</span>; b &lt; B; b++) {
+        <span class="tk-kw">for</span> (<span class="tk-kw">int</span> mask = <span class="tk-num">0</span>; mask &lt;= FULL; mask++) {
+            <span class="tk-kw">if</span> (mask &amp; (<span class="tk-num">1</span> &lt;&lt; b)) sub[mask] += sub[mask ^ (<span class="tk-num">1</span> &lt;&lt; b)];
+        }
+    }
+    <span class="tk-cm">// 方向相反，第 b 個位元為 0 的遮罩加上補上該位元後的值，最後 sup[mask] 是超遮罩個數</span>
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> b = <span class="tk-num">0</span>; b &lt; B; b++) {
+        <span class="tk-kw">for</span> (<span class="tk-kw">int</span> mask = <span class="tk-num">0</span>; mask &lt;= FULL; mask++) {
+            <span class="tk-kw">if</span> ((mask &amp; (<span class="tk-num">1</span> &lt;&lt; b)) == <span class="tk-num">0</span>) sup[mask] += sup[mask | (<span class="tk-num">1</span> &lt;&lt; b)];
+        }
+    }
+    <span class="tk-cm">// 第三個值是 n 減去補數 x ^ FULL 的子遮罩個數</span>
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> i = <span class="tk-num">0</span>; i &lt; n; i++) {
+        cout &lt;&lt; sub[x[i]] &lt;&lt; <span class="tk-st">" "</span> &lt;&lt; sup[x[i]] &lt;&lt; <span class="tk-st">" "</span> &lt;&lt; n - sub[x[i] ^ FULL] &lt;&lt; <span class="tk-st">"\n"</span>;  <span class="tk-cm">// 輸出多達 2·10^5 行，不用 endl 以免反覆 flush</span>
+    }
+}</code></pre>
+</div>
+        </div>
+      </details>
+    </section>
+    <section id="p3141" class="cses-problem">
+      <span class="section-eyebrow">第 11 題 · SOS DP · 排容原理</span>
+      <h2>And Subset Count</h2>
+      <div class="cses-meta"><span class="cses-tag">SOS DP</span><span class="cses-tag">排容原理</span><span class="cses-limit">時限 1.00 s · 記憶體 512 MB</span><a class="cses-link" href="https://cses.fi/problemset/task/3141" target="_blank" rel="noopener">CSES 3141 ↗</a></div>
+      <h3>題目敘述</h3>
+      <p>給定一個包含n個整數的陣列。對每個k = 0, 1, …, n，計算有多少個非空子集合的所有元素做位元 AND 後恰好等於k。</p>
+      <p>子集合以元素的位置區分，數值相同但位置不同的元素視為不同的元素。</p>
+      <p>輸入第一行有一個整數n，代表陣列的大小。第二行有n個整數a<sub>1</sub>, a<sub>2</sub>, …, a<sub>n</sub>，代表陣列的內容。</p>
+      <p>輸出n+1個整數，依序為k = 0, 1, …, n的答案，每個答案都對10<sup>9</sup>+7取模。</p>
+      <p class="cses-label">測資範圍</p>
+      <ul class="cses-ranges"><li>1 ≤ n ≤ 2·10<sup>5</sup></li><li>0 ≤ a<sub>i</sub> ≤ n</li></ul>
+      <h3>範例測資</h3>
+      <div class="cses-samples"><div class="cses-sample"><div class="cses-sample-head">Input</div><pre>4
+3 1 3 4</pre></div><div class="cses-sample"><div class="cses-sample-head">Output</div><pre>7 4 0 3 1</pre></div></div>
+      
+      <details class="collapse cses-fold">
+        <summary>解題思路 <span class="collapse-tag">26 個重點</span></summary>
+        <div class="collapse-body"><ul class="cses-ideas"><li>範例中 AND 等於 3 的子集合只能由兩個 3 組成，只選第一個 3、只選第二個 3、兩個都選，共 3 個，AND 等於 4 的只有單獨選 4 的那一個。</li><li>n 最大 2·10<sup>5</sup>，非空子集合共有 2<sup>n</sup> - 1 個，無法逐一枚舉。</li><li>把整數看成「哪些位元為 1」的集合，這種用法稱為遮罩。</li><li>若 y 為 1 的位元包含 mask 所有為 1 的位元，也就是 y AND mask = mask，稱 y 是 mask 的超遮罩，反過來稱 mask 是 y 的子遮罩。</li><li>直接計算 AND 恰好等於 mask 的子集合數並不容易，先改算 AND 是 mask 的超遮罩的子集合數，記為 <code>g[mask]</code>。</li><li>AND 的某個位元為 1 若且唯若所有元素在該位元都是 1，因此一個子集合的 AND 是 mask 的超遮罩，若且唯若子集合中每個元素都是 mask 的超遮罩。</li><li>令 <code>f[mask]</code> 為陣列中是 mask 的超遮罩的元素個數，記為 c，這 c 個元素任選至少一個組成的子集合都符合條件，含有其他元素的子集合都不符合，因此 <code>g[mask]</code> 等於 2<sup>c</sup> - 1。</li><li><code>f[mask]</code> 用 SOS DP 計算，SOS DP 是一次處理一個位元、逐步放寬條件，讓每個遮罩累加其所有子遮罩或超遮罩上數值的 DP，這題使用超遮罩的方向。</li><li><code>f[mask]</code> 一開始存放數值恰好等於 mask 的元素個數。</li><li>處理完第 0 到第 b-1 個位元後，<code>f[mask]</code> 代表在第 0 到第 b-1 個位元上是 mask 的超遮罩、在其餘位元上與 mask 完全相同的元素個數。</li><li>處理第 b 個位元時，若 mask 的第 b 個位元是 0，元素在這個位元可以是 0 或 1，是 0 的部分已經算在 <code>f[mask]</code> 中，是 1 的部分正好是 <code>f[mask | (1 &lt;&lt; b)]</code>，把它加進 <code>f[mask]</code> 即可。</li><li>若 mask 的第 b 個位元是 1，元素在這個位元也必須是 1，條件不變，不需要更新，處理完全部位元後 <code>f[mask]</code> 就是 mask 的超遮罩個數。</li><li>接著要由 <code>g</code> 還原出 AND 恰好等於 mask 的子集合數，做法同樣是一次處理一個位元，但改為相減，逐步收緊條件。</li><li>處理完第 0 到第 b-1 個位元後，<code>g[mask]</code> 代表 AND 在第 0 到第 b-1 個位元上與 mask 完全相同、在其餘位元上是 mask 的超遮罩的子集合數，一開始就是前面算出的 <code>g[mask]</code>。</li><li>處理第 b 個位元時，若 mask 的第 b 個位元是 0，<code>g[mask]</code> 中的子集合 AND 在這個位元可能是 0 或 1，是 1 的部分正好是 <code>g[mask | (1 &lt;&lt; b)]</code>，扣掉後只剩這個位元也是 0 的子集合。</li><li>若 mask 的第 b 個位元是 1，AND 在這個位元本來就必須是 1，已經與 mask 相同，不需要更新。</li><li>處理完全部位元後，<code>g[mask]</code> 就是 AND 恰好等於 mask 的子集合數。</li><li>這個還原過程相當於排容原理，把全部步驟展開後，mask 的每個超遮罩 S 的 <code>g[S]</code> 會依 S 比 mask 多出的位元數是偶數或奇數，被加上或扣掉一次。</li><li>兩個步驟在同一輪都只更新第 b 個位元為 0 的遮罩，讀取的 <code>mask | (1 &lt;&lt; b)</code> 第 b 個位元為 1，這一輪不會被改動，因此可以直接在原陣列上更新。</li><li>以範例的 mask = 1 為例，3、1、3 都是 1 的超遮罩，<code>g[1]</code> 為 2<sup>3</sup> - 1 = 7，其中 AND 為 3 的 3 個子集合在還原時被扣掉，剩下 4 個，與答案相符。</li><li>a<sub>i</sub> ≤ n ≤ 2·10<sup>5</sup> &lt; 2<sup>18</sup>，只需處理 18 個位元與 2<sup>18</sup> 個遮罩，而子集合的 AND 不會大於其中任一元素，因此只需輸出 mask 為 0 到 n 的結果。</li><li>2 的次方事先以 <code>pw[i] = pw[i - 1] * 2 % MOD</code> 算到 n，<code>pw</code> 與 <code>g</code> 都是取模後的值，使用 <code>long long</code> 存放，運算時不會溢位。</li><li>相減後可能出現負數，需先加上 MOD 再取模，計算 2<sup>c</sup> - 1 時也照同樣方式處理。</li><li>SOS DP 與還原步驟各需要 18 × 2<sup>18</sup> ≈ 4.7·10<sup>6</sup> 次運算，時間複雜度為 O(B · 2<sup>B</sup> + n)，其中 B = 18，不會超時。</li><li>輸入量大，需關閉同步以加快讀取。</li><li>n+1 個答案以空白隔開輸出在同一行，最後只輸出一次 <code>endl</code>。</li></ul></div>
+      </details>
+      <details class="collapse cses-fold">
+        <summary>AC 程式 <span class="collapse-tag">C++ · 42 行</span></summary>
+        <div class="collapse-body">
+<div class="code-block">
+  <div class="code-block-header"><span class="code-block-lang">cpp</span><button class="code-copy-btn" type="button">複製</button></div>
+<pre><code><span class="tk-kw">#include</span><span class="tk-st"> &lt;bits/stdc++.h&gt;</span>
+<span class="tk-kw">using</span> <span class="tk-kw">namespace</span> std;
+<span class="tk-kw">typedef</span> <span class="tk-kw">long</span> <span class="tk-kw">long</span> <span class="tk-kw">int</span> <span class="tk-kw">llt</span>;
+
+<span class="tk-kw">const</span> <span class="tk-kw">int</span> MOD = <span class="tk-num">1e9</span> + <span class="tk-num">7</span>;  <span class="tk-cm">// 也就是 1000000007</span>
+<span class="tk-kw">const</span> <span class="tk-kw">int</span> B = <span class="tk-num">18</span>;  <span class="tk-cm">// a_i ≤ n ≤ 2·10^5 &lt; 2^18</span>
+
+<span class="tk-kw">int</span> <span class="tk-fn">main</span>() {
+    ios::<span class="tk-fn">sync_with_stdio</span>(<span class="tk-kw">false</span>);
+    cin.<span class="tk-fn">tie</span>(<span class="tk-kw">nullptr</span>);
+    <span class="tk-kw">int</span> n;
+    cin &gt;&gt; n;
+    <span class="tk-cm">// f 一開始存放每個數值出現的次數</span>
+    vector&lt;<span class="tk-kw">int</span>&gt; <span class="tk-fn">f</span>(<span class="tk-num">1</span> &lt;&lt; B, <span class="tk-num">0</span>);
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> i = <span class="tk-num">0</span>; i &lt; n; i++) {
+        <span class="tk-kw">int</span> a;
+        cin &gt;&gt; a;
+        f[a]++;
+    }
+    <span class="tk-cm">// SOS DP，第 b 個位元為 0 的遮罩加上補上該位元後的值，最後 f[mask] 是 mask 的超遮罩個數</span>
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> b = <span class="tk-num">0</span>; b &lt; B; b++) {
+        <span class="tk-kw">for</span> (<span class="tk-kw">int</span> mask = <span class="tk-num">0</span>; mask &lt; (<span class="tk-num">1</span> &lt;&lt; B); mask++) {
+            <span class="tk-kw">if</span> ((mask &amp; (<span class="tk-num">1</span> &lt;&lt; b)) == <span class="tk-num">0</span>) f[mask] += f[mask | (<span class="tk-num">1</span> &lt;&lt; b)];
+        }
+    }
+    <span class="tk-cm">// pw[i] 是 2^i 取模後的值</span>
+    vector&lt;<span class="tk-kw">llt</span>&gt; <span class="tk-fn">pw</span>(n + <span class="tk-num">1</span>);
+    pw[<span class="tk-num">0</span>] = <span class="tk-num">1</span>;
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> i = <span class="tk-num">1</span>; i &lt;= n; i++) pw[i] = pw[i - <span class="tk-num">1</span>] * <span class="tk-num">2</span> % MOD;
+    <span class="tk-cm">// g[mask] 是 AND 為 mask 超遮罩的非空子集合數</span>
+    vector&lt;<span class="tk-kw">llt</span>&gt; <span class="tk-fn">g</span>(<span class="tk-num">1</span> &lt;&lt; B);
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> mask = <span class="tk-num">0</span>; mask &lt; (<span class="tk-num">1</span> &lt;&lt; B); mask++) g[mask] = (pw[f[mask]] - <span class="tk-num">1</span> + MOD) % MOD;
+    <span class="tk-cm">// 逐位元相減還原，最後 g[mask] 是 AND 恰好等於 mask 的子集合數</span>
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> b = <span class="tk-num">0</span>; b &lt; B; b++) {
+        <span class="tk-kw">for</span> (<span class="tk-kw">int</span> mask = <span class="tk-num">0</span>; mask &lt; (<span class="tk-num">1</span> &lt;&lt; B); mask++) {
+            <span class="tk-kw">if</span> ((mask &amp; (<span class="tk-num">1</span> &lt;&lt; b)) == <span class="tk-num">0</span>) g[mask] = (g[mask] - g[mask | (<span class="tk-num">1</span> &lt;&lt; b)] + MOD) % MOD;
+        }
+    }
+    <span class="tk-cm">// 子集合的 AND 不會超過 n，只需輸出 0 到 n</span>
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> k = <span class="tk-num">0</span>; k &lt;= n; k++) cout &lt;&lt; g[k] &lt;&lt; <span class="tk-st">" "</span>;
+    cout &lt;&lt; endl;
+}</code></pre>
+</div>
+        </div>
+      </details>
+    </section>
+
+
+    <section class="references">
+      <h2>參考資料</h2>
+      <ul class="ref-list">
+        <li><div><a href="https://cses.fi/problemset/" target="_blank" rel="noopener">CSES Problem Set</a><span class=ref-meta>本系列全部題目的出處，題目原文與線上判題</span></div></li>
+        <li><div><a href="https://cses.fi/book/book.pdf" target="_blank" rel="noopener">Competitive Programmer&#x27;s Handbook（Antti Laaksonen）</a><span class=ref-meta>CSES 官方配套教材</span></div></li>
+      </ul>
+    </section>
+
+    <nav class="lesson-nav" aria-label="上一課/下一課">
+      <a class="lesson-nav-card lesson-nav-prev" href="cses_10_sliding_window.html">
+        <div class="lesson-nav-eyebrow">← 上一課</div>
+        <div class="lesson-nav-title">Lesson 10 · 滑動視窗</div>
+      </a>
+      <a class="lesson-nav-card lesson-nav-next disabled" href="#"><div class="lesson-nav-eyebrow">下一課 →</div><div class="lesson-nav-title">—</div></a>
+    </nav>
+
+  </article>
+
+  <aside class="lesson-aside">
+    <div class="aside-card">
+      <div class="aside-title">本堂題目 <span class="progress-pill">11 題</span></div>
+      <ul class="cses-index">
+          <li><a href="#p1146"><span class="num">01</span><span>Counting Bits</span></a></li>
+          <li><a href="#p1655"><span class="num">02</span><span>Maximum Xor Subarray</span></a></li>
+          <li><a href="#p3191"><span class="num">03</span><span>Maximum Xor Subset</span></a></li>
+          <li><a href="#p3211"><span class="num">04</span><span>Number of Subset Xors</span></a></li>
+          <li><a href="#p3192"><span class="num">05</span><span>K Subset Xors</span></a></li>
+          <li><a href="#p3233"><span class="num">06</span><span>All Subarray Xors</span></a></li>
+          <li><a href="#p2419"><span class="num">07</span><span>Xor Pyramid Peak</span></a></li>
+          <li><a href="#p3194"><span class="num">08</span><span>Xor Pyramid Diagonal</span></a></li>
+          <li><a href="#p3195"><span class="num">09</span><span>Xor Pyramid Row</span></a></li>
+          <li><a href="#p1654"><span class="num">10</span><span>SOS Bit Problem</span></a></li>
+          <li><a href="#p3141"><span class="num">11</span><span>And Subset Count</span></a></li>
+      </ul>
+    </div>
+    <div class="aside-card">
+      <div class="aside-title">14 堂課程系列 <span class="progress-pill">11 / 14</span></div>
+      <ul class="course-nav">
+        <li><a class="course-nav-item" href="cses_01_introductory.html"><span class="course-nav-num">01</span><span>入門題</span></a></li>
+        <li><a class="course-nav-item" href="cses_02_sorting_searching.html"><span class="course-nav-num">02</span><span>排序與搜尋</span></a></li>
+        <li><a class="course-nav-item" href="cses_03_dynamic_programming.html"><span class="course-nav-num">03</span><span>動態規劃</span></a></li>
+        <li><a class="course-nav-item" href="cses_04_graph_algorithms.html"><span class="course-nav-num">04</span><span>圖論演算法</span></a></li>
+        <li><a class="course-nav-item" href="cses_05_range_queries.html"><span class="course-nav-num">05</span><span>區間查詢</span></a></li>
+        <li><a class="course-nav-item" href="cses_06_tree_algorithms.html"><span class="course-nav-num">06</span><span>樹上演算法</span></a></li>
+        <li><a class="course-nav-item" href="cses_07_mathematics.html"><span class="course-nav-num">07</span><span>數學</span></a></li>
+        <li><a class="course-nav-item" href="cses_08_string_algorithms.html"><span class="course-nav-num">08</span><span>字串演算法</span></a></li>
+        <li><a class="course-nav-item" href="cses_09_geometry.html"><span class="course-nav-num">09</span><span>計算幾何</span></a></li>
+        <li><a class="course-nav-item" href="cses_10_sliding_window.html"><span class="course-nav-num">10</span><span>滑動視窗</span></a></li>
+        <li><a class="course-nav-item current" href="cses_11_bitwise_operations.html"><span class="course-nav-num">11</span><span>位元運算</span></a></li>
+        <li><span class="course-nav-item soon"><span class="course-nav-num">12</span><span>構造題<small>整理中</small></span></span></li>
+        <li><span class="course-nav-item soon"><span class="course-nav-num">13</span><span>進階圖論<small>整理中</small></span></span></li>
+        <li><span class="course-nav-item soon"><span class="course-nav-num">14</span><span>計數問題<small>整理中</small></span></span></li>
+      </ul>
+    </div>
+  </aside>
+</main>
+
+<footer class="lesson-footer">
+  Jason 的 CSES 題解系列 · Lesson 11<br>
+  題目出處：<a class="inline-link" href="https://cses.fi/problemset/" target="_blank" rel="noopener">CSES Problem Set</a>（Antti Laaksonen 等），題目敘述為中文翻譯整理，原題與判題以 CSES 網站為準
+</footer>
+
+<script src="../_shared.js"></script>
+</body>
+</html>

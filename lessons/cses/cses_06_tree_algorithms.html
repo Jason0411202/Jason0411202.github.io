@@ -1,0 +1,1681 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Lesson 06｜樹上演算法：Tree Algorithms — CSES 題解系列</title>
+<meta name="description" content="子樹統計、樹 DP、直徑與距離、LCA、樹壓平、輕重鏈剖分、啟發式合併與重心剖分。樹沒有環，任兩點之間的路徑唯一，多數技巧都建立在這個性質上。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;500;600;700;800&family=Noto+Sans+TC:wght@300;400;500;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../_shared.css">
+<link rel="stylesheet" href="cses.css">
+</head>
+<body>
+<div class="reading-progress"></div>
+
+<header class="lesson-hero">
+  <div class="hero-inner">
+    <a class="hero-back" href="../../index.html">← 回到文章入口</a>
+    <div class="hero-eyebrow">Lesson 06 · CSES Problem Set</div>
+    <h1 class="hero-title">樹上演算法：<span>Tree Algorithms</span></h1>
+    <p class="hero-desc">子樹統計、樹 DP、直徑與距離、LCA、樹壓平、輕重鏈剖分、啟發式合併與重心剖分。<strong>樹沒有環，任兩點之間的路徑唯一，多數技巧都建立在這個性質上。</strong></p>
+    <div class="hero-badges">
+      <span class="hero-badge"><span class="dot"></span>第 6 / 14 堂</span>
+      <span class="hero-badge"><span class="dot"></span>約 79 分鐘</span>
+      <span class="hero-badge"><span class="dot"></span>16 題</span>
+    </div>
+  </div>
+</header>
+
+<nav class="sticky-nav">
+  <div class="sticky-nav-inner">
+    <span class="toc-label">題目</span>
+    <ul class="toc-list">
+      <li><a class="toc-link" href="#p1674">01 Subordinates</a></li>
+      <li><a class="toc-link" href="#p1130">02 Tree Matching</a></li>
+      <li><a class="toc-link" href="#p1131">03 Tree Diameter</a></li>
+      <li><a class="toc-link" href="#p1132">04 Tree Distances I</a></li>
+      <li><a class="toc-link" href="#p1133">05 Tree Distances II</a></li>
+      <li><a class="toc-link" href="#p1687">06 Company Queries I</a></li>
+      <li><a class="toc-link" href="#p1688">07 Company Queries II</a></li>
+      <li><a class="toc-link" href="#p1135">08 Distance Queries</a></li>
+      <li><a class="toc-link" href="#p1136">09 Counting Paths</a></li>
+      <li><a class="toc-link" href="#p1137">10 Subtree Queries</a></li>
+      <li><a class="toc-link" href="#p1138">11 Path Queries</a></li>
+      <li><a class="toc-link" href="#p2134">12 Path Queries II</a></li>
+      <li><a class="toc-link" href="#p1139">13 Distinct Colors</a></li>
+      <li><a class="toc-link" href="#p2079">14 Finding a Centroid</a></li>
+      <li><a class="toc-link" href="#p2080">15 Fixed-Length Paths I</a></li>
+      <li><a class="toc-link" href="#p2081">16 Fixed-Length Paths II</a></li>
+    </ul>
+  </div>
+</nav>
+
+<main class="lesson-main">
+  <article class="lesson-article">
+
+    <div class="callout callout-info"><div class="callout-icon">i</div><div class="callout-body"><strong>閱讀方式</strong>本堂收錄 CSES「Tree Algorithms」全部 16 題，順序與 CSES 題目列表相同。每題的「解題思路」與「AC 程式」預設摺疊，可先自行思考再展開對照。</div></div>
+
+    <section id="p1674" class="cses-problem">
+      <span class="section-eyebrow">第 01 題 · DFS · 樹 DP</span>
+      <h2>Subordinates</h2>
+      <div class="cses-meta"><span class="cses-tag">DFS</span><span class="cses-tag">樹 DP</span><span class="cses-limit">時限 1.00 s · 記憶體 512 MB</span><a class="cses-link" href="https://cses.fi/problemset/task/1674" target="_blank" rel="noopener">CSES 1674 ↗</a></div>
+      <h3>題目敘述</h3>
+      <p>給定一間公司的組織結構，對每一位員工，計算其所有下屬的人數。</p>
+      <p>輸入第一行有一個整數n，代表員工人數。員工編號為1, 2, …, n，其中員工1是公司的總經理。</p>
+      <p>接著有n-1個整數，依序是員工2, 3, …, n的直屬上司。</p>
+      <p>輸出n個整數，依序是員工1, 2, …, n的下屬人數。</p>
+      <p class="cses-label">測資範圍</p>
+      <ul class="cses-ranges"><li>1 ≤ n ≤ 2·10<sup>5</sup></li></ul>
+      <h3>範例測資</h3>
+      <div class="cses-samples"><div class="cses-sample"><div class="cses-sample-head">Input</div><pre>5
+1 1 2 3</pre></div><div class="cses-sample"><div class="cses-sample-head">Output</div><pre>4 1 1 0 0</pre></div></div>
+      
+      <details class="collapse cses-fold">
+        <summary>解題思路 <span class="collapse-tag">13 個重點</span></summary>
+        <div class="collapse-body"><ul class="cses-ideas"><li>範例中員工 1 的直屬下屬是 2 與 3，員工 2、3 的直屬下屬分別是 4、5，因此員工 1 共有 4 位下屬，員工 2、3 各有 1 位。</li><li>把每位員工看成一個節點，每位員工與直屬上司之間連一條邊，整間公司就形成一棵以員工 1 為根的樹，直屬上司就是父節點。</li><li>以 u 為根的子樹是 u 本身加上 u 底下所有層的節點，員工 u 的下屬恰好是這棵子樹中除了 u 以外的節點，因此答案是子樹大小減 1。</li><li>子樹大小可以由下往上計算，u 的子樹大小等於 1 加上每個子節點的子樹大小。</li><li>讀入員工 i 的直屬上司 <code>boss</code> 時，把 i 加進 <code>children[boss]</code>，這種對每個節點用一個 <code>vector</code> 存下它所連到的節點的儲存方式稱為鄰接串列。</li><li>從根節點 1 開始做 DFS，也就是深度優先搜尋，沿著一條路一直往下走，走到底再退回上一層換下一條路，用遞迴實作最為精簡。</li><li><code>children</code> 與 <code>sub</code> 宣告為全域變數，遞迴函式 <code>dfs</code> 可以直接使用，不需要當作參數傳遞。</li><li><code>dfs(u)</code> 先遞迴處理 u 的每個子節點，等子節點的子樹大小都算好，再加總得到 <code>sub[u]</code>，這種由子節點的結果算出父節點的做法稱為樹 DP。</li><li>題目沒有保證上司的編號比下屬小，若直接由編號大到小累加，可能在下屬的子樹大小還沒算完時就先加到上司身上，因此需要用 DFS 決定計算順序。</li><li>每個節點只會被拜訪一次，時間複雜度是 O(n)。</li><li>n=1 時輸入只有一個數字，讀取上司的迴圈不會執行，輸出 0。</li><li>樹是一條鏈時遞迴深度可達 2·10<sup>5</sup> 層，CSES 的堆疊空間足夠，但部分本機環境的預設堆疊較小，測試這類輸入時可能需要調大堆疊限制。</li><li>輸入有 2·10<sup>5</sup> 個數字，需關閉同步以加快讀取。</li></ul></div>
+      </details>
+      <details class="collapse cses-fold">
+        <summary>AC 程式 <span class="collapse-tag">C++ · 33 行</span></summary>
+        <div class="collapse-body">
+<div class="code-block">
+  <div class="code-block-header"><span class="code-block-lang">cpp</span><button class="code-copy-btn" type="button">複製</button></div>
+<pre><code><span class="tk-kw">#include</span><span class="tk-st"> &lt;bits/stdc++.h&gt;</span>
+<span class="tk-kw">using</span> <span class="tk-kw">namespace</span> std;
+
+vector&lt;vector&lt;<span class="tk-kw">int</span>&gt;&gt; children;  <span class="tk-cm">// children[u] 是員工 u 的直屬下屬</span>
+vector&lt;<span class="tk-kw">int</span>&gt; sub;  <span class="tk-cm">// sub[u] 是以 u 為根的子樹大小</span>
+
+<span class="tk-cm">// 先遞迴算完每個子節點的子樹大小，再加總得到 u 的子樹大小</span>
+<span class="tk-kw">void</span> <span class="tk-fn">dfs</span>(<span class="tk-kw">int</span> u) {
+    sub[u] = <span class="tk-num">1</span>;  <span class="tk-cm">// u 本身</span>
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> v : children[u]) {
+        <span class="tk-fn">dfs</span>(v);
+        sub[u] += sub[v];
+    }
+}
+
+<span class="tk-kw">int</span> <span class="tk-fn">main</span>() {
+    ios::<span class="tk-fn">sync_with_stdio</span>(<span class="tk-kw">false</span>);
+    cin.<span class="tk-fn">tie</span>(<span class="tk-kw">nullptr</span>);
+    <span class="tk-kw">int</span> n;
+    cin &gt;&gt; n;
+    children.<span class="tk-fn">resize</span>(n + <span class="tk-num">1</span>);
+    sub.<span class="tk-fn">resize</span>(n + <span class="tk-num">1</span>);
+    <span class="tk-cm">// 讀入員工 2 到 n 的直屬上司，建立鄰接串列</span>
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> i = <span class="tk-num">2</span>; i &lt;= n; i++) {
+        <span class="tk-kw">int</span> boss;
+        cin &gt;&gt; boss;
+        children[boss].<span class="tk-fn">push_back</span>(i);
+    }
+    <span class="tk-fn">dfs</span>(<span class="tk-num">1</span>);
+    <span class="tk-cm">// 下屬人數是子樹大小扣掉自己</span>
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> i = <span class="tk-num">1</span>; i &lt;= n; i++) cout &lt;&lt; sub[i] - <span class="tk-num">1</span> &lt;&lt; <span class="tk-st">" "</span>;
+    cout &lt;&lt; endl;
+}</code></pre>
+</div>
+        </div>
+      </details>
+    </section>
+    <section id="p1130" class="cses-problem">
+      <span class="section-eyebrow">第 02 題 · 樹 DP</span>
+      <h2>Tree Matching</h2>
+      <div class="cses-meta"><span class="cses-tag">樹 DP</span><span class="cses-limit">時限 1.00 s · 記憶體 512 MB</span><a class="cses-link" href="https://cses.fi/problemset/task/1130" target="_blank" rel="noopener">CSES 1130 ↗</a></div>
+      <h3>題目敘述</h3>
+      <p>給定一棵包含n個節點的樹。</p>
+      <p>匹配是由若干條邊組成的集合，且每個節點最多只能是其中一條邊的端點。求匹配最多可以包含幾條邊。</p>
+      <p>輸入第一行有一個整數n，代表節點數，節點編號為1, 2, …, n。</p>
+      <p>接著有n-1行描述樹的邊，每行有兩個整數a和b，代表節點a與節點b之間有一條邊。</p>
+      <p>輸出一個整數，代表最多可以配成的對數。</p>
+      <p class="cses-label">測資範圍</p>
+      <ul class="cses-ranges"><li>1 ≤ n ≤ 2·10<sup>5</sup></li><li>1 ≤ a, b ≤ n</li></ul>
+      <h3>範例測資</h3>
+      <div class="cses-samples"><div class="cses-sample"><div class="cses-sample-head">Input</div><pre>5
+1 2
+1 3
+3 4
+3 5</pre></div><div class="cses-sample"><div class="cses-sample-head">Output</div><pre>2</pre></div></div>
+      
+      <details class="collapse cses-fold">
+        <summary>解題思路 <span class="collapse-tag">17 個重點</span></summary>
+        <div class="collapse-body"><ul class="cses-ideas"><li>範例中選擇連接節點 1、2 的邊與連接節點 3、4 的邊，每個節點最多只用到一次，共 2 對，這是最多的對數。</li><li>題目給的樹沒有指定根，任選節點 1 當作根之後，除了根以外每個節點都有唯一的父節點，以 u 為根的子樹是 u 本身加上 u 底下所有層的節點。</li><li>u 的子樹內怎麼選邊，對子樹外唯一的影響是 u 有沒有被用掉，這決定了 u 還能不能與父節點配對，因此每個節點記錄兩個狀態。</li><li><code>dp[u][0]</code> 是 u 不與任何子節點配對時，u 的子樹內最多能選幾條邊。</li><li><code>dp[u][1]</code> 是 u 與某一個子節點配對時，u 的子樹內最多能選幾條邊。</li><li>u 不與子節點配對時，各個子節點的子樹互不影響，每個子節點 v 各自取 <code>max(dp[v][0], dp[v][1])</code>，加總即為 <code>dp[u][0]</code>。</li><li>u 與子節點 v 配對時，v 已經被用掉，v 的子樹只能取 <code>dp[v][0]</code>，再加上 u 與 v 這一對。</li><li>其他子節點仍然各自取較大值，所以這種選法的邊數是 <code>dp[u][0] - max(dp[v][0], dp[v][1]) + dp[v][0] + 1</code>，對所有子節點 v 取最大值即為 <code>dp[u][1]</code>。</li><li>葉節點沒有子節點，<code>dp[u][1]</code> 代表不可能發生的情況，設為 0 也不會超過 <code>dp[u][0]</code>，因此不影響父節點取較大值的結果。</li><li><code>dfs(u, p)</code> 先遞迴處理完所有子節點，再計算 u 的兩個狀態，這種由子節點的結果算出父節點的做法稱為樹 DP。</li><li>答案是根節點的 <code>max(dp[1][0], dp[1][1])</code>。</li><li><code>array&lt;int, 2&gt;</code> 是長度固定為 2 的陣列，<code>vector&lt;array&lt;int, 2&gt;&gt;</code> 讓每個節點各有兩格狀態，整張表只需配置一次記憶體，比 <code>vector&lt;vector&lt;int&gt;&gt;</code> 為每個節點各配置一個小 <code>vector</code> 更快。</li><li>每個節點只會被拜訪一次，計算兩個狀態時也只看自己的子節點，時間複雜度是 O(n)。</li><li>邊是無向的，建圖時兩個方向都要存，DFS 時傳入父節點 p，遇到 p 就跳過，避免沿著來時的邊走回父節點。</li><li>n=1 時沒有邊，DFS 只拜訪節點 1，答案是 0，不需要特別處理。</li><li>樹是一條鏈時遞迴深度可達 2·10<sup>5</sup> 層，CSES 的堆疊空間足夠，但部分本機環境的預設堆疊較小，測試這類輸入時可能需要調大堆疊限制。</li><li>輸入有 2·10<sup>5</sup> 行，需關閉同步以加快讀取。</li></ul></div>
+      </details>
+      <details class="collapse cses-fold">
+        <summary>AC 程式 <span class="collapse-tag">C++ · 37 行</span></summary>
+        <div class="collapse-body">
+<div class="code-block">
+  <div class="code-block-header"><span class="code-block-lang">cpp</span><button class="code-copy-btn" type="button">複製</button></div>
+<pre><code><span class="tk-kw">#include</span><span class="tk-st"> &lt;bits/stdc++.h&gt;</span>
+<span class="tk-kw">using</span> <span class="tk-kw">namespace</span> std;
+
+vector&lt;vector&lt;<span class="tk-kw">int</span>&gt;&gt; adj;
+vector&lt;array&lt;<span class="tk-kw">int</span>, <span class="tk-num">2</span>&gt;&gt; dp;  <span class="tk-cm">// dp[u][0]、dp[u][1] 是 u 不配對、與某個子節點配對時，子樹內最多的邊數</span>
+
+<span class="tk-kw">void</span> <span class="tk-fn">dfs</span>(<span class="tk-kw">int</span> u, <span class="tk-kw">int</span> p) {
+    <span class="tk-cm">// 先處理完所有子節點，u 不配對時每個子節點各自取較大值</span>
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> v : adj[u]) {
+        <span class="tk-kw">if</span> (v == p) <span class="tk-kw">continue</span>;
+        <span class="tk-fn">dfs</span>(v, u);
+        dp[u][<span class="tk-num">0</span>] += <span class="tk-fn">max</span>(dp[v][<span class="tk-num">0</span>], dp[v][<span class="tk-num">1</span>]);
+    }
+    <span class="tk-cm">// 枚舉與 u 配對的子節點 v，v 的子樹改取 dp[v][0]，再加上 u 與 v 這一對</span>
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> v : adj[u]) {
+        <span class="tk-kw">if</span> (v == p) <span class="tk-kw">continue</span>;
+        dp[u][<span class="tk-num">1</span>] = <span class="tk-fn">max</span>(dp[u][<span class="tk-num">1</span>], dp[u][<span class="tk-num">0</span>] - <span class="tk-fn">max</span>(dp[v][<span class="tk-num">0</span>], dp[v][<span class="tk-num">1</span>]) + dp[v][<span class="tk-num">0</span>] + <span class="tk-num">1</span>);
+    }
+}
+
+<span class="tk-kw">int</span> <span class="tk-fn">main</span>() {
+    ios::<span class="tk-fn">sync_with_stdio</span>(<span class="tk-kw">false</span>);
+    cin.<span class="tk-fn">tie</span>(<span class="tk-kw">nullptr</span>);
+    <span class="tk-kw">int</span> n;
+    cin &gt;&gt; n;
+    adj.<span class="tk-fn">resize</span>(n + <span class="tk-num">1</span>);
+    dp.<span class="tk-fn">assign</span>(n + <span class="tk-num">1</span>, {<span class="tk-num">0</span>, <span class="tk-num">0</span>});
+    <span class="tk-cm">// 無向邊，兩個方向都要存</span>
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> i = <span class="tk-num">0</span>; i &lt; n - <span class="tk-num">1</span>; i++) {
+        <span class="tk-kw">int</span> a, b;
+        cin &gt;&gt; a &gt;&gt; b;
+        adj[a].<span class="tk-fn">push_back</span>(b);
+        adj[b].<span class="tk-fn">push_back</span>(a);
+    }
+    <span class="tk-fn">dfs</span>(<span class="tk-num">1</span>, <span class="tk-num">0</span>);  <span class="tk-cm">// 以節點 1 為根，0 代表沒有父節點</span>
+    cout &lt;&lt; <span class="tk-fn">max</span>(dp[<span class="tk-num">1</span>][<span class="tk-num">0</span>], dp[<span class="tk-num">1</span>][<span class="tk-num">1</span>]) &lt;&lt; endl;
+}</code></pre>
+</div>
+        </div>
+      </details>
+    </section>
+    <section id="p1131" class="cses-problem">
+      <span class="section-eyebrow">第 03 題 · 樹直徑 · BFS</span>
+      <h2>Tree Diameter</h2>
+      <div class="cses-meta"><span class="cses-tag">樹直徑</span><span class="cses-tag">BFS</span><span class="cses-limit">時限 1.00 s · 記憶體 512 MB</span><a class="cses-link" href="https://cses.fi/problemset/task/1131" target="_blank" rel="noopener">CSES 1131 ↗</a></div>
+      <h3>題目敘述</h3>
+      <p>給定一棵包含n個節點的樹。</p>
+      <p>樹的直徑是任意兩個節點之間距離的最大值。求這棵樹的直徑。</p>
+      <p>輸入第一行有一個整數n，代表節點數，節點編號為1, 2, …, n。</p>
+      <p>接著有n-1行描述樹的邊，每行有兩個整數a和b，代表節點a與節點b之間有一條邊。</p>
+      <p>輸出一個整數，代表樹的直徑。</p>
+      <p class="cses-label">測資範圍</p>
+      <ul class="cses-ranges"><li>1 ≤ n ≤ 2·10<sup>5</sup></li><li>1 ≤ a, b ≤ n</li></ul>
+      <h3>範例測資</h3>
+      <div class="cses-samples"><div class="cses-sample"><div class="cses-sample-head">Input</div><pre>5
+1 2
+1 3
+3 4
+3 5</pre></div><div class="cses-sample"><div class="cses-sample-head">Output</div><pre>3</pre></div></div>
+      
+      <details class="collapse cses-fold">
+        <summary>解題思路 <span class="collapse-tag">17 個重點</span></summary>
+        <div class="collapse-body"><ul class="cses-ideas"><li>範例中最長的路徑是 2 → 1 → 3 → 5，共經過 3 條邊，因此直徑為 3。</li><li>樹上任兩個節點之間恰好有一條路徑，兩點的距離就是這條路徑上的邊數。</li><li>從每個節點各做一次 BFS 可以求出所有距離，但總共需要 O(n<sup>2</sup>) 的時間，n=2·10<sup>5</sup> 時會超時。</li><li>求直徑只需要兩次 BFS，先從節點 1 出發找出最遠的節點 x，再從 x 出發找出最遠的距離，這個距離就是直徑。</li><li>這個做法成立的關鍵是一個性質，從任意節點 s 出發的最遠點 x，必定是某一條直徑的端點。</li><li>證明這個性質時，設 a 到 b 是一條直徑，長度為 D，並把直徑上離 s 最近的點記為 c、離 x 最近的點記為 w。</li><li>a 與 b 的角色對稱，不妨假設 w 落在直徑上 c 到 b 的這一段，此時 s 到 b 的路徑依序經過 c 與 w，距離等於 s 到 c、c 到 w、w 到 b 三段的和。</li><li>從 s 依序走到 c、w、x 也能到達 x，所以 s 到 x 的距離不超過 s 到 c、c 到 w、w 到 x 三段的和。</li><li>x 是離 s 最遠的點，s 到 x 不短於 s 到 b，比較兩個三段和可得 w 到 x 不短於 w 到 b。</li><li>從 x 走到直徑上的任何一點都會先經過 w，所以 a 到 x 的距離等於 a 到 w 加上 w 到 x，至少是 a 到 w 加上 w 到 b，也就是 D。</li><li>因此 a 到 x 也是一條直徑，x 是直徑的端點，從 x 出發的最遠距離就是直徑的長度。</li><li>BFS 從起點出發，先找出距離為 1 的節點，再由它們找出距離為 2 的節點，一層一層往外擴散，每個節點第一次被走到時的層數就是它與起點的距離。</li><li><code>bfs(s)</code> 回傳從 s 到每個節點的距離，<code>dist</code> 的初始值 -1 代表尚未走到，樹上沒有環，這個判斷同時能避免走回父節點。</li><li><code>max_element</code> 回傳指向最大值的迭代器，減去 <code>begin()</code> 即可得到最遠節點的編號。</li><li>每次 BFS 都只把每個節點放進佇列一次，時間複雜度是 O(n)。</li><li>n=1 時兩次 BFS 都只走到節點 1，直徑為 0，不需要特別處理。</li><li>輸入有 2·10<sup>5</sup> 行，需關閉同步以加快讀取。</li></ul></div>
+      </details>
+      <details class="collapse cses-fold">
+        <summary>AC 程式 <span class="collapse-tag">C++ · 43 行</span></summary>
+        <div class="collapse-body">
+<div class="code-block">
+  <div class="code-block-header"><span class="code-block-lang">cpp</span><button class="code-copy-btn" type="button">複製</button></div>
+<pre><code><span class="tk-kw">#include</span><span class="tk-st"> &lt;bits/stdc++.h&gt;</span>
+<span class="tk-kw">using</span> <span class="tk-kw">namespace</span> std;
+
+<span class="tk-kw">int</span> n;
+vector&lt;vector&lt;<span class="tk-kw">int</span>&gt;&gt; adj;
+
+<span class="tk-cm">// 從 s 出發做 BFS，回傳 s 到每個節點的距離</span>
+vector&lt;<span class="tk-kw">int</span>&gt; <span class="tk-fn">bfs</span>(<span class="tk-kw">int</span> s) {
+    vector&lt;<span class="tk-kw">int</span>&gt; <span class="tk-fn">dist</span>(n + <span class="tk-num">1</span>, -<span class="tk-num">1</span>);  <span class="tk-cm">// -1 代表尚未走到</span>
+    queue&lt;<span class="tk-kw">int</span>&gt; q;
+    dist[s] = <span class="tk-num">0</span>;
+    q.<span class="tk-fn">push</span>(s);
+    <span class="tk-kw">while</span> (!q.<span class="tk-fn">empty</span>()) {
+        <span class="tk-kw">int</span> u = q.<span class="tk-fn">front</span>();
+        q.<span class="tk-fn">pop</span>();
+        <span class="tk-kw">for</span> (<span class="tk-kw">int</span> v : adj[u]) {
+            <span class="tk-kw">if</span> (dist[v] != -<span class="tk-num">1</span>) <span class="tk-kw">continue</span>;  <span class="tk-cm">// 已經走過，父節點也包含在內</span>
+            dist[v] = dist[u] + <span class="tk-num">1</span>;
+            q.<span class="tk-fn">push</span>(v);
+        }
+    }
+    <span class="tk-kw">return</span> dist;
+}
+
+<span class="tk-kw">int</span> <span class="tk-fn">main</span>() {
+    ios::<span class="tk-fn">sync_with_stdio</span>(<span class="tk-kw">false</span>);
+    cin.<span class="tk-fn">tie</span>(<span class="tk-kw">nullptr</span>);
+    cin &gt;&gt; n;
+    adj.<span class="tk-fn">resize</span>(n + <span class="tk-num">1</span>);
+    <span class="tk-cm">// 無向邊，兩個方向都要存</span>
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> i = <span class="tk-num">0</span>; i &lt; n - <span class="tk-num">1</span>; i++) {
+        <span class="tk-kw">int</span> a, b;
+        cin &gt;&gt; a &gt;&gt; b;
+        adj[a].<span class="tk-fn">push_back</span>(b);
+        adj[b].<span class="tk-fn">push_back</span>(a);
+    }
+    <span class="tk-cm">// 從節點 1 出發的最遠點 x 是某一條直徑的端點</span>
+    vector&lt;<span class="tk-kw">int</span>&gt; d1 = <span class="tk-fn">bfs</span>(<span class="tk-num">1</span>);
+    <span class="tk-kw">int</span> x = <span class="tk-fn">max_element</span>(d1.<span class="tk-fn">begin</span>() + <span class="tk-num">1</span>, d1.<span class="tk-fn">end</span>()) - d1.<span class="tk-fn">begin</span>();
+    <span class="tk-cm">// 從 x 出發的最遠距離就是直徑</span>
+    vector&lt;<span class="tk-kw">int</span>&gt; d2 = <span class="tk-fn">bfs</span>(x);
+    cout &lt;&lt; *<span class="tk-fn">max_element</span>(d2.<span class="tk-fn">begin</span>() + <span class="tk-num">1</span>, d2.<span class="tk-fn">end</span>()) &lt;&lt; endl;
+}</code></pre>
+</div>
+        </div>
+      </details>
+    </section>
+    <section id="p1132" class="cses-problem">
+      <span class="section-eyebrow">第 04 題 · 樹直徑 · BFS</span>
+      <h2>Tree Distances I</h2>
+      <div class="cses-meta"><span class="cses-tag">樹直徑</span><span class="cses-tag">BFS</span><span class="cses-limit">時限 1.00 s · 記憶體 512 MB</span><a class="cses-link" href="https://cses.fi/problemset/task/1132" target="_blank" rel="noopener">CSES 1132 ↗</a></div>
+      <h3>題目敘述</h3>
+      <p>給定一棵包含n個節點的樹。</p>
+      <p>對每個節點，求它與其他節點之間距離的最大值。</p>
+      <p>輸入第一行有一個整數n，代表節點數，節點編號為1, 2, …, n。</p>
+      <p>接著有n-1行描述樹的邊，每行有兩個整數a和b，代表節點a與節點b之間有一條邊。</p>
+      <p>輸出n個整數，依序是節點1, 2, …, n與其他節點之間距離的最大值。</p>
+      <p class="cses-label">測資範圍</p>
+      <ul class="cses-ranges"><li>1 ≤ n ≤ 2·10<sup>5</sup></li><li>1 ≤ a, b ≤ n</li></ul>
+      <h3>範例測資</h3>
+      <div class="cses-samples"><div class="cses-sample"><div class="cses-sample-head">Input</div><pre>5
+1 2
+1 3
+3 4
+3 5</pre></div><div class="cses-sample"><div class="cses-sample-head">Output</div><pre>2 3 2 3 3</pre></div></div>
+      
+      <details class="collapse cses-fold">
+        <summary>解題思路 <span class="collapse-tag">19 個重點</span></summary>
+        <div class="collapse-body"><ul class="cses-ideas"><li>範例中節點 2 到節點 4 或 5 的距離都是 3，是節點 2 能走到的最遠距離，因此節點 2 的答案是 3。</li><li>從每個節點各做一次 BFS 需要 O(n<sup>2</sup>) 的時間，n=2·10<sup>5</sup> 時會超時，需要利用樹直徑的性質。</li><li>直徑是樹上距離最遠的兩個節點之間的路徑，設 a 與 b 是某一條直徑的兩個端點，直徑長度為 D。</li><li>關鍵性質是，對任意節點 u，離 u 最遠的距離必定等於 u 到 a 與 u 到 b 兩者的較大值。</li><li>證明這個性質時，任取一個節點 v，並把直徑上離 u 最近的點記為 c、離 v 最近的點記為 w。</li><li>從 v 走到直徑上的任何一點都會先經過 w，所以 a 到 v 的距離等於 a 到 w 加上 w 到 v。</li><li>a 到 v 的距離不超過直徑長度 D，也就是 a 到 w 加上 w 到 b，因此 w 到 v 不超過 w 到 b，同理 w 到 v 也不超過 w 到 a。</li><li>若 w 落在直徑上 c 到 b 的這一段，從 u 依序走到 c、w、v 也能到達 v，所以 u 到 v 的距離不超過 u 到 c、c 到 w、w 到 v 三段的和。</li><li>把其中的 w 到 v 換成不短於它的 w 到 b，三段的和恰好是 u 到 b 的距離，因此 u 到 v 的距離不超過 u 到 b 的距離。</li><li>若 w 落在直徑上 c 到 a 的這一段，同理可得 u 到 v 的距離不超過 u 到 a 的距離。</li><li>因此任何節點與 u 的距離都不超過 u 到 a、u 到 b 的較大值，而這個較大值本身就是 u 到某個節點的距離，所以它就是答案。</li><li>直徑的端點可以用兩次 BFS 求出，從節點 1 出發的最遠點 a 是某一條直徑的端點，理由見 Tree Diameter 這一題。</li><li>a 是直徑的端點，從 a 出發的最遠點 b 與 a 的距離等於直徑長度 D，因此 a 到 b 就是一條直徑。</li><li>從 a 出發的 BFS 同時求出每個節點到 a 的距離 <code>da</code>，再從 b 出發做一次 BFS 求出每個節點到 b 的距離 <code>db</code>，節點 i 的答案是 <code>max(da[i], db[i])</code>。</li><li>BFS 從起點一層一層往外擴散，每個節點第一次被走到時的層數就是它與起點的距離，<code>dist</code> 的初始值 -1 代表尚未走到。</li><li><code>max_element</code> 回傳指向最大值的迭代器，減去 <code>begin()</code> 即可得到最遠節點的編號。</li><li>共做三次 BFS，每次都是 O(n)，時間複雜度是 O(n)。</li><li>n=1 時沒有其他節點，三次 BFS 都只走到節點 1，輸出 0。</li><li>輸入有 2·10<sup>5</sup> 行，需關閉同步以加快讀取。</li></ul></div>
+      </details>
+      <details class="collapse cses-fold">
+        <summary>AC 程式 <span class="collapse-tag">C++ · 47 行</span></summary>
+        <div class="collapse-body">
+<div class="code-block">
+  <div class="code-block-header"><span class="code-block-lang">cpp</span><button class="code-copy-btn" type="button">複製</button></div>
+<pre><code><span class="tk-kw">#include</span><span class="tk-st"> &lt;bits/stdc++.h&gt;</span>
+<span class="tk-kw">using</span> <span class="tk-kw">namespace</span> std;
+
+<span class="tk-kw">int</span> n;
+vector&lt;vector&lt;<span class="tk-kw">int</span>&gt;&gt; adj;
+
+<span class="tk-cm">// 從 s 出發做 BFS，回傳 s 到每個節點的距離</span>
+vector&lt;<span class="tk-kw">int</span>&gt; <span class="tk-fn">bfs</span>(<span class="tk-kw">int</span> s) {
+    vector&lt;<span class="tk-kw">int</span>&gt; <span class="tk-fn">dist</span>(n + <span class="tk-num">1</span>, -<span class="tk-num">1</span>);  <span class="tk-cm">// -1 代表尚未走到</span>
+    queue&lt;<span class="tk-kw">int</span>&gt; q;
+    dist[s] = <span class="tk-num">0</span>;
+    q.<span class="tk-fn">push</span>(s);
+    <span class="tk-kw">while</span> (!q.<span class="tk-fn">empty</span>()) {
+        <span class="tk-kw">int</span> u = q.<span class="tk-fn">front</span>();
+        q.<span class="tk-fn">pop</span>();
+        <span class="tk-kw">for</span> (<span class="tk-kw">int</span> v : adj[u]) {
+            <span class="tk-kw">if</span> (dist[v] != -<span class="tk-num">1</span>) <span class="tk-kw">continue</span>;  <span class="tk-cm">// 已經走過，父節點也包含在內</span>
+            dist[v] = dist[u] + <span class="tk-num">1</span>;
+            q.<span class="tk-fn">push</span>(v);
+        }
+    }
+    <span class="tk-kw">return</span> dist;
+}
+
+<span class="tk-kw">int</span> <span class="tk-fn">main</span>() {
+    ios::<span class="tk-fn">sync_with_stdio</span>(<span class="tk-kw">false</span>);
+    cin.<span class="tk-fn">tie</span>(<span class="tk-kw">nullptr</span>);
+    cin &gt;&gt; n;
+    adj.<span class="tk-fn">resize</span>(n + <span class="tk-num">1</span>);
+    <span class="tk-cm">// 無向邊，兩個方向都要存</span>
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> i = <span class="tk-num">0</span>; i &lt; n - <span class="tk-num">1</span>; i++) {
+        <span class="tk-kw">int</span> u, v;
+        cin &gt;&gt; u &gt;&gt; v;
+        adj[u].<span class="tk-fn">push_back</span>(v);
+        adj[v].<span class="tk-fn">push_back</span>(u);
+    }
+    <span class="tk-cm">// 從節點 1 出發的最遠點 a 是某一條直徑的端點</span>
+    vector&lt;<span class="tk-kw">int</span>&gt; d1 = <span class="tk-fn">bfs</span>(<span class="tk-num">1</span>);
+    <span class="tk-kw">int</span> a = <span class="tk-fn">max_element</span>(d1.<span class="tk-fn">begin</span>() + <span class="tk-num">1</span>, d1.<span class="tk-fn">end</span>()) - d1.<span class="tk-fn">begin</span>();
+    <span class="tk-cm">// 從 a 出發的最遠點 b 與 a 構成一條直徑</span>
+    vector&lt;<span class="tk-kw">int</span>&gt; da = <span class="tk-fn">bfs</span>(a);
+    <span class="tk-kw">int</span> b = <span class="tk-fn">max_element</span>(da.<span class="tk-fn">begin</span>() + <span class="tk-num">1</span>, da.<span class="tk-fn">end</span>()) - da.<span class="tk-fn">begin</span>();
+    vector&lt;<span class="tk-kw">int</span>&gt; db = <span class="tk-fn">bfs</span>(b);
+    <span class="tk-cm">// 每個節點的最遠距離是到 a 與到 b 的較大值</span>
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> i = <span class="tk-num">1</span>; i &lt;= n; i++) cout &lt;&lt; <span class="tk-fn">max</span>(da[i], db[i]) &lt;&lt; <span class="tk-st">" "</span>;
+    cout &lt;&lt; endl;
+}</code></pre>
+</div>
+        </div>
+      </details>
+    </section>
+    <section id="p1133" class="cses-problem">
+      <span class="section-eyebrow">第 05 題 · 換根 DP</span>
+      <h2>Tree Distances II</h2>
+      <div class="cses-meta"><span class="cses-tag">換根 DP</span><span class="cses-limit">時限 1.00 s · 記憶體 512 MB</span><a class="cses-link" href="https://cses.fi/problemset/task/1133" target="_blank" rel="noopener">CSES 1133 ↗</a></div>
+      <h3>題目敘述</h3>
+      <p>給定一棵包含n個節點的樹。</p>
+      <p>對每個節點，求它到所有其他節點的距離總和。</p>
+      <p>輸入第一行有一個整數n，代表節點數，節點編號為1, 2, …, n。</p>
+      <p>接著有n-1行描述樹的邊，每行有兩個整數a和b，代表節點a與節點b之間有一條邊。</p>
+      <p>輸出n個整數，依序是節點1, 2, …, n到所有其他節點的距離總和。</p>
+      <p class="cses-label">測資範圍</p>
+      <ul class="cses-ranges"><li>1 ≤ n ≤ 2·10<sup>5</sup></li><li>1 ≤ a, b ≤ n</li></ul>
+      <h3>範例測資</h3>
+      <div class="cses-samples"><div class="cses-sample"><div class="cses-sample-head">Input</div><pre>5
+1 2
+1 3
+3 4
+3 5</pre></div><div class="cses-sample"><div class="cses-sample-head">Output</div><pre>6 9 5 8 8</pre></div></div>
+      
+      <details class="collapse cses-fold">
+        <summary>解題思路 <span class="collapse-tag">18 個重點</span></summary>
+        <div class="collapse-body"><ul class="cses-ideas"><li>範例中節點 1 到節點 2、3、4、5 的距離分別是 1、1、2、2，總和為 6。</li><li>從每個節點各做一次 BFS 需要 O(n<sup>2</sup>) 的時間，n=2·10<sup>5</sup> 時會超時。</li><li>改為先算出一個節點的答案，再利用相鄰兩個節點答案之間的關係，推出其他所有節點的答案。</li><li>以節點 1 為根，節點到根的距離稱為深度，節點 1 的答案就是所有節點的深度總和。</li><li>第一次 DFS 把每個節點的深度累加到 <code>ans[1]</code>，同時求出子樹大小 <code>sub[u]</code>，也就是以 u 為根的子樹所包含的節點數。</li><li>設 v 是 u 的子節點，比較從 u 出發與從 v 出發的距離總和。</li><li>v 的子樹內共有 <code>sub[v]</code> 個節點，它們到 v 的距離都比到 u 少 1。</li><li>其餘 <code>n - sub[v]</code> 個節點到 v 的路徑都會經過 u，距離都比到 u 多 1。</li><li>因此 <code>ans[v] = ans[u] - sub[v] + (n - sub[v])</code>，整理後是 <code>ans[v] = ans[u] + n - 2 * sub[v]</code>。</li><li>第二次 DFS 從根往下走，父節點的答案先算好，再用這個式子推出每個子節點的答案。</li><li>這種先求出一個根的答案，再把根移到相鄰節點、利用相鄰關係推出所有節點答案的技巧稱為換根 DP。</li><li>兩次 DFS 都只拜訪每個節點一次，時間複雜度是 O(n)。</li><li>n=1 時兩次 DFS 都只拜訪節點 1，輸出 0。</li><li>距離總和最大的情況是鏈狀樹的端點，約為 n<sup>2</sup>/2，也就是 2·10<sup>10</sup>，超過 <code>int</code> 的範圍，答案需使用 <code>long long</code>。</li><li><code>ans[u] + n - 2 * sub[v]</code> 由左往右計算，<code>ans[u]</code> 是 <code>llt</code>，整個式子都會以 <code>llt</code> 計算，不會溢位。</li><li>邊是無向的，建圖時兩個方向都要存，DFS 時傳入父節點 p，遇到 p 就跳過，避免沿著來時的邊走回父節點。</li><li>樹是一條鏈時遞迴深度可達 2·10<sup>5</sup> 層，CSES 的堆疊空間足夠，但部分本機環境的預設堆疊較小，測試這類輸入時可能需要調大堆疊限制。</li><li>輸入有 2·10<sup>5</sup> 行，需關閉同步以加快讀取。</li></ul></div>
+      </details>
+      <details class="collapse cses-fold">
+        <summary>AC 程式 <span class="collapse-tag">C++ · 49 行</span></summary>
+        <div class="collapse-body">
+<div class="code-block">
+  <div class="code-block-header"><span class="code-block-lang">cpp</span><button class="code-copy-btn" type="button">複製</button></div>
+<pre><code><span class="tk-kw">#include</span><span class="tk-st"> &lt;bits/stdc++.h&gt;</span>
+<span class="tk-kw">using</span> <span class="tk-kw">namespace</span> std;
+<span class="tk-kw">typedef</span> <span class="tk-kw">long</span> <span class="tk-kw">long</span> <span class="tk-kw">int</span> <span class="tk-kw">llt</span>;
+
+<span class="tk-kw">int</span> n;
+vector&lt;vector&lt;<span class="tk-kw">int</span>&gt;&gt; adj;
+vector&lt;<span class="tk-kw">int</span>&gt; sub;  <span class="tk-cm">// sub[u] 是以節點 1 為根時，u 的子樹大小</span>
+vector&lt;<span class="tk-kw">llt</span>&gt; ans;  <span class="tk-cm">// ans[u] 是 u 到所有節點的距離總和，最大約 2·10^10，超過 int</span>
+
+<span class="tk-cm">// 第一次 DFS，求出子樹大小，並把每個節點的深度累加到 ans[1]</span>
+<span class="tk-kw">void</span> <span class="tk-fn">dfs1</span>(<span class="tk-kw">int</span> u, <span class="tk-kw">int</span> p, <span class="tk-kw">int</span> depth) {
+    sub[u] = <span class="tk-num">1</span>;
+    ans[<span class="tk-num">1</span>] += depth;
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> v : adj[u]) {
+        <span class="tk-kw">if</span> (v == p) <span class="tk-kw">continue</span>;
+        <span class="tk-fn">dfs1</span>(v, u, depth + <span class="tk-num">1</span>);
+        sub[u] += sub[v];
+    }
+}
+
+<span class="tk-cm">// 第二次 DFS，由父節點的答案推出子節點的答案</span>
+<span class="tk-kw">void</span> <span class="tk-fn">dfs2</span>(<span class="tk-kw">int</span> u, <span class="tk-kw">int</span> p) {
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> v : adj[u]) {
+        <span class="tk-kw">if</span> (v == p) <span class="tk-kw">continue</span>;
+        <span class="tk-cm">// v 子樹內的 sub[v] 個節點近 1，其餘 n - sub[v] 個節點遠 1</span>
+        ans[v] = ans[u] + n - <span class="tk-num">2</span> * sub[v];
+        <span class="tk-fn">dfs2</span>(v, u);
+    }
+}
+
+<span class="tk-kw">int</span> <span class="tk-fn">main</span>() {
+    ios::<span class="tk-fn">sync_with_stdio</span>(<span class="tk-kw">false</span>);
+    cin.<span class="tk-fn">tie</span>(<span class="tk-kw">nullptr</span>);
+    cin &gt;&gt; n;
+    adj.<span class="tk-fn">resize</span>(n + <span class="tk-num">1</span>);
+    sub.<span class="tk-fn">resize</span>(n + <span class="tk-num">1</span>);
+    ans.<span class="tk-fn">resize</span>(n + <span class="tk-num">1</span>);
+    <span class="tk-cm">// 無向邊，兩個方向都要存</span>
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> i = <span class="tk-num">0</span>; i &lt; n - <span class="tk-num">1</span>; i++) {
+        <span class="tk-kw">int</span> a, b;
+        cin &gt;&gt; a &gt;&gt; b;
+        adj[a].<span class="tk-fn">push_back</span>(b);
+        adj[b].<span class="tk-fn">push_back</span>(a);
+    }
+    <span class="tk-fn">dfs1</span>(<span class="tk-num">1</span>, <span class="tk-num">0</span>, <span class="tk-num">0</span>);  <span class="tk-cm">// 以節點 1 為根，0 代表沒有父節點</span>
+    <span class="tk-fn">dfs2</span>(<span class="tk-num">1</span>, <span class="tk-num">0</span>);
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> i = <span class="tk-num">1</span>; i &lt;= n; i++) cout &lt;&lt; ans[i] &lt;&lt; <span class="tk-st">" "</span>;
+    cout &lt;&lt; endl;
+}</code></pre>
+</div>
+        </div>
+      </details>
+    </section>
+    <section id="p1687" class="cses-problem">
+      <span class="section-eyebrow">第 06 題 · 倍增</span>
+      <h2>Company Queries I</h2>
+      <div class="cses-meta"><span class="cses-tag">倍增</span><span class="cses-limit">時限 1.00 s · 記憶體 512 MB</span><a class="cses-link" href="https://cses.fi/problemset/task/1687" target="_blank" rel="noopener">CSES 1687 ↗</a></div>
+      <h3>題目敘述</h3>
+      <p>一間公司有n位員工，形成樹狀的階層結構，除了總經理以外，每位員工都有一位上司。</p>
+      <p>處理q筆詢問，每筆詢問的形式是員工x往上k層的上司是誰。</p>
+      <p>輸入第一行有兩個整數n和q，代表員工人數與詢問數。員工編號為1, 2, …, n，其中員工1是總經理。</p>
+      <p>下一行有n-1個整數e<sub>2</sub>, e<sub>3</sub>, …, e<sub>n</sub>，依序是員工2, 3, …, n的上司。</p>
+      <p>最後有q行描述詢問，每行有兩個整數x和k，詢問員工x往上k層的上司是誰。</p>
+      <p>對每筆詢問輸出答案。若這樣的上司不存在，輸出 <code>-1</code>。</p>
+      <p class="cses-label">測資範圍</p>
+      <ul class="cses-ranges"><li>1 ≤ n, q ≤ 2·10<sup>5</sup></li><li>1 ≤ e<sub>i</sub> ≤ i-1</li><li>1 ≤ x ≤ n</li><li>1 ≤ k ≤ n</li></ul>
+      <h3>範例測資</h3>
+      <div class="cses-samples"><div class="cses-sample"><div class="cses-sample-head">Input</div><pre>5 3
+1 1 3 3
+4 1
+4 2
+4 3</pre></div><div class="cses-sample"><div class="cses-sample-head">Output</div><pre>3
+1
+-1</pre></div></div>
+      
+      <details class="collapse cses-fold">
+        <summary>解題思路 <span class="collapse-tag">16 個重點</span></summary>
+        <div class="collapse-body"><ul class="cses-ideas"><li>範例中員工 4 的上司是 3，員工 3 的上司是 1，員工 1 是總經理，沒有上司，因此往上 1、2、3 層的答案分別是 3、1、<code>-1</code>。</li><li>沿著上司一層一層往上走，每筆詢問最多需要 k 步，k 與 q 都可達 2·10<sup>5</sup>，最壞情況共需 4·10<sup>10</sup> 步，會超時。</li><li>任何正整數 k 都能拆成若干個 2 的冪次的和，例如 13 = 8 + 4 + 1，因此往上 13 層可以拆成往上 8 層、4 層、1 層三次跳躍。</li><li>若事先算好每位員工往上 2<sup>j</sup> 層的上司，每筆詢問只需依照 k 的二進位表示跳躍，最多跳 log k 次，這種技巧稱為倍增。</li><li><code>up[j][x]</code> 代表員工 x 往上 2<sup>j</sup> 層的上司，<code>up[0][x]</code> 就是直屬上司 e<sub>x</sub>。</li><li>往上 2<sup>j</sup> 層等於先往上 2<sup>j-1</sup> 層，再從那裡往上 2<sup>j-1</sup> 層，因此 <code>up[j][x] = up[j - 1][up[j - 1][x]]</code>，依 j 由小到大建表即可。</li><li>以 0 代表不存在的上司，總經理的 <code>up[0][1]</code> 為 0，並讓 <code>up[j][0]</code> 一律為 0，跳過總經理之後會一直停在 0，不需要另外判斷邊界。</li><li>k ≤ n ≤ 2·10<sup>5</sup> &lt; 2<sup>18</sup>，因此 j 只需要 0 到 17，共 18 層。</li><li>詢問時從低位到高位檢查 k 的每個位元，將 1 左移 j 位後與 k 做 AND，結果不為 0 代表第 j 個位元為 1，此時把 x 換成 <code>up[j][x]</code>。</li><li>各段跳躍的層數加起來固定是 k，跳躍的先後順序不影響最後停下的位置。</li><li>跳完之後 x 為 0 代表往上 k 層已經超過總經理，輸出 <code>-1</code>，否則輸出 x。</li><li><code>while (q--)</code> 先判斷 q 是否不為 0 再把 q 減 1，迴圈恰好執行 q 次。</li><li>n=1 時第二行沒有任何數字，讀取上司的迴圈不會執行，每筆詢問都會跳到 0，輸出 <code>-1</code>。</li><li>建表需要 18n 次運算，每筆詢問需要 18 次運算，總計約 (2·10<sup>5</sup> + 2·10<sup>5</sup>) × 18，也就是 7.2·10<sup>6</sup> 次運算。</li><li>輸入有 6·10<sup>5</sup> 個數字，需關閉同步以加快讀取。</li><li>輸出多達 2·10<sup>5</sup> 行，<code>endl</code> 每次都會 flush，也就是立刻把輸出緩衝區的內容寫出，實測在最大測資上會讓執行時間增加一倍以上，因此詢問的答案改用 <code>"\n"</code> 換行。</li></ul></div>
+      </details>
+      <details class="collapse cses-fold">
+        <summary>AC 程式 <span class="collapse-tag">C++ · 28 行</span></summary>
+        <div class="collapse-body">
+<div class="code-block">
+  <div class="code-block-header"><span class="code-block-lang">cpp</span><button class="code-copy-btn" type="button">複製</button></div>
+<pre><code><span class="tk-kw">#include</span><span class="tk-st"> &lt;bits/stdc++.h&gt;</span>
+<span class="tk-kw">using</span> <span class="tk-kw">namespace</span> std;
+
+<span class="tk-kw">int</span> <span class="tk-fn">main</span>() {
+    ios::<span class="tk-fn">sync_with_stdio</span>(<span class="tk-kw">false</span>);
+    cin.<span class="tk-fn">tie</span>(<span class="tk-kw">nullptr</span>);
+    <span class="tk-kw">int</span> n, q;
+    cin &gt;&gt; n &gt;&gt; q;
+    <span class="tk-kw">const</span> <span class="tk-kw">int</span> LOG = <span class="tk-num">18</span>;  <span class="tk-cm">// k 最大 2·10^5，小於 2^18</span>
+    <span class="tk-cm">// up[j][x] 是員工 x 往上 2^j 層的上司，0 代表不存在</span>
+    vector&lt;vector&lt;<span class="tk-kw">int</span>&gt;&gt; <span class="tk-fn">up</span>(LOG, vector&lt;<span class="tk-kw">int</span>&gt;(n + <span class="tk-num">1</span>, <span class="tk-num">0</span>));
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> i = <span class="tk-num">2</span>; i &lt;= n; i++) cin &gt;&gt; up[<span class="tk-num">0</span>][i];
+    <span class="tk-cm">// 往上 2^j 層等於連續兩次往上 2^(j-1) 層</span>
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> j = <span class="tk-num">1</span>; j &lt; LOG; j++) {
+        <span class="tk-kw">for</span> (<span class="tk-kw">int</span> x = <span class="tk-num">1</span>; x &lt;= n; x++) up[j][x] = up[j - <span class="tk-num">1</span>][up[j - <span class="tk-num">1</span>][x]];
+    }
+    <span class="tk-kw">while</span> (q--) {
+        <span class="tk-kw">int</span> x, k;
+        cin &gt;&gt; x &gt;&gt; k;
+        <span class="tk-cm">// 第 j 個位元為 1 就往上跳 2^j 層，跳過總經理後會停在 0</span>
+        <span class="tk-kw">for</span> (<span class="tk-kw">int</span> j = <span class="tk-num">0</span>; j &lt; LOG; j++) {
+            <span class="tk-kw">if</span> (k &amp; (<span class="tk-num">1</span> &lt;&lt; j)) x = up[j][x];
+        }
+        <span class="tk-cm">// x 為 0 代表往上 k 層已經超過總經理，輸出多達 2·10^5 行，改用 "\n" 避免反覆 flush</span>
+        <span class="tk-kw">if</span> (x == <span class="tk-num">0</span>) cout &lt;&lt; -<span class="tk-num">1</span> &lt;&lt; <span class="tk-st">"\n"</span>;
+        <span class="tk-kw">else</span> cout &lt;&lt; x &lt;&lt; <span class="tk-st">"\n"</span>;
+    }
+}</code></pre>
+</div>
+        </div>
+      </details>
+    </section>
+    <section id="p1688" class="cses-problem">
+      <span class="section-eyebrow">第 07 題 · LCA · 倍增</span>
+      <h2>Company Queries II</h2>
+      <div class="cses-meta"><span class="cses-tag">LCA</span><span class="cses-tag">倍增</span><span class="cses-limit">時限 1.00 s · 記憶體 512 MB</span><a class="cses-link" href="https://cses.fi/problemset/task/1688" target="_blank" rel="noopener">CSES 1688 ↗</a></div>
+      <h3>題目敘述</h3>
+      <p>一間公司有n位員工，這些員工組成樹狀的階層結構，除了總經理以外，每位員工都有一位上司。</p>
+      <p>需要處理q筆詢問，每筆詢問員工a與員工b在階層中的最低共同上司是誰。</p>
+      <p>輸入第一行有兩個整數n與q，分別代表員工數量與詢問數量。員工編號為1, 2, …, n，其中員工1是總經理。</p>
+      <p>下一行有n-1個整數e<sub>2</sub>, e<sub>3</sub>, …, e<sub>n</sub>，依序代表員工2, 3, …, n的上司。</p>
+      <p>接下來q行描述詢問，每行有兩個整數a與b，詢問員工a與員工b的最低共同上司是誰。</p>
+      <p>對每筆詢問輸出答案。</p>
+      <p class="cses-label">測資範圍</p>
+      <ul class="cses-ranges"><li>1 ≤ n, q ≤ 2·10<sup>5</sup></li><li>1 ≤ e<sub>i</sub> ≤ i-1</li><li>1 ≤ a, b ≤ n</li></ul>
+      <h3>範例測資</h3>
+      <div class="cses-samples"><div class="cses-sample"><div class="cses-sample-head">Input</div><pre>5 3
+1 1 3 3
+4 5
+2 5
+1 4</pre></div><div class="cses-sample"><div class="cses-sample-head">Output</div><pre>3
+1
+1</pre></div></div>
+      
+      <details class="collapse cses-fold">
+        <summary>解題思路 <span class="collapse-tag">25 個重點</span></summary>
+        <div class="collapse-body"><ul class="cses-ideas"><li>把總經理當成根節點、每位員工的上司當成父節點，公司的階層就是一棵以節點 1 為根的樹。</li><li>員工 a 與 b 的最低共同上司，就是 a 與 b 的 LCA，也就是最低共同祖先，指兩者的共同祖先中深度最大的節點。</li><li>範例中詢問 1 與 4 的答案是 1，可知每個節點本身也算是自己的祖先，因此 a 是 b 的祖先時答案就是 a。</li><li>節點的深度是它與根節點之間的邊數，根節點的深度為 0。</li><li>題目保證 e<sub>i</sub> ≤ i-1，也就是上司的編號一定比自己小，依編號由小到大處理時，上司的深度已經先算好，節點 i 的深度等於上司的深度加 1。</li><li>最直接的做法是先讓較深的節點往上走到與另一點同一層，再讓兩者一起一層一層往上走直到相遇，但鏈狀的樹深度可達 2·10<sup>5</sup>，q 筆詢問總共可能要走約 4·10<sup>10</sup> 步，會超時。</li><li>改用倍增，也就是預先算出每個節點往上 2<sup>j</sup> 層的祖先，查詢時把要走的層數拆成 2 的冪次相加，每次跳一大段。</li><li>以 <code>up[j][v]</code> 表示節點 v 往上 2<sup>j</sup> 層的祖先，<code>up[0][v]</code> 就是 v 的上司。</li><li>往上 2<sup>j</sup> 層等於先往上 2<sup>j-1</sup> 層、再往上 2<sup>j-1</sup> 層，因此 <code>up[j][v] = up[j - 1][up[j - 1][v]]</code>，依 j 由小到大逐層填表。</li><li>節點 0 當作根節點上方的虛擬節點，根節點的上司記為 0，<code>up[j][0]</code> 永遠是 0，往上跳超過根節點時會停在 0，不會越界。</li><li>深度差最大為 n-1，小於 2<sup>18</sup> = 262144，因此 j 只需要 0 到 17，程式中以 <code>LOG = 18</code> 表示。</li><li>查詢時先讓 a 是較深的節點，把兩者的深度差 <code>diff</code> 寫成二進位，第 j 個位元為 1 就讓 a 往上跳 2<sup>j</sup> 層，跳完後 a 與 b 位於同一層。</li><li>例如深度差為 5，二進位是 101，a 先往上跳 1 層，再往上跳 4 層。</li><li>此時若 a 等於 b，代表原本較淺的 b 就是 a 的祖先，答案就是 b。</li><li>否則設 k 為兩者往上到 LCA 的層數，兩者各自往上 t 層所到的節點，在 t 小於 k 時一定不同，在 t 大於等於 k 時一定相同。</li><li>目標是讓兩者一起往上恰好 k-1 層，停在 LCA 正下方。</li><li>讓 j 由大到小嘗試，<code>up[j][a]</code> 與 <code>up[j][b]</code> 不同代表跳完仍在 LCA 下方，兩者一起往上跳 2<sup>j</sup> 層，相同代表這一跳會到達 LCA 或更上方，可能跳過頭，所以不跳。</li><li>這個過程等於從最高位元開始逐位湊出 k-1，全部嘗試完後，a 與 b 停在 LCA 正下方的兩個子節點，答案是 <code>up[0][a]</code>。</li><li>以範例的詢問 2 與 5 為例，5 比 2 深一層，5 先往上跳 1 層到 3，此時 3 與 2 的上司都是 1，任何一跳都不會讓兩者不同，因此不再跳，答案是 3 的上司 1。</li><li>n=1 時第二行沒有任何數字，讀取上司的迴圈不會執行，所有詢問的答案都是 1，不需要特別處理。</li><li>建表需要 O(n log n) 時間，每筆詢問需要 O(log n) 時間，總共約 4·10<sup>5</sup> × 18 ≈ 7.2·10<sup>6</sup> 次運算，不會超時。</li><li>表格 <code>up</code> 共有 18 × (n+1) 個 <code>int</code>，約 14 MB，在記憶體限制內。</li><li>詢問以 <code>while (q--)</code> 逐筆處理，每執行一次 q 就減 1，迴圈剛好執行 q 次。</li><li>輸入與輸出都多達 2·10<sup>5</sup> 行，需關閉同步以加快讀寫。</li><li><code>endl</code> 除了換行還會 flush 輸出緩衝區，也就是立刻把緩衝區的內容寫出，輸出多達 2·10<sup>5</sup> 行時每行都 flush 會明顯拖慢速度，因此這裡改用 <code>"\n"</code>。</li></ul></div>
+      </details>
+      <details class="collapse cses-fold">
+        <summary>AC 程式 <span class="collapse-tag">C++ · 48 行</span></summary>
+        <div class="collapse-body">
+<div class="code-block">
+  <div class="code-block-header"><span class="code-block-lang">cpp</span><button class="code-copy-btn" type="button">複製</button></div>
+<pre><code><span class="tk-kw">#include</span><span class="tk-st"> &lt;bits/stdc++.h&gt;</span>
+<span class="tk-kw">using</span> <span class="tk-kw">namespace</span> std;
+
+<span class="tk-kw">const</span> <span class="tk-kw">int</span> LOG = <span class="tk-num">18</span>;  <span class="tk-cm">// 深度差小於 2^18，j 只需要 0 到 17</span>
+vector&lt;vector&lt;<span class="tk-kw">int</span>&gt;&gt; up;  <span class="tk-cm">// up[j][v] 是 v 往上 2^j 層的祖先，0 代表超出根節點</span>
+vector&lt;<span class="tk-kw">int</span>&gt; depth;
+
+<span class="tk-kw">int</span> <span class="tk-fn">lca</span>(<span class="tk-kw">int</span> a, <span class="tk-kw">int</span> b) {
+    <span class="tk-cm">// 讓 a 是較深的節點，依深度差的二進位把 a 往上移到與 b 同一層</span>
+    <span class="tk-kw">if</span> (depth[a] &lt; depth[b]) <span class="tk-fn">swap</span>(a, b);
+    <span class="tk-kw">int</span> diff = depth[a] - depth[b];
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> j = <span class="tk-num">0</span>; j &lt; LOG; j++) {
+        <span class="tk-kw">if</span> (diff &amp; (<span class="tk-num">1</span> &lt;&lt; j)) a = up[j][a];
+    }
+    <span class="tk-cm">// 同一層時相等，代表 b 就是 a 的祖先</span>
+    <span class="tk-kw">if</span> (a == b) <span class="tk-kw">return</span> a;
+    <span class="tk-cm">// j 由大到小嘗試，往上 2^j 層後仍不相同才一起跳</span>
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> j = LOG - <span class="tk-num">1</span>; j &gt;= <span class="tk-num">0</span>; j--) {
+        <span class="tk-kw">if</span> (up[j][a] != up[j][b]) {
+            a = up[j][a];
+            b = up[j][b];
+        }
+    }
+    <span class="tk-kw">return</span> up[<span class="tk-num">0</span>][a];  <span class="tk-cm">// a 與 b 停在 LCA 正下方</span>
+}
+
+<span class="tk-kw">int</span> <span class="tk-fn">main</span>() {
+    ios::<span class="tk-fn">sync_with_stdio</span>(<span class="tk-kw">false</span>);
+    cin.<span class="tk-fn">tie</span>(<span class="tk-kw">nullptr</span>);
+    <span class="tk-kw">int</span> n, q;
+    cin &gt;&gt; n &gt;&gt; q;
+    up.<span class="tk-fn">assign</span>(LOG, vector&lt;<span class="tk-kw">int</span>&gt;(n + <span class="tk-num">1</span>, <span class="tk-num">0</span>));
+    depth.<span class="tk-fn">assign</span>(n + <span class="tk-num">1</span>, <span class="tk-num">0</span>);
+    <span class="tk-cm">// 上司的編號比自己小，依編號順序處理時上司的深度已經算好</span>
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> i = <span class="tk-num">2</span>; i &lt;= n; i++) {
+        cin &gt;&gt; up[<span class="tk-num">0</span>][i];
+        depth[i] = depth[up[<span class="tk-num">0</span>][i]] + <span class="tk-num">1</span>;
+    }
+    <span class="tk-cm">// 往上 2^j 層等於先往上 2^(j-1) 層再往上 2^(j-1) 層</span>
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> j = <span class="tk-num">1</span>; j &lt; LOG; j++) {
+        <span class="tk-kw">for</span> (<span class="tk-kw">int</span> v = <span class="tk-num">1</span>; v &lt;= n; v++) up[j][v] = up[j - <span class="tk-num">1</span>][up[j - <span class="tk-num">1</span>][v]];
+    }
+    <span class="tk-kw">while</span> (q--) {
+        <span class="tk-kw">int</span> a, b;
+        cin &gt;&gt; a &gt;&gt; b;
+        cout &lt;&lt; <span class="tk-fn">lca</span>(a, b) &lt;&lt; <span class="tk-st">"\n"</span>;  <span class="tk-cm">// 輸出行數多，不用 endl 以免每行都 flush</span>
+    }
+}</code></pre>
+</div>
+        </div>
+      </details>
+    </section>
+    <section id="p1135" class="cses-problem">
+      <span class="section-eyebrow">第 08 題 · LCA · 倍增</span>
+      <h2>Distance Queries</h2>
+      <div class="cses-meta"><span class="cses-tag">LCA</span><span class="cses-tag">倍增</span><span class="cses-limit">時限 1.00 s · 記憶體 512 MB</span><a class="cses-link" href="https://cses.fi/problemset/task/1135" target="_blank" rel="noopener">CSES 1135 ↗</a></div>
+      <h3>題目敘述</h3>
+      <p>給定一棵有n個節點的樹。</p>
+      <p>需要處理q筆詢問，每筆詢問節點a與節點b之間的距離。</p>
+      <p>輸入第一行有兩個整數n與q，分別代表節點數量與詢問數量。節點編號為1, 2, …, n。</p>
+      <p>接下來n-1行描述樹的邊，每行有兩個整數a與b，代表節點a與節點b之間有一條邊。</p>
+      <p>最後q行描述詢問，每行有兩個整數a與b，詢問節點a與節點b之間的距離。</p>
+      <p>輸出q個整數，依序為每筆詢問的答案。</p>
+      <p class="cses-label">測資範圍</p>
+      <ul class="cses-ranges"><li>1 ≤ n, q ≤ 2·10<sup>5</sup></li><li>1 ≤ a, b ≤ n</li></ul>
+      <h3>範例測資</h3>
+      <div class="cses-samples"><div class="cses-sample"><div class="cses-sample-head">Input</div><pre>5 3
+1 2
+1 3
+3 4
+3 5
+1 3
+2 5
+1 4</pre></div><div class="cses-sample"><div class="cses-sample-head">Output</div><pre>1
+3
+2</pre></div></div>
+      
+      <details class="collapse cses-fold">
+        <summary>解題思路 <span class="collapse-tag">24 個重點</span></summary>
+        <div class="collapse-body"><ul class="cses-ideas"><li>樹上任兩點之間只有一條路徑，兩點的距離就是這條路徑上的邊數。</li><li>每筆詢問都從 a 走訪整棵樹找 b，q 筆詢問總共可能要做約 4·10<sup>10</sup> 次，會超時，因此需要能快速回答每筆詢問的做法。</li><li>任選節點 1 當作根，把樹變成有根樹，節點的深度是它與根之間的邊數。</li><li>設 c 為 a 與 b 的 LCA，也就是最低共同祖先，指兩者的共同祖先中深度最大的節點，a 到 b 的路徑會先從 a 往上走到 c，再從 c 往下走到 b。</li><li>a 往上走到 c 需要 <code>depth[a] - depth[c]</code> 步，c 往下走到 b 需要 <code>depth[b] - depth[c]</code> 步，因此距離為 <code>depth[a] + depth[b] - 2 * depth[c]</code>。</li><li>範例中 2 與 5 的 LCA 是 1，三者的深度分別為 1、2、0，距離為 1 + 2 - 2 × 0 = 3。</li><li>問題因此轉換成快速求出兩點的 LCA。</li><li>樹以鄰接串列儲存，也就是對每個節點記錄與它相鄰的所有節點。</li><li>深度與父節點用 BFS 求出，BFS 也就是廣度優先搜尋，從根開始一層一層往外拜訪節點，子節點的深度等於父節點的深度加 1。</li><li>樹上沒有環，從根往外拜訪時，與節點 v 相鄰的節點中只有父節點已經拜訪過，因此只需要跳過父節點，不需要另外記錄哪些節點拜訪過。</li><li>LCA 用倍增求出，倍增也就是預先算出每個節點往上 2<sup>j</sup> 層的祖先，查詢時把要走的層數拆成 2 的冪次相加，每次跳一大段。</li><li>以 <code>up[j][v]</code> 表示節點 v 往上 2<sup>j</sup> 層的祖先，<code>up[0][v]</code> 就是 BFS 求出的父節點。</li><li>往上 2<sup>j</sup> 層等於先往上 2<sup>j-1</sup> 層、再往上 2<sup>j-1</sup> 層，因此 <code>up[j][v] = up[j - 1][up[j - 1][v]]</code>，依 j 由小到大逐層填表。</li><li>根節點的父節點記為 0，節點 0 當作根節點上方的虛擬節點，<code>up[j][0]</code> 永遠是 0，往上跳超過根節點時會停在 0，不會越界。</li><li>深度最大為 n-1，小於 2<sup>18</sup> = 262144，因此 j 只需要 0 到 17，程式中以 <code>LOG = 18</code> 表示。</li><li>求 LCA 時先讓 a 是較深的節點，把深度差 <code>diff</code> 寫成二進位，第 j 個位元為 1 就讓 a 往上跳 2<sup>j</sup> 層，跳完後 a 與 b 位於同一層。</li><li>此時若 a 等於 b，代表原本較淺的 b 就是 a 的祖先，LCA 就是 b。</li><li>否則設 k 為兩者往上到 LCA 的層數，兩者各自往上 t 層所到的節點，在 t 小於 k 時一定不同，在 t 大於等於 k 時一定相同。</li><li>目標是讓兩者一起往上恰好 k-1 層，因此讓 j 由大到小嘗試，<code>up[j][a]</code> 與 <code>up[j][b]</code> 不同時才一起往上跳 2<sup>j</sup> 層，相同代表這一跳會到達 LCA 或更上方，所以不跳。</li><li>這個過程等於從最高位元開始逐位湊出 k-1，最後 a 與 b 停在 LCA 正下方的兩個子節點，LCA 是 <code>up[0][a]</code>。</li><li>BFS 需要 O(n) 時間，建表需要 O(n log n) 時間，每筆詢問需要 O(log n) 時間，總共約 4·10<sup>5</sup> × 18 ≈ 7.2·10<sup>6</sup> 次運算，不會超時。</li><li>距離最大為 n-1，<code>int</code> 即可容納。</li><li>輸入與輸出都多達 2·10<sup>5</sup> 行，需關閉同步以加快讀寫。</li><li><code>endl</code> 除了換行還會 flush 輸出緩衝區，也就是立刻把緩衝區的內容寫出，輸出多達 2·10<sup>5</sup> 行時每行都 flush 會明顯拖慢速度，因此這裡改用 <code>"\n"</code>。</li></ul></div>
+      </details>
+      <details class="collapse cses-fold">
+        <summary>AC 程式 <span class="collapse-tag">C++ · 66 行</span></summary>
+        <div class="collapse-body">
+<div class="code-block">
+  <div class="code-block-header"><span class="code-block-lang">cpp</span><button class="code-copy-btn" type="button">複製</button></div>
+<pre><code><span class="tk-kw">#include</span><span class="tk-st"> &lt;bits/stdc++.h&gt;</span>
+<span class="tk-kw">using</span> <span class="tk-kw">namespace</span> std;
+
+<span class="tk-kw">const</span> <span class="tk-kw">int</span> LOG = <span class="tk-num">18</span>;  <span class="tk-cm">// 深度小於 2^18，j 只需要 0 到 17</span>
+vector&lt;vector&lt;<span class="tk-kw">int</span>&gt;&gt; up;  <span class="tk-cm">// up[j][v] 是 v 往上 2^j 層的祖先，0 代表超出根節點</span>
+vector&lt;<span class="tk-kw">int</span>&gt; depth;
+
+<span class="tk-kw">int</span> <span class="tk-fn">lca</span>(<span class="tk-kw">int</span> a, <span class="tk-kw">int</span> b) {
+    <span class="tk-cm">// 讓 a 是較深的節點，依深度差的二進位把 a 往上移到與 b 同一層</span>
+    <span class="tk-kw">if</span> (depth[a] &lt; depth[b]) <span class="tk-fn">swap</span>(a, b);
+    <span class="tk-kw">int</span> diff = depth[a] - depth[b];
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> j = <span class="tk-num">0</span>; j &lt; LOG; j++) {
+        <span class="tk-kw">if</span> (diff &amp; (<span class="tk-num">1</span> &lt;&lt; j)) a = up[j][a];
+    }
+    <span class="tk-cm">// 同一層時相等，代表 b 就是 a 的祖先</span>
+    <span class="tk-kw">if</span> (a == b) <span class="tk-kw">return</span> a;
+    <span class="tk-cm">// j 由大到小嘗試，往上 2^j 層後仍不相同才一起跳</span>
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> j = LOG - <span class="tk-num">1</span>; j &gt;= <span class="tk-num">0</span>; j--) {
+        <span class="tk-kw">if</span> (up[j][a] != up[j][b]) {
+            a = up[j][a];
+            b = up[j][b];
+        }
+    }
+    <span class="tk-kw">return</span> up[<span class="tk-num">0</span>][a];  <span class="tk-cm">// a 與 b 停在 LCA 正下方</span>
+}
+
+<span class="tk-kw">int</span> <span class="tk-fn">main</span>() {
+    ios::<span class="tk-fn">sync_with_stdio</span>(<span class="tk-kw">false</span>);
+    cin.<span class="tk-fn">tie</span>(<span class="tk-kw">nullptr</span>);
+    <span class="tk-kw">int</span> n, q;
+    cin &gt;&gt; n &gt;&gt; q;
+    <span class="tk-cm">// 鄰接串列</span>
+    vector&lt;vector&lt;<span class="tk-kw">int</span>&gt;&gt; <span class="tk-fn">adj</span>(n + <span class="tk-num">1</span>);
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> i = <span class="tk-num">0</span>; i &lt; n - <span class="tk-num">1</span>; i++) {
+        <span class="tk-kw">int</span> a, b;
+        cin &gt;&gt; a &gt;&gt; b;
+        adj[a].<span class="tk-fn">push_back</span>(b);
+        adj[b].<span class="tk-fn">push_back</span>(a);
+    }
+    up.<span class="tk-fn">assign</span>(LOG, vector&lt;<span class="tk-kw">int</span>&gt;(n + <span class="tk-num">1</span>, <span class="tk-num">0</span>));
+    depth.<span class="tk-fn">assign</span>(n + <span class="tk-num">1</span>, <span class="tk-num">0</span>);
+    <span class="tk-cm">// 以節點 1 為根做 BFS，求出每個節點的父節點與深度</span>
+    queue&lt;<span class="tk-kw">int</span>&gt; que;
+    que.<span class="tk-fn">push</span>(<span class="tk-num">1</span>);
+    <span class="tk-kw">while</span> (!que.<span class="tk-fn">empty</span>()) {
+        <span class="tk-kw">int</span> v = que.<span class="tk-fn">front</span>();
+        que.<span class="tk-fn">pop</span>();
+        <span class="tk-kw">for</span> (<span class="tk-kw">int</span> u : adj[v]) {
+            <span class="tk-kw">if</span> (u == up[<span class="tk-num">0</span>][v]) <span class="tk-kw">continue</span>;  <span class="tk-cm">// 樹上沒有環，已拜訪過的鄰居只有父節點</span>
+            up[<span class="tk-num">0</span>][u] = v;
+            depth[u] = depth[v] + <span class="tk-num">1</span>;
+            que.<span class="tk-fn">push</span>(u);
+        }
+    }
+    <span class="tk-cm">// 往上 2^j 層等於先往上 2^(j-1) 層再往上 2^(j-1) 層</span>
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> j = <span class="tk-num">1</span>; j &lt; LOG; j++) {
+        <span class="tk-kw">for</span> (<span class="tk-kw">int</span> v = <span class="tk-num">1</span>; v &lt;= n; v++) up[j][v] = up[j - <span class="tk-num">1</span>][up[j - <span class="tk-num">1</span>][v]];
+    }
+    <span class="tk-kw">while</span> (q--) {
+        <span class="tk-kw">int</span> a, b;
+        cin &gt;&gt; a &gt;&gt; b;
+        <span class="tk-kw">int</span> c = <span class="tk-fn">lca</span>(a, b);
+        <span class="tk-cm">// 距離是兩點深度和減去兩倍的 LCA 深度</span>
+        cout &lt;&lt; depth[a] + depth[b] - <span class="tk-num">2</span> * depth[c] &lt;&lt; <span class="tk-st">"\n"</span>;  <span class="tk-cm">// 輸出行數多，不用 endl 以免每行都 flush</span>
+    }
+}</code></pre>
+</div>
+        </div>
+      </details>
+    </section>
+    <section id="p1136" class="cses-problem">
+      <span class="section-eyebrow">第 09 題 · LCA · 差分</span>
+      <h2>Counting Paths</h2>
+      <div class="cses-meta"><span class="cses-tag">LCA</span><span class="cses-tag">差分</span><span class="cses-limit">時限 1.00 s · 記憶體 512 MB</span><a class="cses-link" href="https://cses.fi/problemset/task/1136" target="_blank" rel="noopener">CSES 1136 ↗</a></div>
+      <h3>題目敘述</h3>
+      <p>給定一棵有n個節點的樹，以及樹上的m條路徑。對每個節點，計算有多少條路徑包含該節點。</p>
+      <p>輸入第一行有兩個整數n與m，分別代表節點數量與路徑數量。節點編號為1, 2, …, n。</p>
+      <p>接下來n-1行描述樹的邊，每行有兩個整數a與b，代表節點a與節點b之間有一條邊。</p>
+      <p>最後m行描述路徑，每行有兩個整數a與b，代表有一條從節點a到節點b的路徑。</p>
+      <p>輸出n個整數，依序為節點1, 2, …, n被多少條路徑包含。</p>
+      <p class="cses-label">測資範圍</p>
+      <ul class="cses-ranges"><li>1 ≤ n, m ≤ 2·10<sup>5</sup></li><li>1 ≤ a, b ≤ n</li></ul>
+      <h3>範例測資</h3>
+      <div class="cses-samples"><div class="cses-sample"><div class="cses-sample-head">Input</div><pre>5 3
+1 2
+1 3
+3 4
+3 5
+1 3
+2 5
+1 4</pre></div><div class="cses-sample"><div class="cses-sample-head">Output</div><pre>3 1 3 1 1</pre></div></div>
+      
+      <details class="collapse cses-fold">
+        <summary>解題思路 <span class="collapse-tag">30 個重點</span></summary>
+        <div class="collapse-body"><ul class="cses-ideas"><li>路徑包含兩個端點本身，例如範例中 2 到 5 的路徑包含節點 2、1、3、5。</li><li>逐條路徑把經過的節點各加 1，每條路徑最多有 n 個節點，總共可能要做約 m × n = 4·10<sup>10</sup> 次，會超時。</li><li>改用樹上的差分，差分在陣列上的用法是把「區間內每個位置都加 1」改成只在區間兩端各做一個記號，最後用一次累加還原出每個位置的值，樹上也可以用類似的方式。</li><li>任選節點 1 當作根，在每個節點放一個標記值 <code>diff[v]</code>，並規定節點 v 的答案等於 v 的子樹中所有標記值的總和。</li><li>節點 x 在 v 的子樹中，等價於 v 位在 x 到根的路徑上，因此在 x 加 1，等於讓 x 到根的路徑上每個節點的答案都加 1。</li><li>設 c 為 a 與 b 的 LCA，也就是最低共同祖先，指兩者的共同祖先中深度最大的節點，a 到 b 的路徑由 a 往上走到 c、再由 c 往下走到 b 組成。</li><li>在 a 與 b 各加 1 後，a 到根與 b 到根的路徑都加了 1，其中 c 與 c 以上的節點被加了兩次。</li><li>在 c 減 1 後，c 與 c 以上的節點變成只加 1。</li><li>在 c 的父節點減 1 後，c 以上的節點變成不加，只剩 a 到 b 路徑上的節點各加 1。</li><li>根節點沒有父節點，程式中把根的父節點記為虛擬節點 0，減在 <code>diff[0]</code> 上不影響任何答案。</li><li>以範例中 2 到 5 的路徑為例，LCA 是 1，在節點 2、5 各加 1，節點 1 與虛擬節點 0 各減 1，子樹總和為 1 的節點恰好是 2、1、3、5。</li><li>a 等於 b，或 a 是 b 的祖先時，c 會是 a 本身，同樣的標記方式仍然正確，不需要特別處理。</li><li>樹以鄰接串列儲存，也就是對每個節點記錄與它相鄰的所有節點。</li><li>全部路徑標記完後，還要算出每個節點的子樹總和，子樹總和等於自己的標記值加上所有子節點的子樹總和，因此要先算完子節點，再算父節點。</li><li>以節點 1 為根做 BFS，BFS 也就是廣度優先搜尋，從根開始一層一層往外拜訪，拜訪順序存在 <code>order</code> 裡，父節點一定排在子節點前面。</li><li>實作上直接把 <code>order</code> 當作佇列，用索引 <code>i</code> 依序往後讀，讀到的節點把子節點接到 <code>order</code> 尾端，BFS 結束時 <code>order</code> 就是完整的拜訪順序。</li><li>樹上沒有環，從根往外拜訪時，與節點 v 相鄰的節點中只有父節點已經拜訪過，因此只需要跳過父節點，不需要另外記錄哪些節點拜訪過。</li><li>依 <code>order</code> 倒過來處理，處理到節點 v 時它的子節點都已經處理完，把 <code>diff[v]</code> 加到父節點上，全部處理完後 <code>diff[v]</code> 就是 v 的答案。</li><li>LCA 用倍增求出，倍增也就是預先算出每個節點往上 2<sup>j</sup> 層的祖先，查詢時把要走的層數拆成 2 的冪次相加，每次跳一大段。</li><li>以 <code>up[j][v]</code> 表示節點 v 往上 2<sup>j</sup> 層的祖先，<code>up[0][v]</code> 是 BFS 求出的父節點。</li><li>往上 2<sup>j</sup> 層等於先往上 2<sup>j-1</sup> 層、再往上 2<sup>j-1</sup> 層，因此 <code>up[j][v] = up[j - 1][up[j - 1][v]]</code>，依 j 由小到大逐層填表。</li><li>虛擬節點 0 的祖先永遠是 0，往上跳超過根節點時會停在 0，不會越界。</li><li>深度最大為 n-1，小於 2<sup>18</sup> = 262144，因此 j 只需要 0 到 17，程式中以 <code>LOG = 18</code> 表示。</li><li>求 LCA 時先讓 a 是較深的節點，把深度差 <code>diff</code> 寫成二進位，第 j 個位元為 1 就讓 a 往上跳 2<sup>j</sup> 層，跳完後 a 與 b 位於同一層。</li><li>此時若 a 等於 b，代表原本較淺的 b 就是 a 的祖先，LCA 就是 b。</li><li>否則讓 j 由大到小嘗試，<code>up[j][a]</code> 與 <code>up[j][b]</code> 不同時才一起往上跳 2<sup>j</sup> 層，相同代表這一跳會到達 LCA 或更上方，所以不跳。</li><li>這個過程從最高位元開始逐位湊出兩者到 LCA 的層數減 1，最後 a 與 b 停在 LCA 正下方的兩個子節點，LCA 是 <code>up[0][a]</code>。</li><li>建表需要 O(n log n) 時間，每條路徑求 LCA 需要 O(log n) 時間，總共約 4·10<sup>5</sup> × 18 ≈ 7.2·10<sup>6</sup> 次運算，不會超時。</li><li>每個節點的答案最多為 m，<code>int</code> 即可容納。</li><li>輸入多達 4·10<sup>5</sup> 行，需關閉同步以加快讀取。</li></ul></div>
+      </details>
+      <details class="collapse cses-fold">
+        <summary>AC 程式 <span class="collapse-tag">C++ · 75 行</span></summary>
+        <div class="collapse-body">
+<div class="code-block">
+  <div class="code-block-header"><span class="code-block-lang">cpp</span><button class="code-copy-btn" type="button">複製</button></div>
+<pre><code><span class="tk-kw">#include</span><span class="tk-st"> &lt;bits/stdc++.h&gt;</span>
+<span class="tk-kw">using</span> <span class="tk-kw">namespace</span> std;
+
+<span class="tk-kw">const</span> <span class="tk-kw">int</span> LOG = <span class="tk-num">18</span>;  <span class="tk-cm">// 深度小於 2^18，j 只需要 0 到 17</span>
+vector&lt;vector&lt;<span class="tk-kw">int</span>&gt;&gt; up;  <span class="tk-cm">// up[j][v] 是 v 往上 2^j 層的祖先，0 代表超出根節點</span>
+vector&lt;<span class="tk-kw">int</span>&gt; depth;
+
+<span class="tk-kw">int</span> <span class="tk-fn">lca</span>(<span class="tk-kw">int</span> a, <span class="tk-kw">int</span> b) {
+    <span class="tk-cm">// 讓 a 是較深的節點，依深度差的二進位把 a 往上移到與 b 同一層</span>
+    <span class="tk-kw">if</span> (depth[a] &lt; depth[b]) <span class="tk-fn">swap</span>(a, b);
+    <span class="tk-kw">int</span> diff = depth[a] - depth[b];
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> j = <span class="tk-num">0</span>; j &lt; LOG; j++) {
+        <span class="tk-kw">if</span> (diff &amp; (<span class="tk-num">1</span> &lt;&lt; j)) a = up[j][a];
+    }
+    <span class="tk-cm">// 同一層時相等，代表 b 就是 a 的祖先</span>
+    <span class="tk-kw">if</span> (a == b) <span class="tk-kw">return</span> a;
+    <span class="tk-cm">// j 由大到小嘗試，往上 2^j 層後仍不相同才一起跳</span>
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> j = LOG - <span class="tk-num">1</span>; j &gt;= <span class="tk-num">0</span>; j--) {
+        <span class="tk-kw">if</span> (up[j][a] != up[j][b]) {
+            a = up[j][a];
+            b = up[j][b];
+        }
+    }
+    <span class="tk-kw">return</span> up[<span class="tk-num">0</span>][a];  <span class="tk-cm">// a 與 b 停在 LCA 正下方</span>
+}
+
+<span class="tk-kw">int</span> <span class="tk-fn">main</span>() {
+    ios::<span class="tk-fn">sync_with_stdio</span>(<span class="tk-kw">false</span>);
+    cin.<span class="tk-fn">tie</span>(<span class="tk-kw">nullptr</span>);
+    <span class="tk-kw">int</span> n, m;
+    cin &gt;&gt; n &gt;&gt; m;
+    <span class="tk-cm">// 鄰接串列</span>
+    vector&lt;vector&lt;<span class="tk-kw">int</span>&gt;&gt; <span class="tk-fn">adj</span>(n + <span class="tk-num">1</span>);
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> i = <span class="tk-num">0</span>; i &lt; n - <span class="tk-num">1</span>; i++) {
+        <span class="tk-kw">int</span> a, b;
+        cin &gt;&gt; a &gt;&gt; b;
+        adj[a].<span class="tk-fn">push_back</span>(b);
+        adj[b].<span class="tk-fn">push_back</span>(a);
+    }
+    up.<span class="tk-fn">assign</span>(LOG, vector&lt;<span class="tk-kw">int</span>&gt;(n + <span class="tk-num">1</span>, <span class="tk-num">0</span>));
+    depth.<span class="tk-fn">assign</span>(n + <span class="tk-num">1</span>, <span class="tk-num">0</span>);
+    <span class="tk-cm">// 以節點 1 為根做 BFS，order 同時當作佇列與拜訪順序</span>
+    vector&lt;<span class="tk-kw">int</span>&gt; order = {<span class="tk-num">1</span>};
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> i = <span class="tk-num">0</span>; i &lt; (<span class="tk-kw">int</span>)order.<span class="tk-fn">size</span>(); i++) {
+        <span class="tk-kw">int</span> v = order[i];
+        <span class="tk-kw">for</span> (<span class="tk-kw">int</span> u : adj[v]) {
+            <span class="tk-kw">if</span> (u == up[<span class="tk-num">0</span>][v]) <span class="tk-kw">continue</span>;  <span class="tk-cm">// 樹上沒有環，已拜訪過的鄰居只有父節點</span>
+            up[<span class="tk-num">0</span>][u] = v;
+            depth[u] = depth[v] + <span class="tk-num">1</span>;
+            order.<span class="tk-fn">push_back</span>(u);
+        }
+    }
+    <span class="tk-cm">// 往上 2^j 層等於先往上 2^(j-1) 層再往上 2^(j-1) 層</span>
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> j = <span class="tk-num">1</span>; j &lt; LOG; j++) {
+        <span class="tk-kw">for</span> (<span class="tk-kw">int</span> v = <span class="tk-num">1</span>; v &lt;= n; v++) up[j][v] = up[j - <span class="tk-num">1</span>][up[j - <span class="tk-num">1</span>][v]];
+    }
+    <span class="tk-cm">// 樹上差分，a 與 b 各加 1，LCA 與 LCA 的父節點各減 1</span>
+    vector&lt;<span class="tk-kw">int</span>&gt; <span class="tk-fn">diff</span>(n + <span class="tk-num">1</span>, <span class="tk-num">0</span>);  <span class="tk-cm">// diff[0] 是根節點上方的虛擬節點</span>
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> i = <span class="tk-num">0</span>; i &lt; m; i++) {
+        <span class="tk-kw">int</span> a, b;
+        cin &gt;&gt; a &gt;&gt; b;
+        <span class="tk-kw">int</span> c = <span class="tk-fn">lca</span>(a, b);
+        diff[a]++;
+        diff[b]++;
+        diff[c]--;
+        diff[up[<span class="tk-num">0</span>][c]]--;
+    }
+    <span class="tk-cm">// 依 BFS 順序倒過來處理，子樹總和加到父節點上</span>
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> i = n - <span class="tk-num">1</span>; i &gt; <span class="tk-num">0</span>; i--) {
+        <span class="tk-kw">int</span> v = order[i];
+        diff[up[<span class="tk-num">0</span>][v]] += diff[v];
+    }
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> v = <span class="tk-num">1</span>; v &lt;= n; v++) cout &lt;&lt; diff[v] &lt;&lt; <span class="tk-st">" "</span>;
+    cout &lt;&lt; endl;
+}</code></pre>
+</div>
+        </div>
+      </details>
+    </section>
+    <section id="p1137" class="cses-problem">
+      <span class="section-eyebrow">第 10 題 · 樹壓平 · BIT</span>
+      <h2>Subtree Queries</h2>
+      <div class="cses-meta"><span class="cses-tag">樹壓平</span><span class="cses-tag">BIT</span><span class="cses-limit">時限 1.00 s · 記憶體 512 MB</span><a class="cses-link" href="https://cses.fi/problemset/task/1137" target="_blank" rel="noopener">CSES 1137 ↗</a></div>
+      <h3>題目敘述</h3>
+      <p>給定一棵有n個節點的有根樹，節點編號為1, 2, …, n，其中節點1是根。每個節點都有一個值。</p>
+      <p>需要處理以下兩種詢問：</p>
+      <p>1. 將節點s的值改為x。</p>
+      <p>2. 計算節點s的子樹中所有節點值的總和。</p>
+      <p>輸入第一行有兩個整數n與q，分別代表節點數量與詢問數量。</p>
+      <p>下一行有n個整數v<sub>1</sub>, v<sub>2</sub>, …, v<sub>n</sub>，代表每個節點的值。</p>
+      <p>接下來n-1行描述樹的邊，每行有兩個整數a與b，代表節點a與節點b之間有一條邊。</p>
+      <p>最後q行描述詢問，每筆詢問的格式為 <code>1 s x</code> 或 <code>2 s</code>。</p>
+      <p>對每筆第2種詢問輸出答案。</p>
+      <p class="cses-label">測資範圍</p>
+      <ul class="cses-ranges"><li>1 ≤ n, q ≤ 2·10<sup>5</sup></li><li>1 ≤ a, b, s ≤ n</li><li>1 ≤ v<sub>i</sub>, x ≤ 10<sup>9</sup></li></ul>
+      <h3>範例測資</h3>
+      <div class="cses-samples"><div class="cses-sample"><div class="cses-sample-head">Input</div><pre>5 3
+4 2 5 2 1
+1 2
+1 3
+3 4
+3 5
+2 3
+1 5 3
+2 3</pre></div><div class="cses-sample"><div class="cses-sample-head">Output</div><pre>8
+10</pre></div></div>
+      
+      <details class="collapse cses-fold">
+        <summary>解題思路 <span class="collapse-tag">20 個重點</span></summary>
+        <div class="collapse-body"><ul class="cses-ideas"><li>每次詢問都走訪整棵子樹求和，子樹最多有 n 個節點，q 筆詢問總共可能要做約 4·10<sup>10</sup> 次，會超時。</li><li>樹以鄰接串列儲存，也就是對每個節點記錄與它相鄰的所有節點。</li><li>DFS 也就是深度優先搜尋，從根出發，每到一個節點就先把它的子樹全部走完，再回到父節點。</li><li>樹壓平是依 DFS 第一次拜訪節點的順序替節點重新編號，節點 v 的新編號記為 <code>tin[v]</code>。</li><li>DFS 進入 v 之後，會把 v 的子樹全部走完才離開 v，這段期間拿到編號的節點恰好是 v 子樹中的節點，所以 v 的子樹會拿到一段連續的編號。</li><li>這段編號從 <code>tin[v]</code> 開始，離開 v 時目前用到的最大編號 <code>timer</code> 就是這段的結尾，記為 <code>tout[v]</code>。</li><li>範例中依 1、2、3、4、5 的順序拜訪，節點 3 的子樹包含 3、4、5，新編號恰好是連續的 3 到 5。</li><li>把每個節點的值放在新編號的位置上，樹就壓平成一個長度為 n 的陣列，子樹總和變成陣列上區間 <code>tin[s]</code> 到 <code>tout[s]</code> 的總和。</li><li>問題因此變成單點修改與區間總和查詢，可以用 BIT 處理，BIT 又稱樹狀數組，可以在 O(log n) 時間內完成單點加值與前綴和查詢。</li><li><code>bit[i]</code> 負責一段以 i 結尾、長度為 <code>i &amp; -i</code> 的區間，<code>i &amp; -i</code> 取出 i 的二進位中最低位的 1，例如 12 的二進位是 1100，<code>12 &amp; -12</code> 是 4。</li><li>加值時 i 每次加上 <code>i &amp; -i</code>，跳到下一個包含位置 i 的區間，查詢前綴和時 i 每次減去 <code>i &amp; -i</code>，跳到前一段區間，兩者都只需要 O(log n) 步。</li><li>區間 l 到 r 的總和等於兩個前綴和相減，也就是 <code>query(r) - query(l - 1)</code>。</li><li>新編號從 1 開始，恰好對應 BIT 的位置 1 到 n，<code>tin[s]</code> 為 1 時 <code>query(0)</code> 不進入迴圈，回傳 0，結果仍然正確。</li><li>將節點 s 的值改為 x 時，BIT 只支援加值，因此在位置 <code>tin[s]</code> 加上新舊值的差 <code>x - val[s]</code>，再把 <code>val[s]</code> 更新為 x。</li><li>DFS 以遞迴實作，鏈狀的樹遞迴深度可達 2·10<sup>5</sup>，CSES 的 stack 足夠大，可以正常執行。</li><li>Linux 預設的 stack 只有 8 MB，本機測試鏈狀的樹時可能發生 stack overflow，可先執行 <code>ulimit -s unlimited</code> 放寬限制。</li><li>DFS 需要 O(n) 時間，建立 BIT 需要 O(n log n) 時間，每筆詢問需要 O(log n) 時間，總共約 4·10<sup>5</sup> × 18 ≈ 7.2·10<sup>6</sup> 次運算，不會超時。</li><li>子樹總和最大約 2·10<sup>5</sup> × 10<sup>9</sup> = 2·10<sup>14</sup>，超過 <code>int</code> 的範圍，BIT 與答案需使用 <code>long long</code>。</li><li>輸入與輸出都多達 2·10<sup>5</sup> 行，需關閉同步以加快讀寫。</li><li><code>endl</code> 除了換行還會 flush 輸出緩衝區，也就是立刻把緩衝區的內容寫出，輸出多達 2·10<sup>5</sup> 行時每行都 flush 會明顯拖慢速度，因此這裡改用 <code>"\n"</code>。</li></ul></div>
+      </details>
+      <details class="collapse cses-fold">
+        <summary>AC 程式 <span class="collapse-tag">C++ · 72 行</span></summary>
+        <div class="collapse-body">
+<div class="code-block">
+  <div class="code-block-header"><span class="code-block-lang">cpp</span><button class="code-copy-btn" type="button">複製</button></div>
+<pre><code><span class="tk-kw">#include</span><span class="tk-st"> &lt;bits/stdc++.h&gt;</span>
+<span class="tk-kw">using</span> <span class="tk-kw">namespace</span> std;
+<span class="tk-kw">typedef</span> <span class="tk-kw">long</span> <span class="tk-kw">long</span> <span class="tk-kw">int</span> <span class="tk-kw">llt</span>;
+
+<span class="tk-kw">int</span> n;
+vector&lt;vector&lt;<span class="tk-kw">int</span>&gt;&gt; adj;  <span class="tk-cm">// 鄰接串列</span>
+vector&lt;<span class="tk-kw">int</span>&gt; tin, tout;  <span class="tk-cm">// v 的子樹對應到新編號 tin[v] 到 tout[v]</span>
+<span class="tk-kw">int</span> timer = <span class="tk-num">0</span>;  <span class="tk-cm">// 目前用到的最大編號</span>
+vector&lt;<span class="tk-kw">llt</span>&gt; bit;  <span class="tk-cm">// 總和最大約 2·10^14，超過 int</span>
+
+<span class="tk-cm">// DFS 依第一次拜訪的順序替節點編號</span>
+<span class="tk-kw">void</span> <span class="tk-fn">dfs</span>(<span class="tk-kw">int</span> v, <span class="tk-kw">int</span> p) {
+    tin[v] = ++timer;
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> u : adj[v]) {
+        <span class="tk-kw">if</span> (u != p) <span class="tk-fn">dfs</span>(u, v);
+    }
+    tout[v] = timer;  <span class="tk-cm">// 離開 v 時，子樹中的節點都已編號</span>
+}
+
+<span class="tk-cm">// BIT 在位置 i 加上 x</span>
+<span class="tk-kw">void</span> <span class="tk-fn">add</span>(<span class="tk-kw">int</span> i, <span class="tk-kw">llt</span> x) {
+    <span class="tk-kw">while</span> (i &lt;= n) {
+        bit[i] += x;
+        i += i &amp; -i;  <span class="tk-cm">// 跳到下一個包含位置 i 的區間</span>
+    }
+}
+
+<span class="tk-cm">// BIT 查詢位置 1 到 i 的總和</span>
+<span class="tk-kw">llt</span> <span class="tk-fn">query</span>(<span class="tk-kw">int</span> i) {
+    <span class="tk-kw">llt</span> sum = <span class="tk-num">0</span>;
+    <span class="tk-kw">while</span> (i &gt; <span class="tk-num">0</span>) {
+        sum += bit[i];
+        i -= i &amp; -i;  <span class="tk-cm">// 跳到前一段區間</span>
+    }
+    <span class="tk-kw">return</span> sum;
+}
+
+<span class="tk-kw">int</span> <span class="tk-fn">main</span>() {
+    ios::<span class="tk-fn">sync_with_stdio</span>(<span class="tk-kw">false</span>);
+    cin.<span class="tk-fn">tie</span>(<span class="tk-kw">nullptr</span>);
+    <span class="tk-kw">int</span> q;
+    cin &gt;&gt; n &gt;&gt; q;
+    vector&lt;<span class="tk-kw">int</span>&gt; <span class="tk-fn">val</span>(n + <span class="tk-num">1</span>);
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> i = <span class="tk-num">1</span>; i &lt;= n; i++) cin &gt;&gt; val[i];
+    adj.<span class="tk-fn">assign</span>(n + <span class="tk-num">1</span>, vector&lt;<span class="tk-kw">int</span>&gt;());
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> i = <span class="tk-num">0</span>; i &lt; n - <span class="tk-num">1</span>; i++) {
+        <span class="tk-kw">int</span> a, b;
+        cin &gt;&gt; a &gt;&gt; b;
+        adj[a].<span class="tk-fn">push_back</span>(b);
+        adj[b].<span class="tk-fn">push_back</span>(a);
+    }
+    tin.<span class="tk-fn">assign</span>(n + <span class="tk-num">1</span>, <span class="tk-num">0</span>);
+    tout.<span class="tk-fn">assign</span>(n + <span class="tk-num">1</span>, <span class="tk-num">0</span>);
+    <span class="tk-fn">dfs</span>(<span class="tk-num">1</span>, <span class="tk-num">0</span>);
+    <span class="tk-cm">// 節點 v 的值放在新編號 tin[v] 的位置</span>
+    bit.<span class="tk-fn">assign</span>(n + <span class="tk-num">1</span>, <span class="tk-num">0</span>);
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> v = <span class="tk-num">1</span>; v &lt;= n; v++) <span class="tk-fn">add</span>(tin[v], val[v]);
+    <span class="tk-kw">while</span> (q--) {
+        <span class="tk-kw">int</span> type, s;
+        cin &gt;&gt; type &gt;&gt; s;
+        <span class="tk-kw">if</span> (type == <span class="tk-num">1</span>) {
+            <span class="tk-kw">int</span> x;
+            cin &gt;&gt; x;
+            <span class="tk-cm">// BIT 只能加值，因此加上新舊值的差</span>
+            <span class="tk-fn">add</span>(tin[s], x - val[s]);
+            val[s] = x;
+        } <span class="tk-kw">else</span> {
+            <span class="tk-cm">// 子樹對應到連續區間 tin[s] 到 tout[s]</span>
+            cout &lt;&lt; <span class="tk-fn">query</span>(tout[s]) - <span class="tk-fn">query</span>(tin[s] - <span class="tk-num">1</span>) &lt;&lt; <span class="tk-st">"\n"</span>;  <span class="tk-cm">// 輸出行數多，不用 endl 以免每行都 flush</span>
+        }
+    }
+}</code></pre>
+</div>
+        </div>
+      </details>
+    </section>
+    <section id="p1138" class="cses-problem">
+      <span class="section-eyebrow">第 11 題 · 樹壓平 · BIT</span>
+      <h2>Path Queries</h2>
+      <div class="cses-meta"><span class="cses-tag">樹壓平</span><span class="cses-tag">BIT</span><span class="cses-limit">時限 1.00 s · 記憶體 512 MB</span><a class="cses-link" href="https://cses.fi/problemset/task/1138" target="_blank" rel="noopener">CSES 1138 ↗</a></div>
+      <h3>題目敘述</h3>
+      <p>給定一棵有n個節點的有根樹，節點編號為1, 2, …, n，其中節點1是根。每個節點都有一個值。</p>
+      <p>需要處理以下兩種詢問：</p>
+      <p>1. 將節點s的值改為x。</p>
+      <p>2. 計算從根節點到節點s的路徑上所有節點值的總和。</p>
+      <p>輸入第一行有兩個整數n與q，分別代表節點數量與詢問數量。</p>
+      <p>下一行有n個整數v<sub>1</sub>, v<sub>2</sub>, …, v<sub>n</sub>，代表每個節點的值。</p>
+      <p>接下來n-1行描述樹的邊，每行有兩個整數a與b，代表節點a與節點b之間有一條邊。</p>
+      <p>最後q行描述詢問，每筆詢問的格式為 <code>1 s x</code> 或 <code>2 s</code>。</p>
+      <p>對每筆第2種詢問輸出答案。</p>
+      <p class="cses-label">測資範圍</p>
+      <ul class="cses-ranges"><li>1 ≤ n, q ≤ 2·10<sup>5</sup></li><li>1 ≤ a, b, s ≤ n</li><li>1 ≤ v<sub>i</sub>, x ≤ 10<sup>9</sup></li></ul>
+      <h3>範例測資</h3>
+      <div class="cses-samples"><div class="cses-sample"><div class="cses-sample-head">Input</div><pre>5 3
+4 2 5 2 1
+1 2
+1 3
+3 4
+3 5
+2 4
+1 3 2
+2 4</pre></div><div class="cses-sample"><div class="cses-sample-head">Output</div><pre>11
+8</pre></div></div>
+      
+      <details class="collapse cses-fold">
+        <summary>解題思路 <span class="collapse-tag">25 個重點</span></summary>
+        <div class="collapse-body"><ul class="cses-ideas"><li>每次詢問都從 s 往上走到根求和，鏈狀的樹路徑長度可達 2·10<sup>5</sup>，q 筆詢問總共可能要做約 4·10<sup>10</sup> 次，會超時。</li><li>換個角度看，節點 v 的值會算進 v 子樹中每個節點的答案，因為正是這些節點到根的路徑會經過 v。</li><li>因此 v 的值改變 d，等於 v 子樹中每個節點的答案都改變 d，問題變成子樹整體加值、查詢單一節點的值。</li><li>樹以鄰接串列儲存，也就是對每個節點記錄與它相鄰的所有節點。</li><li>DFS 也就是深度優先搜尋，從根出發，每到一個節點就先把它的子樹全部走完，再回到父節點。</li><li>樹壓平是依 DFS 第一次拜訪節點的順序替節點重新編號，節點 v 的新編號記為 <code>tin[v]</code>。</li><li>DFS 進入 v 之後，會把 v 的子樹全部走完才離開 v，這段期間拿到編號的節點恰好是 v 子樹中的節點，所以 v 的子樹會拿到一段連續的編號。</li><li>這段編號從 <code>tin[v]</code> 開始，離開 v 時目前用到的最大編號 <code>timer</code> 就是這段的結尾，記為 <code>tout[v]</code>。</li><li>把節點 v 的答案放在新編號 <code>tin[v]</code> 的位置上，子樹整體加值變成區間 <code>tin[v]</code> 到 <code>tout[v]</code> 加值，查詢節點 s 變成查詢位置 <code>tin[s]</code> 的值。</li><li>區間加值、單點查詢可以用差分處理，差分陣列記錄每個位置與前一個位置的差，區間 l 到 r 全部加 d 時，只需要在位置 l 加 d、在位置 r+1 減 d。</li><li>某個位置的值等於差分陣列從開頭到該位置的前綴和，因此把差分陣列存在 BIT 裡，區間加值與單點查詢都能快速完成。</li><li>BIT 又稱樹狀數組，可以在 O(log n) 時間內完成單點加值與前綴和查詢。</li><li>新編號從 1 開始，恰好對應 BIT 的位置 1 到 n。</li><li><code>bit[i]</code> 負責一段以 i 結尾、長度為 <code>i &amp; -i</code> 的區間，<code>i &amp; -i</code> 取出 i 的二進位中最低位的 1，例如 12 的二進位是 1100，<code>12 &amp; -12</code> 是 4。</li><li>加值時 i 每次加上 <code>i &amp; -i</code>，跳到下一個包含位置 i 的區間，查詢前綴和時 i 每次減去 <code>i &amp; -i</code>，跳到前一段區間，兩者都只需要 O(log n) 步。</li><li>一開始所有答案都是 0，對每個節點 v 把區間 <code>tin[v]</code> 到 <code>tout[v]</code> 加上 v 的值，即可建立初始狀態。</li><li>將節點 s 的值改為 x 時，對區間 <code>tin[s]</code> 到 <code>tout[s]</code> 加上新舊值的差 <code>x - val[s]</code>，再把 <code>val[s]</code> 更新為 x。</li><li>範例中節點 3 的子樹包含 3、4、5，把節點 3 的值從 5 改為 2 後，節點 3、4、5 的答案都減少 3，節點 4 的答案從 11 變成 8。</li><li>區間右端 <code>tout[v]</code> 等於 n 時，<code>rangeAdd</code> 會在位置 n+1 減值，這個位置超出 BIT 的範圍，<code>add</code> 的迴圈條件 <code>i &lt;= n</code> 會直接略過，而查詢最多只到位置 n，不受影響。</li><li>DFS 以遞迴實作，鏈狀的樹遞迴深度可達 2·10<sup>5</sup>，CSES 的 stack 足夠大，可以正常執行。</li><li>Linux 預設的 stack 只有 8 MB，本機測試鏈狀的樹時可能發生 stack overflow，可先執行 <code>ulimit -s unlimited</code> 放寬限制。</li><li>DFS 需要 O(n) 時間，建立初始狀態需要 2n 次 BIT 加值，每筆詢問最多 2 次 BIT 操作，每次操作需要 O(log n) 時間，總共不超過約 8·10<sup>5</sup> × 18 ≈ 1.5·10<sup>7</sup> 次運算，不會超時。</li><li>路徑總和最大約 2·10<sup>5</sup> × 10<sup>9</sup> = 2·10<sup>14</sup>，超過 <code>int</code> 的範圍，BIT 與答案需使用 <code>long long</code>。</li><li>輸入與輸出都多達 2·10<sup>5</sup> 行，需關閉同步以加快讀寫。</li><li><code>endl</code> 除了換行還會 flush 輸出緩衝區，也就是立刻把緩衝區的內容寫出，輸出多達 2·10<sup>5</sup> 行時每行都 flush 會明顯拖慢速度，因此這裡改用 <code>"\n"</code>。</li></ul></div>
+      </details>
+      <details class="collapse cses-fold">
+        <summary>AC 程式 <span class="collapse-tag">C++ · 78 行</span></summary>
+        <div class="collapse-body">
+<div class="code-block">
+  <div class="code-block-header"><span class="code-block-lang">cpp</span><button class="code-copy-btn" type="button">複製</button></div>
+<pre><code><span class="tk-kw">#include</span><span class="tk-st"> &lt;bits/stdc++.h&gt;</span>
+<span class="tk-kw">using</span> <span class="tk-kw">namespace</span> std;
+<span class="tk-kw">typedef</span> <span class="tk-kw">long</span> <span class="tk-kw">long</span> <span class="tk-kw">int</span> <span class="tk-kw">llt</span>;
+
+<span class="tk-kw">int</span> n;
+vector&lt;vector&lt;<span class="tk-kw">int</span>&gt;&gt; adj;  <span class="tk-cm">// 鄰接串列</span>
+vector&lt;<span class="tk-kw">int</span>&gt; tin, tout;  <span class="tk-cm">// v 的子樹對應到新編號 tin[v] 到 tout[v]</span>
+<span class="tk-kw">int</span> timer = <span class="tk-num">0</span>;  <span class="tk-cm">// 目前用到的最大編號</span>
+vector&lt;<span class="tk-kw">llt</span>&gt; bit;  <span class="tk-cm">// 存差分陣列，路徑總和最大約 2·10^14，超過 int</span>
+
+<span class="tk-cm">// DFS 依第一次拜訪的順序替節點編號</span>
+<span class="tk-kw">void</span> <span class="tk-fn">dfs</span>(<span class="tk-kw">int</span> v, <span class="tk-kw">int</span> p) {
+    tin[v] = ++timer;
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> u : adj[v]) {
+        <span class="tk-kw">if</span> (u != p) <span class="tk-fn">dfs</span>(u, v);
+    }
+    tout[v] = timer;  <span class="tk-cm">// 離開 v 時，子樹中的節點都已編號</span>
+}
+
+<span class="tk-cm">// BIT 在位置 i 加上 x，超過 n 的位置直接略過</span>
+<span class="tk-kw">void</span> <span class="tk-fn">add</span>(<span class="tk-kw">int</span> i, <span class="tk-kw">llt</span> x) {
+    <span class="tk-kw">while</span> (i &lt;= n) {
+        bit[i] += x;
+        i += i &amp; -i;  <span class="tk-cm">// 跳到下一個包含位置 i 的區間</span>
+    }
+}
+
+<span class="tk-cm">// BIT 查詢位置 1 到 i 的總和，也就是位置 i 的值</span>
+<span class="tk-kw">llt</span> <span class="tk-fn">query</span>(<span class="tk-kw">int</span> i) {
+    <span class="tk-kw">llt</span> sum = <span class="tk-num">0</span>;
+    <span class="tk-kw">while</span> (i &gt; <span class="tk-num">0</span>) {
+        sum += bit[i];
+        i -= i &amp; -i;  <span class="tk-cm">// 跳到前一段區間</span>
+    }
+    <span class="tk-kw">return</span> sum;
+}
+
+<span class="tk-cm">// 差分，區間 l 到 r 全部加 x 只需在 l 加 x、在 r+1 減 x</span>
+<span class="tk-kw">void</span> <span class="tk-fn">rangeAdd</span>(<span class="tk-kw">int</span> l, <span class="tk-kw">int</span> r, <span class="tk-kw">llt</span> x) {
+    <span class="tk-fn">add</span>(l, x);
+    <span class="tk-fn">add</span>(r + <span class="tk-num">1</span>, -x);
+}
+
+<span class="tk-kw">int</span> <span class="tk-fn">main</span>() {
+    ios::<span class="tk-fn">sync_with_stdio</span>(<span class="tk-kw">false</span>);
+    cin.<span class="tk-fn">tie</span>(<span class="tk-kw">nullptr</span>);
+    <span class="tk-kw">int</span> q;
+    cin &gt;&gt; n &gt;&gt; q;
+    vector&lt;<span class="tk-kw">int</span>&gt; <span class="tk-fn">val</span>(n + <span class="tk-num">1</span>);
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> i = <span class="tk-num">1</span>; i &lt;= n; i++) cin &gt;&gt; val[i];
+    adj.<span class="tk-fn">assign</span>(n + <span class="tk-num">1</span>, vector&lt;<span class="tk-kw">int</span>&gt;());
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> i = <span class="tk-num">0</span>; i &lt; n - <span class="tk-num">1</span>; i++) {
+        <span class="tk-kw">int</span> a, b;
+        cin &gt;&gt; a &gt;&gt; b;
+        adj[a].<span class="tk-fn">push_back</span>(b);
+        adj[b].<span class="tk-fn">push_back</span>(a);
+    }
+    tin.<span class="tk-fn">assign</span>(n + <span class="tk-num">1</span>, <span class="tk-num">0</span>);
+    tout.<span class="tk-fn">assign</span>(n + <span class="tk-num">1</span>, <span class="tk-num">0</span>);
+    <span class="tk-fn">dfs</span>(<span class="tk-num">1</span>, <span class="tk-num">0</span>);
+    <span class="tk-cm">// 節點 v 的值會算進 v 子樹中每個節點的答案</span>
+    bit.<span class="tk-fn">assign</span>(n + <span class="tk-num">1</span>, <span class="tk-num">0</span>);
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> v = <span class="tk-num">1</span>; v &lt;= n; v++) <span class="tk-fn">rangeAdd</span>(tin[v], tout[v], val[v]);
+    <span class="tk-kw">while</span> (q--) {
+        <span class="tk-kw">int</span> type, s;
+        cin &gt;&gt; type &gt;&gt; s;
+        <span class="tk-kw">if</span> (type == <span class="tk-num">1</span>) {
+            <span class="tk-kw">int</span> x;
+            cin &gt;&gt; x;
+            <span class="tk-cm">// 子樹中每個節點的答案都改變新舊值的差</span>
+            <span class="tk-fn">rangeAdd</span>(tin[s], tout[s], x - val[s]);
+            val[s] = x;
+        } <span class="tk-kw">else</span> {
+            <span class="tk-cm">// 差分陣列的前綴和就是位置 tin[s] 的值</span>
+            cout &lt;&lt; <span class="tk-fn">query</span>(tin[s]) &lt;&lt; <span class="tk-st">"\n"</span>;  <span class="tk-cm">// 輸出行數多，不用 endl 以免每行都 flush</span>
+        }
+    }
+}</code></pre>
+</div>
+        </div>
+      </details>
+    </section>
+    <section id="p2134" class="cses-problem">
+      <span class="section-eyebrow">第 12 題 · 輕重鏈剖分 · 線段樹</span>
+      <h2>Path Queries II</h2>
+      <div class="cses-meta"><span class="cses-tag">輕重鏈剖分</span><span class="cses-tag">線段樹</span><span class="cses-limit">時限 1.00 s · 記憶體 512 MB</span><a class="cses-link" href="https://cses.fi/problemset/task/2134" target="_blank" rel="noopener">CSES 2134 ↗</a></div>
+      <h3>題目敘述</h3>
+      <p>給定一棵有n個節點的樹，節點編號為1, 2, …, n，每個節點都有一個值。需要依序處理q筆詢問，詢問有以下兩種。</p>
+      <p>第一種詢問的格式是 <code>1 s x</code>，代表將節點s的值改為x。</p>
+      <p>第二種詢問的格式是 <code>2 a b</code>，代表求節點a與節點b之間的路徑上，所有節點值的最大值。</p>
+      <p>輸入第一行是n與q。第二行是n個整數v<sub>1</sub>, v<sub>2</sub>, …, v<sub>n</sub>，代表每個節點的值。接下來n-1行各有兩個整數a與b，代表節點a與節點b之間有一條邊。最後q行依序是每一筆詢問。</p>
+      <p>對每一筆第二種詢問，輸出路徑上的最大值。</p>
+      <p class="cses-label">測資範圍</p>
+      <ul class="cses-ranges"><li>1 ≤ n, q ≤ 2·10<sup>5</sup></li><li>1 ≤ a, b, s ≤ n</li><li>1 ≤ v<sub>i</sub>, x ≤ 10<sup>9</sup></li></ul>
+      <h3>範例測資</h3>
+      <div class="cses-samples"><div class="cses-sample"><div class="cses-sample-head">Input</div><pre>5 3
+2 4 1 3 3
+1 2
+1 3
+2 4
+2 5
+2 3 5
+1 2 2
+2 3 5</pre></div><div class="cses-sample"><div class="cses-sample-head">Output</div><pre>4 3</pre></div></div>
+      
+      <details class="collapse cses-fold">
+        <summary>解題思路 <span class="collapse-tag">26 個重點</span></summary>
+        <div class="collapse-body"><ul class="cses-ideas"><li>若每筆詢問都沿著路徑逐一走過每個節點，一筆詢問最多經過 n 個節點，總計約 n × q = 4·10<sup>10</sup> 次運算，會超時。</li><li>若樹是一條鏈，把節點依鏈上的順序放進陣列，任一條路徑都是陣列上連續的一段，問題就變成單點修改與區間最大值查詢。</li><li>這兩種操作可以用線段樹完成，線段樹是把陣列不斷對半切分而成的二元樹，每個節點存一段區間的最大值，修改與查詢都只需要 O(log n) 時間。</li><li>輕重鏈剖分把一般的樹拆成許多條鏈，每條鏈在陣列中佔據連續的位置，並保證任一條路徑只會跨過 O(log n) 條鏈。</li><li>以節點 1 為根，<code>sz[u]</code> 是以 u 為根的子樹節點數，u 的子節點中子樹最大的那一個稱為重兒子 <code>heavy[u]</code>，其餘的子節點稱為輕兒子。</li><li>每個節點連向重兒子的邊串起來，形成許多條由上往下的重鏈，每個節點恰好屬於一條重鏈，<code>head[u]</code> 記錄 u 所在重鏈最上方的節點，也就是鏈頭。</li><li>輕兒子 v 的子樹不比重兒子的子樹大，兩者相加又小於 <code>sz[u]</code>，所以 <code>sz[v]</code> 不到 <code>sz[u]</code> 的一半。</li><li>從任一節點往根走，每跨過一條連向輕兒子的邊，所在子樹的大小至少加倍，而子樹大小不超過 n，所以最多跨過 log n 條這樣的邊，也就最多經過 O(log n) 條重鏈。</li><li>第一次 DFS 求出每個節點的父節點 <code>par</code>、深度 <code>depth</code>、子樹大小 <code>sz</code> 與重兒子 <code>heavy</code>，DFS 是沿著一條路一直往下走，走到底再退回上一層換下一條路的走訪方式。</li><li>第二次 DFS 依走訪順序分配陣列位置 <code>pos</code>，每個節點先走重兒子、再走輕兒子，同一條重鏈上的節點因此拿到連續的位置，而且越靠近鏈頭位置越小。</li><li>走到輕兒子時，它是一條新重鏈的鏈頭，因此把鏈頭換成它自己。</li><li>查詢 a 到 b 的路徑時，若兩點的鏈頭不同，就讓鏈頭較深的一點往上跳。</li><li>程式先用 <code>swap</code> 讓 a 成為鏈頭較深的一點，a 到 <code>head[a]</code> 這一段在陣列中是 <code>pos[head[a]]</code> 到 <code>pos[a]</code> 的區間，查詢這段的最大值後，把 a 移到 <code>par[head[a]]</code>，也就是跳到上一條重鏈。</li><li>LCA 是兩點的共同祖先中深度最大的節點，若兩個鏈頭都不在 LCA 下方，兩點所在的重鏈都會經過 LCA，就會是同一條重鏈，因此鏈頭不同時至少有一個鏈頭位在 LCA 下方。</li><li>鏈頭較深的那一個一定位在 LCA 下方，往上跳到它的父節點不會越過 LCA，所以路徑上的節點不會被漏掉，也不會被重複查詢。</li><li>兩點來到同一條重鏈後，深度較淺的一點位置較小，最後再查詢兩點之間的區間即可。</li><li>修改節點 s 的值時，只需修改線段樹中位置 <code>pos[s]</code> 的葉子，再往上更新它的祖先。</li><li>線段樹採用由下往上的迭代寫法，陣列位置 i 的葉子放在 <code>seg[n + i]</code>，節點 i 的兩個子節點是 2i 與 2i+1，n 不必補成 2 的冪次，程式比遞迴寫法更短也更快。</li><li>建樹時先把節點 u 的值放進葉子 <code>seg[n + pos[u]]</code>，再由 n-1 往 1 依序算出每個內部節點，內部節點的值是兩個子節點的最大值。</li><li>查詢時把範圍改成左閉右開的 [l, r+1)，若左邊界是右子節點，它的父節點會涵蓋範圍外的位置，因此先取走這個節點並讓左邊界往右一格，右邊界的處理方式對稱，接著兩個邊界都除以 2 往上一層。</li><li>每筆詢問最多跨過 O(log n) 條重鏈，每條做一次 O(log n) 的區間查詢，總時間複雜度是 O(n + q log<sup>2</sup> n)，n 與 q 最大 2·10<sup>5</sup> 時約 6·10<sup>7</sup> 次基本運算，不會超時。</li><li>樹是一條鏈時遞迴深度可達 2·10<sup>5</sup> 層，CSES 的堆疊空間足夠，但部分本機環境的預設堆疊較小，測試這類輸入時可能需要調大堆疊限制。</li><li>節點值最大為 10<sup>9</sup>，在 <code>int</code> 的範圍內。</li><li>詢問以 <code>while (q--)</code> 逐筆處理，每執行一次 q 就減 1，迴圈剛好執行 q 次。</li><li>輸入量大，需關閉同步以加快讀取。</li><li>答案之間以空白隔開，最後再輸出一次 <code>endl</code>，格式與範例相同。</li></ul></div>
+      </details>
+      <details class="collapse cses-fold">
+        <summary>AC 程式 <span class="collapse-tag">C++ · 104 行</span></summary>
+        <div class="collapse-body">
+<div class="code-block">
+  <div class="code-block-header"><span class="code-block-lang">cpp</span><button class="code-copy-btn" type="button">複製</button></div>
+<pre><code><span class="tk-kw">#include</span><span class="tk-st"> &lt;bits/stdc++.h&gt;</span>
+<span class="tk-kw">using</span> <span class="tk-kw">namespace</span> std;
+
+<span class="tk-kw">int</span> n, q;
+vector&lt;vector&lt;<span class="tk-kw">int</span>&gt;&gt; adj;
+vector&lt;<span class="tk-kw">int</span>&gt; par, depth, sz, heavy, head, pos, seg;
+<span class="tk-kw">int</span> curPos = <span class="tk-num">0</span>;  <span class="tk-cm">// 下一個要分配的陣列位置</span>
+
+<span class="tk-cm">// 第一次 DFS，求父節點、深度、子樹大小與重兒子</span>
+<span class="tk-kw">void</span> <span class="tk-fn">dfs1</span>(<span class="tk-kw">int</span> u, <span class="tk-kw">int</span> p) {
+    par[u] = p;
+    sz[u] = <span class="tk-num">1</span>;
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> v : adj[u]) {
+        <span class="tk-kw">if</span> (v == p) <span class="tk-kw">continue</span>;
+        depth[v] = depth[u] + <span class="tk-num">1</span>;
+        <span class="tk-fn">dfs1</span>(v, u);
+        sz[u] += sz[v];
+        <span class="tk-cm">// 子樹最大的子節點是重兒子，heavy[u] 為 0 代表還沒有</span>
+        <span class="tk-kw">if</span> (heavy[u] == <span class="tk-num">0</span> || sz[v] &gt; sz[heavy[u]]) heavy[u] = v;
+    }
+}
+
+<span class="tk-cm">// 第二次 DFS，h 是 u 所在重鏈的鏈頭，先走重兒子讓同一條重鏈的位置連續</span>
+<span class="tk-kw">void</span> <span class="tk-fn">dfs2</span>(<span class="tk-kw">int</span> u, <span class="tk-kw">int</span> h) {
+    head[u] = h;
+    pos[u] = curPos++;
+    <span class="tk-kw">if</span> (heavy[u] != <span class="tk-num">0</span>) <span class="tk-fn">dfs2</span>(heavy[u], h);
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> v : adj[u]) {
+        <span class="tk-kw">if</span> (v != par[u] &amp;&amp; v != heavy[u]) <span class="tk-fn">dfs2</span>(v, v);  <span class="tk-cm">// 輕兒子是新重鏈的鏈頭</span>
+    }
+}
+
+<span class="tk-cm">// 線段樹單點修改，葉子放在 seg[n + i]，再往上更新祖先</span>
+<span class="tk-kw">void</span> <span class="tk-fn">update</span>(<span class="tk-kw">int</span> i, <span class="tk-kw">int</span> x) {
+    i += n;
+    seg[i] = x;
+    <span class="tk-kw">for</span> (i /= <span class="tk-num">2</span>; i &gt;= <span class="tk-num">1</span>; i /= <span class="tk-num">2</span>) seg[i] = <span class="tk-fn">max</span>(seg[<span class="tk-num">2</span> * i], seg[<span class="tk-num">2</span> * i + <span class="tk-num">1</span>]);
+}
+
+<span class="tk-cm">// 查詢陣列位置 l 到 r 的最大值，包含兩端</span>
+<span class="tk-kw">int</span> <span class="tk-fn">query</span>(<span class="tk-kw">int</span> l, <span class="tk-kw">int</span> r) {
+    <span class="tk-kw">int</span> res = <span class="tk-num">0</span>;
+    <span class="tk-cm">// 左右邊界同時往上一層，父節點會超出範圍的邊界節點先單獨取走</span>
+    <span class="tk-kw">for</span> (l += n, r += n + <span class="tk-num">1</span>; l &lt; r; l /= <span class="tk-num">2</span>, r /= <span class="tk-num">2</span>) {
+        <span class="tk-kw">if</span> (l &amp; <span class="tk-num">1</span>) res = <span class="tk-fn">max</span>(res, seg[l++]);
+        <span class="tk-kw">if</span> (r &amp; <span class="tk-num">1</span>) res = <span class="tk-fn">max</span>(res, seg[--r]);
+    }
+    <span class="tk-kw">return</span> res;
+}
+
+<span class="tk-cm">// 路徑最大值，每次讓鏈頭較深的一點跳到上一條重鏈</span>
+<span class="tk-kw">int</span> <span class="tk-fn">pathMax</span>(<span class="tk-kw">int</span> a, <span class="tk-kw">int</span> b) {
+    <span class="tk-kw">int</span> res = <span class="tk-num">0</span>;
+    <span class="tk-kw">while</span> (head[a] != head[b]) {
+        <span class="tk-kw">if</span> (depth[head[a]] &lt; depth[head[b]]) <span class="tk-fn">swap</span>(a, b);
+        res = <span class="tk-fn">max</span>(res, <span class="tk-fn">query</span>(pos[head[a]], pos[a]));
+        a = par[head[a]];
+    }
+    <span class="tk-cm">// 同一條重鏈上，深度較淺的點位置較小</span>
+    <span class="tk-kw">if</span> (depth[a] &gt; depth[b]) <span class="tk-fn">swap</span>(a, b);
+    res = <span class="tk-fn">max</span>(res, <span class="tk-fn">query</span>(pos[a], pos[b]));
+    <span class="tk-kw">return</span> res;
+}
+
+<span class="tk-kw">int</span> <span class="tk-fn">main</span>() {
+    ios::<span class="tk-fn">sync_with_stdio</span>(<span class="tk-kw">false</span>);
+    cin.<span class="tk-fn">tie</span>(<span class="tk-kw">nullptr</span>);
+    cin &gt;&gt; n &gt;&gt; q;
+    vector&lt;<span class="tk-kw">int</span>&gt; <span class="tk-fn">val</span>(n + <span class="tk-num">1</span>);
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> i = <span class="tk-num">1</span>; i &lt;= n; i++) cin &gt;&gt; val[i];
+    adj.<span class="tk-fn">resize</span>(n + <span class="tk-num">1</span>);
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> i = <span class="tk-num">0</span>; i &lt; n - <span class="tk-num">1</span>; i++) {
+        <span class="tk-kw">int</span> a, b;
+        cin &gt;&gt; a &gt;&gt; b;
+        adj[a].<span class="tk-fn">push_back</span>(b);
+        adj[b].<span class="tk-fn">push_back</span>(a);
+    }
+    par.<span class="tk-fn">assign</span>(n + <span class="tk-num">1</span>, <span class="tk-num">0</span>);
+    depth.<span class="tk-fn">assign</span>(n + <span class="tk-num">1</span>, <span class="tk-num">0</span>);
+    sz.<span class="tk-fn">assign</span>(n + <span class="tk-num">1</span>, <span class="tk-num">0</span>);
+    heavy.<span class="tk-fn">assign</span>(n + <span class="tk-num">1</span>, <span class="tk-num">0</span>);
+    head.<span class="tk-fn">assign</span>(n + <span class="tk-num">1</span>, <span class="tk-num">0</span>);
+    pos.<span class="tk-fn">assign</span>(n + <span class="tk-num">1</span>, <span class="tk-num">0</span>);
+    <span class="tk-fn">dfs1</span>(<span class="tk-num">1</span>, <span class="tk-num">0</span>);
+    <span class="tk-fn">dfs2</span>(<span class="tk-num">1</span>, <span class="tk-num">1</span>);
+    <span class="tk-cm">// 每個節點的值放到線段樹的葉子 pos[u]，再由下往上建出內部節點</span>
+    seg.<span class="tk-fn">assign</span>(<span class="tk-num">2</span> * n, <span class="tk-num">0</span>);
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> u = <span class="tk-num">1</span>; u &lt;= n; u++) seg[n + pos[u]] = val[u];
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> i = n - <span class="tk-num">1</span>; i &gt;= <span class="tk-num">1</span>; i--) seg[i] = <span class="tk-fn">max</span>(seg[<span class="tk-num">2</span> * i], seg[<span class="tk-num">2</span> * i + <span class="tk-num">1</span>]);
+    <span class="tk-kw">while</span> (q--) {
+        <span class="tk-kw">int</span> t;
+        cin &gt;&gt; t;
+        <span class="tk-kw">if</span> (t == <span class="tk-num">1</span>) {
+            <span class="tk-kw">int</span> s, x;
+            cin &gt;&gt; s &gt;&gt; x;
+            <span class="tk-fn">update</span>(pos[s], x);
+        } <span class="tk-kw">else</span> {
+            <span class="tk-kw">int</span> a, b;
+            cin &gt;&gt; a &gt;&gt; b;
+            cout &lt;&lt; <span class="tk-fn">pathMax</span>(a, b) &lt;&lt; <span class="tk-st">" "</span>;
+        }
+    }
+    cout &lt;&lt; endl;
+}</code></pre>
+</div>
+        </div>
+      </details>
+    </section>
+    <section id="p1139" class="cses-problem">
+      <span class="section-eyebrow">第 13 題 · 啟發式合併 · 樹壓平</span>
+      <h2>Distinct Colors</h2>
+      <div class="cses-meta"><span class="cses-tag">啟發式合併</span><span class="cses-tag">樹壓平</span><span class="cses-limit">時限 1.00 s · 記憶體 512 MB</span><a class="cses-link" href="https://cses.fi/problemset/task/1139" target="_blank" rel="noopener">CSES 1139 ↗</a></div>
+      <h3>題目敘述</h3>
+      <p>給定一棵有n個節點的有根樹，節點編號為1, 2, …, n，節點1是根，每個節點都有一個顏色。對每個節點，求出它的子樹中有幾種不同的顏色。</p>
+      <p>輸入第一行是n。第二行是n個整數c<sub>1</sub>, c<sub>2</sub>, …, c<sub>n</sub>，代表每個節點的顏色。接下來n-1行各有兩個整數a與b，代表節點a與節點b之間有一條邊。</p>
+      <p>依節點1, 2, …, n的順序輸出n個整數，代表各節點子樹中不同顏色的數量。</p>
+      <p class="cses-label">測資範圍</p>
+      <ul class="cses-ranges"><li>1 ≤ n ≤ 2·10<sup>5</sup></li><li>1 ≤ a, b ≤ n</li><li>1 ≤ c<sub>i</sub> ≤ 10<sup>9</sup></li></ul>
+      <h3>範例測資</h3>
+      <div class="cses-samples"><div class="cses-sample"><div class="cses-sample-head">Input</div><pre>5
+2 3 2 2 1
+1 2
+1 3
+3 4
+3 5</pre></div><div class="cses-sample"><div class="cses-sample-head">Output</div><pre>3 1 2 1 1</pre></div></div>
+      
+      <details class="collapse cses-fold">
+        <summary>解題思路 <span class="collapse-tag">22 個重點</span></summary>
+        <div class="collapse-body"><ul class="cses-ideas"><li>節點 u 的子樹包含 u 本身與 u 的所有後代，範例中節點 3 的子樹是 3、4、5，顏色為 2、2、1，共 2 種。</li><li>對每個節點各自走訪整棵子樹再計數，在鏈狀的樹上總共要走 1 + 2 + … + n 步，也就是 O(n<sup>2</sup>)，會超時。</li><li>統計一群節點有幾種顏色時，用計數陣列 <code>counter</code> 記錄每種顏色出現的次數，並用 <code>distinct</code> 記錄出現次數大於 0 的顏色數，加入一個節點時若它的顏色原本出現 0 次，<code>distinct</code> 就加 1。</li><li>顏色最大為 10<sup>9</sup>，無法直接當作陣列索引，因此先做座標壓縮，也就是把所有顏色排序去重後，把每個顏色換成它在排序結果中的位置，編號會落在 0 到 n-1 之間。</li><li>實作上先 <code>sort</code>，<code>unique</code> 會把不重複的值依序留在前面並回傳新的結尾，再用 <code>erase</code> 刪掉之後多餘的部分，最後用 <code>lower_bound</code> 找出每個顏色的位置，回傳的迭代器減去 <code>vals.begin()</code> 就是編號。</li><li>樹上啟發式合併的核心想法是，算完 u 的所有子節點之後，子樹最大的那個子節點的統計結果直接留給 u 繼續使用，其他子樹的節點則重新加入一次。</li><li>u 的子節點中子樹最大的那一個稱為重兒子 <code>heavy[u]</code>，其餘的子節點稱為輕兒子。</li><li>第一次 DFS 求出每個節點的子樹大小 <code>sz</code> 與重兒子 <code>heavy</code>，DFS 是沿著一條路一直往下走，走到底再退回上一層換下一條路的走訪方式。</li><li>同一次 DFS 也做樹壓平，也就是依 DFS 的拜訪順序替節點編號，<code>tin[u]</code> 是 u 的編號，<code>ver[t]</code> 是編號為 t 的節點。</li><li>DFS 進入 u 之後，會先拜訪完 u 的整棵子樹才離開，<code>tout[u]</code> 記錄離開 u 時下一個要分配的編號，因此 u 的子樹恰好是編號 <code>tin[u]</code> 到 <code>tout[u] - 1</code> 的連續區間，走訪整棵子樹只需要一個迴圈。</li><li>第二次 DFS 的 <code>dfs2(u, p, keep)</code> 會算出 u 子樹中每個節點的答案，進入時計數陣列是空的，結束時若 <code>keep</code> 為 true 就保留 u 子樹的統計，否則清空。</li><li>處理 u 時，先對每個輕兒子呼叫 <code>dfs2</code> 並傳入 false，算完它們子樹內的答案後統計會被清空。</li><li>接著對重兒子呼叫 <code>dfs2</code> 並傳入 true，結束後計數陣列中正好是重兒子子樹的統計。</li><li>再把每個輕兒子子樹中的所有節點與 u 本身加進來，計數陣列就成為 u 子樹的統計，此時的 <code>distinct</code> 就是 u 的答案。</li><li>輕兒子必須在重兒子之前處理，因為重兒子結束時統計會留在計數陣列中，若之後才處理輕兒子，進入時計數陣列就不是空的。</li><li>清空時把 u 子樹中每個節點的顏色計數設為 0，再把 <code>distinct</code> 設為 0 即可，因為進入 <code>dfs2(u)</code> 時計數陣列是空的，裡面只有 u 子樹的節點。</li><li>輕兒子 v 的子樹不比重兒子的子樹大，兩者相加又小於 <code>sz[u]</code>，所以 <code>sz[v]</code> 不到 <code>sz[u]</code> 的一半。</li><li>節點 x 被加入的時機有兩種，一種是處理 x 本身時，另一種是處理 x 的某個祖先 u 時，x 位在 u 的某個輕兒子的子樹中。</li><li>後者的次數等於從 x 往根走時跨過連向輕兒子的邊的次數，每跨過一條這樣的邊，所在子樹的大小至少加倍，所以最多 log n 次。</li><li>清除只發生在輕兒子的子樹處理完的時候，次數同樣不超過 log n，因此總時間複雜度是 O(n log n)，n 最大 2·10<sup>5</sup> 時約 3.6·10<sup>6</sup> 次加入，不會超時。</li><li>樹是一條鏈時遞迴深度可達 2·10<sup>5</sup> 層，CSES 的堆疊空間足夠，但部分本機環境的預設堆疊較小，測試這類輸入時可能需要調大堆疊限制。</li><li>輸入量大，需關閉同步以加快讀取。</li></ul></div>
+      </details>
+      <details class="collapse cses-fold">
+        <summary>AC 程式 <span class="collapse-tag">C++ · 82 行</span></summary>
+        <div class="collapse-body">
+<div class="code-block">
+  <div class="code-block-header"><span class="code-block-lang">cpp</span><button class="code-copy-btn" type="button">複製</button></div>
+<pre><code><span class="tk-kw">#include</span><span class="tk-st"> &lt;bits/stdc++.h&gt;</span>
+<span class="tk-kw">using</span> <span class="tk-kw">namespace</span> std;
+
+vector&lt;vector&lt;<span class="tk-kw">int</span>&gt;&gt; adj;
+vector&lt;<span class="tk-kw">int</span>&gt; c, sz, heavy, tin, tout, ver, counter, ans;
+<span class="tk-kw">int</span> timer = <span class="tk-num">0</span>;  <span class="tk-cm">// 下一個要分配的 DFS 序編號</span>
+<span class="tk-kw">int</span> distinct = <span class="tk-num">0</span>;  <span class="tk-cm">// 計數陣列中出現次數大於 0 的顏色數</span>
+
+<span class="tk-cm">// 第一次 DFS，求子樹大小與重兒子，並做樹壓平</span>
+<span class="tk-kw">void</span> <span class="tk-fn">dfs1</span>(<span class="tk-kw">int</span> u, <span class="tk-kw">int</span> p) {
+    sz[u] = <span class="tk-num">1</span>;
+    tin[u] = timer;
+    ver[timer++] = u;
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> v : adj[u]) {
+        <span class="tk-kw">if</span> (v == p) <span class="tk-kw">continue</span>;
+        <span class="tk-fn">dfs1</span>(v, u);
+        sz[u] += sz[v];
+        <span class="tk-cm">// 子樹最大的子節點是重兒子，heavy[u] 為 0 代表還沒有</span>
+        <span class="tk-kw">if</span> (heavy[u] == <span class="tk-num">0</span> || sz[v] &gt; sz[heavy[u]]) heavy[u] = v;
+    }
+    tout[u] = timer;  <span class="tk-cm">// u 的子樹是編號 tin[u] 到 tout[u] - 1</span>
+}
+
+<span class="tk-cm">// 把節點 u 的顏色加進統計</span>
+<span class="tk-kw">void</span> <span class="tk-fn">add</span>(<span class="tk-kw">int</span> u) {
+    <span class="tk-kw">if</span> (counter[c[u]] == <span class="tk-num">0</span>) distinct++;
+    counter[c[u]]++;
+}
+
+<span class="tk-cm">// 算出 u 子樹中每個節點的答案，keep 為 true 時保留 u 子樹的統計，否則清空</span>
+<span class="tk-kw">void</span> <span class="tk-fn">dfs2</span>(<span class="tk-kw">int</span> u, <span class="tk-kw">int</span> p, <span class="tk-kw">bool</span> keep) {
+    <span class="tk-cm">// 先處理輕兒子，結束後統計會被清空，重兒子的統計才能留到最後</span>
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> v : adj[u]) {
+        <span class="tk-kw">if</span> (v != p &amp;&amp; v != heavy[u]) <span class="tk-fn">dfs2</span>(v, u, <span class="tk-kw">false</span>);
+    }
+    <span class="tk-cm">// 最後處理重兒子，保留它的統計</span>
+    <span class="tk-kw">if</span> (heavy[u] != <span class="tk-num">0</span>) <span class="tk-fn">dfs2</span>(heavy[u], u, <span class="tk-kw">true</span>);
+    <span class="tk-cm">// 加入輕兒子的整棵子樹與 u 本身，統計就成為 u 的子樹</span>
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> v : adj[u]) {
+        <span class="tk-kw">if</span> (v == p || v == heavy[u]) <span class="tk-kw">continue</span>;
+        <span class="tk-kw">for</span> (<span class="tk-kw">int</span> t = tin[v]; t &lt; tout[v]; t++) <span class="tk-fn">add</span>(ver[t]);
+    }
+    <span class="tk-fn">add</span>(u);
+    ans[u] = distinct;
+    <span class="tk-cm">// 不保留時把 u 子樹的計數歸零，進入時計數陣列是空的，所以 distinct 直接歸零</span>
+    <span class="tk-kw">if</span> (!keep) {
+        <span class="tk-kw">for</span> (<span class="tk-kw">int</span> t = tin[u]; t &lt; tout[u]; t++) counter[c[ver[t]]] = <span class="tk-num">0</span>;
+        distinct = <span class="tk-num">0</span>;
+    }
+}
+
+<span class="tk-kw">int</span> <span class="tk-fn">main</span>() {
+    ios::<span class="tk-fn">sync_with_stdio</span>(<span class="tk-kw">false</span>);
+    cin.<span class="tk-fn">tie</span>(<span class="tk-kw">nullptr</span>);
+    <span class="tk-kw">int</span> n;
+    cin &gt;&gt; n;
+    c.<span class="tk-fn">resize</span>(n + <span class="tk-num">1</span>);
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> i = <span class="tk-num">1</span>; i &lt;= n; i++) cin &gt;&gt; c[i];
+    <span class="tk-cm">// 座標壓縮，把顏色換成排序去重後的位置，編號落在 0 到 n - 1</span>
+    vector&lt;<span class="tk-kw">int</span>&gt; <span class="tk-fn">vals</span>(c.<span class="tk-fn">begin</span>() + <span class="tk-num">1</span>, c.<span class="tk-fn">end</span>());
+    <span class="tk-fn">sort</span>(vals.<span class="tk-fn">begin</span>(), vals.<span class="tk-fn">end</span>());
+    vals.<span class="tk-fn">erase</span>(<span class="tk-fn">unique</span>(vals.<span class="tk-fn">begin</span>(), vals.<span class="tk-fn">end</span>()), vals.<span class="tk-fn">end</span>());
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> i = <span class="tk-num">1</span>; i &lt;= n; i++) c[i] = <span class="tk-fn">lower_bound</span>(vals.<span class="tk-fn">begin</span>(), vals.<span class="tk-fn">end</span>(), c[i]) - vals.<span class="tk-fn">begin</span>();
+    adj.<span class="tk-fn">resize</span>(n + <span class="tk-num">1</span>);
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> i = <span class="tk-num">0</span>; i &lt; n - <span class="tk-num">1</span>; i++) {
+        <span class="tk-kw">int</span> a, b;
+        cin &gt;&gt; a &gt;&gt; b;
+        adj[a].<span class="tk-fn">push_back</span>(b);
+        adj[b].<span class="tk-fn">push_back</span>(a);
+    }
+    sz.<span class="tk-fn">assign</span>(n + <span class="tk-num">1</span>, <span class="tk-num">0</span>);
+    heavy.<span class="tk-fn">assign</span>(n + <span class="tk-num">1</span>, <span class="tk-num">0</span>);
+    tin.<span class="tk-fn">assign</span>(n + <span class="tk-num">1</span>, <span class="tk-num">0</span>);
+    tout.<span class="tk-fn">assign</span>(n + <span class="tk-num">1</span>, <span class="tk-num">0</span>);
+    ver.<span class="tk-fn">assign</span>(n, <span class="tk-num">0</span>);
+    counter.<span class="tk-fn">assign</span>(n, <span class="tk-num">0</span>);
+    ans.<span class="tk-fn">assign</span>(n + <span class="tk-num">1</span>, <span class="tk-num">0</span>);
+    <span class="tk-fn">dfs1</span>(<span class="tk-num">1</span>, <span class="tk-num">0</span>);
+    <span class="tk-fn">dfs2</span>(<span class="tk-num">1</span>, <span class="tk-num">0</span>, <span class="tk-kw">true</span>);  <span class="tk-cm">// 根節點的統計不必清空</span>
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> i = <span class="tk-num">1</span>; i &lt;= n; i++) cout &lt;&lt; ans[i] &lt;&lt; <span class="tk-st">" "</span>;
+    cout &lt;&lt; endl;
+}</code></pre>
+</div>
+        </div>
+      </details>
+    </section>
+    <section id="p2079" class="cses-problem">
+      <span class="section-eyebrow">第 14 題 · 樹重心 · DFS</span>
+      <h2>Finding a Centroid</h2>
+      <div class="cses-meta"><span class="cses-tag">樹重心</span><span class="cses-tag">DFS</span><span class="cses-limit">時限 1.00 s · 記憶體 512 MB</span><a class="cses-link" href="https://cses.fi/problemset/task/2079" target="_blank" rel="noopener">CSES 2079 ↗</a></div>
+      <h3>題目敘述</h3>
+      <p>給定一棵有n個節點的樹，找出它的一個重心。重心是一個節點，以它為根時，每棵子樹的節點數都不超過⌊n/2⌋。</p>
+      <p>輸入第一行是n，節點編號為1, 2, …, n。接下來n-1行各有兩個整數a與b，代表節點a與節點b之間有一條邊。</p>
+      <p>輸出一個整數，代表一個重心的編號。若有多個重心，輸出任意一個即可。</p>
+      <p class="cses-label">測資範圍</p>
+      <ul class="cses-ranges"><li>1 ≤ n ≤ 2·10<sup>5</sup></li><li>1 ≤ a, b ≤ n</li></ul>
+      <h3>範例測資</h3>
+      <div class="cses-samples"><div class="cses-sample"><div class="cses-sample-head">Input</div><pre>5
+1 2
+2 3
+3 4
+3 5</pre></div><div class="cses-sample"><div class="cses-sample-head">Output</div><pre>3</pre></div></div>
+      
+      <details class="collapse cses-fold">
+        <summary>解題思路 <span class="collapse-tag">17 個重點</span></summary>
+        <div class="collapse-body"><ul class="cses-ideas"><li>範例中以節點 3 為根時，三棵子樹的節點分別是 {1, 2}、{4}、{5}，大小為 2、1、1，都不超過 ⌊5/2⌋ = 2。</li><li>樹以鄰接串列儲存，也就是對每個節點用一個 <code>vector</code> 記錄與它相鄰的所有節點。</li><li>先以節點 1 為根做 DFS，求出每個節點的子樹大小 <code>sz[u]</code>，也就是以 u 為根的子樹所包含的節點數，DFS 是沿著一條路一直往下走，走到底再退回上一層換下一條路的走訪方式。</li><li>改以 u 為根時，原本 u 的每個子節點 v 各自成為一棵大小為 <code>sz[v]</code> 的子樹，u 上方的其餘節點則合成一棵大小為 <code>n - sz[u]</code> 的子樹。</li><li>從根出發，若目前節點有某個子節點的子樹大小超過 ⌊n/2⌋，就移動到那個子節點，直到所有子節點的子樹大小都不超過 ⌊n/2⌋ 為止。</li><li>子樹大小超過 ⌊n/2⌋ 的子節點最多只有一個，因為兩棵這樣的子樹加起來會超過 n 個節點，所以每一步要移動的方向是唯一的。</li><li>停下來的節點 u，往下的每棵子樹都不超過 ⌊n/2⌋。</li><li>若 u 不是根，u 是因為 <code>sz[u]</code> 超過 ⌊n/2⌋ 才被走到，所以上方那棵子樹的大小 <code>n - sz[u]</code> 小於 n/2，同樣不超過 ⌊n/2⌋。</li><li>若 u 是根，上方沒有其他節點，因此停下來的節點一定符合重心的定義。</li><li>每移動一步子樹大小都會變小，所以一定會停下來，這也說明了每棵樹都至少有一個重心。</li><li>程式中的 <code>n / 2</code> 是整數除法，結果就是 ⌊n/2⌋。</li><li>移動時需要分辨子節點與父節點，因此 DFS 時用 <code>par</code> 記錄每個節點的父節點，鄰居中不是父節點的就是子節點。</li><li>移動的過程用 <code>while (1)</code> 搭配 <code>break</code> 撰寫，<code>next</code> 為 0 代表找不到可以移動的子節點，此時跳出迴圈。</li><li>DFS 只拜訪每個節點一次，移動的過程也只會檢查路徑上每個節點的鄰居各一次，時間複雜度是 O(n)。</li><li>n=1 時根節點沒有子節點，迴圈直接結束並輸出 1。</li><li>樹是一條鏈時遞迴深度可達 2·10<sup>5</sup> 層，CSES 的堆疊空間足夠，但部分本機環境的預設堆疊較小，測試這類輸入時可能需要調大堆疊限制。</li><li>輸入量大，需關閉同步以加快讀取。</li></ul></div>
+      </details>
+      <details class="collapse cses-fold">
+        <summary>AC 程式 <span class="collapse-tag">C++ · 44 行</span></summary>
+        <div class="collapse-body">
+<div class="code-block">
+  <div class="code-block-header"><span class="code-block-lang">cpp</span><button class="code-copy-btn" type="button">複製</button></div>
+<pre><code><span class="tk-kw">#include</span><span class="tk-st"> &lt;bits/stdc++.h&gt;</span>
+<span class="tk-kw">using</span> <span class="tk-kw">namespace</span> std;
+
+vector&lt;vector&lt;<span class="tk-kw">int</span>&gt;&gt; adj;
+vector&lt;<span class="tk-kw">int</span>&gt; sz, par;
+
+<span class="tk-cm">// 以 u 為根的子樹大小，並記錄父節點</span>
+<span class="tk-kw">void</span> <span class="tk-fn">dfs</span>(<span class="tk-kw">int</span> u, <span class="tk-kw">int</span> p) {
+    par[u] = p;
+    sz[u] = <span class="tk-num">1</span>;
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> v : adj[u]) {
+        <span class="tk-kw">if</span> (v == p) <span class="tk-kw">continue</span>;
+        <span class="tk-fn">dfs</span>(v, u);
+        sz[u] += sz[v];
+    }
+}
+
+<span class="tk-kw">int</span> <span class="tk-fn">main</span>() {
+    ios::<span class="tk-fn">sync_with_stdio</span>(<span class="tk-kw">false</span>);
+    cin.<span class="tk-fn">tie</span>(<span class="tk-kw">nullptr</span>);
+    <span class="tk-kw">int</span> n;
+    cin &gt;&gt; n;
+    adj.<span class="tk-fn">resize</span>(n + <span class="tk-num">1</span>);
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> i = <span class="tk-num">0</span>; i &lt; n - <span class="tk-num">1</span>; i++) {
+        <span class="tk-kw">int</span> a, b;
+        cin &gt;&gt; a &gt;&gt; b;
+        adj[a].<span class="tk-fn">push_back</span>(b);
+        adj[b].<span class="tk-fn">push_back</span>(a);
+    }
+    sz.<span class="tk-fn">assign</span>(n + <span class="tk-num">1</span>, <span class="tk-num">0</span>);
+    par.<span class="tk-fn">assign</span>(n + <span class="tk-num">1</span>, <span class="tk-num">0</span>);
+    <span class="tk-fn">dfs</span>(<span class="tk-num">1</span>, <span class="tk-num">0</span>);
+    <span class="tk-cm">// 從根出發，往子樹大小超過 n / 2 的子節點移動，走不動時就是重心</span>
+    <span class="tk-kw">int</span> u = <span class="tk-num">1</span>;
+    <span class="tk-kw">while</span> (<span class="tk-num">1</span>) {
+        <span class="tk-kw">int</span> next = <span class="tk-num">0</span>;  <span class="tk-cm">// 子樹大小超過 n / 2 的子節點，最多只有一個</span>
+        <span class="tk-kw">for</span> (<span class="tk-kw">int</span> v : adj[u]) {
+            <span class="tk-kw">if</span> (v != par[u] &amp;&amp; sz[v] &gt; n / <span class="tk-num">2</span>) next = v;
+        }
+        <span class="tk-kw">if</span> (next == <span class="tk-num">0</span>) <span class="tk-kw">break</span>;
+        u = next;
+    }
+    cout &lt;&lt; u &lt;&lt; endl;
+}</code></pre>
+</div>
+        </div>
+      </details>
+    </section>
+    <section id="p2080" class="cses-problem">
+      <span class="section-eyebrow">第 15 題 · 重心剖分</span>
+      <h2>Fixed-Length Paths I</h2>
+      <div class="cses-meta"><span class="cses-tag">重心剖分</span><span class="cses-limit">時限 1.00 s · 記憶體 512 MB</span><a class="cses-link" href="https://cses.fi/problemset/task/2080" target="_blank" rel="noopener">CSES 2080 ↗</a></div>
+      <h3>題目敘述</h3>
+      <p>給定一棵有n個節點的樹，求恰好由k條邊組成的不同路徑有幾條。</p>
+      <p>輸入第一行是n與k，節點編號為1, 2, …, n。接下來n-1行各有兩個整數a與b，代表節點a與節點b之間有一條邊。</p>
+      <p>輸出一個整數，代表路徑的數量。</p>
+      <p class="cses-label">測資範圍</p>
+      <ul class="cses-ranges"><li>1 ≤ k ≤ n ≤ 2·10<sup>5</sup></li><li>1 ≤ a, b ≤ n</li></ul>
+      <h3>範例測資</h3>
+      <div class="cses-samples"><div class="cses-sample"><div class="cses-sample-head">Input</div><pre>5 2
+1 2
+2 3
+3 4
+3 5</pre></div><div class="cses-sample"><div class="cses-sample-head">Output</div><pre>4</pre></div></div>
+      
+      <details class="collapse cses-fold">
+        <summary>解題思路 <span class="collapse-tag">31 個重點</span></summary>
+        <div class="collapse-body"><ul class="cses-ideas"><li>範例中恰好有 2 條邊的路徑是 1-2-3、2-3-4、2-3-5、4-3-5，共 4 條，同一對端點之間的路徑只算一次。</li><li>枚舉所有點對再計算距離，點對數量約 n<sup>2</sup>/2，n 最大 2·10<sup>5</sup> 時約 2·10<sup>10</sup> 對，會超時。</li><li>這題使用重心剖分，做法是找出樹的重心 c，計算所有經過 c 的路徑，再把 c 刪除，對剩下的每個連通塊重複同樣的步驟。</li><li>重心是刪除後每個連通塊都不超過原本一半大小的節點，找法與 Finding a Centroid 相同。</li><li><code>calcSize</code> 用 DFS 求出連通塊中每個節點的子樹大小，<code>findCentroid</code> 從起點出發，往子樹大小超過一半的子節點移動，走不動的節點就是重心，DFS 是沿著一條路一直往下走，走到底再退回上一層換下一條路的走訪方式。</li><li>被刪除的節點以 <code>removed</code> 標記，所有 DFS 都不走進被刪除的節點，刪除重心後各個連通塊就自然分開。</li><li>任一條路徑會在路徑上第一個被選為重心的節點處被計算，在那之前路徑上沒有節點被刪除，整條路徑都在同一個連通塊中並經過這個重心，之後重心被刪除，路徑就被切斷，因此每條路徑恰好被計算一次。</li><li>刪除重心後每個連通塊的大小都不超過原本的一半，所以最多遞迴 log n 層，同一層的連通塊互不重疊，每一層合計只處理 O(n) 個節點，總時間複雜度是 O(n log n)。</li><li>經過重心 c 的路徑，兩個端點分別位於 c 的兩棵不同子樹中，或是其中一個端點就是 c 本身。</li><li><code>collect</code> 用 DFS 走訪 c 的一棵子樹，以 <code>cur[d]</code> 記錄這棵子樹中與 c 距離為 d 的節點數。</li><li>DFS 走到距離 d 之前一定已經走過距離 d-1，所以 <code>cur</code> 的長度不夠時只會差一格，在尾端加一格即可。</li><li><code>counter[d]</code> 記錄 c 本身與先前已處理過的子樹中，與 c 距離為 d 的節點數，一開始只有 c 本身，所以 <code>counter</code> 從 <code>counter[0] = 1</code> 開始，程式寫成 <code>vector&lt;int&gt; counter(1, 1)</code>，代表長度為 1、內容為 1 的陣列。</li><li>新子樹中距離為 d 的每個節點，都能與先前距離為 k-d 的每個節點組成恰好 k 條邊的路徑，因此答案加上 <code>cur[d] * counter[k - d]</code>。</li><li>與 c 距離超過 k 的節點無法配對，所以 <code>collect</code> 走到距離 k 的節點就不再往下走，這種提前停止不可能產生答案的走訪稱為剪枝。</li><li>剪枝後 <code>cur</code> 的長度不超過 k+1，k-d 不會是負數，k-d 超出 <code>counter</code> 的範圍時代表先前沒有那麼遠的節點，直接略過。</li><li>一棵子樹要先用來查詢，查詢完才加進 <code>counter</code>，這樣配對的兩個端點一定來自不同的子樹，同一棵子樹中兩點之間的路徑不經過 c，不能用距離相加計算。</li><li>每棵子樹的查詢與加入都只花 <code>cur</code> 的長度的時間，而 <code>cur</code> 的長度不超過子樹節點數加一，所以每個重心的計算時間與連通塊大小成正比。</li><li>刪除 c 之後，c 的每個鄰居各自屬於一個新的連通塊，對它們分別呼叫 <code>decompose</code> 即可。</li><li>連通塊只有 <code>total</code> 個節點時，最長的路徑只有 <code>total - 1</code> 條邊，<code>total</code> 不超過 k 就不可能有 k 條邊的路徑，<code>decompose</code> 直接結束，不必再找重心，這也是一種剪枝。</li><li>n 最大 2·10<sup>5</sup>，log n 約 18，總共約 3.6·10<sup>6</sup> 次節點拜訪，不會超時。</li><li>複雜度雖然足夠，但重心剖分會對整棵樹反覆走訪約 log n 輪，記憶體存取的效率仍會影響執行時間。</li><li>CPU 快取會保留最近存取過的記憶體附近的資料，連續存取相近位置的資料很快，跳到很遠的位置則常常要等待主記憶體。</li><li>節點編號隨機打亂時，樹上相鄰的節點在 <code>adj</code> 與 <code>sz</code> 中的位置相距很遠，DFS 每走一步都要跳到記憶體中很遠的位置，快取難以發揮作用。</li><li>因此讀入後先依 BFS 順序重新編號，BFS 是從起點出發一層一層往外拜訪的走訪方式，先拜訪距離為 1 的節點，再拜訪距離為 2 的節點。</li><li><code>order</code> 依序記錄 BFS 拜訪到的節點，<code>id[v]</code> 是原始節點 v 的新編號，新編號 x 對應的原始節點是 <code>order[x - 1]</code>，依 x 由小到大複製它在 <code>g</code> 中的鄰居並換成新編號，就得到新的 <code>adj</code>。</li><li>重新編號後，樹上相鄰的節點編號相近，資料在記憶體中也相近，路徑的數量與節點編號無關，答案不受影響。</li><li>剪枝與重新編號都不改變時間複雜度，只降低常數。</li><li>答案最大約為 n<sup>2</sup>/2，例如星狀樹且 k=2 時約 2·10<sup>10</sup>，超過 <code>int</code> 的範圍，因此答案需使用 <code>long long</code>。</li><li><code>cur[d]</code> 與 <code>counter[k - d]</code> 都可能達到 10<sup>5</sup>，乘積可達 10<sup>10</sup>，相乘前需用 <code>1LL *</code> 先轉型。</li><li>樹是一條鏈時遞迴深度可達 2·10<sup>5</sup> 層，CSES 的堆疊空間足夠，但部分本機環境的預設堆疊較小，測試這類輸入時可能需要調大堆疊限制。</li><li>輸入量大，需關閉同步以加快讀取。</li></ul></div>
+      </details>
+      <details class="collapse cses-fold">
+        <summary>AC 程式 <span class="collapse-tag">C++ · 95 行</span></summary>
+        <div class="collapse-body">
+<div class="code-block">
+  <div class="code-block-header"><span class="code-block-lang">cpp</span><button class="code-copy-btn" type="button">複製</button></div>
+<pre><code><span class="tk-kw">#include</span><span class="tk-st"> &lt;bits/stdc++.h&gt;</span>
+<span class="tk-kw">using</span> <span class="tk-kw">namespace</span> std;
+<span class="tk-kw">typedef</span> <span class="tk-kw">long</span> <span class="tk-kw">long</span> <span class="tk-kw">int</span> <span class="tk-kw">llt</span>;
+
+<span class="tk-kw">int</span> n, k;
+vector&lt;vector&lt;<span class="tk-kw">int</span>&gt;&gt; adj;
+vector&lt;<span class="tk-kw">int</span>&gt; sz;
+vector&lt;<span class="tk-kw">bool</span>&gt; removed;  <span class="tk-cm">// 已被選為重心而刪除的節點</span>
+<span class="tk-kw">llt</span> ans = <span class="tk-num">0</span>;  <span class="tk-cm">// 答案最大約 2·10^10，超過 int</span>
+
+<span class="tk-cm">// 以 u 為根的子樹大小，不走進已刪除的節點</span>
+<span class="tk-kw">int</span> <span class="tk-fn">calcSize</span>(<span class="tk-kw">int</span> u, <span class="tk-kw">int</span> p) {
+    sz[u] = <span class="tk-num">1</span>;
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> v : adj[u]) {
+        <span class="tk-kw">if</span> (v != p &amp;&amp; !removed[v]) sz[u] += <span class="tk-fn">calcSize</span>(v, u);
+    }
+    <span class="tk-kw">return</span> sz[u];
+}
+
+<span class="tk-cm">// 往子樹大小超過 total / 2 的子節點移動，走不動時就是重心</span>
+<span class="tk-kw">int</span> <span class="tk-fn">findCentroid</span>(<span class="tk-kw">int</span> u, <span class="tk-kw">int</span> p, <span class="tk-kw">int</span> total) {
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> v : adj[u]) {
+        <span class="tk-kw">if</span> (v != p &amp;&amp; !removed[v] &amp;&amp; sz[v] &gt; total / <span class="tk-num">2</span>) <span class="tk-kw">return</span> <span class="tk-fn">findCentroid</span>(v, u, total);
+    }
+    <span class="tk-kw">return</span> u;
+}
+
+<span class="tk-cm">// cur[d] 累計子樹中與重心距離為 d 的節點數</span>
+<span class="tk-kw">void</span> <span class="tk-fn">collect</span>(<span class="tk-kw">int</span> u, <span class="tk-kw">int</span> p, <span class="tk-kw">int</span> d, vector&lt;<span class="tk-kw">int</span>&gt;&amp; cur) {
+    <span class="tk-kw">if</span> ((<span class="tk-kw">int</span>)cur.<span class="tk-fn">size</span>() == d) cur.<span class="tk-fn">push_back</span>(<span class="tk-num">0</span>);  <span class="tk-cm">// 第一次走到距離 d，長度只差一格</span>
+    cur[d]++;
+    <span class="tk-kw">if</span> (d == k) <span class="tk-kw">return</span>;  <span class="tk-cm">// 再往下的節點與重心距離超過 k，無法配對</span>
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> v : adj[u]) {
+        <span class="tk-kw">if</span> (v != p &amp;&amp; !removed[v]) <span class="tk-fn">collect</span>(v, u, d + <span class="tk-num">1</span>, cur);
+    }
+}
+
+<span class="tk-cm">// 找出重心，計算經過重心的路徑，刪除重心後處理剩下的連通塊</span>
+<span class="tk-kw">void</span> <span class="tk-fn">decompose</span>(<span class="tk-kw">int</span> u) {
+    <span class="tk-kw">int</span> total = <span class="tk-fn">calcSize</span>(u, <span class="tk-num">0</span>);
+    <span class="tk-kw">if</span> (total &lt;= k) <span class="tk-kw">return</span>;  <span class="tk-cm">// 最長的路徑只有 total - 1 條邊，不到 k</span>
+    <span class="tk-kw">int</span> c = <span class="tk-fn">findCentroid</span>(u, <span class="tk-num">0</span>, total);
+    removed[c] = <span class="tk-kw">true</span>;
+    vector&lt;<span class="tk-kw">int</span>&gt; <span class="tk-fn">counter</span>(<span class="tk-num">1</span>, <span class="tk-num">1</span>);  <span class="tk-cm">// counter[d] 是先前與 c 距離為 d 的節點數，c 本身距離為 0</span>
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> v : adj[c]) {
+        <span class="tk-kw">if</span> (removed[v]) <span class="tk-kw">continue</span>;
+        vector&lt;<span class="tk-kw">int</span>&gt; <span class="tk-fn">cur</span>(<span class="tk-num">1</span>, <span class="tk-num">0</span>);  <span class="tk-cm">// 子樹中的節點與 c 距離至少為 1，cur[0] 不使用</span>
+        <span class="tk-fn">collect</span>(v, c, <span class="tk-num">1</span>, cur);
+        <span class="tk-cm">// 距離為 d 的點與先前距離為 k - d 的點組成恰好 k 條邊的路徑</span>
+        <span class="tk-kw">for</span> (<span class="tk-kw">int</span> d = <span class="tk-num">1</span>; d &lt; (<span class="tk-kw">int</span>)cur.<span class="tk-fn">size</span>(); d++) {
+            <span class="tk-kw">if</span> (k - d &lt; (<span class="tk-kw">int</span>)counter.<span class="tk-fn">size</span>()) ans += <span class="tk-num">1LL</span> * cur[d] * counter[k - d];
+        }
+        <span class="tk-cm">// 查詢完才把這棵子樹加進 counter，避免同一棵子樹的兩點配對</span>
+        <span class="tk-kw">if</span> (counter.<span class="tk-fn">size</span>() &lt; cur.<span class="tk-fn">size</span>()) counter.<span class="tk-fn">resize</span>(cur.<span class="tk-fn">size</span>(), <span class="tk-num">0</span>);
+        <span class="tk-kw">for</span> (<span class="tk-kw">int</span> d = <span class="tk-num">1</span>; d &lt; (<span class="tk-kw">int</span>)cur.<span class="tk-fn">size</span>(); d++) counter[d] += cur[d];
+    }
+    <span class="tk-cm">// 刪除 c 之後，剩下的每個連通塊各自處理</span>
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> v : adj[c]) {
+        <span class="tk-kw">if</span> (!removed[v]) <span class="tk-fn">decompose</span>(v);
+    }
+}
+
+<span class="tk-kw">int</span> <span class="tk-fn">main</span>() {
+    ios::<span class="tk-fn">sync_with_stdio</span>(<span class="tk-kw">false</span>);
+    cin.<span class="tk-fn">tie</span>(<span class="tk-kw">nullptr</span>);
+    cin &gt;&gt; n &gt;&gt; k;
+    vector&lt;vector&lt;<span class="tk-kw">int</span>&gt;&gt; <span class="tk-fn">g</span>(n + <span class="tk-num">1</span>);  <span class="tk-cm">// 原始編號的鄰接串列</span>
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> i = <span class="tk-num">0</span>; i &lt; n - <span class="tk-num">1</span>; i++) {
+        <span class="tk-kw">int</span> a, b;
+        cin &gt;&gt; a &gt;&gt; b;
+        g[a].<span class="tk-fn">push_back</span>(b);
+        g[b].<span class="tk-fn">push_back</span>(a);
+    }
+    <span class="tk-cm">// 依 BFS 順序重新編號，order 是拜訪順序，id[v] 是原始節點 v 的新編號</span>
+    vector&lt;<span class="tk-kw">int</span>&gt; <span class="tk-fn">order</span>(<span class="tk-num">1</span>, <span class="tk-num">1</span>), <span class="tk-fn">id</span>(n + <span class="tk-num">1</span>, <span class="tk-num">0</span>);
+    id[<span class="tk-num">1</span>] = <span class="tk-num">1</span>;
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> i = <span class="tk-num">0</span>; i &lt; (<span class="tk-kw">int</span>)order.<span class="tk-fn">size</span>(); i++) {
+        <span class="tk-kw">for</span> (<span class="tk-kw">int</span> v : g[order[i]]) {
+            <span class="tk-kw">if</span> (id[v] == <span class="tk-num">0</span>) {
+                order.<span class="tk-fn">push_back</span>(v);
+                id[v] = order.<span class="tk-fn">size</span>();
+            }
+        }
+    }
+    <span class="tk-cm">// 依新編號的順序建立 adj，樹上相鄰的節點在記憶體中也相近</span>
+    adj.<span class="tk-fn">resize</span>(n + <span class="tk-num">1</span>);
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> x = <span class="tk-num">1</span>; x &lt;= n; x++) {
+        adj[x] = g[order[x - <span class="tk-num">1</span>]];
+        <span class="tk-kw">for</span> (<span class="tk-kw">int</span>&amp; v : adj[x]) v = id[v];
+    }
+    sz.<span class="tk-fn">assign</span>(n + <span class="tk-num">1</span>, <span class="tk-num">0</span>);
+    removed.<span class="tk-fn">assign</span>(n + <span class="tk-num">1</span>, <span class="tk-kw">false</span>);
+    <span class="tk-fn">decompose</span>(<span class="tk-num">1</span>);
+    cout &lt;&lt; ans &lt;&lt; endl;
+}</code></pre>
+</div>
+        </div>
+      </details>
+    </section>
+    <section id="p2081" class="cses-problem">
+      <span class="section-eyebrow">第 16 題 · 重心剖分 · 前綴和</span>
+      <h2>Fixed-Length Paths II</h2>
+      <div class="cses-meta"><span class="cses-tag">重心剖分</span><span class="cses-tag">前綴和</span><span class="cses-limit">時限 1.00 s · 記憶體 512 MB</span><a class="cses-link" href="https://cses.fi/problemset/task/2081" target="_blank" rel="noopener">CSES 2081 ↗</a></div>
+      <h3>題目敘述</h3>
+      <p>給定一棵有n個節點的樹，求邊數至少為k<sub>1</sub>且至多為k<sub>2</sub>的不同路徑有幾條。</p>
+      <p>輸入第一行是n、k<sub>1</sub>與k<sub>2</sub>，節點編號為1, 2, …, n。接下來n-1行各有兩個整數a與b，代表節點a與節點b之間有一條邊。</p>
+      <p>輸出一個整數，代表路徑的數量。</p>
+      <p class="cses-label">測資範圍</p>
+      <ul class="cses-ranges"><li>1 ≤ k<sub>1</sub> ≤ k<sub>2</sub> ≤ n ≤ 2·10<sup>5</sup></li><li>1 ≤ a, b ≤ n</li></ul>
+      <h3>範例測資</h3>
+      <div class="cses-samples"><div class="cses-sample"><div class="cses-sample-head">Input</div><pre>5 2 3
+1 2
+2 3
+3 4
+3 5</pre></div><div class="cses-sample"><div class="cses-sample-head">Output</div><pre>6</pre></div></div>
+      
+      <details class="collapse cses-fold">
+        <summary>解題思路 <span class="collapse-tag">35 個重點</span></summary>
+        <div class="collapse-body"><ul class="cses-ideas"><li>範例中有 2 條邊的路徑是 1-2-3、2-3-4、2-3-5、4-3-5，有 3 條邊的路徑是 1-2-3-4 與 1-2-3-5，共 6 條，同一對端點之間的路徑只算一次。</li><li>整體架構與 Fixed-Length Paths I 相同，使用重心剖分，也就是找出樹的重心 c，計算所有經過 c 的路徑後刪除 c，再對剩下的每個連通塊重複同樣的步驟。</li><li>重心是刪除後每個連通塊都不超過原本一半大小的節點，<code>calcSize</code> 求出子樹大小 <code>sz</code> 後，<code>findCentroid</code> 從起點往子樹大小超過一半的子節點移動，走不動的節點就是重心。</li><li>每條路徑會在路徑上第一個被選為重心的節點處被計算恰好一次，連通塊每往下一層大小至少減半，最多遞迴 log n 層，每一層合計只處理 O(n) 個節點。</li><li>經過 c 的路徑，兩個端點分別位於 c 的兩棵不同子樹中，或是其中一個端點就是 c 本身。</li><li><code>collect</code> 用 DFS 走訪 c 的一棵子樹，以 <code>cur[d]</code> 記錄這棵子樹中與 c 距離為 d 的節點數，DFS 是沿著一條路一直往下走，走到底再退回上一層換下一條路的走訪方式。</li><li><code>counter[d]</code> 記錄 c 本身與先前已處理過的子樹中，與 c 距離為 d 的節點數，一開始只有 c 本身，所以 <code>counter</code> 從 <code>counter[0] = 1</code> 開始。</li><li>新子樹中距離為 d 的節點，可以與先前距離在 k<sub>1</sub>-d 到 k<sub>2</sub>-d 之間的節點配對，需要的是 <code>counter</code> 在一段區間內的總和。</li><li>區間總和用前綴和求出，前綴和 <code>pre[i]</code> 是 <code>counter[0]</code> 到 <code>counter[i - 1]</code> 的總和，<code>pre[0]</code> 為 0，區間 <code>lo</code> 到 <code>hi</code> 的總和就是 <code>pre[hi + 1] - pre[lo]</code>。</li><li>區間要限制在 <code>counter</code> 的範圍內，<code>lo</code> 取 0 與 k<sub>1</sub>-d 的較大者，<code>hi</code> 取 <code>counter</code> 的最後一個索引與 k<sub>2</sub>-d 的較小者，<code>lo</code> 大於 <code>hi</code> 時沒有可以配對的節點。</li><li>一棵子樹要先用來查詢，查詢完才加進 <code>counter</code>，這樣配對的兩個端點一定來自不同的子樹。</li><li>每加入一棵子樹 <code>counter</code> 就會改變，下一棵子樹必須重新計算前綴和，成本是 <code>counter</code> 的長度，也就是先前子樹的最大深度加一。</li><li>若先處理很深的子樹，之後每棵很淺的子樹都要重算一次很長的前綴和，例如重心連著一條長度約 n/2 的長鏈與約 n/2 片葉子時，總成本約 n<sup>2</sup>/4，會超時。</li><li>因此先收集所有子樹的 <code>cur</code> 放進 <code>subs</code>，依長度由小到大排序後再處理，這樣 <code>counter</code> 的長度不會超過目前這棵子樹的 <code>cur</code> 的長度。</li><li>收集時先用 <code>subs.push_back(vector&lt;int&gt;(1, 0))</code> 放入一個只有 <code>cur[0]</code> 的陣列，再把 <code>subs.back()</code> 以參考傳給 <code>collect</code> 直接填寫，不必另外複製。</li><li><code>cur</code> 的長度是子樹最大深度加一，最大深度不超過子樹的節點數，所以重算前綴和的成本可以算在目前這棵子樹上，每個重心的計算時間仍與連通塊大小成正比，另外加上排序的時間。</li><li>排序後 <code>cur</code> 不比 <code>counter</code> 短，加入時用 <code>resize</code> 把 <code>counter</code> 延長到與 <code>cur</code> 相同的長度，新增的位置補 0。</li><li>排序使用 lambda 比較函式，lambda 是直接寫在呼叫處的匿名函式，這裡依 <code>vector</code> 的 <code>size</code> 由小到大排列。</li><li>排序的對象是重心的子樹，個數不超過重心的鄰居數，全部重心合計的排序時間是 O(n log n)。</li><li>Fixed-Length Paths I 用剪枝讓 <code>collect</code> 走到距離 k 就停止，剪枝是提前停止不可能產生答案的走訪，但這題的 k<sub>2</sub> 可以大到 n，限制深度的剪枝幫助不大。</li><li>這題改為讓 <code>collect</code> 走完整棵子樹並順便求出子樹大小 <code>sz</code>，刪除 c 之後，鄰居 v 所在的連通塊恰好就是以 v 為根的這棵子樹，<code>sz</code> 正是下一層找重心需要的子樹大小。</li><li>因此只有一開始需要呼叫 <code>calcSize</code>，之後 <code>decompose</code> 直接以 <code>sz[v]</code> 作為連通塊的節點數 <code>total</code>，每一層少走訪一次整個連通塊。</li><li>不同的連通塊互不重疊，處理其中一塊時不會改動另一塊的 <code>sz</code>，所以先處理其他鄰居也不影響 <code>sz[v]</code>。</li><li>連通塊只有 <code>total</code> 個節點時，最長的路徑只有 <code>total - 1</code> 條邊，<code>total</code> 不超過 k<sub>1</sub> 就不可能有符合長度的路徑，<code>decompose</code> 直接結束。</li><li>總時間複雜度是 O(n log n)，n 最大 2·10<sup>5</sup> 時約 3.6·10<sup>6</sup> 次節點拜訪，不會超時。</li><li>複雜度雖然足夠，但重心剖分會對整棵樹反覆走訪約 log n 輪，記憶體存取的效率仍會影響執行時間。</li><li>CPU 快取會保留最近存取過的記憶體附近的資料，連續存取相近位置的資料很快，跳到很遠的位置則常常要等待主記憶體。</li><li>節點編號隨機打亂時，樹上相鄰的節點在 <code>adj</code> 與 <code>sz</code> 中的位置相距很遠，DFS 每走一步都要跳到記憶體中很遠的位置，快取難以發揮作用。</li><li>因此讀入後先依 BFS 順序重新編號，BFS 是從起點出發一層一層往外拜訪的走訪方式，先拜訪距離為 1 的節點，再拜訪距離為 2 的節點。</li><li><code>order</code> 依序記錄 BFS 拜訪到的節點，<code>id[v]</code> 是原始節點 v 的新編號，新編號 x 對應的原始節點是 <code>order[x - 1]</code>，依 x 由小到大複製它在 <code>g</code> 中的鄰居並換成新編號，就得到新的 <code>adj</code>。</li><li>重新編號後，樹上相鄰的節點編號相近，資料在記憶體中也相近，路徑的數量與節點編號無關，答案不受影響。</li><li>省略重複的 <code>calcSize</code>、提前結束過小的連通塊與重新編號，都不改變時間複雜度，只降低常數。</li><li><code>cur[d]</code> 與區間總和都可能達到 10<sup>5</sup>，相乘前需用 <code>1LL *</code> 先轉型，答案最大約為 n<sup>2</sup>/2，也就是約 2·10<sup>10</sup>，需使用 <code>long long</code>。</li><li>樹是一條鏈時遞迴深度可達 2·10<sup>5</sup> 層，CSES 的堆疊空間足夠，但部分本機環境的預設堆疊較小，測試這類輸入時可能需要調大堆疊限制。</li><li>輸入量大，需關閉同步以加快讀取。</li></ul></div>
+      </details>
+      <details class="collapse cses-fold">
+        <summary>AC 程式 <span class="collapse-tag">C++ · 109 行</span></summary>
+        <div class="collapse-body">
+<div class="code-block">
+  <div class="code-block-header"><span class="code-block-lang">cpp</span><button class="code-copy-btn" type="button">複製</button></div>
+<pre><code><span class="tk-kw">#include</span><span class="tk-st"> &lt;bits/stdc++.h&gt;</span>
+<span class="tk-kw">using</span> <span class="tk-kw">namespace</span> std;
+<span class="tk-kw">typedef</span> <span class="tk-kw">long</span> <span class="tk-kw">long</span> <span class="tk-kw">int</span> <span class="tk-kw">llt</span>;
+
+<span class="tk-kw">int</span> n, k1, k2;
+vector&lt;vector&lt;<span class="tk-kw">int</span>&gt;&gt; adj;
+vector&lt;<span class="tk-kw">int</span>&gt; sz;
+vector&lt;<span class="tk-kw">bool</span>&gt; removed;  <span class="tk-cm">// 已被選為重心而刪除的節點</span>
+<span class="tk-kw">llt</span> ans = <span class="tk-num">0</span>;  <span class="tk-cm">// 答案最大約 2·10^10，超過 int</span>
+
+<span class="tk-cm">// 以 u 為根的子樹大小，不走進已刪除的節點</span>
+<span class="tk-kw">int</span> <span class="tk-fn">calcSize</span>(<span class="tk-kw">int</span> u, <span class="tk-kw">int</span> p) {
+    sz[u] = <span class="tk-num">1</span>;
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> v : adj[u]) {
+        <span class="tk-kw">if</span> (v != p &amp;&amp; !removed[v]) sz[u] += <span class="tk-fn">calcSize</span>(v, u);
+    }
+    <span class="tk-kw">return</span> sz[u];
+}
+
+<span class="tk-cm">// 往子樹大小超過 total / 2 的子節點移動，走不動時就是重心</span>
+<span class="tk-kw">int</span> <span class="tk-fn">findCentroid</span>(<span class="tk-kw">int</span> u, <span class="tk-kw">int</span> p, <span class="tk-kw">int</span> total) {
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> v : adj[u]) {
+        <span class="tk-kw">if</span> (v != p &amp;&amp; !removed[v] &amp;&amp; sz[v] &gt; total / <span class="tk-num">2</span>) <span class="tk-kw">return</span> <span class="tk-fn">findCentroid</span>(v, u, total);
+    }
+    <span class="tk-kw">return</span> u;
+}
+
+<span class="tk-cm">// cur[d] 累計子樹中與重心距離為 d 的節點數，同時求出以 u 為根的子樹大小</span>
+<span class="tk-kw">int</span> <span class="tk-fn">collect</span>(<span class="tk-kw">int</span> u, <span class="tk-kw">int</span> p, <span class="tk-kw">int</span> d, vector&lt;<span class="tk-kw">int</span>&gt;&amp; cur) {
+    <span class="tk-kw">if</span> ((<span class="tk-kw">int</span>)cur.<span class="tk-fn">size</span>() == d) cur.<span class="tk-fn">push_back</span>(<span class="tk-num">0</span>);  <span class="tk-cm">// 第一次走到距離 d，長度只差一格</span>
+    cur[d]++;
+    sz[u] = <span class="tk-num">1</span>;
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> v : adj[u]) {
+        <span class="tk-kw">if</span> (v != p &amp;&amp; !removed[v]) sz[u] += <span class="tk-fn">collect</span>(v, u, d + <span class="tk-num">1</span>, cur);
+    }
+    <span class="tk-kw">return</span> sz[u];
+}
+
+<span class="tk-cm">// 找出重心，計算經過重心的路徑，刪除重心後處理剩下的連通塊</span>
+<span class="tk-cm">// total 是連通塊的節點數，sz 已是以 u 為根的子樹大小</span>
+<span class="tk-kw">void</span> <span class="tk-fn">decompose</span>(<span class="tk-kw">int</span> u, <span class="tk-kw">int</span> total) {
+    <span class="tk-kw">if</span> (total &lt;= k1) <span class="tk-kw">return</span>;  <span class="tk-cm">// 最長的路徑只有 total - 1 條邊，不到 k1</span>
+    <span class="tk-kw">int</span> c = <span class="tk-fn">findCentroid</span>(u, <span class="tk-num">0</span>, total);
+    removed[c] = <span class="tk-kw">true</span>;
+    <span class="tk-cm">// 收集每棵子樹的距離分布，cur[0] 不使用</span>
+    vector&lt;vector&lt;<span class="tk-kw">int</span>&gt;&gt; subs;
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> v : adj[c]) {
+        <span class="tk-kw">if</span> (removed[v]) <span class="tk-kw">continue</span>;
+        subs.<span class="tk-fn">push_back</span>(vector&lt;<span class="tk-kw">int</span>&gt;(<span class="tk-num">1</span>, <span class="tk-num">0</span>));
+        <span class="tk-fn">collect</span>(v, c, <span class="tk-num">1</span>, subs.<span class="tk-fn">back</span>());
+    }
+    <span class="tk-cm">// 依長度由小到大處理，前綴和的長度才不會超過目前這棵子樹</span>
+    <span class="tk-fn">sort</span>(subs.<span class="tk-fn">begin</span>(), subs.<span class="tk-fn">end</span>(), [](<span class="tk-kw">const</span> vector&lt;<span class="tk-kw">int</span>&gt;&amp; a, <span class="tk-kw">const</span> vector&lt;<span class="tk-kw">int</span>&gt;&amp; b) {
+        <span class="tk-kw">return</span> a.<span class="tk-fn">size</span>() &lt; b.<span class="tk-fn">size</span>();
+    });
+    vector&lt;<span class="tk-kw">int</span>&gt; <span class="tk-fn">counter</span>(<span class="tk-num">1</span>, <span class="tk-num">1</span>);  <span class="tk-cm">// counter[d] 是先前與 c 距離為 d 的節點數，c 本身距離為 0</span>
+    <span class="tk-kw">for</span> (<span class="tk-kw">auto</span>&amp; cur : subs) {
+        <span class="tk-cm">// pre[i] 是 counter[0] 到 counter[i - 1] 的總和</span>
+        <span class="tk-kw">int</span> m = counter.<span class="tk-fn">size</span>();
+        vector&lt;<span class="tk-kw">int</span>&gt; <span class="tk-fn">pre</span>(m + <span class="tk-num">1</span>, <span class="tk-num">0</span>);
+        <span class="tk-kw">for</span> (<span class="tk-kw">int</span> i = <span class="tk-num">0</span>; i &lt; m; i++) pre[i + <span class="tk-num">1</span>] = pre[i] + counter[i];
+        <span class="tk-cm">// 距離為 d 的點與先前距離在 k1 - d 到 k2 - d 之間的點配對</span>
+        <span class="tk-kw">for</span> (<span class="tk-kw">int</span> d = <span class="tk-num">1</span>; d &lt; (<span class="tk-kw">int</span>)cur.<span class="tk-fn">size</span>(); d++) {
+            <span class="tk-kw">int</span> lo = <span class="tk-fn">max</span>(<span class="tk-num">0</span>, k1 - d), hi = <span class="tk-fn">min</span>(m - <span class="tk-num">1</span>, k2 - d);
+            <span class="tk-kw">if</span> (lo &lt;= hi) ans += <span class="tk-num">1LL</span> * cur[d] * (pre[hi + <span class="tk-num">1</span>] - pre[lo]);
+        }
+        <span class="tk-cm">// 查詢完才把這棵子樹加進 counter，排序後 cur 不比 counter 短</span>
+        counter.<span class="tk-fn">resize</span>(cur.<span class="tk-fn">size</span>(), <span class="tk-num">0</span>);
+        <span class="tk-kw">for</span> (<span class="tk-kw">int</span> d = <span class="tk-num">1</span>; d &lt; (<span class="tk-kw">int</span>)cur.<span class="tk-fn">size</span>(); d++) counter[d] += cur[d];
+    }
+    <span class="tk-cm">// 刪除 c 之後，鄰居 v 所在連通塊的大小就是 collect 求出的 sz[v]</span>
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> v : adj[c]) {
+        <span class="tk-kw">if</span> (!removed[v]) <span class="tk-fn">decompose</span>(v, sz[v]);
+    }
+}
+
+<span class="tk-kw">int</span> <span class="tk-fn">main</span>() {
+    ios::<span class="tk-fn">sync_with_stdio</span>(<span class="tk-kw">false</span>);
+    cin.<span class="tk-fn">tie</span>(<span class="tk-kw">nullptr</span>);
+    cin &gt;&gt; n &gt;&gt; k1 &gt;&gt; k2;
+    vector&lt;vector&lt;<span class="tk-kw">int</span>&gt;&gt; <span class="tk-fn">g</span>(n + <span class="tk-num">1</span>);  <span class="tk-cm">// 原始編號的鄰接串列</span>
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> i = <span class="tk-num">0</span>; i &lt; n - <span class="tk-num">1</span>; i++) {
+        <span class="tk-kw">int</span> a, b;
+        cin &gt;&gt; a &gt;&gt; b;
+        g[a].<span class="tk-fn">push_back</span>(b);
+        g[b].<span class="tk-fn">push_back</span>(a);
+    }
+    <span class="tk-cm">// 依 BFS 順序重新編號，order 是拜訪順序，id[v] 是原始節點 v 的新編號</span>
+    vector&lt;<span class="tk-kw">int</span>&gt; <span class="tk-fn">order</span>(<span class="tk-num">1</span>, <span class="tk-num">1</span>), <span class="tk-fn">id</span>(n + <span class="tk-num">1</span>, <span class="tk-num">0</span>);
+    id[<span class="tk-num">1</span>] = <span class="tk-num">1</span>;
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> i = <span class="tk-num">0</span>; i &lt; (<span class="tk-kw">int</span>)order.<span class="tk-fn">size</span>(); i++) {
+        <span class="tk-kw">for</span> (<span class="tk-kw">int</span> v : g[order[i]]) {
+            <span class="tk-kw">if</span> (id[v] == <span class="tk-num">0</span>) {
+                order.<span class="tk-fn">push_back</span>(v);
+                id[v] = order.<span class="tk-fn">size</span>();
+            }
+        }
+    }
+    <span class="tk-cm">// 依新編號的順序建立 adj，樹上相鄰的節點在記憶體中也相近</span>
+    adj.<span class="tk-fn">resize</span>(n + <span class="tk-num">1</span>);
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> x = <span class="tk-num">1</span>; x &lt;= n; x++) {
+        adj[x] = g[order[x - <span class="tk-num">1</span>]];
+        <span class="tk-kw">for</span> (<span class="tk-kw">int</span>&amp; v : adj[x]) v = id[v];
+    }
+    sz.<span class="tk-fn">assign</span>(n + <span class="tk-num">1</span>, <span class="tk-num">0</span>);
+    removed.<span class="tk-fn">assign</span>(n + <span class="tk-num">1</span>, <span class="tk-kw">false</span>);
+    <span class="tk-fn">decompose</span>(<span class="tk-num">1</span>, <span class="tk-fn">calcSize</span>(<span class="tk-num">1</span>, <span class="tk-num">0</span>));
+    cout &lt;&lt; ans &lt;&lt; endl;
+}</code></pre>
+</div>
+        </div>
+      </details>
+    </section>
+
+
+    <section class="references">
+      <h2>參考資料</h2>
+      <ul class="ref-list">
+        <li><div><a href="https://cses.fi/problemset/" target="_blank" rel="noopener">CSES Problem Set</a><span class=ref-meta>本系列全部題目的出處，題目原文與線上判題</span></div></li>
+        <li><div><a href="https://cses.fi/book/book.pdf" target="_blank" rel="noopener">Competitive Programmer&#x27;s Handbook（Antti Laaksonen）</a><span class=ref-meta>CSES 官方配套教材</span></div></li>
+      </ul>
+    </section>
+
+    <nav class="lesson-nav" aria-label="上一課/下一課">
+      <a class="lesson-nav-card lesson-nav-prev" href="cses_05_range_queries.html">
+        <div class="lesson-nav-eyebrow">← 上一課</div>
+        <div class="lesson-nav-title">Lesson 05 · 區間查詢</div>
+      </a>
+      <a class="lesson-nav-card lesson-nav-next" href="cses_07_mathematics.html">
+        <div class="lesson-nav-eyebrow">下一課 →</div>
+        <div class="lesson-nav-title">Lesson 07 · 數學</div>
+      </a>
+    </nav>
+
+  </article>
+
+  <aside class="lesson-aside">
+    <div class="aside-card">
+      <div class="aside-title">本堂題目 <span class="progress-pill">16 題</span></div>
+      <ul class="cses-index">
+          <li><a href="#p1674"><span class="num">01</span><span>Subordinates</span></a></li>
+          <li><a href="#p1130"><span class="num">02</span><span>Tree Matching</span></a></li>
+          <li><a href="#p1131"><span class="num">03</span><span>Tree Diameter</span></a></li>
+          <li><a href="#p1132"><span class="num">04</span><span>Tree Distances I</span></a></li>
+          <li><a href="#p1133"><span class="num">05</span><span>Tree Distances II</span></a></li>
+          <li><a href="#p1687"><span class="num">06</span><span>Company Queries I</span></a></li>
+          <li><a href="#p1688"><span class="num">07</span><span>Company Queries II</span></a></li>
+          <li><a href="#p1135"><span class="num">08</span><span>Distance Queries</span></a></li>
+          <li><a href="#p1136"><span class="num">09</span><span>Counting Paths</span></a></li>
+          <li><a href="#p1137"><span class="num">10</span><span>Subtree Queries</span></a></li>
+          <li><a href="#p1138"><span class="num">11</span><span>Path Queries</span></a></li>
+          <li><a href="#p2134"><span class="num">12</span><span>Path Queries II</span></a></li>
+          <li><a href="#p1139"><span class="num">13</span><span>Distinct Colors</span></a></li>
+          <li><a href="#p2079"><span class="num">14</span><span>Finding a Centroid</span></a></li>
+          <li><a href="#p2080"><span class="num">15</span><span>Fixed-Length Paths I</span></a></li>
+          <li><a href="#p2081"><span class="num">16</span><span>Fixed-Length Paths II</span></a></li>
+      </ul>
+    </div>
+    <div class="aside-card">
+      <div class="aside-title">14 堂課程系列 <span class="progress-pill">6 / 14</span></div>
+      <ul class="course-nav">
+        <li><a class="course-nav-item" href="cses_01_introductory.html"><span class="course-nav-num">01</span><span>入門題</span></a></li>
+        <li><a class="course-nav-item" href="cses_02_sorting_searching.html"><span class="course-nav-num">02</span><span>排序與搜尋</span></a></li>
+        <li><a class="course-nav-item" href="cses_03_dynamic_programming.html"><span class="course-nav-num">03</span><span>動態規劃</span></a></li>
+        <li><a class="course-nav-item" href="cses_04_graph_algorithms.html"><span class="course-nav-num">04</span><span>圖論演算法</span></a></li>
+        <li><a class="course-nav-item" href="cses_05_range_queries.html"><span class="course-nav-num">05</span><span>區間查詢</span></a></li>
+        <li><a class="course-nav-item current" href="cses_06_tree_algorithms.html"><span class="course-nav-num">06</span><span>樹上演算法</span></a></li>
+        <li><a class="course-nav-item" href="cses_07_mathematics.html"><span class="course-nav-num">07</span><span>數學</span></a></li>
+        <li><a class="course-nav-item" href="cses_08_string_algorithms.html"><span class="course-nav-num">08</span><span>字串演算法</span></a></li>
+        <li><a class="course-nav-item" href="cses_09_geometry.html"><span class="course-nav-num">09</span><span>計算幾何</span></a></li>
+        <li><a class="course-nav-item" href="cses_10_sliding_window.html"><span class="course-nav-num">10</span><span>滑動視窗</span></a></li>
+        <li><a class="course-nav-item" href="cses_11_bitwise_operations.html"><span class="course-nav-num">11</span><span>位元運算</span></a></li>
+        <li><span class="course-nav-item soon"><span class="course-nav-num">12</span><span>構造題<small>整理中</small></span></span></li>
+        <li><span class="course-nav-item soon"><span class="course-nav-num">13</span><span>進階圖論<small>整理中</small></span></span></li>
+        <li><span class="course-nav-item soon"><span class="course-nav-num">14</span><span>計數問題<small>整理中</small></span></span></li>
+      </ul>
+    </div>
+  </aside>
+</main>
+
+<footer class="lesson-footer">
+  Jason 的 CSES 題解系列 · Lesson 06<br>
+  題目出處：<a class="inline-link" href="https://cses.fi/problemset/" target="_blank" rel="noopener">CSES Problem Set</a>（Antti Laaksonen 等），題目敘述為中文翻譯整理，原題與判題以 CSES 網站為準
+</footer>
+
+<script src="../_shared.js"></script>
+</body>
+</html>

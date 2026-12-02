@@ -1,0 +1,1695 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Lesson 08｜字串演算法：String Algorithms — CSES 題解系列</title>
+<meta name="description" content="字串雜湊、KMP、Z 演算法、Manacher、Trie、AC 自動機、後綴數組與後綴自動機。這些演算法的共同目標是避免重複比對，把字串處理降到線性或近線性時間。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;500;600;700;800&family=Noto+Sans+TC:wght@300;400;500;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../_shared.css">
+<link rel="stylesheet" href="cses.css">
+</head>
+<body>
+<div class="reading-progress"></div>
+
+<header class="lesson-hero">
+  <div class="hero-inner">
+    <a class="hero-back" href="../../index.html">← 回到文章入口</a>
+    <div class="hero-eyebrow">Lesson 08 · CSES Problem Set</div>
+    <h1 class="hero-title">字串演算法：<span>String Algorithms</span></h1>
+    <p class="hero-desc">字串雜湊、KMP、Z 演算法、Manacher、Trie、AC 自動機、後綴數組與後綴自動機。<strong>這些演算法的共同目標是避免重複比對，把字串處理降到線性或近線性時間。</strong></p>
+    <div class="hero-badges">
+      <span class="hero-badge"><span class="dot"></span>第 8 / 14 堂</span>
+      <span class="hero-badge"><span class="dot"></span>約 94 分鐘</span>
+      <span class="hero-badge"><span class="dot"></span>21 題</span>
+    </div>
+  </div>
+</header>
+
+<nav class="sticky-nav">
+  <div class="sticky-nav-inner">
+    <span class="toc-label">題目</span>
+    <ul class="toc-list">
+      <li><a class="toc-link" href="#p1731">01 Word Combinations</a></li>
+      <li><a class="toc-link" href="#p1753">02 String Matching</a></li>
+      <li><a class="toc-link" href="#p1732">03 Finding Borders</a></li>
+      <li><a class="toc-link" href="#p1733">04 Finding Periods</a></li>
+      <li><a class="toc-link" href="#p1110">05 Minimal Rotation</a></li>
+      <li><a class="toc-link" href="#p1111">06 Longest Palindrome</a></li>
+      <li><a class="toc-link" href="#p3138">07 All Palindromes</a></li>
+      <li><a class="toc-link" href="#p1112">08 Required Substring</a></li>
+      <li><a class="toc-link" href="#p2420">09 Palindrome Queries</a></li>
+      <li><a class="toc-link" href="#p2102">10 Finding Patterns</a></li>
+      <li><a class="toc-link" href="#p2103">11 Counting Patterns</a></li>
+      <li><a class="toc-link" href="#p2104">12 Pattern Positions</a></li>
+      <li><a class="toc-link" href="#p2105">13 Distinct Substrings</a></li>
+      <li><a class="toc-link" href="#p1149">14 Distinct Subsequences</a></li>
+      <li><a class="toc-link" href="#p2106">15 Repeating Substring</a></li>
+      <li><a class="toc-link" href="#p2107">16 String Functions</a></li>
+      <li><a class="toc-link" href="#p3225">17 Inverse Suffix Array</a></li>
+      <li><a class="toc-link" href="#p1113">18 String Transform</a></li>
+      <li><a class="toc-link" href="#p2108">19 Substring Order I</a></li>
+      <li><a class="toc-link" href="#p2109">20 Substring Order II</a></li>
+      <li><a class="toc-link" href="#p2110">21 Substring Distribution</a></li>
+    </ul>
+  </div>
+</nav>
+
+<main class="lesson-main">
+  <article class="lesson-article">
+
+    <div class="callout callout-info"><div class="callout-icon">i</div><div class="callout-body"><strong>閱讀方式</strong>本堂收錄 CSES「String Algorithms」全部 21 題，順序與 CSES 題目列表相同。每題的「解題思路」與「AC 程式」預設摺疊，可先自行思考再展開對照。</div></div>
+
+    <section id="p1731" class="cses-problem">
+      <span class="section-eyebrow">第 01 題 · Trie · DP</span>
+      <h2>Word Combinations</h2>
+      <div class="cses-meta"><span class="cses-tag">Trie</span><span class="cses-tag">DP</span><span class="cses-limit">時限 1.00 s · 記憶體 512 MB</span><a class="cses-link" href="https://cses.fi/problemset/task/1731" target="_blank" rel="noopener">CSES 1731 ↗</a></div>
+      <h3>題目敘述</h3>
+      <p>給定一個長度為n的字串，以及一本包含k個單字的字典。求有幾種方法可以用字典中的單字拼出這個字串。</p>
+      <p>輸入第一行是一個由n個字元組成的字串，每個字元都是小寫字母 <code>a</code> 到 <code>z</code>。第二行是一個整數k，代表字典中單字的數量。接下來k行，每行是一個單字。每個單字都不相同，且只由小寫字母 <code>a</code> 到 <code>z</code> 組成。</p>
+      <p>輸出方法數除以 10<sup>9</sup>+7 的餘數。</p>
+      <p class="cses-label">測資範圍</p>
+      <ul class="cses-ranges"><li>1 ≤ n ≤ 5000</li><li>1 ≤ k ≤ 10<sup>5</sup></li><li>所有單字的總長度 ≤ 10<sup>6</sup></li></ul>
+      <h3>範例測資</h3>
+      <div class="cses-samples"><div class="cses-sample"><div class="cses-sample-head">Input</div><pre>ababc
+4
+ab
+abab
+c
+cb</pre></div><div class="cses-sample"><div class="cses-sample-head">Output</div><pre>2</pre></div></div>
+      
+      <details class="collapse cses-fold">
+        <summary>解題思路 <span class="collapse-tag">19 個重點</span></summary>
+        <div class="collapse-body"><ul class="cses-ideas"><li>範例中可行的拼法是 <code>ab+ab+c</code> 與 <code>abab+c</code>，同一個單字可以重複使用。</li><li>拼出字串時，第一個單字必須是字串的某個前綴，放完這個單字後，剩下的部分是一個較短的後綴，問題變成用單字拼出這個後綴有幾種方法。</li><li>因此可以用 DP 由後往前計算，DP 也就是動態規劃，把問題拆成規模較小的同類問題，記錄小問題的答案，再組合出大問題的答案。</li><li>令 <code>dp[i]</code> 為拼出後綴 s[i..n-1] 的方法數，也就是從位置 i 到結尾的這一段，位置從 0 開始算，<code>dp[n]</code> 代表空字串，不放任何單字即可完成，方法數為 1。</li><li>若子字串 s[i..j] 恰好是字典中的單字，就能先放這個單字，剩下的 s[j+1..n-1] 有 <code>dp[j+1]</code> 種拼法，因此 <code>dp[i]</code> 等於所有這種 j 對應的 <code>dp[j+1]</code> 總和。</li><li>字典中的單字互不相同，每個 j 最多對應一個單字，而第一個單字不同的拼法一定不同，所以直接相加不會重複計算。</li><li>若每個起點都拿全部單字逐一比對，單字總長度 10<sup>6</sup> 乘上 5000 個起點，約 5·10<sup>9</sup> 次比較，會超時。</li><li>改用 Trie 存放字典，Trie 是把字串逐字元存成一棵樹的結構，從根往下走的每條路徑代表某個單字的前綴，有共同前綴的單字會共用同一段路徑。</li><li>每個單字最後一個字元所在的節點標記為 <code>isEnd</code>，代表從根走到這個節點的字串是一個完整的單字。</li><li>計算 <code>dp[i]</code> 時，從根開始依序沿著 s[i]、s[i+1]、… 往下走，走到 s[j] 時若節點有 <code>isEnd</code> 標記，代表 s[i..j] 是單字，把 <code>dp[j+1]</code> 加進 <code>dp[i]</code>。</li><li>走到不存在的子節點時，代表沒有任何單字以 s[i..j] 開頭，之後不可能再有相符的單字，可以提前停止。</li><li>範例中 <code>dp[4]=1</code> 來自 <code>c</code>，<code>dp[2]=1</code> 來自 <code>ab</code> 接上 <code>dp[4]</code>，<code>dp[0]</code> 可以是 <code>ab</code> 接上 <code>dp[2]</code> 或 <code>abab</code> 接上 <code>dp[4]</code>，共 2 種。</li><li>實作上 <code>trie[v][c]</code> 存節點 v 沿字元 c 往下走的子節點編號，根節點的編號是 0，而根不會是任何節點的子節點，所以用 0 代表子節點不存在。</li><li>新增節點時，把一個全為 0 的 <code>array&lt;int, 26&gt;</code> 用 <code>push_back</code> 加到 <code>trie</code> 的尾端，它的編號就是加入前的 <code>trie.size()</code>。</li><li>單字總長度最多 10<sup>6</sup>，節點數不超過 10<sup>6</sup>+1，先用 <code>reserve</code> 預留這麼多空間，<code>push_back</code> 就不會在容量不足時反覆配置新空間並整批複製舊節點。</li><li>每個起點最多往下走 n 步，總共約 n<sup>2</sup>/2 步，n=5000 時約 1.25·10<sup>7</sup> 步，不會超時。</li><li>建 Trie 的時間與單字總長度成正比，節點最多約 10<sup>6</sup> 個，每個節點存 26 個 <code>int</code>，約佔 100 MB，在 512 MB 的記憶體限制內。</li><li>方法數會很大，每次相加後都對 10<sup>9</sup>+7 取模，相加的兩個數都可能接近 10<sup>9</sup>，總和接近 <code>int</code> 的上限，因此 <code>dp</code> 直接使用 <code>long long</code>。</li><li>輸入有多達 10<sup>5</sup> 個單字，需關閉同步以加快讀取。</li></ul></div>
+      </details>
+      <details class="collapse cses-fold">
+        <summary>AC 程式 <span class="collapse-tag">C++ · 47 行</span></summary>
+        <div class="collapse-body">
+<div class="code-block">
+  <div class="code-block-header"><span class="code-block-lang">cpp</span><button class="code-copy-btn" type="button">複製</button></div>
+<pre><code><span class="tk-kw">#include</span><span class="tk-st"> &lt;bits/stdc++.h&gt;</span>
+<span class="tk-kw">using</span> <span class="tk-kw">namespace</span> std;
+<span class="tk-kw">typedef</span> <span class="tk-kw">long</span> <span class="tk-kw">long</span> <span class="tk-kw">int</span> <span class="tk-kw">llt</span>;
+
+<span class="tk-kw">const</span> <span class="tk-kw">int</span> MOD = <span class="tk-num">1e9</span> + <span class="tk-num">7</span>;
+
+<span class="tk-kw">int</span> <span class="tk-fn">main</span>() {
+    ios::<span class="tk-fn">sync_with_stdio</span>(<span class="tk-kw">false</span>);
+    cin.<span class="tk-fn">tie</span>(<span class="tk-kw">nullptr</span>);
+    string s;
+    <span class="tk-kw">int</span> k;
+    cin &gt;&gt; s &gt;&gt; k;
+    <span class="tk-kw">int</span> n = s.<span class="tk-fn">size</span>();
+    <span class="tk-cm">// trie[v][c] 是節點 v 沿字元 c 往下走的子節點編號，0 代表不存在</span>
+    vector&lt;array&lt;<span class="tk-kw">int</span>, <span class="tk-num">26</span>&gt;&gt; <span class="tk-fn">trie</span>(<span class="tk-num">1</span>);  <span class="tk-cm">// 只有根節點 0，子節點編號全為 0</span>
+    trie.<span class="tk-fn">reserve</span>(<span class="tk-num">1000001</span>);  <span class="tk-cm">// 節點數不超過單字總長度加 1，預留空間避免擴充時整批複製</span>
+    vector&lt;<span class="tk-kw">bool</span>&gt; <span class="tk-fn">isEnd</span>(<span class="tk-num">1</span>, <span class="tk-kw">false</span>);  <span class="tk-cm">// 從根走到該節點的字串是否為完整單字</span>
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> i = <span class="tk-num">0</span>; i &lt; k; i++) {
+        string w;
+        cin &gt;&gt; w;
+        <span class="tk-cm">// 沿著單字的字元往下走，子節點不存在就新增</span>
+        <span class="tk-kw">int</span> v = <span class="tk-num">0</span>;
+        <span class="tk-kw">for</span> (<span class="tk-kw">char</span> ch : w) {
+            <span class="tk-kw">int</span> c = ch - <span class="tk-st">'a'</span>;
+            <span class="tk-kw">if</span> (trie[v][c] == <span class="tk-num">0</span>) {
+                trie[v][c] = trie.<span class="tk-fn">size</span>();  <span class="tk-cm">// 新節點的編號是加入前的節點數</span>
+                trie.<span class="tk-fn">push_back</span>(array&lt;<span class="tk-kw">int</span>, <span class="tk-num">26</span>&gt;());
+                isEnd.<span class="tk-fn">push_back</span>(<span class="tk-kw">false</span>);
+            }
+            v = trie[v][c];
+        }
+        isEnd[v] = <span class="tk-kw">true</span>;
+    }
+    <span class="tk-cm">// dp[i] 是拼出後綴 s[i..n-1] 的方法數，空字串算一種</span>
+    vector&lt;<span class="tk-kw">llt</span>&gt; <span class="tk-fn">dp</span>(n + <span class="tk-num">1</span>, <span class="tk-num">0</span>);
+    dp[n] = <span class="tk-num">1</span>;
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> i = n - <span class="tk-num">1</span>; i &gt;= <span class="tk-num">0</span>; i--) {
+        <span class="tk-cm">// 從根沿著 s[i]、s[i+1]、… 往下走，遇到單字結尾就接上 dp[j + 1]</span>
+        <span class="tk-kw">int</span> v = <span class="tk-num">0</span>;
+        <span class="tk-kw">for</span> (<span class="tk-kw">int</span> j = i; j &lt; n; j++) {
+            v = trie[v][s[j] - <span class="tk-st">'a'</span>];
+            <span class="tk-kw">if</span> (v == <span class="tk-num">0</span>) <span class="tk-kw">break</span>;  <span class="tk-cm">// 沒有單字以 s[i..j] 開頭，之後不可能再相符</span>
+            <span class="tk-kw">if</span> (isEnd[v]) dp[i] = (dp[i] + dp[j + <span class="tk-num">1</span>]) % MOD;
+        }
+    }
+    cout &lt;&lt; dp[<span class="tk-num">0</span>] &lt;&lt; endl;
+}</code></pre>
+</div>
+        </div>
+      </details>
+    </section>
+    <section id="p1753" class="cses-problem">
+      <span class="section-eyebrow">第 02 題 · KMP</span>
+      <h2>String Matching</h2>
+      <div class="cses-meta"><span class="cses-tag">KMP</span><span class="cses-limit">時限 1.00 s · 記憶體 512 MB</span><a class="cses-link" href="https://cses.fi/problemset/task/1753" target="_blank" rel="noopener">CSES 1753 ↗</a></div>
+      <h3>題目敘述</h3>
+      <p>給定一個字串與一個模式字串，計算模式字串在字串中出現的位置有幾個。</p>
+      <p>輸入第一行是一個長度為n的字串，第二行是一個長度為m的模式字串。兩者都只由小寫字母 <code>a</code> 到 <code>z</code> 組成。</p>
+      <p>輸出一個整數，代表模式字串出現的次數。</p>
+      <p class="cses-label">測資範圍</p>
+      <ul class="cses-ranges"><li>1 ≤ n, m ≤ 10<sup>6</sup></li></ul>
+      <h3>範例測資</h3>
+      <div class="cses-samples"><div class="cses-sample"><div class="cses-sample-head">Input</div><pre>saippuakauppias
+pp</pre></div><div class="cses-sample"><div class="cses-sample-head">Output</div><pre>2</pre></div></div>
+      
+      <details class="collapse cses-fold">
+        <summary>解題思路 <span class="collapse-tag">21 個重點</span></summary>
+        <div class="collapse-body"><ul class="cses-ideas"><li>範例中 <code>pp</code> 從第 4 個與第 11 個字元開始各出現一次，共 2 次。</li><li>題目計算的是出現的位置數量，兩次出現可以重疊，例如 <code>aaa</code> 中的 <code>aa</code> 從第 1 個與第 2 個字元開始各出現一次，答案是 2。</li><li>以下把字串記為 t、模式字串記為 p，暴力做法是在每個起點逐字元比對 p。</li><li>暴力做法最壞的情況例如 t 與 p 都只由 <code>a</code> 組成，每個起點都要比對 m 個字元，n=10<sup>6</sup>、m=5·10<sup>5</sup> 時約需 2.5·10<sup>11</sup> 次比較，會超時。</li><li>暴力做法的浪費在於比對失敗後，下一個起點又從頭比對，前面已經比對過的資訊全部丟掉。</li><li>KMP 演算法利用 p 本身的結構，比對失敗時直接跳到下一個仍有可能成功的狀態，掃描 t 的位置不需要往回退。</li><li>這需要先算出 p 的前綴函數 <code>pi</code>，<code>pi[i]</code> 是 p[0..i] 這段字串中，同時是前綴也是後綴的最長長度，但不能是整段本身，以下簡稱為最長前綴兼後綴。</li><li>例如 p 為 <code>abab</code> 時，<code>pi</code> 依序是 0、0、1、2，<code>pi[3]=2</code> 代表 <code>abab</code> 的前 2 個字元與後 2 個字元都是 <code>ab</code>。</li><li>掃描 t 時用 <code>j</code> 記錄目前最長的相符長度，也就是 t 到目前位置為止的最後 j 個字元，恰好等於 p 的前 j 個字元。</li><li>讀到 t[i] 時，若 t[i] 等於 p[j]，相符的部分可以延長一個字元，<code>j</code> 加一。</li><li>若 t[i] 不等於 p[j]，長度 j 的相符無法延長，只能改用較短的相符長度 L，而 t 的最後 L 個字元也就是 p[0..j-1] 的最後 L 個字元，所以 p 的前 L 個字元必須同時是 p[0..j-1] 的後綴，最長的這種 L 就是 <code>pi[j-1]</code>。</li><li>比 <code>pi[j-1]</code> 長、比 j 短的長度都不滿足這個條件，代表從那些起點開始的比對已經失敗，跳過它們不會漏掉任何出現的位置。</li><li>把 <code>j</code> 改成 <code>pi[j-1]</code> 後再與 t[i] 比較，仍不相等就繼續往回跳，直到相等或 <code>j</code> 變成 0 為止。</li><li><code>j</code> 達到 m 時代表找到一次完整的出現，<code>counter</code> 加一，再把 <code>j</code> 改成 <code>pi[m-1]</code> 繼續掃描，重疊的出現因此也會被算到。</li><li>m 大於 n 時 <code>j</code> 永遠無法達到 m，程式不需特別處理，答案自然是 0。</li><li>前綴函數也用同樣的想法計算，計算 <code>pi[i]</code> 時，p[0..i-1] 的最長前綴兼後綴長度是 <code>pi[i-1]</code>，令 <code>j</code> 為 <code>pi[i-1]</code>，若 p[i] 等於 p[j]，這段前綴兼後綴可以延長一個字元，<code>pi[i]</code> 就是 j+1。</li><li>若 p[i] 不等於 p[j]，同樣把 <code>j</code> 改成 <code>pi[j-1]</code> 再比較，直到相等或 <code>j</code> 變成 0 為止。</li><li>每處理一個字元，<code>j</code> 最多加一，而每次往回跳 <code>j</code> 至少減一，所以往回跳的總次數不超過 <code>j</code> 增加的總次數，前綴函數與掃描合計是 O(n+m)。</li><li>n 與 m 最大都是 10<sup>6</sup>，總運算量約數百萬次，不會超時。</li><li>另一種常見寫法是把 p、一個不會出現的分隔字元 <code>#</code> 與 t 接成一個字串，算出整個字串的前綴函數，數值等於 m 的位置就是一次出現。</li><li>輸入長度達 10<sup>6</sup>，需關閉同步以加快讀取。</li></ul></div>
+      </details>
+      <details class="collapse cses-fold">
+        <summary>AC 程式 <span class="collapse-tag">C++ · 32 行</span></summary>
+        <div class="collapse-body">
+<div class="code-block">
+  <div class="code-block-header"><span class="code-block-lang">cpp</span><button class="code-copy-btn" type="button">複製</button></div>
+<pre><code><span class="tk-kw">#include</span><span class="tk-st"> &lt;bits/stdc++.h&gt;</span>
+<span class="tk-kw">using</span> <span class="tk-kw">namespace</span> std;
+
+<span class="tk-kw">int</span> <span class="tk-fn">main</span>() {
+    ios::<span class="tk-fn">sync_with_stdio</span>(<span class="tk-kw">false</span>);
+    cin.<span class="tk-fn">tie</span>(<span class="tk-kw">nullptr</span>);
+    string t, p;
+    cin &gt;&gt; t &gt;&gt; p;
+    <span class="tk-kw">int</span> n = t.<span class="tk-fn">size</span>(), m = p.<span class="tk-fn">size</span>();
+    <span class="tk-cm">// pi[i] 是 p[0..i] 同時是前綴也是後綴的最長長度，不含整段本身</span>
+    vector&lt;<span class="tk-kw">int</span>&gt; <span class="tk-fn">pi</span>(m, <span class="tk-num">0</span>);
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> i = <span class="tk-num">1</span>; i &lt; m; i++) {
+        <span class="tk-kw">int</span> j = pi[i - <span class="tk-num">1</span>];
+        <span class="tk-cm">// 無法延長就沿著 pi 往回跳，直到相等或 j 為 0</span>
+        <span class="tk-kw">while</span> (j &gt; <span class="tk-num">0</span> &amp;&amp; p[i] != p[j]) j = pi[j - <span class="tk-num">1</span>];
+        <span class="tk-kw">if</span> (p[i] == p[j]) j++;
+        pi[i] = j;
+    }
+    <span class="tk-cm">// 掃描 t，j 是 t 目前的結尾與 p 開頭相符的長度</span>
+    <span class="tk-kw">int</span> counter = <span class="tk-num">0</span>;
+    <span class="tk-kw">int</span> j = <span class="tk-num">0</span>;
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> i = <span class="tk-num">0</span>; i &lt; n; i++) {
+        <span class="tk-kw">while</span> (j &gt; <span class="tk-num">0</span> &amp;&amp; t[i] != p[j]) j = pi[j - <span class="tk-num">1</span>];
+        <span class="tk-kw">if</span> (t[i] == p[j]) j++;
+        <span class="tk-cm">// 完整相符一次，退到 pi[m - 1] 繼續掃描，重疊的出現也會算到</span>
+        <span class="tk-kw">if</span> (j == m) {
+            counter++;
+            j = pi[m - <span class="tk-num">1</span>];
+        }
+    }
+    cout &lt;&lt; counter &lt;&lt; endl;
+}</code></pre>
+</div>
+        </div>
+      </details>
+    </section>
+    <section id="p1732" class="cses-problem">
+      <span class="section-eyebrow">第 03 題 · KMP</span>
+      <h2>Finding Borders</h2>
+      <div class="cses-meta"><span class="cses-tag">KMP</span><span class="cses-limit">時限 1.00 s · 記憶體 512 MB</span><a class="cses-link" href="https://cses.fi/problemset/task/1732" target="_blank" rel="noopener">CSES 1732 ↗</a></div>
+      <h3>題目敘述</h3>
+      <p>字串的 border 是一個同時也是該字串後綴的前綴，但不能是整個字串。例如 <code>abcababcab</code> 的 border 有 <code>ab</code> 與 <code>abcab</code>。</p>
+      <p>求出給定字串所有 border 的長度。</p>
+      <p>輸入只有一行，是一個長度為n的字串，只由小寫字母 <code>a</code> 到 <code>z</code> 組成。</p>
+      <p>由小到大輸出所有 border 的長度。</p>
+      <p class="cses-label">測資範圍</p>
+      <ul class="cses-ranges"><li>1 ≤ n ≤ 10<sup>6</sup></li></ul>
+      <h3>範例測資</h3>
+      <div class="cses-samples"><div class="cses-sample"><div class="cses-sample-head">Input</div><pre>abcababcab</pre></div><div class="cses-sample"><div class="cses-sample-head">Output</div><pre>2 5</pre></div></div>
+      
+      <details class="collapse cses-fold">
+        <summary>解題思路 <span class="collapse-tag">16 個重點</span></summary>
+        <div class="collapse-body"><ul class="cses-ideas"><li>長度 L 的 border 代表 s 的前 L 個字元與後 L 個字元相同，逐一檢查每個 L 最壞需要約 n<sup>2</sup>/2 次比較，n 最大 10<sup>6</sup> 時會超時。</li><li>使用 KMP 字串比對演算法中的前綴函數，<code>pi[i]</code> 是 s[0..i] 這段字串中，同時是前綴也是後綴的最長長度，但不能是整段本身，也就是 s[0..i] 最長的 border 長度。</li><li>因此 <code>pi[n-1]</code> 就是整個字串最長的 border 長度。</li><li>border 有一個關鍵性質，若 u 是 s 的 border，v 是 u 的 border，則 v 也是 s 的 border。</li><li>原因是 v 是 u 的前綴，而 u 是 s 的前綴，所以 v 是 s 的前綴，同理 v 也是 s 的後綴。</li><li>反過來，令 u 是 s 最長的 border，s 的任何一個比 u 短的 border w 也一定是 u 的 border，因為 w 與 u 都是 s 的前綴，較短的 w 必定是 u 的前綴，同理 w 也是 u 的後綴。</li><li>所以 s 的第二長的 border 就是 u 的最長 border，長度為 <code>pi[pi[n-1]-1]</code>，依此類推，沿著 <code>pi</code> 一直往回跳到 0 為止，就能依序得到所有 border 的長度。</li><li>範例 <code>abcababcab</code> 的 <code>pi[9]=5</code>，對應 <code>abcab</code>，接著 <code>pi[4]=2</code>，對應 <code>ab</code>，接著 <code>pi[1]=0</code> 結束，答案是 2 與 5。</li><li>往回跳得到的長度由大到小，輸出前先用 <code>reverse</code> 反轉成由小到大。</li><li>計算 <code>pi[i]</code> 時，s[0..i-1] 最長的 border 長度是 <code>pi[i-1]</code>，令 <code>j</code> 為 <code>pi[i-1]</code>，若 s[i] 等於 s[j]，這個 border 可以延長一個字元，<code>pi[i]</code> 就是 j+1。</li><li>若 s[i] 不等於 s[j]，改試 s[0..j-1] 的最長 border，也就是把 <code>j</code> 改成 <code>pi[j-1]</code> 再比較，直到相等或 <code>j</code> 變成 0 為止，這同樣利用了 border 的 border 仍是 border 的性質。</li><li>每處理一個字元，<code>j</code> 最多加一，而每次往回跳 <code>j</code> 至少減一，往回跳的總次數不超過 n，所以計算前綴函數的總時間是 O(n)。</li><li>n 最大 10<sup>6</sup>，總運算量約數百萬次，不會超時。</li><li>字串全是同一個字母時有 n-1 個 border，輸出多達 10<sup>6</sup> 個數字，但全部在同一行，只在最後輸出一次 <code>endl</code>。</li><li>沒有任何 border 時只輸出一個空行，例如 n=1 時 <code>pi[0]</code> 為 0，往回跳的迴圈一次都不會執行。</li><li>輸入長度達 10<sup>6</sup>，需關閉同步以加快讀取。</li></ul></div>
+      </details>
+      <details class="collapse cses-fold">
+        <summary>AC 程式 <span class="collapse-tag">C++ · 25 行</span></summary>
+        <div class="collapse-body">
+<div class="code-block">
+  <div class="code-block-header"><span class="code-block-lang">cpp</span><button class="code-copy-btn" type="button">複製</button></div>
+<pre><code><span class="tk-kw">#include</span><span class="tk-st"> &lt;bits/stdc++.h&gt;</span>
+<span class="tk-kw">using</span> <span class="tk-kw">namespace</span> std;
+
+<span class="tk-kw">int</span> <span class="tk-fn">main</span>() {
+    ios::<span class="tk-fn">sync_with_stdio</span>(<span class="tk-kw">false</span>);
+    cin.<span class="tk-fn">tie</span>(<span class="tk-kw">nullptr</span>);
+    string s;
+    cin &gt;&gt; s;
+    <span class="tk-kw">int</span> n = s.<span class="tk-fn">size</span>();
+    <span class="tk-cm">// pi[i] 是 s[0..i] 最長的 border 長度</span>
+    vector&lt;<span class="tk-kw">int</span>&gt; <span class="tk-fn">pi</span>(n, <span class="tk-num">0</span>);
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> i = <span class="tk-num">1</span>; i &lt; n; i++) {
+        <span class="tk-kw">int</span> j = pi[i - <span class="tk-num">1</span>];
+        <span class="tk-cm">// 無法延長就改試更短的 border，直到相等或 j 為 0</span>
+        <span class="tk-kw">while</span> (j &gt; <span class="tk-num">0</span> &amp;&amp; s[i] != s[j]) j = pi[j - <span class="tk-num">1</span>];
+        <span class="tk-kw">if</span> (s[i] == s[j]) j++;
+        pi[i] = j;
+    }
+    <span class="tk-cm">// 從最長的 border 開始沿著 pi 往回跳，依序得到由長到短的所有 border</span>
+    vector&lt;<span class="tk-kw">int</span>&gt; borders;
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> len = pi[n - <span class="tk-num">1</span>]; len &gt; <span class="tk-num">0</span>; len = pi[len - <span class="tk-num">1</span>]) borders.<span class="tk-fn">push_back</span>(len);
+    <span class="tk-fn">reverse</span>(borders.<span class="tk-fn">begin</span>(), borders.<span class="tk-fn">end</span>());
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> len : borders) cout &lt;&lt; len &lt;&lt; <span class="tk-st">" "</span>;
+    cout &lt;&lt; endl;
+}</code></pre>
+</div>
+        </div>
+      </details>
+    </section>
+    <section id="p1733" class="cses-problem">
+      <span class="section-eyebrow">第 04 題 · Z 演算法</span>
+      <h2>Finding Periods</h2>
+      <div class="cses-meta"><span class="cses-tag">Z 演算法</span><span class="cses-limit">時限 1.00 s · 記憶體 512 MB</span><a class="cses-link" href="https://cses.fi/problemset/task/1733" target="_blank" rel="noopener">CSES 1733 ↗</a></div>
+      <h3>題目敘述</h3>
+      <p>字串的週期是一個前綴，將這個前綴重複接起來可以產生整個字串，最後一次重複可以只有一部分。例如 <code>abcabca</code> 的週期有 <code>abc</code>、<code>abcabc</code> 與 <code>abcabca</code>。</p>
+      <p>求出字串所有週期的長度。</p>
+      <p>輸入只有一行，是一個長度為n的字串，只由小寫字母 <code>a</code> 到 <code>z</code> 組成。</p>
+      <p>由小到大輸出所有週期的長度。</p>
+      <p class="cses-label">測資範圍</p>
+      <ul class="cses-ranges"><li>1 ≤ n ≤ 10<sup>6</sup></li></ul>
+      <h3>範例測資</h3>
+      <div class="cses-samples"><div class="cses-sample"><div class="cses-sample-head">Input</div><pre>abcabca</pre></div><div class="cses-sample"><div class="cses-sample-head">Output</div><pre>3 6 7</pre></div></div>
+      
+      <details class="collapse cses-fold">
+        <summary>解題思路 <span class="collapse-tag">15 個重點</span></summary>
+        <div class="collapse-body"><ul class="cses-ideas"><li>把長度 p 的前綴重複接起來，得到的字串每隔 p 格就重複一次，因此長度 p 的前綴是週期，等價於每個滿足 0 ≤ i &lt; n-p 的位置 i 都有 s[i] = s[i+p]。</li><li>這個條件又等價於從位置 p 開始的後綴 s[p..n-1]，與 s 開頭的 n-p 個字元完全相同。</li><li>p=n 時沒有任何需要比較的位置，所以整個字串本身一定是週期，程式最後固定輸出 n，n=1 時只輸出 1。</li><li>逐一檢查每個 p 最壞需要約 n<sup>2</sup>/2 次比較，n 最大 10<sup>6</sup> 時會超時。</li><li>使用 Z 演算法，它能在 O(n) 時間算出陣列 <code>z</code>，<code>z[i]</code> 是從位置 i 開始的後綴與整個字串開頭的最長共同前綴長度。</li><li>有了 <code>z</code> 之後，長度 p 是週期若且唯若 <code>z[p]</code> 等於 n-p，也就是從位置 p 開始一路與開頭相同到字串結尾。</li><li>範例 <code>abcabca</code> 的 <code>z[3]=4</code>、<code>z[6]=1</code>，分別等於 7-3 與 7-6，所以 3 與 6 是週期，再加上整個字串的長度 7。</li><li>Z 演算法維護一個區間 [l, r)，它是已經算過的區段 [i, i+z[i]) 之中右端點最遠的一段，滿足 s[l..r-1] 與 s[0..r-l-1] 相同。</li><li>計算 <code>z[i]</code> 時，若 i &lt; r，s[i..r-1] 與 s[i-l..r-l-1] 相同，而 <code>z[i-l]</code> 已經算過，所以 <code>z[i]</code> 至少是 <code>z[i-l]</code> 與 r-i 兩者中較小的值。</li><li>從這個長度開始逐字元往後比對，相同就把 <code>z[i]</code> 加一，比對結束後若 i+z[i] 超過 r，就把區間更新為 [i, i+z[i])。</li><li>每次逐字元比對成功，相符區段都會延伸到 r 之後的新位置，r 最多前進 n 次，加上每個 i 最多一次失敗的比對，總時間是 O(n)。</li><li>n 最大 10<sup>6</sup>，總運算量約數百萬次，不會超時。</li><li>另一種做法是利用週期與 border 的關係，p 小於 n 時，長度 p 是週期若且唯若長度 n-p 的前綴同時也是後綴，因此也可以沿用 Finding Borders 的前綴函數求解。</li><li>字串全是同一個字母時每個長度都是週期，輸出多達 10<sup>6</sup> 個數字，但全部在同一行，只在最後輸出一次 <code>endl</code>。</li><li>輸入長度達 10<sup>6</sup>，需關閉同步以加快讀取。</li></ul></div>
+      </details>
+      <details class="collapse cses-fold">
+        <summary>AC 程式 <span class="collapse-tag">C++ · 30 行</span></summary>
+        <div class="collapse-body">
+<div class="code-block">
+  <div class="code-block-header"><span class="code-block-lang">cpp</span><button class="code-copy-btn" type="button">複製</button></div>
+<pre><code><span class="tk-kw">#include</span><span class="tk-st"> &lt;bits/stdc++.h&gt;</span>
+<span class="tk-kw">using</span> <span class="tk-kw">namespace</span> std;
+
+<span class="tk-kw">int</span> <span class="tk-fn">main</span>() {
+    ios::<span class="tk-fn">sync_with_stdio</span>(<span class="tk-kw">false</span>);
+    cin.<span class="tk-fn">tie</span>(<span class="tk-kw">nullptr</span>);
+    string s;
+    cin &gt;&gt; s;
+    <span class="tk-kw">int</span> n = s.<span class="tk-fn">size</span>();
+    <span class="tk-cm">// z[i] 是從 i 開始的後綴與整個字串開頭的最長共同前綴長度</span>
+    vector&lt;<span class="tk-kw">int</span>&gt; <span class="tk-fn">z</span>(n, <span class="tk-num">0</span>);
+    <span class="tk-cm">// [l, r) 是右端點最遠的相符區段，s[l..r-1] 與 s[0..r-l-1] 相同</span>
+    <span class="tk-kw">int</span> l = <span class="tk-num">0</span>, r = <span class="tk-num">0</span>;
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> i = <span class="tk-num">1</span>; i &lt; n; i++) {
+        <span class="tk-cm">// i 在區段內時，至少與 z[i - l] 相同，但不超過區段右端</span>
+        <span class="tk-kw">if</span> (i &lt; r) z[i] = <span class="tk-fn">min</span>(z[i - l], r - i);
+        <span class="tk-cm">// 逐字元往後比對延長</span>
+        <span class="tk-kw">while</span> (i + z[i] &lt; n &amp;&amp; s[z[i]] == s[i + z[i]]) z[i]++;
+        <span class="tk-cm">// 右端點更遠就更新區段</span>
+        <span class="tk-kw">if</span> (i + z[i] &gt; r) {
+            l = i;
+            r = i + z[i];
+        }
+    }
+    <span class="tk-cm">// z[p] 等於 n - p 代表從 p 開始一路與開頭相同到結尾，p 是週期</span>
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> p = <span class="tk-num">1</span>; p &lt; n; p++) {
+        <span class="tk-kw">if</span> (z[p] == n - p) cout &lt;&lt; p &lt;&lt; <span class="tk-st">" "</span>;
+    }
+    cout &lt;&lt; n &lt;&lt; endl;  <span class="tk-cm">// 整個字串本身一定是週期</span>
+}</code></pre>
+</div>
+        </div>
+      </details>
+    </section>
+    <section id="p1110" class="cses-problem">
+      <span class="section-eyebrow">第 05 題 · 最小表示法</span>
+      <h2>Minimal Rotation</h2>
+      <div class="cses-meta"><span class="cses-tag">最小表示法</span><span class="cses-limit">時限 1.00 s · 記憶體 512 MB</span><a class="cses-link" href="https://cses.fi/problemset/task/1110" target="_blank" rel="noopener">CSES 1110 ↗</a></div>
+      <h3>題目敘述</h3>
+      <p>將字串開頭的字元逐一移到結尾，可以得到字串的旋轉。例如 <code>acab</code> 的旋轉有 <code>acab</code>、<code>caba</code>、<code>abac</code> 與 <code>baca</code>。</p>
+      <p>求出字串字典序最小的旋轉。</p>
+      <p>輸入只有一行，是一個長度為n的字串，每個字元都是小寫字母 <code>a</code> 到 <code>z</code>。</p>
+      <p>輸出字典序最小的旋轉。</p>
+      <p class="cses-label">測資範圍</p>
+      <ul class="cses-ranges"><li>1 ≤ n ≤ 10<sup>6</sup></li></ul>
+      <h3>範例測資</h3>
+      <div class="cses-samples"><div class="cses-sample"><div class="cses-sample-head">Input</div><pre>acab</pre></div><div class="cses-sample"><div class="cses-sample-head">Output</div><pre>abac</pre></div></div>
+      
+      <details class="collapse cses-fold">
+        <summary>解題思路 <span class="collapse-tag">19 個重點</span></summary>
+        <div class="collapse-body"><ul class="cses-ideas"><li>字典序是由左到右逐字元比較，第一個不同的字元較小的字串排在前面，與字典中單字的排列方式相同。</li><li>把 s 複製一份接在後面得到 t，從位置 i 開始的旋轉就是 t 中從 i 開始、長度為 n 的子字串，不需要另外建出每個旋轉。</li><li>逐一比較 n 個旋轉，每次比較最多 n 個字元，最壞需要 O(n<sup>2</sup>) 時間，n 最大 10<sup>6</sup> 時會超時。</li><li>最小表示法同時維護兩個候選起點 i 與 j，並用 <code>k</code> 記錄從 i 與 j 開始的兩個旋轉目前已經相同的長度。</li><li>若 t[i+k] 等於 t[j+k]，兩個旋轉的前 k+1 個字元仍然相同，<code>k</code> 加一繼續比較。</li><li>若 t[i+k] 大於 t[j+k]，從 i 開始的旋轉比從 j 開始的大，i 不是答案。</li><li>更進一步，對 0 到 k 之間的每個 d，從 i+d 開始的旋轉與從 j+d 開始的旋轉前 k-d 個字元相同，接著 t[i+k] 大於 t[j+k]，所以前者一定比較大。</li><li>因此 i 到 i+k 這些起點都不可能是答案，<code>i</code> 直接跳到 i+k+1。</li><li>反之若 t[i+k] 小於 t[j+k]，同理 j 到 j+k 都不可能是答案，<code>j</code> 跳到 j+k+1。</li><li>跳完後若 i 與 j 相等，把 <code>j</code> 加一，讓兩個候選起點保持不同，接著把 <code>k</code> 歸零重新比較。</li><li>被跳過的起點都確定比某個旋轉大，不可能是最小值，當 i 或 j 超過 n-1 時，0 到 n-1 之中只剩另一個起點沒有被排除，它就是答案。</li><li>若 <code>k</code> 達到 n，代表從 i 與 j 開始的旋轉完全相同，字串具有週期性，之後的起點只會重複出現前面起點的旋轉，所以這兩個旋轉就是最小的旋轉。</li><li>迴圈結束後，輸出 t 從 <code>min(i, j)</code> 開始、長度為 n 的子字串。</li><li>n=1 時 <code>j</code> 一開始就等於 n，迴圈不會執行，直接輸出原字串。</li><li>範例 <code>acab</code> 中，起點 0 的 <code>a</code> 小於起點 1 的 <code>c</code>，起點 1 被排除，<code>j</code> 跳到 2。</li><li>接著起點 0 與 2 的第 1 個字元都是 <code>a</code>，第 2 個字元 <code>c</code> 大於 <code>b</code>，起點 0 與 1 被排除，<code>i</code> 跳到 2，與 <code>j</code> 相等，因此 <code>j</code> 改為 3。</li><li>最後起點 2 的 <code>a</code> 小於起點 3 的 <code>b</code>，<code>j</code> 跳到 4 而超過 n-1，答案是從起點 2 開始的 <code>abac</code>。</li><li>每次比較不是讓 <code>k</code> 加一，就是讓 <code>i</code> 或 <code>j</code> 增加 k+1，所以每一輪的比較次數恰好等於這一輪結束時跳躍的距離，而 <code>i</code> 與 <code>j</code> 都只會增加到 n 左右，總比較次數不超過約 3n 次，時間複雜度是 O(n)。</li><li>輸入長度達 10<sup>6</sup>，需關閉同步以加快讀取。</li></ul></div>
+      </details>
+      <details class="collapse cses-fold">
+        <summary>AC 程式 <span class="collapse-tag">C++ · 25 行</span></summary>
+        <div class="collapse-body">
+<div class="code-block">
+  <div class="code-block-header"><span class="code-block-lang">cpp</span><button class="code-copy-btn" type="button">複製</button></div>
+<pre><code><span class="tk-kw">#include</span><span class="tk-st"> &lt;bits/stdc++.h&gt;</span>
+<span class="tk-kw">using</span> <span class="tk-kw">namespace</span> std;
+
+<span class="tk-kw">int</span> <span class="tk-fn">main</span>() {
+    ios::<span class="tk-fn">sync_with_stdio</span>(<span class="tk-kw">false</span>);
+    cin.<span class="tk-fn">tie</span>(<span class="tk-kw">nullptr</span>);
+    string s;
+    cin &gt;&gt; s;
+    <span class="tk-kw">int</span> n = s.<span class="tk-fn">size</span>();
+    string t = s + s;  <span class="tk-cm">// 從 i 開始的旋轉就是 t[i..i+n-1]</span>
+    <span class="tk-cm">// i、j 是兩個候選起點，k 是兩個旋轉目前相同的長度</span>
+    <span class="tk-kw">int</span> i = <span class="tk-num">0</span>, j = <span class="tk-num">1</span>, k = <span class="tk-num">0</span>;
+    <span class="tk-kw">while</span> (i &lt; n &amp;&amp; j &lt; n &amp;&amp; k &lt; n) {
+        <span class="tk-kw">if</span> (t[i + k] == t[j + k]) {
+            k++;
+            <span class="tk-kw">continue</span>;
+        }
+        <span class="tk-cm">// 較大的一方與其後 k 個起點都不可能是答案，直接跳過</span>
+        <span class="tk-kw">if</span> (t[i + k] &gt; t[j + k]) i += k + <span class="tk-num">1</span>;
+        <span class="tk-kw">else</span> j += k + <span class="tk-num">1</span>;
+        <span class="tk-kw">if</span> (i == j) j++;  <span class="tk-cm">// 讓兩個候選起點保持不同</span>
+        k = <span class="tk-num">0</span>;
+    }
+    cout &lt;&lt; t.<span class="tk-fn">substr</span>(<span class="tk-fn">min</span>(i, j), n) &lt;&lt; endl;
+}</code></pre>
+</div>
+        </div>
+      </details>
+    </section>
+    <section id="p1111" class="cses-problem">
+      <span class="section-eyebrow">第 06 題 · Manacher</span>
+      <h2>Longest Palindrome</h2>
+      <div class="cses-meta"><span class="cses-tag">Manacher</span><span class="cses-limit">時限 1.00 s · 記憶體 512 MB</span><a class="cses-link" href="https://cses.fi/problemset/task/1111" target="_blank" rel="noopener">CSES 1111 ↗</a></div>
+      <h3>題目敘述</h3>
+      <p>給定一個字串，求出其中最長的迴文子字串。例如 <code>aybabtu</code> 中最長的迴文是 <code>bab</code>。</p>
+      <p>輸入只有一行，是一個長度為n的字串，每個字元都是 <code>a</code> 到 <code>z</code> 之間的小寫字母。輸出最長的迴文子字串，若有多個答案，輸出任意一個即可。</p>
+      <p class="cses-label">測資範圍</p>
+      <ul class="cses-ranges"><li>1 ≤ n ≤ 10<sup>6</sup></li></ul>
+      <h3>範例測資</h3>
+      <div class="cses-samples"><div class="cses-sample"><div class="cses-sample-head">Input</div><pre>aybabtu</pre></div><div class="cses-sample"><div class="cses-sample-head">Output</div><pre>bab</pre></div></div>
+      
+      <details class="collapse cses-fold">
+        <summary>解題思路 <span class="collapse-tag">25 個重點</span></summary>
+        <div class="collapse-body"><ul class="cses-ideas"><li>迴文是正著讀與反著讀都相同的字串，例如 <code>bab</code> 與 <code>abba</code>。</li><li>每個迴文都有一個對稱中心，長度為奇數時中心是正中間的字元，長度為偶數時中心落在正中間的兩個字元之間。</li><li>樸素做法是枚舉每個中心，向兩側逐一比較字元直到不相同為止，但字串全是 <code>a</code> 時每個中心都會擴展到字串邊界，總共約 n<sup>2</sup> / 2 次比較，n 為 10<sup>6</sup> 時約 5·10<sup>11</sup> 次，會超時。</li><li>Manacher 演算法利用已找到的迴文左右對稱的性質，重複使用先前比較過的結果，可以在 O(n) 時間求出以每個位置為中心的最長迴文。</li><li>首先在每兩個字元之間以及字串的頭尾插入 <code>#</code>，得到新字串 <code>t</code>，例如 <code>aba</code> 變成 <code>#a#b#a#</code>，<code>abba</code> 變成 <code>#a#b#b#a#</code>。</li><li>原字串中偶數長度的迴文，在 <code>t</code> 中會以兩個字元之間的 <code>#</code> 為中心，因此在 <code>t</code> 中只需要處理以某個位置為中心、向兩側等長擴展的迴文。</li><li>定義 <code>p[i]</code> 為 <code>t</code> 中以位置 i 為中心的最長迴文從中心到一端的字元數，包含中心本身，例如 <code>t</code> 為 <code>#a#b#a#</code> 時 <code>p[3]</code> 為 4，對應整個 <code>#a#b#a#</code>。</li><li>這個最長迴文一定以 <code>#</code> 開頭與結尾，因為若停在原字串的字元上，兩側的下一個字元都是 <code>#</code>，必定相同，還能繼續擴展。</li><li>因此它在 <code>t</code> 中的長度 <code>2 * p[i] - 1</code> 裡有 <code>p[i]</code> 個 <code>#</code> 與 <code>p[i] - 1</code> 個原字串的字元，對應到原字串中長度為 <code>p[i] - 1</code> 的迴文。</li><li>由左到右計算 <code>p[i]</code>，過程中維護右端點最遠的已知迴文 <code>t[l..r]</code>。</li><li>若 i 落在 [l, r] 之內，i 以這個迴文的中心為軸的對稱位置是 <code>l + r - i</code>。</li><li>由於 <code>t[l..r]</code> 左右對稱，在 [l, r] 的範圍內，從 i 向兩側看到的字元，與從對稱位置向兩側看到的字元完全相同，只是左右互換。</li><li>因此以對稱位置為中心的迴文，只要整個落在 [l, r] 之內，也會原樣出現在以 i 為中心的位置，<code>p[i]</code> 至少是 <code>min(p[l + r - i], r - i + 1)</code>。</li><li>取最小值的原因是對稱性只在 [l, r] 之內成立，r 右邊的字元還沒有比較過，從 i 到 r 最多只能保證 <code>r - i + 1</code> 個字元。</li><li>若 i 在 r 的右邊，沒有可以沿用的資訊，<code>p[i]</code> 從 1 開始，也就是只包含中心本身。</li><li>得到這個下界之後，再繼續向兩側逐一比較字元，相同就把長度加一，直到不同或碰到 <code>t</code> 的邊界為止。</li><li>算完 <code>p[i]</code> 後，若這個迴文的右端點 <code>i + p[i] - 1</code> 超過 r，就把 [l, r] 更新成這個迴文。</li><li>若 <code>p[l + r - i]</code> 小於 <code>r - i + 1</code>，對稱位置的迴文在 [l, r] 之內就停止擴展，鏡像過來的 i 也會在第一次比較時失敗。</li><li>因此只有下界等於 <code>r - i + 1</code> 或 i 在 r 右邊時才可能比較成功，這時比較的字元都在 r 的右邊，成功一次就代表新的右端點多往右一格。</li><li>r 只會往右移動，最多移動 <code>t</code> 的長度次，所以比較成功的總次數不超過 <code>t</code> 的長度，而每個位置最多比較失敗一次，總時間複雜度是 O(n)。</li><li>n 最大 10<sup>6</sup> 時 <code>t</code> 的長度約 2·10<sup>6</sup>，比較次數最多約 4·10<sup>6</sup>，不會超時。</li><li>掃描時記錄 <code>p</code> 最大的位置 <code>best</code>，答案的長度是 <code>p[best] - 1</code>。</li><li>索引從 0 開始時，原字串索引 j 的字元位於 <code>t</code> 的位置 2j+1，最長迴文在 <code>t</code> 中從位置 <code>best - p[best] + 1</code> 的 <code>#</code> 開始，下一個位置才是原字串的字元，因此答案在原字串中的起點是 <code>(best - p[best] + 1) / 2</code>。</li><li>以範例來說，<code>bab</code> 中間的 <code>a</code> 在原字串的索引是 3，位於 <code>t</code> 的位置 7，<code>p[7]</code> 為 4，起點是 (7 - 4 + 1) / 2 = 2，長度是 3，取出的子字串正是 <code>bab</code>。</li><li>字串長度可達 10<sup>6</sup>，需關閉同步以加快讀取。</li></ul></div>
+      </details>
+      <details class="collapse cses-fold">
+        <summary>AC 程式 <span class="collapse-tag">C++ · 36 行</span></summary>
+        <div class="collapse-body">
+<div class="code-block">
+  <div class="code-block-header"><span class="code-block-lang">cpp</span><button class="code-copy-btn" type="button">複製</button></div>
+<pre><code><span class="tk-kw">#include</span><span class="tk-st"> &lt;bits/stdc++.h&gt;</span>
+<span class="tk-kw">using</span> <span class="tk-kw">namespace</span> std;
+
+<span class="tk-kw">int</span> <span class="tk-fn">main</span>() {
+    ios::<span class="tk-fn">sync_with_stdio</span>(<span class="tk-kw">false</span>);
+    cin.<span class="tk-fn">tie</span>(<span class="tk-kw">nullptr</span>);
+    string s;
+    cin &gt;&gt; s;
+    <span class="tk-cm">// 在每兩個字元之間與頭尾插入 #，偶數長度的迴文也會有一個位於 # 上的中心</span>
+    string t = <span class="tk-st">"#"</span>;
+    <span class="tk-kw">for</span> (<span class="tk-kw">char</span> c : s) {
+        t += c;
+        t += <span class="tk-st">'#'</span>;
+    }
+    <span class="tk-kw">int</span> m = t.<span class="tk-fn">size</span>();
+    <span class="tk-cm">// p[i] 是以 i 為中心的最長迴文從中心到一端的字元數，包含中心</span>
+    vector&lt;<span class="tk-kw">int</span>&gt; <span class="tk-fn">p</span>(m);
+    <span class="tk-kw">int</span> l = <span class="tk-num">0</span>, r = -<span class="tk-num">1</span>;  <span class="tk-cm">// 目前右端點最遠的已知迴文是 t[l..r]</span>
+    <span class="tk-kw">int</span> best = <span class="tk-num">0</span>;  <span class="tk-cm">// p 最大的位置</span>
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> i = <span class="tk-num">0</span>; i &lt; m; i++) {
+        <span class="tk-cm">// 落在 [l, r] 之內時沿用對稱位置的結果，但不超出 r</span>
+        <span class="tk-kw">int</span> k = <span class="tk-num">1</span>;
+        <span class="tk-kw">if</span> (i &lt;= r) k = <span class="tk-fn">min</span>(p[l + r - i], r - i + <span class="tk-num">1</span>);
+        <span class="tk-cm">// 從下界繼續向兩側逐一比較</span>
+        <span class="tk-kw">while</span> (i - k &gt;= <span class="tk-num">0</span> &amp;&amp; i + k &lt; m &amp;&amp; t[i - k] == t[i + k]) k++;
+        p[i] = k;
+        <span class="tk-cm">// 右端點超過 r 時更新 [l, r]</span>
+        <span class="tk-kw">if</span> (i + k - <span class="tk-num">1</span> &gt; r) {
+            l = i - k + <span class="tk-num">1</span>;
+            r = i + k - <span class="tk-num">1</span>;
+        }
+        <span class="tk-kw">if</span> (p[i] &gt; p[best]) best = i;
+    }
+    <span class="tk-cm">// 答案長度為 p[best] - 1，起點換算回原字串的索引</span>
+    cout &lt;&lt; s.<span class="tk-fn">substr</span>((best - p[best] + <span class="tk-num">1</span>) / <span class="tk-num">2</span>, p[best] - <span class="tk-num">1</span>) &lt;&lt; endl;
+}</code></pre>
+</div>
+        </div>
+      </details>
+    </section>
+    <section id="p3138" class="cses-problem">
+      <span class="section-eyebrow">第 07 題 · Manacher</span>
+      <h2>All Palindromes</h2>
+      <div class="cses-meta"><span class="cses-tag">Manacher</span><span class="cses-limit">時限 1.00 s · 記憶體 512 MB</span><a class="cses-link" href="https://cses.fi/problemset/task/3138" target="_blank" rel="noopener">CSES 3138 ↗</a></div>
+      <h3>題目敘述</h3>
+      <p>給定一個字串，對每個位置求出以該位置結尾的最長迴文的長度。</p>
+      <p>輸入只有一行，是一個長度為n的字串，每個字元都是 <code>a</code> 到 <code>z</code> 之間的小寫字母。依序輸出n個整數，第i個整數是以第i個位置結尾的最長迴文的長度。</p>
+      <p class="cses-label">測資範圍</p>
+      <ul class="cses-ranges"><li>1 ≤ n ≤ 2·10<sup>5</sup></li></ul>
+      <h3>範例測資</h3>
+      <div class="cses-samples"><div class="cses-sample"><div class="cses-sample-head">Input</div><pre>ababbababaa</pre></div><div class="cses-sample"><div class="cses-sample-head">Output</div><pre>1 1 3 3 2 4 6 8 5 5 2</pre></div></div>
+      
+      <details class="collapse cses-fold">
+        <summary>解題思路 <span class="collapse-tag">18 個重點</span></summary>
+        <div class="collapse-body"><ul class="cses-ideas"><li>迴文是正著讀與反著讀都相同的字串，單一字元本身就是長度 1 的迴文，因此每個位置的答案至少是 1。</li><li>對每個結尾逐一檢查所有起點需要 O(n<sup>2</sup>) 個子字串，每個子字串還要 O(n) 時間檢查，n 為 2·10<sup>5</sup> 時會超時。</li><li>每個迴文都有一個對稱中心，從同一個中心向外擴展得到的迴文一層包著一層，最外層的就是以這個中心為中心的最長迴文。</li><li>把某個中心的最長迴文頭尾各去掉相同數量的字元，就得到同一個中心較短的迴文，同一個中心的所有迴文都是這樣得到的。</li><li>以 Manacher 演算法求出每個中心的最長迴文，它利用已找到的迴文左右對稱的性質重複使用比較結果，可以在 O(n) 時間完成，細節與 Longest Palindrome 相同。</li><li>做法是在每兩個字元之間與頭尾插入 <code>#</code> 得到字串 <code>t</code>，讓偶數長度的迴文也有一個位於 <code>#</code> 上的中心。</li><li><code>p[i]</code> 是 <code>t</code> 中以位置 i 為中心的最長迴文從中心到一端的字元數，包含中心本身，它對應到原字串中長度為 <code>p[i] - 1</code> 的迴文。</li><li>這個迴文在原字串中的起點是 <code>(i - p[i] + 1) / 2</code>，索引從 0 開始，起點加上長度再減 1 就是它的結尾位置。</li><li>以位置 e 結尾的最長迴文有一個中心，設這個中心的最長迴文結尾在 e'、長度為 L，前者是後者頭尾各去掉相同數量的字元得到的，所以 e' ≥ e，且前者的長度是 L - 2(e' - e)。</li><li>因此先對每個中心，把它的最長迴文長度記錄在結尾位置的 <code>ans</code> 上，同一個結尾有多個中心時取最大值。</li><li>接著由右往左掃描，讓 <code>ans[e]</code> 與 <code>ans[e + 1] - 2</code> 取最大值，原因是以 e + 1 結尾、長度為 L 的迴文去掉頭尾後，是以 e 結尾、長度為 L - 2 的迴文。</li><li>從 e' 往左傳遞到 e 時，長度共減少 2(e' - e)，傳到 e 時恰好是 L - 2(e' - e)，因此每個位置的正確答案都會被傳遞到，<code>ans[e]</code> 不會小於正確答案。</li><li>反過來說，<code>ans</code> 裡的每個值都對應到一個真正存在、以該位置結尾的迴文，因此也不會超過正確答案，兩者合起來代表 <code>ans[e]</code> 恰好是正確答案。</li><li><code>ans[e + 1] - 2</code> 可能是 0 或負數，但 <code>ans[e]</code> 的初始值是 1，取最大值後不受影響。</li><li>以範例來說，中心在第 4 與第 5 個字元之間的最長迴文是第 1 到第 8 個字元 <code>ababbaba</code>，長度為 8。</li><li>由右往左傳遞後，第 7、6、5 個位置分別得到 6、4、2，對應 <code>babbab</code>、<code>abba</code>、<code>bb</code>，與範例的輸出相符。</li><li>Manacher 演算法、記錄結尾與由右往左的掃描都是 O(n)，n 最大 2·10<sup>5</sup> 時 <code>t</code> 的長度約 4·10<sup>5</sup>，總運算量約數百萬次。</li><li>輸入輸出量大，需關閉同步以加快讀寫。</li></ul></div>
+      </details>
+      <details class="collapse cses-fold">
+        <summary>AC 程式 <span class="collapse-tag">C++ · 43 行</span></summary>
+        <div class="collapse-body">
+<div class="code-block">
+  <div class="code-block-header"><span class="code-block-lang">cpp</span><button class="code-copy-btn" type="button">複製</button></div>
+<pre><code><span class="tk-kw">#include</span><span class="tk-st"> &lt;bits/stdc++.h&gt;</span>
+<span class="tk-kw">using</span> <span class="tk-kw">namespace</span> std;
+
+<span class="tk-kw">int</span> <span class="tk-fn">main</span>() {
+    ios::<span class="tk-fn">sync_with_stdio</span>(<span class="tk-kw">false</span>);
+    cin.<span class="tk-fn">tie</span>(<span class="tk-kw">nullptr</span>);
+    string s;
+    cin &gt;&gt; s;
+    <span class="tk-kw">int</span> n = s.<span class="tk-fn">size</span>();
+    <span class="tk-cm">// 在每兩個字元之間與頭尾插入 #，偶數長度的迴文也會有一個位於 # 上的中心</span>
+    string t = <span class="tk-st">"#"</span>;
+    <span class="tk-kw">for</span> (<span class="tk-kw">char</span> c : s) {
+        t += c;
+        t += <span class="tk-st">'#'</span>;
+    }
+    <span class="tk-kw">int</span> m = t.<span class="tk-fn">size</span>();
+    <span class="tk-cm">// Manacher 求出 p[i]，也就是以 i 為中心的最長迴文從中心到一端的字元數</span>
+    vector&lt;<span class="tk-kw">int</span>&gt; <span class="tk-fn">p</span>(m);
+    <span class="tk-kw">int</span> l = <span class="tk-num">0</span>, r = -<span class="tk-num">1</span>;  <span class="tk-cm">// 目前右端點最遠的已知迴文是 t[l..r]</span>
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> i = <span class="tk-num">0</span>; i &lt; m; i++) {
+        <span class="tk-cm">// 落在 [l, r] 之內時沿用對稱位置的結果，再向兩側逐一比較</span>
+        <span class="tk-kw">int</span> k = <span class="tk-num">1</span>;
+        <span class="tk-kw">if</span> (i &lt;= r) k = <span class="tk-fn">min</span>(p[l + r - i], r - i + <span class="tk-num">1</span>);
+        <span class="tk-kw">while</span> (i - k &gt;= <span class="tk-num">0</span> &amp;&amp; i + k &lt; m &amp;&amp; t[i - k] == t[i + k]) k++;
+        p[i] = k;
+        <span class="tk-kw">if</span> (i + k - <span class="tk-num">1</span> &gt; r) {
+            l = i - k + <span class="tk-num">1</span>;
+            r = i + k - <span class="tk-num">1</span>;
+        }
+    }
+    <span class="tk-cm">// 每個中心的最長迴文長度記錄在它於原字串的結尾位置，同一個結尾取最大值</span>
+    vector&lt;<span class="tk-kw">int</span>&gt; <span class="tk-fn">ans</span>(n, <span class="tk-num">1</span>);  <span class="tk-cm">// 單一字元本身就是長度 1 的迴文</span>
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> i = <span class="tk-num">0</span>; i &lt; m; i++) {
+        <span class="tk-kw">int</span> len = p[i] - <span class="tk-num">1</span>;  <span class="tk-cm">// 對應到原字串中的迴文長度</span>
+        <span class="tk-kw">if</span> (len == <span class="tk-num">0</span>) <span class="tk-kw">continue</span>;
+        <span class="tk-kw">int</span> e = (i - p[i] + <span class="tk-num">1</span>) / <span class="tk-num">2</span> + len - <span class="tk-num">1</span>;  <span class="tk-cm">// 起點加上長度再減 1 就是結尾</span>
+        ans[e] = <span class="tk-fn">max</span>(ans[e], len);
+    }
+    <span class="tk-cm">// 結尾在 e + 1 的迴文去掉頭尾後，是結尾在 e 且長度少 2 的迴文</span>
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> e = n - <span class="tk-num">2</span>; e &gt;= <span class="tk-num">0</span>; e--) ans[e] = <span class="tk-fn">max</span>(ans[e], ans[e + <span class="tk-num">1</span>] - <span class="tk-num">2</span>);
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> e = <span class="tk-num">0</span>; e &lt; n; e++) cout &lt;&lt; ans[e] &lt;&lt; <span class="tk-st">" "</span>;
+    cout &lt;&lt; endl;
+}</code></pre>
+</div>
+        </div>
+      </details>
+    </section>
+    <section id="p1112" class="cses-problem">
+      <span class="section-eyebrow">第 08 題 · KMP · DP</span>
+      <h2>Required Substring</h2>
+      <div class="cses-meta"><span class="cses-tag">KMP</span><span class="cses-tag">DP</span><span class="cses-limit">時限 1.00 s · 記憶體 512 MB</span><a class="cses-link" href="https://cses.fi/problemset/task/1112" target="_blank" rel="noopener">CSES 1112 ↗</a></div>
+      <h3>題目敘述</h3>
+      <p>計算有多少個長度為n的字串包含給定的樣式作為子字串，樣式的長度為m。所有字串都只由大寫字母 <code>A</code> 到 <code>Z</code> 組成。</p>
+      <p>輸入第一行是一個整數n，代表最終字串的長度。第二行是長度為m的樣式。</p>
+      <p>輸出字串數量除以10<sup>9</sup>+7的餘數。</p>
+      <p>範例中，最終字串是 <code>ABCDB</code> 後面接上x，或x後面接上 <code>ABCDB</code>，其中x是 <code>A</code> 到 <code>Z</code> 之間的任意字元。</p>
+      <p class="cses-label">測資範圍</p>
+      <ul class="cses-ranges"><li>1 ≤ n ≤ 1000</li><li>1 ≤ m ≤ 100</li></ul>
+      <h3>範例測資</h3>
+      <div class="cses-samples"><div class="cses-sample"><div class="cses-sample-head">Input</div><pre>6
+ABCDB</pre></div><div class="cses-sample"><div class="cses-sample-head">Output</div><pre>52</pre></div></div>
+      
+      <details class="collapse cses-fold">
+        <summary>解題思路 <span class="collapse-tag">23 個重點</span></summary>
+        <div class="collapse-body"><ul class="cses-ideas"><li>長度為 n 的字串共有 26<sup>n</sup> 個，n 最大 1000，無法逐一枚舉。</li><li>改為由左到右逐一決定每個字元，並用 DP 統計每種情況的字串數量，DP 也就是動態規劃，是把問題拆成子問題並記錄子問題的答案以避免重複計算的方法。</li><li>若 p 還沒有出現，之後會不會出現 p，只取決於目前字串的結尾與 p 的開頭重疊了多少，重疊部分之前的字元不可能成為之後出現的 p 的一部分。</li><li>因此定義狀態 j 為目前字串的後綴中，同時也是 p 的前綴的最長長度，也就是目前已經匹配了 p 的前 j 個字元。</li><li>比 j 短的重疊都是 p 的前 j 個字元的後綴，可以由 j 推得，因此只記錄最長的 j 即可涵蓋所有可能延續成 p 的位置。</li><li>另外用狀態 m 代表 p 已經出現過，之後不論接上什麼字元都維持在狀態 m。</li><li>處於狀態 j 時接上字元 c，若 c 等於 <code>p[j]</code>，也就是 p 的下一個待匹配字元，匹配長度加一變成 j + 1。</li><li>若不相等，就要找出次長的重疊再嘗試匹配 c，這正是 KMP 處理比對失敗的方式，KMP 是在線性時間內找出樣式所有出現位置的字串匹配演算法。</li><li>KMP 使用前綴函數 <code>pi</code>，<code>pi[i]</code> 是 p 的前 i + 1 個字元所形成的字串中，同時也是後綴的最長真前綴的長度，真前綴指不等於整個字串的前綴。</li><li>例如 p 為 <code>ABAB</code> 時 <code>pi</code> 依序為 0、0、1、2，<code>ABA</code> 的最長真前綴兼後綴是 <code>A</code>，<code>ABAB</code> 的是 <code>AB</code>。</li><li>已匹配 p 的前 j 個字元而 c 不相符時，比 j 短的重疊都是 p 的前 j 個字元的真前綴兼後綴，其中最長的是 <code>pi[j - 1]</code>，因此退到狀態 <code>pi[j - 1]</code> 再比較同一個字元 c，仍不相符就繼續退，直到相符或退到狀態 0 為止。</li><li>例如 p 為 <code>ABAB</code> 且狀態為 3，也就是結尾是 <code>ABA</code> 時，接上 <code>A</code> 與 <code>p[3]</code> 的 <code>B</code> 不相符，退到 <code>pi[2]</code> 為 1 的狀態，<code>p[1]</code> 仍是 <code>B</code>，再退到狀態 0，最後與 <code>p[0]</code> 的 <code>A</code> 相符，變成狀態 1。</li><li><code>pi</code> 本身也用同樣的退回方式計算，<code>pi[i]</code> 從 <code>j = pi[i - 1]</code> 開始嘗試延長，不相符就把 j 退到 <code>pi[j - 1]</code>。</li><li>每個 i 最多讓 j 加一，而每次退回至少讓 j 減一，因此退回的總次數不超過 m，計算 <code>pi</code> 的總時間是 O(m)。</li><li>把每個狀態接上每個字元後的結果事先算成表格 <code>nxt[j][c]</code>，這張表格稱為 KMP 自動機。</li><li>不相符時的結果等於 <code>nxt[pi[j - 1]][c]</code>，而 <code>pi[j - 1]</code> 小於 j，由小到大填表時該列已經算好，直接查表即可，整張表只需要 O(26m) 時間。</li><li>狀態 0 接上不相符的字元時沒有更短的重疊，結果仍是狀態 0。</li><li><code>dp[j]</code> 是目前長度的所有字串中處於狀態 j 的數量，一開始只有空字串，因此 <code>dp[0]</code> 為 1，其餘為 0。</li><li>每多加一個字元，就把每個 <code>dp[j]</code> 依 26 種字元分別加到 <code>ndp[nxt[j][c]]</code>，做完 n 次之後 <code>dp[m]</code> 就是包含 p 的字串數量。</li><li>每一步只依賴前一步的結果，因此只保留兩個長度為 m + 1 的陣列。</li><li>m 大於 n 時 p 不可能出現，<code>dp[m]</code> 會維持 0，不需要特別處理。</li><li>總共 n 步，每步處理 m + 1 個狀態與 26 種字元，約 1000 × 101 × 26 ≈ 2.6·10<sup>6</sup> 次運算，不會超時。</li><li>字串數量需對 10<sup>9</sup>+7 取模，每次相加後立即取模，兩個小於 10<sup>9</sup>+7 的數相加接近 2·10<sup>9</sup>，已接近 <code>int</code> 的上限，因此 <code>dp</code> 使用 <code>long long</code>。</li></ul></div>
+      </details>
+      <details class="collapse cses-fold">
+        <summary>AC 程式 <span class="collapse-tag">C++ · 45 行</span></summary>
+        <div class="collapse-body">
+<div class="code-block">
+  <div class="code-block-header"><span class="code-block-lang">cpp</span><button class="code-copy-btn" type="button">複製</button></div>
+<pre><code><span class="tk-kw">#include</span><span class="tk-st"> &lt;bits/stdc++.h&gt;</span>
+<span class="tk-kw">using</span> <span class="tk-kw">namespace</span> std;
+<span class="tk-kw">typedef</span> <span class="tk-kw">long</span> <span class="tk-kw">long</span> <span class="tk-kw">int</span> <span class="tk-kw">llt</span>;
+
+<span class="tk-kw">const</span> <span class="tk-kw">int</span> MOD = <span class="tk-num">1e9</span> + <span class="tk-num">7</span>;
+
+<span class="tk-kw">int</span> <span class="tk-fn">main</span>() {
+    <span class="tk-kw">int</span> n;
+    string p;
+    cin &gt;&gt; n &gt;&gt; p;
+    <span class="tk-kw">int</span> m = p.<span class="tk-fn">size</span>();
+    <span class="tk-cm">// 前綴函數，pi[i] 是 p 的前 i + 1 個字元中同時也是後綴的最長真前綴長度</span>
+    vector&lt;<span class="tk-kw">int</span>&gt; <span class="tk-fn">pi</span>(m, <span class="tk-num">0</span>);
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> i = <span class="tk-num">1</span>; i &lt; m; i++) {
+        <span class="tk-kw">int</span> j = pi[i - <span class="tk-num">1</span>];
+        <span class="tk-kw">while</span> (j &gt; <span class="tk-num">0</span> &amp;&amp; p[i] != p[j]) j = pi[j - <span class="tk-num">1</span>];  <span class="tk-cm">// 不相符就退到次長的重疊</span>
+        <span class="tk-kw">if</span> (p[i] == p[j]) j++;
+        pi[i] = j;
+    }
+    <span class="tk-cm">// KMP 自動機，nxt[j][c] 是狀態 j 接上字元 c 之後的狀態，狀態 m 代表 p 已經出現過</span>
+    vector&lt;vector&lt;<span class="tk-kw">int</span>&gt;&gt; <span class="tk-fn">nxt</span>(m + <span class="tk-num">1</span>, vector&lt;<span class="tk-kw">int</span>&gt;(<span class="tk-num">26</span>));
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> j = <span class="tk-num">0</span>; j &lt;= m; j++) {
+        <span class="tk-kw">for</span> (<span class="tk-kw">int</span> c = <span class="tk-num">0</span>; c &lt; <span class="tk-num">26</span>; c++) {
+            <span class="tk-kw">if</span> (j == m) nxt[j][c] = m;  <span class="tk-cm">// p 出現過之後一直維持在狀態 m</span>
+            <span class="tk-kw">else</span> <span class="tk-kw">if</span> (p[j] - <span class="tk-st">'A'</span> == c) nxt[j][c] = j + <span class="tk-num">1</span>;
+            <span class="tk-kw">else</span> <span class="tk-kw">if</span> (j == <span class="tk-num">0</span>) nxt[j][c] = <span class="tk-num">0</span>;
+            <span class="tk-kw">else</span> nxt[j][c] = nxt[pi[j - <span class="tk-num">1</span>]][c];  <span class="tk-cm">// pi[j - 1] 小於 j，該列已經算好</span>
+        }
+    }
+    <span class="tk-cm">// dp[j] 是目前長度的所有字串中處於狀態 j 的數量，一開始只有空字串</span>
+    vector&lt;<span class="tk-kw">llt</span>&gt; <span class="tk-fn">dp</span>(m + <span class="tk-num">1</span>, <span class="tk-num">0</span>);
+    dp[<span class="tk-num">0</span>] = <span class="tk-num">1</span>;
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> i = <span class="tk-num">0</span>; i &lt; n; i++) {
+        <span class="tk-cm">// 每個狀態依 26 種字元分別轉移到下一個狀態</span>
+        vector&lt;<span class="tk-kw">llt</span>&gt; <span class="tk-fn">ndp</span>(m + <span class="tk-num">1</span>, <span class="tk-num">0</span>);
+        <span class="tk-kw">for</span> (<span class="tk-kw">int</span> j = <span class="tk-num">0</span>; j &lt;= m; j++) {
+            <span class="tk-kw">for</span> (<span class="tk-kw">int</span> c = <span class="tk-num">0</span>; c &lt; <span class="tk-num">26</span>; c++) {
+                <span class="tk-kw">int</span> k = nxt[j][c];
+                ndp[k] = (ndp[k] + dp[j]) % MOD;
+            }
+        }
+        dp = ndp;
+    }
+    cout &lt;&lt; dp[m] &lt;&lt; endl;
+}</code></pre>
+</div>
+        </div>
+      </details>
+    </section>
+    <section id="p2420" class="cses-problem">
+      <span class="section-eyebrow">第 09 題 · 字串雜湊 · BIT</span>
+      <h2>Palindrome Queries</h2>
+      <div class="cses-meta"><span class="cses-tag">字串雜湊</span><span class="cses-tag">BIT</span><span class="cses-limit">時限 1.00 s · 記憶體 512 MB</span><a class="cses-link" href="https://cses.fi/problemset/task/2420" target="_blank" rel="noopener">CSES 2420 ↗</a></div>
+      <h3>題目敘述</h3>
+      <p>給定一個由n個字元組成的字串，每個字元都是 <code>a</code> 到 <code>z</code> 之間的小寫字母，字串的位置編號為1, 2, …, n。</p>
+      <p>依序處理m筆操作，操作有兩種類型。類型1是把位置k的字元改為x，類型2是檢查從位置a到位置b的子字串是否為迴文。</p>
+      <p>輸入第一行是兩個整數n和m，分別代表字串的長度與操作的數量。第二行是由n個字元組成的字串。接下來m行描述操作，每行的格式為「1 k x」或「2 a b」。</p>
+      <p>對每筆類型2的操作，若子字串是迴文就輸出 <code>YES</code>，否則輸出 <code>NO</code>。</p>
+      <p class="cses-label">測資範圍</p>
+      <ul class="cses-ranges"><li>1 ≤ n, m ≤ 2·10<sup>5</sup></li><li>1 ≤ k ≤ n</li><li>1 ≤ a ≤ b ≤ n</li></ul>
+      <h3>範例測資</h3>
+      <div class="cses-samples"><div class="cses-sample"><div class="cses-sample-head">Input</div><pre>7 5
+aybabtu
+2 3 5
+1 3 x
+2 3 5
+1 5 x
+2 3 5</pre></div><div class="cses-sample"><div class="cses-sample-head">Output</div><pre>YES
+NO
+YES</pre></div></div>
+      
+      <details class="collapse cses-fold">
+        <summary>解題思路 <span class="collapse-tag">24 個重點</span></summary>
+        <div class="collapse-body"><ul class="cses-ideas"><li>迴文是正著讀與反著讀都相同的字串，因此子字串是迴文，等價於它與反轉後的自己相同。</li><li>每次查詢都逐字比較需要 O(n) 時間，最壞情況共約 2·10<sup>5</sup> × 2·10<sup>5</sup> = 4·10<sup>10</sup> 次比較，會超時。</li><li>字串雜湊把字串轉換成一個整數，相同的字串必定得到相同的整數，不同的字串得到相同整數的機率極低，因此可以用比較兩個整數取代逐字比較。</li><li>本題使用多項式雜湊，把字元 <code>a</code> 到 <code>z</code> 對應到 1 到 26，位置 i 的字元值記為 v<sub>i</sub>，雜湊值是每個字元值乘上底數 B 的次方後的總和，再對一個大質數 <code>MOD</code> 取模。</li><li>建立兩個總和，正向總和中位置 i 的權重是 B<sup>i</sup>，反向總和中位置 i 的權重是 B<sup>n+1-i</sup>，反向總和相當於把整個字串反轉後以同樣方式計算的結果。</li><li>修改一個字元只會改變兩個總和中各一項，查詢則需要區間總和，因此用兩個 BIT 分別維護，BIT 又稱樹狀數組，可以在 O(log n) 時間完成單點修改與前綴和查詢，前綴和是開頭到某個位置的累加總和。</li><li><code>k &amp; -k</code> 是 k 的二進位最低位的 1 所代表的數，<code>bit[k]</code> 存放結尾在位置 k、長度為 <code>k &amp; -k</code> 的區間總和，修改時 k 每次加上 <code>k &amp; -k</code>，查詢時每次減去 <code>k &amp; -k</code>，各自最多約 log n 步。</li><li>BIT 裡兩個小於 <code>MOD</code> 的數相加後小於 2 倍的 <code>MOD</code>，因此相加後若不小於 <code>MOD</code>，只需要減去一次 <code>MOD</code>，可以取代較慢的 <code>%</code> 運算。</li><li>區間 [a, b] 的總和等於前 b 項的總和減去前 a-1 項的總和。</li><li>取模後的數值相減可能變成負數，因此相減後先加回 <code>MOD</code> 再取模。</li><li>區間 [a, b] 的正向總和 F 等於 v<sub>a</sub>·B<sup>a</sup> + v<sub>a+1</sub>·B<sup>a+1</sup> + … + v<sub>b</sub>·B<sup>b</sup>，反向總和 R 等於 v<sub>a</sub>·B<sup>n+1-a</sup> + v<sub>a+1</sub>·B<sup>n-a</sup> + … + v<sub>b</sub>·B<sup>n+1-b</sup>。</li><li>兩者的次方範圍不同，因此把 F 乘上 B<sup>n+1-b</sup>、R 乘上 B<sup>a</sup>，讓兩邊的次方都落在 n+1+a-b 到 n+1 之間。</li><li>乘開後，F·B<sup>n+1-b</sup> 中 B<sup>i+n+1-b</sup> 的係數是 v<sub>i</sub>，R·B<sup>a</sup> 中同一個次方的係數是 v<sub>a+b-i</sub>，也就是對稱位置的字元值。</li><li>因此兩者相等的條件是每個字元都與對稱位置的字元相同，也就是子字串是迴文。</li><li>這種交叉相乘的比較方式不需要除以 B 的次方，也就不需要計算模反元素。</li><li><code>MOD</code> 取質數 2<sup>61</sup> - 1，底數 B 隨機選取時，不是迴文卻被判斷成迴文的機率最多約為 n 除以 <code>MOD</code>，約 10^-13，2·10<sup>5</sup> 筆查詢合計仍低於 10^-7。</li><li>底數用 <code>mt19937_64</code> 隨機產生，<code>mt19937_64</code> 是 C++ 內建的 64 位元隨機數產生器，以目前時間作為種子，每次執行的底數都不同，避免測資剛好針對固定的底數產生碰撞。</li><li>兩個小於 2<sup>61</sup> 的數相乘最大接近 2<sup>122</sup>，超過 <code>long long</code> 的範圍，因此 <code>mul</code> 先把其中一個數轉成 <code>__int128</code> 再相乘取模，<code>__int128</code> 是 GCC 提供的 128 位元整數型別。</li><li>B 的 0 到 n+1 次方事先算好存在 <code>pw</code> 中，每一項都是前一項乘上 B 再取模。</li><li><code>val[k]</code> 記錄每個位置目前的字元值，類型 1 的修改讓位置 k 的字元值改變 <code>diff</code>，兩個 BIT 分別加上 <code>diff</code> 乘以 B<sup>k</sup> 與 B<sup>n+1-k</sup>。</li><li><code>diff</code> 可能是負數，因此同樣先加上 <code>MOD</code> 再取模。</li><li>建立 BIT 需要 O(n log n)，每筆操作需要 O(log n)，總時間複雜度是 O((n + m) log n)，每筆查詢做 4 次前綴和，每次約 18 步，總運算量約 2·10<sup>7</sup> 次，不會超時。</li><li>輸入輸出量大，需關閉同步以加快讀寫。</li><li><code>endl</code> 在換行後會強制 flush，也就是立即把輸出緩衝區的內容寫出，輸出多達 2·10<sup>5</sup> 行時反覆 flush 會明顯拖慢速度，最大測資實測使用 <code>endl</code> 的執行時間約為改用 <code>"\n"</code> 的 3 倍以上，接近時限，因此輸出查詢結果時改用 <code>"\n"</code>。</li></ul></div>
+      </details>
+      <details class="collapse cses-fold">
+        <summary>AC 程式 <span class="collapse-tag">C++ · 78 行</span></summary>
+        <div class="collapse-body">
+<div class="code-block">
+  <div class="code-block-header"><span class="code-block-lang">cpp</span><button class="code-copy-btn" type="button">複製</button></div>
+<pre><code><span class="tk-kw">#include</span><span class="tk-st"> &lt;bits/stdc++.h&gt;</span>
+<span class="tk-kw">using</span> <span class="tk-kw">namespace</span> std;
+<span class="tk-kw">typedef</span> <span class="tk-kw">long</span> <span class="tk-kw">long</span> <span class="tk-kw">int</span> <span class="tk-kw">llt</span>;
+
+<span class="tk-kw">const</span> <span class="tk-kw">llt</span> MOD = (<span class="tk-num">1LL</span> &lt;&lt; <span class="tk-num">61</span>) - <span class="tk-num">1</span>;  <span class="tk-cm">// 質數 2^61 - 1</span>
+<span class="tk-kw">int</span> n;
+
+<span class="tk-cm">// 兩個小於 MOD 的數相乘可能超過 llt，先轉成 __int128 再取模</span>
+<span class="tk-kw">llt</span> <span class="tk-fn">mul</span>(<span class="tk-kw">llt</span> a, <span class="tk-kw">llt</span> b) {
+    <span class="tk-kw">return</span> (<span class="tk-kw">__int128</span>)a * b % MOD;
+}
+
+<span class="tk-cm">// BIT 的單點修改，位置 k 加上 delta</span>
+<span class="tk-kw">void</span> <span class="tk-fn">add</span>(vector&lt;<span class="tk-kw">llt</span>&gt;&amp; bit, <span class="tk-kw">int</span> k, <span class="tk-kw">llt</span> delta) {
+    <span class="tk-kw">while</span> (k &lt;= n) {
+        bit[k] += delta;
+        <span class="tk-kw">if</span> (bit[k] &gt;= MOD) bit[k] -= MOD;  <span class="tk-cm">// 兩個小於 MOD 的數相加，最多減一次 MOD</span>
+        k += k &amp; -k;
+    }
+}
+
+<span class="tk-cm">// BIT 的前綴和，前 k 個位置的總和</span>
+<span class="tk-kw">llt</span> <span class="tk-fn">sum</span>(<span class="tk-kw">const</span> vector&lt;<span class="tk-kw">llt</span>&gt;&amp; bit, <span class="tk-kw">int</span> k) {
+    <span class="tk-kw">llt</span> s = <span class="tk-num">0</span>;
+    <span class="tk-kw">while</span> (k &gt; <span class="tk-num">0</span>) {
+        s += bit[k];
+        <span class="tk-kw">if</span> (s &gt;= MOD) s -= MOD;
+        k -= k &amp; -k;
+    }
+    <span class="tk-kw">return</span> s;
+}
+
+<span class="tk-kw">int</span> <span class="tk-fn">main</span>() {
+    ios::<span class="tk-fn">sync_with_stdio</span>(<span class="tk-kw">false</span>);
+    cin.<span class="tk-fn">tie</span>(<span class="tk-kw">nullptr</span>);
+    <span class="tk-kw">int</span> m;
+    string s;
+    cin &gt;&gt; n &gt;&gt; m &gt;&gt; s;
+    <span class="tk-cm">// 以目前時間為種子，隨機選取底數</span>
+    mt19937_64 <span class="tk-fn">rng</span>(chrono::steady_clock::<span class="tk-fn">now</span>().<span class="tk-fn">time_since_epoch</span>().<span class="tk-fn">count</span>());
+    <span class="tk-kw">llt</span> B = uniform_int_distribution&lt;<span class="tk-kw">llt</span>&gt;(<span class="tk-num">256</span>, MOD - <span class="tk-num">1</span>)(rng);
+    <span class="tk-cm">// pw[i] 是 B 的 i 次方</span>
+    vector&lt;<span class="tk-kw">llt</span>&gt; <span class="tk-fn">pw</span>(n + <span class="tk-num">2</span>);
+    pw[<span class="tk-num">0</span>] = <span class="tk-num">1</span>;
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> i = <span class="tk-num">1</span>; i &lt;= n + <span class="tk-num">1</span>; i++) pw[i] = <span class="tk-fn">mul</span>(pw[i - <span class="tk-num">1</span>], B);
+    <span class="tk-cm">// 正向總和中位置 i 的權重是 B^i，反向總和中是 B^(n+1-i)</span>
+    vector&lt;<span class="tk-kw">llt</span>&gt; <span class="tk-fn">fwd</span>(n + <span class="tk-num">1</span>, <span class="tk-num">0</span>), <span class="tk-fn">rev</span>(n + <span class="tk-num">1</span>, <span class="tk-num">0</span>);
+    vector&lt;<span class="tk-kw">int</span>&gt; <span class="tk-fn">val</span>(n + <span class="tk-num">1</span>);  <span class="tk-cm">// 每個位置目前的字元值，a 到 z 對應 1 到 26</span>
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> i = <span class="tk-num">1</span>; i &lt;= n; i++) {
+        val[i] = s[i - <span class="tk-num">1</span>] - <span class="tk-st">'a'</span> + <span class="tk-num">1</span>;
+        <span class="tk-fn">add</span>(fwd, i, <span class="tk-fn">mul</span>(val[i], pw[i]));
+        <span class="tk-fn">add</span>(rev, i, <span class="tk-fn">mul</span>(val[i], pw[n + <span class="tk-num">1</span> - i]));
+    }
+    <span class="tk-kw">while</span> (m--) {
+        <span class="tk-kw">int</span> type;
+        cin &gt;&gt; type;
+        <span class="tk-kw">if</span> (type == <span class="tk-num">1</span>) {
+            <span class="tk-kw">int</span> k;
+            <span class="tk-kw">char</span> x;
+            cin &gt;&gt; k &gt;&gt; x;
+            <span class="tk-cm">// 字元值改變 diff，兩個 BIT 各自加上 diff 乘以權重，diff 可能為負，先加上 MOD</span>
+            <span class="tk-kw">llt</span> diff = (x - <span class="tk-st">'a'</span> + <span class="tk-num">1</span> - val[k] + MOD) % MOD;
+            <span class="tk-fn">add</span>(fwd, k, <span class="tk-fn">mul</span>(diff, pw[k]));
+            <span class="tk-fn">add</span>(rev, k, <span class="tk-fn">mul</span>(diff, pw[n + <span class="tk-num">1</span> - k]));
+            val[k] = x - <span class="tk-st">'a'</span> + <span class="tk-num">1</span>;
+        } <span class="tk-kw">else</span> {
+            <span class="tk-kw">int</span> a, b;
+            cin &gt;&gt; a &gt;&gt; b;
+            <span class="tk-cm">// 區間總和等於兩個前綴和相減，相減後加回 MOD 避免負數</span>
+            <span class="tk-kw">llt</span> F = (<span class="tk-fn">sum</span>(fwd, b) - <span class="tk-fn">sum</span>(fwd, a - <span class="tk-num">1</span>) + MOD) % MOD;
+            <span class="tk-kw">llt</span> R = (<span class="tk-fn">sum</span>(rev, b) - <span class="tk-fn">sum</span>(rev, a - <span class="tk-num">1</span>) + MOD) % MOD;
+            <span class="tk-cm">// F 乘上 B^(n+1-b)、R 乘上 B^a 讓次方對齊，相等代表是迴文</span>
+            <span class="tk-cm">// 輸出行數多，用 "\n" 避免反覆 flush</span>
+            <span class="tk-kw">if</span> (<span class="tk-fn">mul</span>(F, pw[n + <span class="tk-num">1</span> - b]) == <span class="tk-fn">mul</span>(R, pw[a])) cout &lt;&lt; <span class="tk-st">"YES"</span> &lt;&lt; <span class="tk-st">"\n"</span>;
+            <span class="tk-kw">else</span> cout &lt;&lt; <span class="tk-st">"NO"</span> &lt;&lt; <span class="tk-st">"\n"</span>;
+        }
+    }
+}</code></pre>
+</div>
+        </div>
+      </details>
+    </section>
+    <section id="p2102" class="cses-problem">
+      <span class="section-eyebrow">第 10 題 · AC 自動機 · Trie</span>
+      <h2>Finding Patterns</h2>
+      <div class="cses-meta"><span class="cses-tag">AC 自動機</span><span class="cses-tag">Trie</span><span class="cses-limit">時限 1.00 s · 記憶體 512 MB</span><a class="cses-link" href="https://cses.fi/problemset/task/2102" target="_blank" rel="noopener">CSES 2102 ↗</a></div>
+      <h3>題目敘述</h3>
+      <p>給定一個字串與k個模式字串，對每個模式字串判斷它是否出現在字串中。</p>
+      <p>輸入第一行是一個長度為n的字串。第二行是一個整數k，代表模式字串的數量。接下來k行，每行是一個模式字串。字串與模式字串都只由小寫字母 <code>a</code> 到 <code>z</code> 組成。</p>
+      <p>對每個模式字串，若它出現在字串中，輸出 <code>YES</code>，否則輸出 <code>NO</code>。</p>
+      <p class="cses-label">測資範圍</p>
+      <ul class="cses-ranges"><li>1 ≤ n ≤ 10<sup>5</sup></li><li>1 ≤ k ≤ 5·10<sup>5</sup></li><li>所有模式字串的總長度 ≤ 5·10<sup>5</sup></li></ul>
+      <h3>範例測資</h3>
+      <div class="cses-samples"><div class="cses-sample"><div class="cses-sample-head">Input</div><pre>aybabtu
+3
+bab
+abc
+ayba</pre></div><div class="cses-sample"><div class="cses-sample-head">Output</div><pre>YES
+NO
+YES</pre></div></div>
+      
+      <details class="collapse cses-fold">
+        <summary>解題思路 <span class="collapse-tag">27 個重點</span></summary>
+        <div class="collapse-body"><ul class="cses-ideas"><li>範例中 <code>bab</code> 與 <code>ayba</code> 都是 <code>aybabtu</code> 的子字串，<code>abc</code> 則不是，因此依序輸出 <code>YES</code>、<code>NO</code>、<code>YES</code>。</li><li>若每個模式字串都各自掃描一次字串，每個模式字串至少需要 n 步，k 個模式字串共需約 k × n = 5·10<sup>10</sup> 步，會超時。</li><li>因此目標是只掃描字串一次，就同時比對所有模式字串，AC 自動機是為此設計的結構，由所有模式字串建成的 Trie 加上失配指標組成。</li><li>Trie 是把字串逐字元存成一棵樹的結構，從根往下走的每條路徑代表一個前綴，有共同前綴的模式字串會共用同一段路徑。</li><li>每個節點代表從根走到它所經過的字元組成的字串，插入時記錄第 i 個模式字串最後一個字元所在的節點 <code>endNode[i]</code>。</li><li>掃描字串時維持目前節點 v，讓 v 的字串是已讀入部分的所有後綴中，最長且出現在 Trie 上的那一個。</li><li>節點 v 的失配指標 <code>fail[v]</code> 指向 v 的字串的真後綴中最長且出現在 Trie 上的節點，真後綴是指比原字串短的後綴，空字串對應根。</li><li>例如範例中 <code>ayba</code> 的真後綴有 <code>yba</code>、<code>ba</code>、<code>a</code> 與空字串，其中最長且出現在 Trie 上的是 <code>ba</code>，因此 <code>ayba</code> 的失配指標指向代表 <code>ba</code> 的節點。</li><li>後綴的後綴仍是後綴，因此 v 的字串出現在 Trie 上的後綴，由長到短依序是 v、<code>fail[v]</code>、<code>fail[fail[v]]</code>、…，最後是根。</li><li>讀入下一個字元 c 時，新的後綴若出現在 Trie 上，去掉最後的 c 後仍是已讀入部分出現在 Trie 上的後綴，長度不超過 v 的字串，因此一定是 v 的字串的後綴接上 c。</li><li>所以新的目前節點是在 v、<code>fail[v]</code>、<code>fail[fail[v]]</code>、… 之中，找第一個有沿字元 c 子節點的節點往下走，全部都沒有時回到根。</li><li>把這個結果記為 <code>go[v][c]</code>，v 有沿字元 c 的子節點時就是該子節點，否則從 <code>fail[v]</code> 開始找，結果等於 <code>go[fail[v]][c]</code>。</li><li>Trie 上 v 沿字元 c 的子節點 u，它的真後綴是 v 的真後綴接上 c 或空字串，因此 <code>fail[u]</code> 同樣等於 <code>go[fail[v]][c]</code>。</li><li><code>fail[v]</code> 的字串比 v 短，在 Trie 上的深度也比較淺，因此用 BFS，也就是廣度優先搜尋，由淺到深逐層處理節點，處理 v 時 <code>fail[v]</code> 的轉移已經補齊。</li><li>根的子節點的失配指標指向根，根沒有子節點的字元則轉移回根，代表重新從空字串開始比對。</li><li>補齊轉移之後，掃描時每讀一個字元只需把 v 換成 <code>go[v][c]</code>，不必反覆沿失配指標尋找，並把到達的節點 v 標記起來。</li><li>模式字串在目前位置結尾，代表它是已讀入部分的後綴，長度不超過 v 的字串，因此它也是 v 的字串的後綴，從 v 反覆沿失配指標移動一定會經過它的結尾節點。</li><li>因此模式字串出現過，等同於某個有標記的節點沿失配指標移動時會經過它的結尾節點。</li><li>依 BFS 的反向順序，也就是由深到淺處理每個節點 u，若 u 有標記就把 <code>fail[u]</code> 也標記，失配指標指向 u 的節點都比 u 深，處理 u 之前已經把標記傳給 u。</li><li>傳遞完成後，節點有標記代表它的字串出現在字串中，第 i 個模式字串的答案看 <code>endNode[i]</code> 是否有標記，相同的模式字串會對應到同一個節點。</li><li>實作上 <code>go[v][c]</code> 在建 Trie 時存子節點編號，根節點的編號是 0，而根不會是任何節點的子節點，所以用 0 代表子節點不存在，補齊轉移後 0 則恰好代表回到根。</li><li><code>array&lt;int, 26&gt;</code> 是長度固定為 26 的陣列，用 <code>push_back(array&lt;int, 26&gt;())</code> 加入一個全為 0 的新節點，它的編號就是加入前的 <code>go.size()</code>。</li><li>BFS 直接用 <code>order</code> 這個 <code>vector</code> 當作佇列，依序讀取 <code>order[i]</code> 並把新節點加到尾端，結束後 <code>order</code> 恰好是由淺到深的拜訪順序，反向走訪就是由深到淺。</li><li>節點數最多是模式字串總長度加一，約 5·10<sup>5</sup> 個，補齊轉移需要約 26 × 5·10<sup>5</sup> = 1.3·10<sup>7</sup> 次運算，掃描字串與傳遞標記都是線性時間，不會超時。</li><li>每個節點存 26 個 <code>int</code>，5·10<sup>5</sup> 個節點約佔 52 MB，在 512 MB 的記憶體限制內。</li><li>輸入多達 5·10<sup>5</sup> 行，需關閉同步以加快讀取。</li><li>輸出多達 5·10<sup>5</sup> 行，<code>endl</code> 每次換行都會 flush，也就是立即把輸出緩衝區的內容寫出，本機實測最大測資使用 <code>endl</code> 需要 1 秒以上，超過時限，因此輸出答案時改用 <code>"\n"</code>，改用後只需約十分之一的時間。</li></ul></div>
+      </details>
+      <details class="collapse cses-fold">
+        <summary>AC 程式 <span class="collapse-tag">C++ · 62 行</span></summary>
+        <div class="collapse-body">
+<div class="code-block">
+  <div class="code-block-header"><span class="code-block-lang">cpp</span><button class="code-copy-btn" type="button">複製</button></div>
+<pre><code><span class="tk-kw">#include</span><span class="tk-st"> &lt;bits/stdc++.h&gt;</span>
+<span class="tk-kw">using</span> <span class="tk-kw">namespace</span> std;
+
+<span class="tk-kw">int</span> <span class="tk-fn">main</span>() {
+    ios::<span class="tk-fn">sync_with_stdio</span>(<span class="tk-kw">false</span>);
+    cin.<span class="tk-fn">tie</span>(<span class="tk-kw">nullptr</span>);
+    string s;
+    <span class="tk-kw">int</span> k;
+    cin &gt;&gt; s &gt;&gt; k;
+    <span class="tk-cm">// 把所有模式字串插入 Trie，go[v][c] 是節點 v 沿字元 c 往下走的子節點，0 代表不存在</span>
+    vector&lt;array&lt;<span class="tk-kw">int</span>, <span class="tk-num">26</span>&gt;&gt; <span class="tk-fn">go</span>(<span class="tk-num">1</span>);  <span class="tk-cm">// 只有根節點 0，子節點編號全為 0</span>
+    vector&lt;<span class="tk-kw">int</span>&gt; <span class="tk-fn">endNode</span>(k);  <span class="tk-cm">// 第 i 個模式字串最後一個字元所在的節點</span>
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> i = <span class="tk-num">0</span>; i &lt; k; i++) {
+        string p;
+        cin &gt;&gt; p;
+        <span class="tk-kw">int</span> v = <span class="tk-num">0</span>;
+        <span class="tk-kw">for</span> (<span class="tk-kw">char</span> ch : p) {
+            <span class="tk-kw">int</span> c = ch - <span class="tk-st">'a'</span>;
+            <span class="tk-kw">if</span> (go[v][c] == <span class="tk-num">0</span>) {
+                go[v][c] = go.<span class="tk-fn">size</span>();  <span class="tk-cm">// 新節點的編號是加入前的節點數</span>
+                go.<span class="tk-fn">push_back</span>(array&lt;<span class="tk-kw">int</span>, <span class="tk-num">26</span>&gt;());
+            }
+            v = go[v][c];
+        }
+        endNode[i] = v;
+    }
+    <span class="tk-cm">// 由淺到深 BFS，計算失配指標並補齊轉移，order 同時當作佇列</span>
+    <span class="tk-kw">int</span> m = go.<span class="tk-fn">size</span>();
+    vector&lt;<span class="tk-kw">int</span>&gt; <span class="tk-fn">fail</span>(m, <span class="tk-num">0</span>), order;  <span class="tk-cm">// 失配指標預設為 0，根的子節點因此指向根</span>
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> c = <span class="tk-num">0</span>; c &lt; <span class="tk-num">26</span>; c++) {
+        <span class="tk-kw">if</span> (go[<span class="tk-num">0</span>][c] != <span class="tk-num">0</span>) order.<span class="tk-fn">push_back</span>(go[<span class="tk-num">0</span>][c]);
+    }
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> i = <span class="tk-num">0</span>; i &lt; (<span class="tk-kw">int</span>)order.<span class="tk-fn">size</span>(); i++) {
+        <span class="tk-kw">int</span> v = order[i];
+        <span class="tk-kw">for</span> (<span class="tk-kw">int</span> c = <span class="tk-num">0</span>; c &lt; <span class="tk-num">26</span>; c++) {
+            <span class="tk-kw">int</span> u = go[v][c];
+            <span class="tk-kw">if</span> (u == <span class="tk-num">0</span>) {
+                go[v][c] = go[fail[v]][c];  <span class="tk-cm">// 沒有子節點，沿用失配指標所指節點的轉移</span>
+            } <span class="tk-kw">else</span> {
+                fail[u] = go[fail[v]][c];  <span class="tk-cm">// u 的真後綴是 v 的真後綴接上 c</span>
+                order.<span class="tk-fn">push_back</span>(u);
+            }
+        }
+    }
+    <span class="tk-cm">// 掃描字串，標記每個位置讀完後所在的節點</span>
+    vector&lt;<span class="tk-kw">bool</span>&gt; <span class="tk-fn">seen</span>(m, <span class="tk-kw">false</span>);
+    <span class="tk-kw">int</span> v = <span class="tk-num">0</span>;
+    <span class="tk-kw">for</span> (<span class="tk-kw">char</span> ch : s) {
+        v = go[v][ch - <span class="tk-st">'a'</span>];
+        seen[v] = <span class="tk-kw">true</span>;
+    }
+    <span class="tk-cm">// 由深到淺處理節點，把標記沿失配指標往回傳</span>
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> i = (<span class="tk-kw">int</span>)order.<span class="tk-fn">size</span>() - <span class="tk-num">1</span>; i &gt;= <span class="tk-num">0</span>; i--) {
+        <span class="tk-kw">int</span> u = order[i];
+        <span class="tk-kw">if</span> (seen[u]) seen[fail[u]] = <span class="tk-kw">true</span>;
+    }
+    <span class="tk-cm">// 結尾節點有標記代表出現過，輸出多達 5·10^5 行，改用 "\n" 避免反覆 flush</span>
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> i = <span class="tk-num">0</span>; i &lt; k; i++) {
+        <span class="tk-kw">if</span> (seen[endNode[i]]) cout &lt;&lt; <span class="tk-st">"YES"</span> &lt;&lt; <span class="tk-st">"\n"</span>;
+        <span class="tk-kw">else</span> cout &lt;&lt; <span class="tk-st">"NO"</span> &lt;&lt; <span class="tk-st">"\n"</span>;
+    }
+}</code></pre>
+</div>
+        </div>
+      </details>
+    </section>
+    <section id="p2103" class="cses-problem">
+      <span class="section-eyebrow">第 11 題 · AC 自動機 · Trie</span>
+      <h2>Counting Patterns</h2>
+      <div class="cses-meta"><span class="cses-tag">AC 自動機</span><span class="cses-tag">Trie</span><span class="cses-limit">時限 1.00 s · 記憶體 512 MB</span><a class="cses-link" href="https://cses.fi/problemset/task/2103" target="_blank" rel="noopener">CSES 2103 ↗</a></div>
+      <h3>題目敘述</h3>
+      <p>給定一個字串與k個模式字串，對每個模式字串計算它在字串中出現的位置個數。</p>
+      <p>輸入第一行是一個長度為n的字串。第二行是一個整數k，代表模式字串的數量。接下來k行，每行是一個模式字串。字串與模式字串都只由小寫字母 <code>a</code> 到 <code>z</code> 組成。</p>
+      <p>對每個模式字串，輸出它出現的位置個數。</p>
+      <p class="cses-label">測資範圍</p>
+      <ul class="cses-ranges"><li>1 ≤ n ≤ 10<sup>5</sup></li><li>1 ≤ k ≤ 5·10<sup>5</sup></li><li>所有模式字串的總長度 ≤ 5·10<sup>5</sup></li></ul>
+      <h3>範例測資</h3>
+      <div class="cses-samples"><div class="cses-sample"><div class="cses-sample-head">Input</div><pre>aybabtu
+3
+bab
+abc
+a</pre></div><div class="cses-sample"><div class="cses-sample-head">Output</div><pre>1
+0
+2</pre></div></div>
+      
+      <details class="collapse cses-fold">
+        <summary>解題思路 <span class="collapse-tag">29 個重點</span></summary>
+        <div class="collapse-body"><ul class="cses-ideas"><li>範例中 <code>bab</code> 從第 3 個字元開始出現一次，<code>abc</code> 沒有出現，<code>a</code> 從第 1 與第 4 個字元開始各出現一次，因此答案依序是 1、0、2。</li><li>出現的位置可以互相重疊，例如 <code>aa</code> 在 <code>aaa</code> 中從第 1 與第 2 個字元開始各出現一次，共 2 次。</li><li>若每個模式字串都各自掃描一次字串，k 個模式字串共需約 k × n = 5·10<sup>10</sup> 步，會超時。</li><li>因此改用 AC 自動機，只掃描字串一次就同時統計所有模式字串，AC 自動機由所有模式字串建成的 Trie 加上失配指標組成。</li><li>Trie 是把字串逐字元存成一棵樹的結構，從根往下走的每條路徑代表一個前綴，有共同前綴的模式字串會共用同一段路徑。</li><li>每個節點代表從根走到它所經過的字元組成的字串，插入時記錄第 i 個模式字串最後一個字元所在的節點 <code>endNode[i]</code>。</li><li>節點 v 的失配指標 <code>fail[v]</code> 指向 v 的字串的真後綴中最長且出現在 Trie 上的節點，真後綴是指比原字串短的後綴，空字串對應根。</li><li>後綴的後綴仍是後綴，因此 v 的字串出現在 Trie 上的後綴，由長到短依序是 v、<code>fail[v]</code>、<code>fail[fail[v]]</code>、…，最後是根。</li><li><code>go[v][c]</code> 是在節點 v 讀入字元 c 後到達的節點，做法是在 v、<code>fail[v]</code>、<code>fail[fail[v]]</code>、… 之中找第一個有沿字元 c 子節點的節點往下走，全部都沒有時回到根。</li><li>因此 v 有沿字元 c 的子節點時 <code>go[v][c]</code> 就是該子節點，否則從 <code>fail[v]</code> 開始找，結果等於 <code>go[fail[v]][c]</code>。</li><li>Trie 上 v 沿字元 c 的子節點 u，它的真後綴是 v 的真後綴接上 c 或空字串，因此 <code>fail[u]</code> 同樣等於 <code>go[fail[v]][c]</code>。</li><li><code>fail[v]</code> 的字串比 v 短，在 Trie 上的深度也比較淺，因此用 BFS，也就是廣度優先搜尋，由淺到深逐層處理節點，處理 v 時 <code>fail[v]</code> 的轉移已經補齊。</li><li>根的子節點的失配指標指向根，根沒有子節點的字元則轉移回根，代表重新從空字串開始比對。</li><li>掃描字串時每讀一個字元就把目前節點 v 換成 <code>go[v][c]</code>，此時 v 的字串是已讀入部分的所有後綴中，最長且出現在 Trie 上的那一個。</li><li>這個性質成立的原因是，新的後綴若出現在 Trie 上，去掉最後的 c 後仍是先前讀入部分出現在 Trie 上的後綴，長度不超過原本 v 的字串，因此一定是原本 v 的字串的後綴接上 c，<code>go</code> 的找法不會漏掉任何候選。</li><li>模式字串在目前位置結尾，代表它是已讀入部分的後綴，長度不超過 v 的字串，因此它也是 v 的字串的後綴，從 v 反覆沿失配指標移動會恰好經過它的結尾節點一次。</li><li>因此一個模式字串的出現次數，等於有多少個位置讀完後所在的節點，沿失配指標移動時會經過它的結尾節點。</li><li>掃描時用 <code>counter[v]</code> 記錄有幾個位置讀完後停在節點 v，例如範例讀完 <code>ayba</code> 時停在代表 <code>ba</code> 的節點，沿失配指標會經過代表 <code>a</code> 的節點，這個位置要算進 <code>a</code> 的次數。</li><li>依 BFS 的反向順序，也就是由深到淺處理每個節點 u，把 <code>counter[u]</code> 加到 <code>counter[fail[u]]</code>。</li><li>失配指標指向 u 的節點都比 u 深，處理 u 之前已經把次數加給 u，因此最後 <code>counter[u]</code> 等於沿失配指標移動會經過 u 的位置個數。</li><li>第 i 個模式字串的答案是 <code>counter[endNode[i]]</code>，相同的模式字串會對應到同一個節點，答案也相同。</li><li>每個位置讀完後只停在一個節點，任何節點累加後的次數都不超過 n，使用 <code>int</code> 即可。</li><li>實作上 <code>go[v][c]</code> 在建 Trie 時存子節點編號，根節點的編號是 0，而根不會是任何節點的子節點，所以用 0 代表子節點不存在，補齊轉移後 0 則恰好代表回到根。</li><li><code>array&lt;int, 26&gt;</code> 是長度固定為 26 的陣列，用 <code>push_back(array&lt;int, 26&gt;())</code> 加入一個全為 0 的新節點，它的編號就是加入前的 <code>go.size()</code>。</li><li>BFS 直接用 <code>order</code> 這個 <code>vector</code> 當作佇列，依序讀取 <code>order[i]</code> 並把新節點加到尾端，結束後 <code>order</code> 恰好是由淺到深的拜訪順序，反向走訪就是由深到淺。</li><li>節點數最多是模式字串總長度加一，約 5·10<sup>5</sup> 個，補齊轉移需要約 26 × 5·10<sup>5</sup> = 1.3·10<sup>7</sup> 次運算，掃描字串與累加次數都是線性時間，不會超時。</li><li>每個節點存 26 個 <code>int</code>，5·10<sup>5</sup> 個節點約佔 52 MB，在 512 MB 的記憶體限制內。</li><li>輸入多達 5·10<sup>5</sup> 行，需關閉同步以加快讀取。</li><li>輸出多達 5·10<sup>5</sup> 行，<code>endl</code> 每次換行都會 flush，也就是立即把輸出緩衝區的內容寫出，本機實測最大測資使用 <code>endl</code> 需要 1 秒以上，超過時限，因此輸出答案時改用 <code>"\n"</code>，改用後只需約十分之一的時間。</li></ul></div>
+      </details>
+      <details class="collapse cses-fold">
+        <summary>AC 程式 <span class="collapse-tag">C++ · 59 行</span></summary>
+        <div class="collapse-body">
+<div class="code-block">
+  <div class="code-block-header"><span class="code-block-lang">cpp</span><button class="code-copy-btn" type="button">複製</button></div>
+<pre><code><span class="tk-kw">#include</span><span class="tk-st"> &lt;bits/stdc++.h&gt;</span>
+<span class="tk-kw">using</span> <span class="tk-kw">namespace</span> std;
+
+<span class="tk-kw">int</span> <span class="tk-fn">main</span>() {
+    ios::<span class="tk-fn">sync_with_stdio</span>(<span class="tk-kw">false</span>);
+    cin.<span class="tk-fn">tie</span>(<span class="tk-kw">nullptr</span>);
+    string s;
+    <span class="tk-kw">int</span> k;
+    cin &gt;&gt; s &gt;&gt; k;
+    <span class="tk-cm">// 把所有模式字串插入 Trie，go[v][c] 是節點 v 沿字元 c 往下走的子節點，0 代表不存在</span>
+    vector&lt;array&lt;<span class="tk-kw">int</span>, <span class="tk-num">26</span>&gt;&gt; <span class="tk-fn">go</span>(<span class="tk-num">1</span>);  <span class="tk-cm">// 只有根節點 0，子節點編號全為 0</span>
+    vector&lt;<span class="tk-kw">int</span>&gt; <span class="tk-fn">endNode</span>(k);  <span class="tk-cm">// 第 i 個模式字串最後一個字元所在的節點</span>
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> i = <span class="tk-num">0</span>; i &lt; k; i++) {
+        string p;
+        cin &gt;&gt; p;
+        <span class="tk-kw">int</span> v = <span class="tk-num">0</span>;
+        <span class="tk-kw">for</span> (<span class="tk-kw">char</span> ch : p) {
+            <span class="tk-kw">int</span> c = ch - <span class="tk-st">'a'</span>;
+            <span class="tk-kw">if</span> (go[v][c] == <span class="tk-num">0</span>) {
+                go[v][c] = go.<span class="tk-fn">size</span>();  <span class="tk-cm">// 新節點的編號是加入前的節點數</span>
+                go.<span class="tk-fn">push_back</span>(array&lt;<span class="tk-kw">int</span>, <span class="tk-num">26</span>&gt;());
+            }
+            v = go[v][c];
+        }
+        endNode[i] = v;
+    }
+    <span class="tk-cm">// 由淺到深 BFS，計算失配指標並補齊轉移，order 同時當作佇列</span>
+    <span class="tk-kw">int</span> m = go.<span class="tk-fn">size</span>();
+    vector&lt;<span class="tk-kw">int</span>&gt; <span class="tk-fn">fail</span>(m, <span class="tk-num">0</span>), order;  <span class="tk-cm">// 失配指標預設為 0，根的子節點因此指向根</span>
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> c = <span class="tk-num">0</span>; c &lt; <span class="tk-num">26</span>; c++) {
+        <span class="tk-kw">if</span> (go[<span class="tk-num">0</span>][c] != <span class="tk-num">0</span>) order.<span class="tk-fn">push_back</span>(go[<span class="tk-num">0</span>][c]);
+    }
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> i = <span class="tk-num">0</span>; i &lt; (<span class="tk-kw">int</span>)order.<span class="tk-fn">size</span>(); i++) {
+        <span class="tk-kw">int</span> v = order[i];
+        <span class="tk-kw">for</span> (<span class="tk-kw">int</span> c = <span class="tk-num">0</span>; c &lt; <span class="tk-num">26</span>; c++) {
+            <span class="tk-kw">int</span> u = go[v][c];
+            <span class="tk-kw">if</span> (u == <span class="tk-num">0</span>) {
+                go[v][c] = go[fail[v]][c];  <span class="tk-cm">// 沒有子節點，沿用失配指標所指節點的轉移</span>
+            } <span class="tk-kw">else</span> {
+                fail[u] = go[fail[v]][c];  <span class="tk-cm">// u 的真後綴是 v 的真後綴接上 c</span>
+                order.<span class="tk-fn">push_back</span>(u);
+            }
+        }
+    }
+    <span class="tk-cm">// 掃描字串，counter[v] 是讀完後停在節點 v 的位置個數</span>
+    vector&lt;<span class="tk-kw">int</span>&gt; <span class="tk-fn">counter</span>(m, <span class="tk-num">0</span>);
+    <span class="tk-kw">int</span> v = <span class="tk-num">0</span>;
+    <span class="tk-kw">for</span> (<span class="tk-kw">char</span> ch : s) {
+        v = go[v][ch - <span class="tk-st">'a'</span>];
+        counter[v]++;
+    }
+    <span class="tk-cm">// 由深到淺處理節點，把次數沿失配指標往回累加</span>
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> i = (<span class="tk-kw">int</span>)order.<span class="tk-fn">size</span>() - <span class="tk-num">1</span>; i &gt;= <span class="tk-num">0</span>; i--) {
+        <span class="tk-kw">int</span> u = order[i];
+        counter[fail[u]] += counter[u];
+    }
+    <span class="tk-cm">// 結尾節點累加後的次數就是出現次數，輸出多達 5·10^5 行，改用 "\n" 避免反覆 flush</span>
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> i = <span class="tk-num">0</span>; i &lt; k; i++) cout &lt;&lt; counter[endNode[i]] &lt;&lt; <span class="tk-st">"\n"</span>;
+}</code></pre>
+</div>
+        </div>
+      </details>
+    </section>
+    <section id="p2104" class="cses-problem">
+      <span class="section-eyebrow">第 12 題 · AC 自動機 · Trie</span>
+      <h2>Pattern Positions</h2>
+      <div class="cses-meta"><span class="cses-tag">AC 自動機</span><span class="cses-tag">Trie</span><span class="cses-limit">時限 1.00 s · 記憶體 512 MB</span><a class="cses-link" href="https://cses.fi/problemset/task/2104" target="_blank" rel="noopener">CSES 2104 ↗</a></div>
+      <h3>題目敘述</h3>
+      <p>給定一個字串與k個模式字串，對每個模式字串找出它在字串中第一次出現時開頭字元的位置，位置從1開始編號。</p>
+      <p>輸入第一行是一個長度為n的字串。第二行是一個整數k，代表模式字串的數量。接下來k行，每行是一個模式字串。字串與模式字串都只由小寫字母 <code>a</code> 到 <code>z</code> 組成。</p>
+      <p>對每個模式字串輸出第一次出現的位置，若它完全沒有出現，輸出 <code>-1</code>。</p>
+      <p class="cses-label">測資範圍</p>
+      <ul class="cses-ranges"><li>1 ≤ n ≤ 10<sup>5</sup></li><li>1 ≤ k ≤ 5·10<sup>5</sup></li><li>所有模式字串的總長度 ≤ 5·10<sup>5</sup></li></ul>
+      <h3>範例測資</h3>
+      <div class="cses-samples"><div class="cses-sample"><div class="cses-sample-head">Input</div><pre>aybabtu
+3
+bab
+abc
+a</pre></div><div class="cses-sample"><div class="cses-sample-head">Output</div><pre>3
+-1
+1</pre></div></div>
+      
+      <details class="collapse cses-fold">
+        <summary>解題思路 <span class="collapse-tag">29 個重點</span></summary>
+        <div class="collapse-body"><ul class="cses-ideas"><li>範例中 <code>bab</code> 從第 3 個字元開始出現，<code>abc</code> 沒有出現，<code>a</code> 最早從第 1 個字元開始出現，因此答案依序是 3、<code>-1</code>、1。</li><li>若每個模式字串都各自掃描一次字串，k 個模式字串共需約 k × n = 5·10<sup>10</sup> 步，會超時。</li><li>因此改用 AC 自動機，只掃描字串一次就同時處理所有模式字串，AC 自動機由所有模式字串建成的 Trie 加上失配指標組成。</li><li>Trie 是把字串逐字元存成一棵樹的結構，從根往下走的每條路徑代表一個前綴，有共同前綴的模式字串會共用同一段路徑。</li><li>每個節點代表從根走到它所經過的字元組成的字串，插入時記錄第 i 個模式字串最後一個字元所在的節點 <code>endNode[i]</code> 與長度 <code>len[i]</code>。</li><li>節點 v 的失配指標 <code>fail[v]</code> 指向 v 的字串的真後綴中最長且出現在 Trie 上的節點，真後綴是指比原字串短的後綴，空字串對應根。</li><li>後綴的後綴仍是後綴，因此 v 的字串出現在 Trie 上的後綴，由長到短依序是 v、<code>fail[v]</code>、<code>fail[fail[v]]</code>、…，最後是根。</li><li><code>go[v][c]</code> 是在節點 v 讀入字元 c 後到達的節點，做法是在 v、<code>fail[v]</code>、<code>fail[fail[v]]</code>、… 之中找第一個有沿字元 c 子節點的節點往下走，全部都沒有時回到根。</li><li>因此 v 有沿字元 c 的子節點時 <code>go[v][c]</code> 就是該子節點，否則從 <code>fail[v]</code> 開始找，結果等於 <code>go[fail[v]][c]</code>。</li><li>Trie 上 v 沿字元 c 的子節點 u，它的真後綴是 v 的真後綴接上 c 或空字串，因此 <code>fail[u]</code> 同樣等於 <code>go[fail[v]][c]</code>。</li><li><code>fail[v]</code> 的字串比 v 短，在 Trie 上的深度也比較淺，因此用 BFS，也就是廣度優先搜尋，由淺到深逐層處理節點，處理 v 時 <code>fail[v]</code> 的轉移已經補齊。</li><li>根的子節點的失配指標指向根，根沒有子節點的字元則轉移回根，代表重新從空字串開始比對。</li><li>掃描字串時每讀一個字元就把目前節點 v 換成 <code>go[v][c]</code>，此時 v 的字串是已讀入部分的所有後綴中，最長且出現在 Trie 上的那一個。</li><li>這個性質成立的原因是，新的後綴若出現在 Trie 上，去掉最後的 c 後仍是先前讀入部分出現在 Trie 上的後綴，長度不超過原本 v 的字串，因此一定是原本 v 的字串的後綴接上 c，<code>go</code> 的找法不會漏掉任何候選。</li><li>模式字串在目前位置結尾，代表它是已讀入部分的後綴，長度不超過 v 的字串，因此它也是 v 的字串的後綴，從 v 反覆沿失配指標移動一定會經過它的結尾節點。</li><li>同一個模式字串每次出現的長度都相同，最早的開頭位置對應最早的結尾位置，因此改為求最早的結尾位置，開頭位置等於結尾位置減去長度再加一。</li><li>掃描時用 <code>firstEnd[v]</code> 記錄第一次讀完後停在節點 v 的位置，位置從 1 開始，從未停過的節點維持 <code>INT_MAX</code>。</li><li>模式字串最早的結尾位置，等於所有沿失配指標移動會經過它結尾節點的節點中，最小的 <code>firstEnd</code>。</li><li>依 BFS 的反向順序，也就是由深到淺處理每個節點 u，把 <code>firstEnd[fail[u]]</code> 更新為它與 <code>firstEnd[u]</code> 的較小值。</li><li>失配指標指向 u 的節點都比 u 深，處理 u 之前已經把最小值傳給 u，因此最後 <code>firstEnd[u]</code> 等於 u 的字串在字串中最早的結尾位置。</li><li>例如範例讀完前 5 個字元 <code>aybab</code> 時第一次停在代表 <code>bab</code> 的節點，<code>firstEnd</code> 為 5，<code>bab</code> 的長度為 3，因此開頭位置是 5 - 3 + 1 = 3。</li><li>第 i 個模式字串的答案是 <code>firstEnd[endNode[i]] - len[i] + 1</code>，若 <code>firstEnd</code> 仍是 <code>INT_MAX</code>，代表沒有出現，輸出 <code>-1</code>，相同的模式字串會對應到同一個節點，答案也相同。</li><li>實作上 <code>go[v][c]</code> 在建 Trie 時存子節點編號，根節點的編號是 0，而根不會是任何節點的子節點，所以用 0 代表子節點不存在，補齊轉移後 0 則恰好代表回到根。</li><li><code>array&lt;int, 26&gt;</code> 是長度固定為 26 的陣列，用 <code>push_back(array&lt;int, 26&gt;())</code> 加入一個全為 0 的新節點，它的編號就是加入前的 <code>go.size()</code>。</li><li>BFS 直接用 <code>order</code> 這個 <code>vector</code> 當作佇列，依序讀取 <code>order[i]</code> 並把新節點加到尾端，結束後 <code>order</code> 恰好是由淺到深的拜訪順序，反向走訪就是由深到淺。</li><li>節點數最多是模式字串總長度加一，約 5·10<sup>5</sup> 個，補齊轉移需要約 26 × 5·10<sup>5</sup> = 1.3·10<sup>7</sup> 次運算，掃描字串與傳遞最小值都是線性時間，不會超時。</li><li>每個節點存 26 個 <code>int</code>，5·10<sup>5</sup> 個節點約佔 52 MB，在 512 MB 的記憶體限制內。</li><li>輸入多達 5·10<sup>5</sup> 行，需關閉同步以加快讀取。</li><li>輸出多達 5·10<sup>5</sup> 行，<code>endl</code> 每次換行都會 flush，也就是立即把輸出緩衝區的內容寫出，本機實測最大測資使用 <code>endl</code> 需要 1 秒以上，超過時限，因此輸出答案時改用 <code>"\n"</code>，改用後只需約十分之一的時間。</li></ul></div>
+      </details>
+      <details class="collapse cses-fold">
+        <summary>AC 程式 <span class="collapse-tag">C++ · 65 行</span></summary>
+        <div class="collapse-body">
+<div class="code-block">
+  <div class="code-block-header"><span class="code-block-lang">cpp</span><button class="code-copy-btn" type="button">複製</button></div>
+<pre><code><span class="tk-kw">#include</span><span class="tk-st"> &lt;bits/stdc++.h&gt;</span>
+<span class="tk-kw">using</span> <span class="tk-kw">namespace</span> std;
+
+<span class="tk-kw">int</span> <span class="tk-fn">main</span>() {
+    ios::<span class="tk-fn">sync_with_stdio</span>(<span class="tk-kw">false</span>);
+    cin.<span class="tk-fn">tie</span>(<span class="tk-kw">nullptr</span>);
+    string s;
+    <span class="tk-kw">int</span> k;
+    cin &gt;&gt; s &gt;&gt; k;
+    <span class="tk-kw">int</span> n = s.<span class="tk-fn">size</span>();
+    <span class="tk-cm">// 把所有模式字串插入 Trie，go[v][c] 是節點 v 沿字元 c 往下走的子節點，0 代表不存在</span>
+    vector&lt;array&lt;<span class="tk-kw">int</span>, <span class="tk-num">26</span>&gt;&gt; <span class="tk-fn">go</span>(<span class="tk-num">1</span>);  <span class="tk-cm">// 只有根節點 0，子節點編號全為 0</span>
+    vector&lt;<span class="tk-kw">int</span>&gt; <span class="tk-fn">endNode</span>(k), <span class="tk-fn">len</span>(k);  <span class="tk-cm">// 第 i 個模式字串最後一個字元所在的節點與長度</span>
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> i = <span class="tk-num">0</span>; i &lt; k; i++) {
+        string p;
+        cin &gt;&gt; p;
+        len[i] = p.<span class="tk-fn">size</span>();
+        <span class="tk-kw">int</span> v = <span class="tk-num">0</span>;
+        <span class="tk-kw">for</span> (<span class="tk-kw">char</span> ch : p) {
+            <span class="tk-kw">int</span> c = ch - <span class="tk-st">'a'</span>;
+            <span class="tk-kw">if</span> (go[v][c] == <span class="tk-num">0</span>) {
+                go[v][c] = go.<span class="tk-fn">size</span>();  <span class="tk-cm">// 新節點的編號是加入前的節點數</span>
+                go.<span class="tk-fn">push_back</span>(array&lt;<span class="tk-kw">int</span>, <span class="tk-num">26</span>&gt;());
+            }
+            v = go[v][c];
+        }
+        endNode[i] = v;
+    }
+    <span class="tk-cm">// 由淺到深 BFS，計算失配指標並補齊轉移，order 同時當作佇列</span>
+    <span class="tk-kw">int</span> m = go.<span class="tk-fn">size</span>();
+    vector&lt;<span class="tk-kw">int</span>&gt; <span class="tk-fn">fail</span>(m, <span class="tk-num">0</span>), order;  <span class="tk-cm">// 失配指標預設為 0，根的子節點因此指向根</span>
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> c = <span class="tk-num">0</span>; c &lt; <span class="tk-num">26</span>; c++) {
+        <span class="tk-kw">if</span> (go[<span class="tk-num">0</span>][c] != <span class="tk-num">0</span>) order.<span class="tk-fn">push_back</span>(go[<span class="tk-num">0</span>][c]);
+    }
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> i = <span class="tk-num">0</span>; i &lt; (<span class="tk-kw">int</span>)order.<span class="tk-fn">size</span>(); i++) {
+        <span class="tk-kw">int</span> v = order[i];
+        <span class="tk-kw">for</span> (<span class="tk-kw">int</span> c = <span class="tk-num">0</span>; c &lt; <span class="tk-num">26</span>; c++) {
+            <span class="tk-kw">int</span> u = go[v][c];
+            <span class="tk-kw">if</span> (u == <span class="tk-num">0</span>) {
+                go[v][c] = go[fail[v]][c];  <span class="tk-cm">// 沒有子節點，沿用失配指標所指節點的轉移</span>
+            } <span class="tk-kw">else</span> {
+                fail[u] = go[fail[v]][c];  <span class="tk-cm">// u 的真後綴是 v 的真後綴接上 c</span>
+                order.<span class="tk-fn">push_back</span>(u);
+            }
+        }
+    }
+    <span class="tk-cm">// 掃描字串，firstEnd[v] 是第一次讀完後停在節點 v 的位置，位置從 1 開始</span>
+    vector&lt;<span class="tk-kw">int</span>&gt; <span class="tk-fn">firstEnd</span>(m, INT_MAX);  <span class="tk-cm">// INT_MAX 代表從未停過</span>
+    <span class="tk-kw">int</span> v = <span class="tk-num">0</span>;
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> i = <span class="tk-num">1</span>; i &lt;= n; i++) {
+        v = go[v][s[i - <span class="tk-num">1</span>] - <span class="tk-st">'a'</span>];
+        firstEnd[v] = <span class="tk-fn">min</span>(firstEnd[v], i);
+    }
+    <span class="tk-cm">// 由深到淺處理節點，把最早的結尾位置沿失配指標往回傳</span>
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> i = (<span class="tk-kw">int</span>)order.<span class="tk-fn">size</span>() - <span class="tk-num">1</span>; i &gt;= <span class="tk-num">0</span>; i--) {
+        <span class="tk-kw">int</span> u = order[i];
+        firstEnd[fail[u]] = <span class="tk-fn">min</span>(firstEnd[fail[u]], firstEnd[u]);
+    }
+    <span class="tk-cm">// 開頭位置等於結尾位置減去長度再加一，輸出多達 5·10^5 行，改用 "\n" 避免反覆 flush</span>
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> i = <span class="tk-num">0</span>; i &lt; k; i++) {
+        <span class="tk-kw">int</span> e = firstEnd[endNode[i]];  <span class="tk-cm">// 最早的結尾位置</span>
+        <span class="tk-kw">if</span> (e == INT_MAX) cout &lt;&lt; -<span class="tk-num">1</span> &lt;&lt; <span class="tk-st">"\n"</span>;
+        <span class="tk-kw">else</span> cout &lt;&lt; e - len[i] + <span class="tk-num">1</span> &lt;&lt; <span class="tk-st">"\n"</span>;
+    }
+}</code></pre>
+</div>
+        </div>
+      </details>
+    </section>
+    <section id="p2105" class="cses-problem">
+      <span class="section-eyebrow">第 13 題 · 後綴數組 · LCP</span>
+      <h2>Distinct Substrings</h2>
+      <div class="cses-meta"><span class="cses-tag">後綴數組</span><span class="cses-tag">LCP</span><span class="cses-limit">時限 1.00 s · 記憶體 512 MB</span><a class="cses-link" href="https://cses.fi/problemset/task/2105" target="_blank" rel="noopener">CSES 2105 ↗</a></div>
+      <h3>題目敘述</h3>
+      <p>計算一個字串中有多少個相異的子字串。</p>
+      <p>輸入只有一行，是一個長度為n的字串，只由小寫字母 <code>a</code> 到 <code>z</code> 組成。</p>
+      <p>輸出一個整數，代表相異子字串的個數。</p>
+      <p class="cses-label">測資範圍</p>
+      <ul class="cses-ranges"><li>1 ≤ n ≤ 10<sup>5</sup></li></ul>
+      <h3>範例測資</h3>
+      <div class="cses-samples"><div class="cses-sample"><div class="cses-sample-head">Input</div><pre>abaa</pre></div><div class="cses-sample"><div class="cses-sample-head">Output</div><pre>8</pre></div></div>
+      
+      <details class="collapse cses-fold">
+        <summary>解題思路 <span class="collapse-tag">29 個重點</span></summary>
+        <div class="collapse-body"><ul class="cses-ideas"><li>範例 <code>abaa</code> 的相異子字串是 <code>a</code>、<code>b</code>、<code>aa</code>、<code>ab</code>、<code>ba</code>、<code>aba</code>、<code>baa</code>、<code>abaa</code>，共 8 個，空字串不計入。</li><li>子字串共有 n(n+1)/2 個，n=10<sup>5</sup> 時約 5·10<sup>9</sup> 個，逐一放進 <code>set</code> 去除重複會超時，記憶體也放不下。</li><li>每個子字串都是某個後綴的前綴，從位置 i 開始、長度為 L 的子字串，就是從位置 i 開始的後綴的前 L 個字元。</li><li>因此相異子字串的個數，等於所有後綴的所有前綴之中相異的個數。</li><li>後綴數組是把字串的所有後綴依字典序排序後，依序記錄它們的開頭位置，<code>sa[r]</code> 是排在第 r 名的後綴的開頭位置，名次與位置都從 0 開始。</li><li>字典序排序後，以同一個字串 t 開頭的後綴會排在連續的一段，因為不以 t 開頭的後綴，要不是比所有以 t 開頭的後綴都小，就是都大。</li><li>每個相異子字串 t 只在這一段的第一個後綴計算一次，就能讓每個相異子字串恰好被算到一次。</li><li>LCP 是最長共同前綴，也就是兩個字串從開頭起相同部分的長度，例如 <code>aa</code> 與 <code>abaa</code> 的 LCP 是 1。</li><li>名次 r 的後綴是 t 所在段的第一個，等同於名次 r-1 的後綴不以 t 開頭，也就是兩者的 LCP 小於 t 的長度。</li><li>因此名次 r 的後綴只需計算長度大於它與名次 r-1 後綴 LCP 的前綴，個數是後綴長度減去 LCP，名次 0 的後綴則所有前綴都要計算。</li><li>所有後綴的長度總和是 n(n+1)/2，因此答案等於 n(n+1)/2 減去每一對名次相鄰的後綴的 LCP 總和。</li><li>範例排序後的後綴依序是 <code>a</code>、<code>aa</code>、<code>abaa</code>、<code>baa</code>，相鄰兩者的 LCP 依序為 1、1、0，答案為 10 - 2 = 8。</li><li>建立後綴數組時，每一輪把比較的字元數加倍，這種做法稱為倍增法。</li><li><code>rk[i]</code> 是後綴 i 依前 len 個字元比較的排名，一開始只比較第一個字元，直接用字元本身當排名。</li><li>比較前 2len 個字元時，先比前半段的排名 <code>rk[i]</code>，相同再比後半段的排名 <code>rk[i + len]</code>，後半段恰好是從位置 i + len 開始的前 len 個字元。</li><li>後半段超出字串結尾時排名視為 -1，比所有排名都小，因為一個字串是另一個字串的前綴時，較短的字典序較小。</li><li><code>cmp</code> 是 lambda 比較函式，<code>[&amp;]</code> 讓它以參考的方式直接使用外面的 <code>rk</code>、<code>len</code> 與 <code>n</code>。</li><li>排序後依序重新編排名，比前一個後綴大就把排名加一，否則與前一個後綴相同。</li><li>新排名先存在 <code>tmp</code>，全部算完再複製回 <code>rk</code>，避免比較時用到改到一半的排名。</li><li>最後一名的排名等於 n-1 代表排名全部不同，排序完成，比較的字元數達到 n 之後所有後綴必定分得出大小，因此最多約 log n 輪，n=10<sup>5</sup> 時最多 17 輪。</li><li>每輪用 <code>sort</code> 排序需要 O(n log n)，建立後綴數組共 O(n log<sup>2</sup> n)，n=10<sup>5</sup> 時約 17 × 1.7·10<sup>6</sup> ≈ 2.9·10<sup>7</sup> 次比較，不會超時。</li><li>排序完成後 <code>rk[i]</code> 恰好是後綴 i 的名次，也就是 <code>sa</code> 的反查表。</li><li>LCP 使用 Kasai 演算法計算，依開頭位置 i 由小到大處理，求後綴 i 與字典序前一個後綴 j 的 LCP，記為 h。</li><li>若後綴 i 與 j 的 LCP 為 h 且 h &gt; 0，去掉第一個字元後，後綴 i+1 與 j+1 仍有 h-1 個相同的開頭字元，而且 j+1 排在 i+1 前面。</li><li>夾在 j+1 與 i+1 之間的後綴也都以這 h-1 個字元開頭，因此後綴 i+1 與字典序前一個後綴的 LCP 至少是 h-1。</li><li>所以處理下一個後綴時，h 減一後從原本的位置繼續往後比對即可，不必從 0 開始。</li><li>名次 0 的後綴沒有前一個後綴，跳過並把 h 設為 0。</li><li>h 不超過 n，除了名次 0 時歸零一次以外，每處理一個後綴最多減一，因此 h 增加的總次數是 O(n)，計算所有 LCP 只需 O(n)。</li><li>答案最大是 n(n+1)/2，約 5·10<sup>9</sup>，超過 <code>int</code> 的範圍，需使用 <code>long long</code>，計算時用 <code>1LL *</code> 先轉型再相乘。</li></ul></div>
+      </details>
+      <details class="collapse cses-fold">
+        <summary>AC 程式 <span class="collapse-tag">C++ · 50 行</span></summary>
+        <div class="collapse-body">
+<div class="code-block">
+  <div class="code-block-header"><span class="code-block-lang">cpp</span><button class="code-copy-btn" type="button">複製</button></div>
+<pre><code><span class="tk-kw">#include</span><span class="tk-st"> &lt;bits/stdc++.h&gt;</span>
+<span class="tk-kw">using</span> <span class="tk-kw">namespace</span> std;
+<span class="tk-kw">typedef</span> <span class="tk-kw">long</span> <span class="tk-kw">long</span> <span class="tk-kw">int</span> <span class="tk-kw">llt</span>;
+
+<span class="tk-kw">int</span> <span class="tk-fn">main</span>() {
+    string s;
+    cin &gt;&gt; s;
+    <span class="tk-kw">int</span> n = s.<span class="tk-fn">size</span>();
+    <span class="tk-cm">// sa[r] 是排在第 r 名的後綴開頭位置，rk[i] 是後綴 i 依前 len 個字元比較的排名</span>
+    vector&lt;<span class="tk-kw">int</span>&gt; <span class="tk-fn">sa</span>(n), <span class="tk-fn">rk</span>(n), <span class="tk-fn">tmp</span>(n);
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> i = <span class="tk-num">0</span>; i &lt; n; i++) {
+        sa[i] = i;
+        rk[i] = s[i];  <span class="tk-cm">// 一開始只比較第一個字元，直接用字元當排名</span>
+    }
+    <span class="tk-kw">int</span> len = <span class="tk-num">1</span>;
+    <span class="tk-kw">while</span> (<span class="tk-num">1</span>) {
+        <span class="tk-cm">// 先比前 len 個字元的排名，相同再比接下來 len 個字元的排名，超出結尾視為 -1</span>
+        <span class="tk-kw">auto</span> cmp = [&amp;](<span class="tk-kw">int</span> a, <span class="tk-kw">int</span> b) {
+            <span class="tk-kw">if</span> (rk[a] != rk[b]) <span class="tk-kw">return</span> rk[a] &lt; rk[b];
+            <span class="tk-kw">int</span> ra = -<span class="tk-num">1</span>, rb = -<span class="tk-num">1</span>;
+            <span class="tk-kw">if</span> (a + len &lt; n) ra = rk[a + len];
+            <span class="tk-kw">if</span> (b + len &lt; n) rb = rk[b + len];
+            <span class="tk-kw">return</span> ra &lt; rb;
+        };
+        <span class="tk-fn">sort</span>(sa.<span class="tk-fn">begin</span>(), sa.<span class="tk-fn">end</span>(), cmp);
+        <span class="tk-cm">// 依排序結果重新編排名，比前一個後綴大才加一，先存在 tmp 避免用到改到一半的排名</span>
+        tmp[sa[<span class="tk-num">0</span>]] = <span class="tk-num">0</span>;
+        <span class="tk-kw">for</span> (<span class="tk-kw">int</span> i = <span class="tk-num">1</span>; i &lt; n; i++) {
+            tmp[sa[i]] = tmp[sa[i - <span class="tk-num">1</span>]];
+            <span class="tk-kw">if</span> (<span class="tk-fn">cmp</span>(sa[i - <span class="tk-num">1</span>], sa[i])) tmp[sa[i]]++;
+        }
+        rk = tmp;
+        <span class="tk-kw">if</span> (rk[sa[n - <span class="tk-num">1</span>]] == n - <span class="tk-num">1</span>) <span class="tk-kw">break</span>;  <span class="tk-cm">// 排名全部不同，排序完成</span>
+        len *= <span class="tk-num">2</span>;
+    }
+    <span class="tk-cm">// Kasai 演算法，依開頭位置由小到大求每個後綴與字典序前一個後綴的 LCP</span>
+    <span class="tk-kw">llt</span> ans = <span class="tk-num">1LL</span> * n * (n + <span class="tk-num">1</span>) / <span class="tk-num">2</span>;  <span class="tk-cm">// 所有後綴的長度總和，最大約 5·10^9</span>
+    <span class="tk-kw">int</span> h = <span class="tk-num">0</span>;  <span class="tk-cm">// 目前後綴與字典序前一個後綴的 LCP</span>
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> i = <span class="tk-num">0</span>; i &lt; n; i++) {
+        <span class="tk-kw">if</span> (rk[i] == <span class="tk-num">0</span>) {
+            h = <span class="tk-num">0</span>;  <span class="tk-cm">// 名次 0 的後綴沒有前一個後綴</span>
+            <span class="tk-kw">continue</span>;
+        }
+        <span class="tk-kw">int</span> j = sa[rk[i] - <span class="tk-num">1</span>];  <span class="tk-cm">// 字典序的前一個後綴</span>
+        <span class="tk-kw">while</span> (i + h &lt; n &amp;&amp; j + h &lt; n &amp;&amp; s[i + h] == s[j + h]) h++;
+        ans -= h;  <span class="tk-cm">// 長度不超過 LCP 的前綴已經在前一個後綴算過</span>
+        <span class="tk-kw">if</span> (h &gt; <span class="tk-num">0</span>) h--;  <span class="tk-cm">// 下一個後綴的 LCP 至少是 h - 1</span>
+    }
+    cout &lt;&lt; ans &lt;&lt; endl;
+}</code></pre>
+</div>
+        </div>
+      </details>
+    </section>
+    <section id="p1149" class="cses-problem">
+      <span class="section-eyebrow">第 14 題 · DP · 計數</span>
+      <h2>Distinct Subsequences</h2>
+      <div class="cses-meta"><span class="cses-tag">DP</span><span class="cses-tag">計數</span><span class="cses-limit">時限 1.00 s · 記憶體 512 MB</span><a class="cses-link" href="https://cses.fi/problemset/task/1149" target="_blank" rel="noopener">CSES 1149 ↗</a></div>
+      <h3>題目敘述</h3>
+      <p>給定一個字串，可以從中刪除任意數量的字元，但不能改變剩下字元的順序。求總共可以產生多少種不同的字串。</p>
+      <p>輸入只有一行，是一個長度為n、只由小寫字母 <code>a</code> 到 <code>z</code> 組成的字串。輸出可以產生的字串數量除以10<sup>9</sup>+7的餘數。</p>
+      <p class="cses-label">測資範圍</p>
+      <ul class="cses-ranges"><li>1 ≤ n ≤ 5·10<sup>5</sup></li></ul>
+      <h3>範例測資</h3>
+      <div class="cses-samples"><div class="cses-sample"><div class="cses-sample-head">Input</div><pre>aybabtu</pre></div><div class="cses-sample"><div class="cses-sample-head">Output</div><pre>103</pre></div></div>
+      
+      <details class="collapse cses-fold">
+        <summary>解題思路 <span class="collapse-tag">20 個重點</span></summary>
+        <div class="collapse-body"><ul class="cses-ideas"><li>從字串刪除部分字元、其餘字元維持原本順序所得到的字串稱為子序列，題目所求是相異子序列的個數。</li><li>依範例驗算，<code>aybabtu</code> 的相異非空子序列恰為 103 種，因此空字串不計入答案。</li><li>每個字元都可以選擇保留或刪除，選法共有 2<sup>n</sup> 種，n 最大 5·10<sup>5</sup>，無法逐一列舉。</li><li>不同的選法可能得到相同的字串，例如 <code>aa</code> 只保留第一個或只保留第二個 <code>a</code> 都得到 <code>a</code>，難處在於同一個字串只能計算一次。</li><li>每個非空子序列都恰好以某一個字元結尾，因此依結尾字元分類計數，令 <code>endWith[c]</code> 為目前讀過的部分中以字元 c 結尾的相異子序列個數。</li><li>所有 <code>endWith[c]</code> 的總和記為 <code>total</code>，代表目前讀過的部分中相異子序列的總數，讀完整個字串後 <code>total</code> 即為答案。</li><li>DP 是把問題拆成子問題並重複利用子問題答案的方法，本題以前綴為階段，由左往右每讀入一個字元，就由舊的狀態算出新的狀態。</li><li>讀入新的字元 c 時，新產生的子序列都以 c 結尾，以其他字元結尾的子序列不會改變。</li><li>讀入 c 之後，任何以 c 結尾的子序列都可以讓最後的 c 對應到剛讀入的這個字元，去掉最後的 c 之後，剩下的部分是先前讀過部分的子序列或空字串。</li><li>反過來說，在先前的每個相異子序列後面接上新讀入的 c，再加上只有 c 一個字元的字串，就能得到所有以 c 結尾的子序列。</li><li>不同的子序列接上 c 之後仍然互不相同，所以以 c 結尾的相異子序列共有 <code>total + 1</code> 個。</li><li>先前已經以 c 結尾的子序列也都包含在這 <code>total + 1</code> 個之中，因此 <code>endWith[c]</code> 是以新值取代舊值，而不是把新值累加上去，同一個字串才不會被重複計算。</li><li><code>total</code> 的更新方式是扣掉舊的 <code>endWith[c]</code>，再加上新值。</li><li>以 <code>aba</code> 為例，讀完前兩個字元時，以 <code>a</code> 結尾的有 <code>a</code>，以 <code>b</code> 結尾的有 <code>b</code> 與 <code>ab</code>，<code>total</code> 為 3。</li><li>讀入第二個 <code>a</code> 後，以 <code>a</code> 結尾的變成 <code>a</code>、<code>aa</code>、<code>ba</code>、<code>aba</code> 共 3 + 1 = 4 個，<code>total</code> 更新為 3 - 1 + 4 = 6。</li><li>程式中用 <code>ch - 'a'</code> 把字元 <code>a</code> 到 <code>z</code> 轉成 0 到 25 的索引。</li><li>答案要對 10<sup>9</sup>+7 取模，<code>total</code> 與 <code>endWith[c]</code> 都只保存取模後的餘數。</li><li>取模後的 <code>total</code> 可能小於 <code>endWith[c]</code>，相減可能得到負數，因此先加上 <code>MOD</code> 再取模，讓結果落在 0 到 <code>MOD - 1</code> 之間。</li><li>計算過程中會有三個接近 10<sup>9</sup> 的數相加，超過 <code>int</code> 的範圍，因此這些變數需使用 <code>long long</code>。</li><li>每個字元只需常數時間處理，時間複雜度是 O(n)，n 最大 5·10<sup>5</sup>，執行時間遠低於時限。</li></ul></div>
+      </details>
+      <details class="collapse cses-fold">
+        <summary>AC 程式 <span class="collapse-tag">C++ · 22 行</span></summary>
+        <div class="collapse-body">
+<div class="code-block">
+  <div class="code-block-header"><span class="code-block-lang">cpp</span><button class="code-copy-btn" type="button">複製</button></div>
+<pre><code><span class="tk-kw">#include</span><span class="tk-st"> &lt;bits/stdc++.h&gt;</span>
+<span class="tk-kw">using</span> <span class="tk-kw">namespace</span> std;
+<span class="tk-kw">typedef</span> <span class="tk-kw">long</span> <span class="tk-kw">long</span> <span class="tk-kw">int</span> <span class="tk-kw">llt</span>;
+
+<span class="tk-kw">const</span> <span class="tk-kw">int</span> MOD = <span class="tk-num">1e9</span> + <span class="tk-num">7</span>;
+
+<span class="tk-kw">int</span> <span class="tk-fn">main</span>() {
+    string s;
+    cin &gt;&gt; s;
+    <span class="tk-cm">// endWith[c] 是目前讀過的部分中以字元 c 結尾的相異子序列個數</span>
+    vector&lt;<span class="tk-kw">llt</span>&gt; <span class="tk-fn">endWith</span>(<span class="tk-num">26</span>, <span class="tk-num">0</span>);
+    <span class="tk-kw">llt</span> total = <span class="tk-num">0</span>;  <span class="tk-cm">// 所有 endWith[c] 的總和，也就是相異的非空子序列總數</span>
+    <span class="tk-kw">for</span> (<span class="tk-kw">char</span> ch : s) {
+        <span class="tk-kw">int</span> c = ch - <span class="tk-st">'a'</span>;
+        <span class="tk-cm">// 先前的每個相異子序列或空字串接上 c，得到所有以 c 結尾的子序列</span>
+        <span class="tk-kw">llt</span> newEnd = (total + <span class="tk-num">1</span>) % MOD;
+        <span class="tk-cm">// 舊的 endWith[c] 已包含在 newEnd 中，扣掉舊值再加上新值，先加 MOD 避免負數</span>
+        total = (total - endWith[c] + newEnd + MOD) % MOD;
+        endWith[c] = newEnd;
+    }
+    cout &lt;&lt; total &lt;&lt; endl;
+}</code></pre>
+</div>
+        </div>
+      </details>
+    </section>
+    <section id="p2106" class="cses-problem">
+      <span class="section-eyebrow">第 15 題 · 後綴數組 · LCP</span>
+      <h2>Repeating Substring</h2>
+      <div class="cses-meta"><span class="cses-tag">後綴數組</span><span class="cses-tag">LCP</span><span class="cses-limit">時限 1.00 s · 記憶體 512 MB</span><a class="cses-link" href="https://cses.fi/problemset/task/2106" target="_blank" rel="noopener">CSES 2106 ↗</a></div>
+      <h3>題目敘述</h3>
+      <p>重複子字串是在字串中出現於兩個或更多位置的子字串。目標是找出給定字串中最長的重複子字串。</p>
+      <p>輸入只有一行，是一個長度為n、只由小寫字母 <code>a</code> 到 <code>z</code> 組成的字串。輸出最長的重複子字串，有多組解時，輸出任意一組即可。若不存在重複子字串，輸出 <code>-1</code>。</p>
+      <p class="cses-label">測資範圍</p>
+      <ul class="cses-ranges"><li>1 ≤ n ≤ 10<sup>5</sup></li></ul>
+      <h3>範例測資</h3>
+      <div class="cses-samples"><div class="cses-sample"><div class="cses-sample-head">Input</div><pre>cabababc</pre></div><div class="cses-sample"><div class="cses-sample-head">Output</div><pre>abab</pre></div></div>
+      
+      <details class="collapse cses-fold">
+        <summary>解題思路 <span class="collapse-tag">27 個重點</span></summary>
+        <div class="collapse-body"><ul class="cses-ideas"><li>重複子字串的兩次出現位置可以重疊，例如範例 <code>cabababc</code> 的 <code>abab</code> 分別從第 2 與第 4 個字元開始。</li><li>後綴是從某個位置一直到字串結尾的部分，子字串 t 出現在位置 i 與 j，等同於從 i 與 j 開始的兩個後綴都以 t 開頭。</li><li>LCP 是最長共同前綴，也就是兩個字串從開頭起相同部分的長度，因此答案的長度等於所有後綴兩兩之間 LCP 的最大值。</li><li>後綴共有 n 個，兩兩比較約有 n<sup>2</sup> / 2 組，每組比較又需要 O(n)，n 最大 10<sup>5</sup> 時會超時。</li><li>把所有後綴依字典序排序後，名次 a &lt; b 的兩個後綴若有長度 L 的共同前綴，夾在兩者之間的後綴在字典序上也介於兩者之間，前 L 個字元必定相同。</li><li>因此第 a 名與第 a+1 名的 LCP 至少為 L，LCP 最大的一對後綴一定可以在排序中相鄰的位置找到，只需要計算每一對相鄰後綴的 LCP。</li><li>依字典序排好的後綴起點稱為後綴數組，程式中 <code>sa[r]</code> 是排第 r 名的後綴起點，<code>rk[i]</code> 是從位置 i 開始的後綴的名次，名次從 0 起算。</li><li>後綴數組用倍增法建立，每一輪把用來排序的前綴長度加倍，直到所有後綴的順序都確定為止。</li><li>一開始 <code>rk[i]</code> 直接取字元 <code>s[i]</code> 的 ASCII 碼，代表只依第一個字元排序的名次。</li><li>若 <code>rk</code> 已代表每個後綴前 k 個字元的名次，後綴 i 的前 2k 個字元由位置 i 開始的 k 個字元與位置 i+k 開始的 k 個字元組成，因此依數對 <code>(rk[i], rk[i + k])</code> 排序即可得到前 2k 個字元的順序。</li><li>i+k 超出字串時後半段是空字串，空字串比任何字串都小，所以把它的名次視為 -1。</li><li>比較函式寫成 lambda，也就是直接寫在程式中的匿名函式，<code>[&amp;]</code> 代表以參考的方式使用外部的 <code>rk</code>、<code>n</code> 與 <code>k</code>。</li><li>排序後依序重新編號，與前一名的數對相同就給相同名次，不同就加一，得到前 2k 個字元的名次並存回 <code>rk</code>。</li><li>已排序時 <code>cmp(sa[i - 1], sa[i])</code> 為 <code>true</code> 代表兩者的數對不同，<code>bool</code> 轉成整數 1 後直接加到名次上。</li><li>k 每輪加倍，名次全部互不相同時排序已經完成，可以提前結束，最多約 log n 輪，n = 10<sup>5</sup> 時最多 17 輪。</li><li>每輪用 <code>sort</code> 需要 O(n log n)，建立後綴數組共需 O(n log<sup>2</sup> n)。</li><li>相鄰後綴的 LCP 若每次都從頭比較，在 <code>aaa…a</code> 這種字串中總計需要 O(n<sup>2</sup>) 次比較，因此改用 Kasai 演算法，它利用起點相鄰的後綴之間 LCP 的關係，在 O(n) 時間內求出所有名次相鄰後綴的 LCP。</li><li>Kasai 演算法依起點 i = 0, 1, …, n-1 的順序，計算後綴 i 與排序中前一名後綴 j 的 LCP，記為 h。</li><li>若 h &gt; 0，兩者的首字元相同，去掉首字元後，後綴 j+1 仍排在後綴 i+1 之前，而且兩者有長度 h-1 的共同前綴。</li><li>後綴 i+1 的前一名就是後綴 j+1，或者夾在後綴 j+1 與後綴 i+1 之間，依前面夾在中間的性質，它與後綴 i+1 的 LCP 至少為 h-1。</li><li>因此處理下一個起點時，h 只需減一，已知前 h 個字元相同，從下一個字元繼續往後比較即可，不必從頭開始。</li><li>排第一名的後綴沒有前一名，此時把 h 設為 0 並跳過。</li><li>h 只在排第一名的後綴歸零一次，其餘每次最多減一，而且永遠不超過 n，所以 <code>while</code> 迴圈中 h 增加的總次數是 O(n)，Kasai 演算法的時間複雜度是 O(n)。</li><li>計算過程中記錄最大的 LCP <code>Max</code> 與對應的起點 <code>pos</code>，答案就是 <code>s.substr(pos, Max)</code>，也就是從 <code>pos</code> 開始長度為 <code>Max</code> 的子字串。</li><li>以範例 <code>cabababc</code> 為例，排序後 <code>abababc</code> 與 <code>ababc</code> 相鄰，LCP 為 4，是所有相鄰後綴中最大的，因此輸出 <code>abab</code>。</li><li><code>Max</code> 為 0 代表任兩個後綴的首字元都不同，也就是每個字元只出現一次，此時輸出 <code>-1</code>。</li><li>總時間複雜度是 O(n log<sup>2</sup> n)，n = 10<sup>5</sup> 時約 3·10<sup>7</sup> 次運算，不會超時。</li></ul></div>
+      </details>
+      <details class="collapse cses-fold">
+        <summary>AC 程式 <span class="collapse-tag">C++ · 50 行</span></summary>
+        <div class="collapse-body">
+<div class="code-block">
+  <div class="code-block-header"><span class="code-block-lang">cpp</span><button class="code-copy-btn" type="button">複製</button></div>
+<pre><code><span class="tk-kw">#include</span><span class="tk-st"> &lt;bits/stdc++.h&gt;</span>
+<span class="tk-kw">using</span> <span class="tk-kw">namespace</span> std;
+
+<span class="tk-kw">int</span> <span class="tk-fn">main</span>() {
+    string s;
+    cin &gt;&gt; s;
+    <span class="tk-kw">int</span> n = s.<span class="tk-fn">size</span>();
+    <span class="tk-cm">// sa[r] 是排第 r 名的後綴起點，rk[i] 是後綴 i 的名次，一開始只依第一個字元排名</span>
+    vector&lt;<span class="tk-kw">int</span>&gt; <span class="tk-fn">sa</span>(n), <span class="tk-fn">rk</span>(n), <span class="tk-fn">tmp</span>(n);
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> i = <span class="tk-num">0</span>; i &lt; n; i++) {
+        sa[i] = i;
+        rk[i] = s[i];
+    }
+    <span class="tk-cm">// 倍增法，rk 是前 k 個字元的名次，依數對 (rk[i], rk[i + k]) 排序得到前 2k 個字元的順序</span>
+    <span class="tk-kw">int</span> k = <span class="tk-num">1</span>;
+    <span class="tk-kw">while</span> (<span class="tk-num">1</span>) {
+        <span class="tk-kw">auto</span> cmp = [&amp;](<span class="tk-kw">int</span> a, <span class="tk-kw">int</span> b) {
+            <span class="tk-kw">if</span> (rk[a] != rk[b]) <span class="tk-kw">return</span> rk[a] &lt; rk[b];
+            <span class="tk-kw">int</span> ra = -<span class="tk-num">1</span>, rb = -<span class="tk-num">1</span>;  <span class="tk-cm">// 後半段超出字串時是空字串，名次視為最小的 -1</span>
+            <span class="tk-kw">if</span> (a + k &lt; n) ra = rk[a + k];
+            <span class="tk-kw">if</span> (b + k &lt; n) rb = rk[b + k];
+            <span class="tk-kw">return</span> ra &lt; rb;
+        };
+        <span class="tk-fn">sort</span>(sa.<span class="tk-fn">begin</span>(), sa.<span class="tk-fn">end</span>(), cmp);
+        <span class="tk-cm">// 依序重新編號，數對與前一名不同時名次加一</span>
+        tmp[sa[<span class="tk-num">0</span>]] = <span class="tk-num">0</span>;
+        <span class="tk-kw">for</span> (<span class="tk-kw">int</span> i = <span class="tk-num">1</span>; i &lt; n; i++) tmp[sa[i]] = tmp[sa[i - <span class="tk-num">1</span>]] + <span class="tk-fn">cmp</span>(sa[i - <span class="tk-num">1</span>], sa[i]);
+        rk = tmp;
+        <span class="tk-kw">if</span> (rk[sa[n - <span class="tk-num">1</span>]] == n - <span class="tk-num">1</span>) <span class="tk-kw">break</span>;  <span class="tk-cm">// 名次互不相同代表排序完成</span>
+        k *= <span class="tk-num">2</span>;
+    }
+    <span class="tk-cm">// Kasai 演算法，依起點順序求後綴 i 與前一名後綴 j 的 LCP</span>
+    <span class="tk-kw">int</span> Max = <span class="tk-num">0</span>, pos = <span class="tk-num">0</span>, h = <span class="tk-num">0</span>;
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> i = <span class="tk-num">0</span>; i &lt; n; i++) {
+        <span class="tk-kw">if</span> (rk[i] == <span class="tk-num">0</span>) {  <span class="tk-cm">// 排第一名的後綴沒有前一名</span>
+            h = <span class="tk-num">0</span>;
+            <span class="tk-kw">continue</span>;
+        }
+        <span class="tk-kw">int</span> j = sa[rk[i] - <span class="tk-num">1</span>];
+        <span class="tk-kw">while</span> (i + h &lt; n &amp;&amp; j + h &lt; n &amp;&amp; s[i + h] == s[j + h]) h++;
+        <span class="tk-cm">// 記錄最長的 LCP 與對應的起點</span>
+        <span class="tk-kw">if</span> (h &gt; Max) {
+            Max = h;
+            pos = i;
+        }
+        <span class="tk-kw">if</span> (h &gt; <span class="tk-num">0</span>) h--;  <span class="tk-cm">// 後綴 i+1 與前一名的 LCP 至少為 h-1</span>
+    }
+    <span class="tk-kw">if</span> (Max == <span class="tk-num">0</span>) cout &lt;&lt; -<span class="tk-num">1</span> &lt;&lt; endl;  <span class="tk-cm">// 每個字元都只出現一次</span>
+    <span class="tk-kw">else</span> cout &lt;&lt; s.<span class="tk-fn">substr</span>(pos, Max) &lt;&lt; endl;
+}</code></pre>
+</div>
+        </div>
+      </details>
+    </section>
+    <section id="p2107" class="cses-problem">
+      <span class="section-eyebrow">第 16 題 · Z 演算法 · KMP</span>
+      <h2>String Functions</h2>
+      <div class="cses-meta"><span class="cses-tag">Z 演算法</span><span class="cses-tag">KMP</span><span class="cses-limit">時限 1.00 s · 記憶體 512 MB</span><a class="cses-link" href="https://cses.fi/problemset/task/2107" target="_blank" rel="noopener">CSES 2107 ↗</a></div>
+      <h3>題目敘述</h3>
+      <p>考慮一個由n個字元組成的字串，位置編號為1, 2, …, n。目標是計算以下兩個函數的所有值。</p>
+      <p>z(i)是從位置i開始、而且是整個字串前綴的子字串的最大長度。另外規定z(1)=0。</p>
+      <p>π(i)是在位置i結束、是整個字串前綴、而且長度至多為i-1的子字串的最大長度。</p>
+      <p>z函數用於 Z 演算法，π函數用於 KMP 演算法。</p>
+      <p>輸入只有一行，是一個長度為n、只由小寫字母 <code>a</code> 到 <code>z</code> 組成的字串。輸出兩行，第一行依序輸出z函數的值z(1), z(2), …, z(n)，第二行依序輸出π函數的值π(1), π(2), …, π(n)。</p>
+      <p class="cses-label">測資範圍</p>
+      <ul class="cses-ranges"><li>1 ≤ n ≤ 10<sup>6</sup></li></ul>
+      <h3>範例測資</h3>
+      <div class="cses-samples"><div class="cses-sample"><div class="cses-sample-head">Input</div><pre>abaabca</pre></div><div class="cses-sample"><div class="cses-sample-head">Output</div><pre>0 0 1 2 0 0 1
+0 0 1 1 2 0 1</pre></div></div>
+      
+      <details class="collapse cses-fold">
+        <summary>解題思路 <span class="collapse-tag">22 個重點</span></summary>
+        <div class="collapse-body"><ul class="cses-ideas"><li>字串的前綴是從開頭起連續的一段字元，兩個函數都在描述與前綴相同的子字串最長有多長。</li><li>程式中的索引從 0 開始，<code>z[i]</code> 與 <code>pi[i]</code> 分別對應題目的 z(i+1) 與 π(i+1)。</li><li>以範例 <code>abaabca</code> 為例，從第 4 個字元開始的 <code>ab</code> 與前綴 <code>ab</code> 相同，因此 <code>z[3] = 2</code>，在第 5 個字元結束的 <code>ab</code> 也與前綴相同，因此 <code>pi[4] = 2</code>。</li><li>對每個位置直接逐字元比較需要 O(n<sup>2</sup>)，n 最大 10<sup>6</sup> 時，<code>aaa…a</code> 這種字串會超時，因此兩個函數都要用線性時間的演算法計算。</li><li>Z 演算法是在線性時間內求出每個位置與整個字串最長共同前綴長度的方法，過程中維護區間 <code>[l, r)</code>，代表從 l 到 r-1 的子字串與長度 r-l 的前綴相同，而且 r 是目前找到的最遠右端。</li><li>計算 <code>z[i]</code> 時若 i &lt; r，位置 i 落在區間內，從 i 到 r-1 的部分與前綴中從 i-l 到 r-l-1 的部分相同，所以 <code>z[i]</code> 至少是 <code>z[i - l]</code> 與 r-i 兩者中較小的值。</li><li>取 r-i 為上限，是因為區間以外的字元還沒有比較過，不能確定是否相同。</li><li>接著從這個長度開始逐字元往後比較來延長 <code>z[i]</code>，若 <code>i + z[i]</code> 超過 r，就把區間更新為 <code>[i, i + z[i])</code>。</li><li>若 <code>z[i - l]</code> 小於 r-i，位置 i 的匹配長度與位置 i-l 完全相同，往後的第一次比較必定失敗，其他情況的比較都從位置 r 或更右邊開始，所以成功的比較都發生在原本的 r 以後。</li><li>成功比較過的位置之後都會落在新的區間內，r 只增不減且最多為 n，因此成功比較的總次數不超過 n，失敗的比較每個位置最多一次，Z 演算法的時間複雜度是 O(n)。</li><li>題目規定 z(1) = 0，因此 <code>z[0]</code> 保持初始值 0，迴圈從 i = 1 開始。</li><li>π 函數又稱前綴函數，是 KMP 演算法的核心，KMP 演算法是在線性時間內完成字串比對的方法。</li><li><code>pi[i]</code> 是前 i+1 個字元中，既是前綴又是後綴、而且長度小於 i+1 的最長字串長度。</li><li>計算 <code>pi[i]</code> 時，令 j 為 <code>pi[i - 1]</code>，代表前 i 個字元的末尾有長度 j 的部分與前綴相同，若 <code>s[i]</code> 等於前綴的下一個字元 <code>s[j]</code>，兩者一起延長一格，<code>pi[i]</code> 就是 j+1。</li><li><code>pi[i]</code> 不可能超過 j+1，因為長度 L+1 的答案去掉最後一個字元後，就是前 i 個字元中長度 L 的前綴兼後綴，而這樣的長度最多是 j。</li><li>若 <code>s[i]</code> 與 <code>s[j]</code> 不同，就改試比 j 短的候選長度。</li><li>比 j 短的候選長度 L 必須讓前 L 個字元出現在前 i 個字元的末尾，而前 i 個字元的末尾 j 個字元就是長度 j 的前綴，所以 L 也必須是長度 j 的前綴的前綴兼後綴，其中最長的是 <code>pi[j - 1]</code>。</li><li>重複這個過程，直到字元相同或 j 變成 0，j 為 0 時只需再比較 <code>s[i]</code> 與 <code>s[0]</code>。</li><li>每處理一個 i，j 最多加一，每次往回跳 j 至少減一，而且 j 不會小於 0，所以往回跳的總次數不超過 n，前綴函數的時間複雜度也是 O(n)。</li><li>兩個演算法都是 O(n)，n 最大 10<sup>6</sup> 時計算只需約 10<sup>7</sup> 次基本運算，執行時間主要花在輸出約 2·10<sup>6</sup> 個整數。</li><li>輸入輸出量大，需關閉同步以加快讀寫。</li><li>所有數字只輸出成兩行，<code>endl</code> 只執行兩次，不會因為反覆 flush 輸出緩衝區而變慢。</li></ul></div>
+      </details>
+      <details class="collapse cses-fold">
+        <summary>AC 程式 <span class="collapse-tag">C++ · 37 行</span></summary>
+        <div class="collapse-body">
+<div class="code-block">
+  <div class="code-block-header"><span class="code-block-lang">cpp</span><button class="code-copy-btn" type="button">複製</button></div>
+<pre><code><span class="tk-kw">#include</span><span class="tk-st"> &lt;bits/stdc++.h&gt;</span>
+<span class="tk-kw">using</span> <span class="tk-kw">namespace</span> std;
+
+<span class="tk-kw">int</span> <span class="tk-fn">main</span>() {
+    ios::<span class="tk-fn">sync_with_stdio</span>(<span class="tk-kw">false</span>);
+    cin.<span class="tk-fn">tie</span>(<span class="tk-kw">nullptr</span>);
+    string s;
+    cin &gt;&gt; s;
+    <span class="tk-kw">int</span> n = s.<span class="tk-fn">size</span>();
+    <span class="tk-cm">// Z 演算法，[l, r) 與長度 r-l 的前綴相同，而且 r 是目前最遠的右端</span>
+    vector&lt;<span class="tk-kw">int</span>&gt; <span class="tk-fn">z</span>(n, <span class="tk-num">0</span>);  <span class="tk-cm">// z[0] 依題意為 0</span>
+    <span class="tk-kw">int</span> l = <span class="tk-num">0</span>, r = <span class="tk-num">0</span>;
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> i = <span class="tk-num">1</span>; i &lt; n; i++) {
+        <span class="tk-cm">// i 在區間內時沿用位置 i-l 的結果，但不能超出區間右端</span>
+        <span class="tk-kw">if</span> (i &lt; r) z[i] = <span class="tk-fn">min</span>(r - i, z[i - l]);
+        <span class="tk-cm">// 從已知長度開始逐字元往後延長</span>
+        <span class="tk-kw">while</span> (i + z[i] &lt; n &amp;&amp; s[z[i]] == s[i + z[i]]) z[i]++;
+        <span class="tk-kw">if</span> (i + z[i] &gt; r) {
+            l = i;
+            r = i + z[i];
+        }
+    }
+    <span class="tk-cm">// 前綴函數，pi[i] 是前 i+1 個字元中既是前綴又是後綴、長度小於 i+1 的最長長度</span>
+    vector&lt;<span class="tk-kw">int</span>&gt; <span class="tk-fn">pi</span>(n, <span class="tk-num">0</span>);
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> i = <span class="tk-num">1</span>; i &lt; n; i++) {
+        <span class="tk-kw">int</span> j = pi[i - <span class="tk-num">1</span>];
+        <span class="tk-cm">// 下一個字元不同時，退到次長的候選長度 pi[j - 1]</span>
+        <span class="tk-kw">while</span> (j &gt; <span class="tk-num">0</span> &amp;&amp; s[i] != s[j]) j = pi[j - <span class="tk-num">1</span>];
+        <span class="tk-kw">if</span> (s[i] == s[j]) j++;
+        pi[i] = j;
+    }
+    <span class="tk-cm">// 只有兩行輸出，endl 只會執行兩次</span>
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> i = <span class="tk-num">0</span>; i &lt; n; i++) cout &lt;&lt; z[i] &lt;&lt; <span class="tk-st">" "</span>;
+    cout &lt;&lt; endl;
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> i = <span class="tk-num">0</span>; i &lt; n; i++) cout &lt;&lt; pi[i] &lt;&lt; <span class="tk-st">" "</span>;
+    cout &lt;&lt; endl;
+}</code></pre>
+</div>
+        </div>
+      </details>
+    </section>
+    <section id="p3225" class="cses-problem">
+      <span class="section-eyebrow">第 17 題 · 後綴數組 · 構造</span>
+      <h2>Inverse Suffix Array</h2>
+      <div class="cses-meta"><span class="cses-tag">後綴數組</span><span class="cses-tag">構造</span><span class="cses-limit">時限 1.00 s · 記憶體 512 MB</span><a class="cses-link" href="https://cses.fi/problemset/task/3225" target="_blank" rel="noopener">CSES 3225 ↗</a></div>
+      <h3>題目敘述</h3>
+      <p>給定一個字串的後綴數組，目標是還原出這個字串。</p>
+      <p>長度為n的字串的後綴數組是1, 2, …, n的一個排列，代表所有後綴依字典序排列的順序，也就是依字典序由小到大列出每個後綴的起始位置。</p>
+      <p>輸入的第一行是一個整數n，代表字串的長度。第二行是n個整數，也就是這個後綴數組。</p>
+      <p>輸出一個對應這個後綴數組的字串，字串只能由小寫字母 <code>a</code> 到 <code>z</code> 組成。有多組解時，輸出任意一組即可。</p>
+      <p>若沒有任何字串對應這個後綴數組，輸出 <code>-1</code>。</p>
+      <p class="cses-label">測資範圍</p>
+      <ul class="cses-ranges"><li>1 ≤ n ≤ 10<sup>5</sup></li></ul>
+      <h3>範例測資</h3>
+      <div class="cses-samples"><div class="cses-sample"><div class="cses-sample-head">Input</div><pre>7
+4 1 3 5 6 7 2</pre></div><div class="cses-sample"><div class="cses-sample-head">Output</div><pre>aybabtu</pre></div></div>
+      
+      <details class="collapse cses-fold">
+        <summary>解題思路 <span class="collapse-tag">19 個重點</span></summary>
+        <div class="collapse-body"><ul class="cses-ideas"><li>後綴是從某個位置一直到字串結尾的部分，後綴數組依字典序由小到大列出所有後綴的起點，範例中字典序最小的後綴是從第 4 個字元開始的 <code>abtu</code>。</li><li>若字母的種類沒有限制，依名次順序給每個後綴的首字元一個不同的字母就能符合任何排列，因此無解只會發生在需要超過 26 個字母的時候。</li><li>程式中位置從 0 開始，讀入後先把每個數字減一，並令 <code>rk[i]</code> 為從位置 i 開始的後綴在後綴數組中的名次，也就是 <code>rk[sa[k]] = k</code>。</li><li>名次相鄰的兩個後綴 <code>sa[k - 1]</code> 與 <code>sa[k]</code>，前者必須比後者小，因此前者的首字元不能比後者大。</li><li>兩者首字元相同時，大小由去掉首字元後的部分決定，也就是後綴 <code>sa[k - 1] + 1</code> 必須比後綴 <code>sa[k] + 1</code> 小，這可以直接比較兩者的 <code>rk</code>。</li><li>去掉首字元後可能變成空字串，也就是起點為 n，空字串比任何後綴都小，因此令 <code>rk[n] = -1</code>。</li><li>所以當 <code>rk[sa[k - 1] + 1] &gt; rk[sa[k] + 1]</code> 時，兩個首字元不能相同，後者的首字元必須嚴格大於前者，否則兩者可以相同。</li><li>反過來說，只要每一對名次相鄰的後綴都滿足上述條件，構造出的字串的後綴數組就恰好是輸入的排列。</li><li>對名次 a &lt; b 的任意兩個後綴，沿著名次順序首字元不會變小，若兩者的首字元不同，前者的首字元較小，字典序也較小。</li><li>若兩者的首字元相同，名次介於兩者之間的後綴首字元也都相同，其中每一對相鄰名次都沒有換字母，依條件它們去掉首字元後的名次依序遞增，因此去掉首字元後前者的名次仍然較小。</li><li>這樣就把比較轉移到更短的兩個後綴，對更短的後綴重複同樣的論證，最後一定會遇到首字元不同或前者變成空字串的情況，因此前者確實比後者小。</li><li>可用的字母只有 26 個，因此要讓使用的字母數最少，依名次順序填字元，從 <code>a</code> 開始，只有被迫嚴格變大時才換成下一個字母，其他情況沿用同一個字母。</li><li>任何合法字串沿名次順序的首字元都不會變小，而且每個被迫的位置都至少換一次字母，所以需要的字母數至少是被迫次數加一，這種填法恰好使用這麼多個字母，是所有合法字串中最少的。</li><li>若被迫變大的次數達到 26 次，代表需要超過 26 個字母，沒有任何只由 <code>a</code> 到 <code>z</code> 組成的字串對應這個後綴數組，輸出 <code>-1</code>。</li><li>以範例為例，依題目從 1 開始的位置編號，名次順序的後綴起點是 4、1、3、5、6、7、2，只有後綴 1 之後接後綴 3、後綴 6 之後接後綴 7 這兩處被迫換字母，得到 <code>acbabbc</code>。</li><li><code>acbabbc</code> 與範例輸出 <code>aybabtu</code> 不同，但後綴數組相同，題目接受任意一組解。</li><li>需要的字母一旦達到第 27 個就立刻輸出 <code>-1</code> 並結束程式，也避免把超出 <code>z</code> 的值存進字串。</li><li>讀入與填字元都只需掃過一次，時間複雜度是 O(n)。</li><li>輸入量大，需關閉同步以加快讀取。</li></ul></div>
+      </details>
+      <details class="collapse cses-fold">
+        <summary>AC 程式 <span class="collapse-tag">C++ · 31 行</span></summary>
+        <div class="collapse-body">
+<div class="code-block">
+  <div class="code-block-header"><span class="code-block-lang">cpp</span><button class="code-copy-btn" type="button">複製</button></div>
+<pre><code><span class="tk-kw">#include</span><span class="tk-st"> &lt;bits/stdc++.h&gt;</span>
+<span class="tk-kw">using</span> <span class="tk-kw">namespace</span> std;
+
+<span class="tk-kw">int</span> <span class="tk-fn">main</span>() {
+    ios::<span class="tk-fn">sync_with_stdio</span>(<span class="tk-kw">false</span>);
+    cin.<span class="tk-fn">tie</span>(<span class="tk-kw">nullptr</span>);
+    <span class="tk-kw">int</span> n;
+    cin &gt;&gt; n;
+    vector&lt;<span class="tk-kw">int</span>&gt; <span class="tk-fn">sa</span>(n);
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> i = <span class="tk-num">0</span>; i &lt; n; i++) {
+        cin &gt;&gt; sa[i];
+        sa[i]--;  <span class="tk-cm">// 改成從 0 開始的位置</span>
+    }
+    <span class="tk-cm">// rk[i] 是後綴 i 的名次，空後綴 rk[n] 比任何後綴都小</span>
+    vector&lt;<span class="tk-kw">int</span>&gt; <span class="tk-fn">rk</span>(n + <span class="tk-num">1</span>);
+    rk[n] = -<span class="tk-num">1</span>;
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> k = <span class="tk-num">0</span>; k &lt; n; k++) rk[sa[k]] = k;
+    <span class="tk-cm">// 依名次順序填字元，從 a 開始，只有被迫時才換下一個字母</span>
+    string <span class="tk-fn">s</span>(n, <span class="tk-st">'a'</span>);
+    <span class="tk-kw">int</span> letter = <span class="tk-num">0</span>;  <span class="tk-cm">// 目前使用的字母，0 代表 a</span>
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> k = <span class="tk-num">1</span>; k &lt; n; k++) {
+        <span class="tk-cm">// 去掉首字元後的順序顛倒時，首字元必須嚴格變大</span>
+        <span class="tk-kw">if</span> (rk[sa[k - <span class="tk-num">1</span>] + <span class="tk-num">1</span>] &gt; rk[sa[k] + <span class="tk-num">1</span>]) letter++;
+        <span class="tk-kw">if</span> (letter &gt;= <span class="tk-num">26</span>) {  <span class="tk-cm">// 需要超過 26 個字母</span>
+            cout &lt;&lt; -<span class="tk-num">1</span> &lt;&lt; endl;
+            <span class="tk-kw">return</span> <span class="tk-num">0</span>;
+        }
+        s[sa[k]] = <span class="tk-st">'a'</span> + letter;
+    }
+    cout &lt;&lt; s &lt;&lt; endl;
+}</code></pre>
+</div>
+        </div>
+      </details>
+    </section>
+    <section id="p1113" class="cses-problem">
+      <span class="section-eyebrow">第 18 題 · 字串 · 排序</span>
+      <h2>String Transform</h2>
+      <div class="cses-meta"><span class="cses-tag">字串</span><span class="cses-tag">排序</span><span class="cses-limit">時限 1.00 s · 記憶體 512 MB</span><a class="cses-link" href="https://cses.fi/problemset/task/1113" target="_blank" rel="noopener">CSES 1113 ↗</a></div>
+      <h3>題目敘述</h3>
+      <p>考慮以下的字串轉換：</p>
+      <p>1. 在字串結尾加上字元 <code>#</code>，並規定 <code>#</code> 的字典序小於字串中的其他所有字元。</p>
+      <p>2. 產生這個字串的所有旋轉，旋轉是把開頭的若干個字元依序移到結尾所得到的字串。</p>
+      <p>3. 將所有旋轉依字典序由小到大排序。</p>
+      <p>4. 依照排序後的順序，取出每個旋轉的最後一個字元，組成新的字串。</p>
+      <p>例如字串 <code>babc</code> 會先變成 <code>babc#</code>，排序後的旋轉依序為 <code>#babc</code>、<code>abc#b</code>、<code>babc#</code>、<code>bc#ba</code>、<code>c#bab</code>，取出最後一個字元後得到字串 <code>cb#ab</code>。</p>
+      <p>輸入只有一行，是轉換後長度為n+1的字串，原字串的每個字元都是 a 到 z 的小寫字母。輸出長度為n的原字串。</p>
+      <p class="cses-label">測資範圍</p>
+      <ul class="cses-ranges"><li>1 ≤ n ≤ 10<sup>6</sup></li></ul>
+      <h3>範例測資</h3>
+      <div class="cses-samples"><div class="cses-sample"><div class="cses-sample-head">Input</div><pre>cb#ab</pre></div><div class="cses-sample"><div class="cses-sample-head">Output</div><pre>babc</pre></div></div>
+      
+      <details class="collapse cses-fold">
+        <summary>解題思路 <span class="collapse-tag">15 個重點</span></summary>
+        <div class="collapse-body"><ul class="cses-ideas"><li>題目描述的轉換稱為 Burrows-Wheeler 轉換，簡稱 BWT，目標是由轉換結果 t 還原出原字串 s。</li><li>把排序後的所有旋轉由上而下排成一個 n+1 列、n+1 行的表格，第 j 列是第 j 小的旋轉，j 從 0 開始，t 就是表格的最後一行。</li><li>表格的 n+1 列分別從 s 與 <code>#</code> 的每個位置開始，因此同一行中各列取到的字元位置互不相同，每一行都恰好包含 s 與 <code>#</code> 的每個字元各一次。</li><li>各列已依字典序排序，第一行的字元由上而下也是由小到大，因此第一行就是把 t 的字元排序後的字串，記為 F。</li><li>把一列向左旋轉一格，也就是把第一個字元移到最後，得到的仍是表格中的某一列，而它的最後一個字元就是原本那一列的第一個字元。</li><li>以同一個字元 c 開頭的各列，彼此的大小由 c 之後的部分決定，向左旋轉一格後這部分移到最前面，c 移到最後，彼此的大小關係不變。</li><li>因此第一行中第 k 個 c 所在的列，向左旋轉一格後，正好是最後一行中第 k 個 c 所在的列。</li><li>把 t 的所有位置依字元做穩定排序，也就是相同字元維持原本的先後順序，排序後的第 j 個位置記為 <code>nxt[j]</code>，F 的第 j 個字元就是 <code>t[nxt[j]]</code>。</li><li>若第 j 列的第一個字元是 F 中的第 k 個 c，<code>nxt[j]</code> 就是 t 中第 k 個 c 的位置，由前面的性質可知 <code>nxt[j]</code> 正是第 j 列向左旋轉一格後所在的列。</li><li>字元只有 <code>#</code> 與 a 到 z，穩定排序可以用計數排序完成，先用 <code>counter</code> 統計每個字元的個數，算出每個字元在排序結果中的起始位置 <code>start[c]</code>，再由左往右把每個位置放進所屬字元的下一個空位。</li><li>ASCII 碼中 <code>#</code> 是 35，小於 a 的 97，直接以字元的 ASCII 碼當作索引，排序結果就符合 <code>#</code> 最小的規定。</li><li><code>#</code> 比所有字元都小，所以第 0 列是 <code>#</code> 接上 s，向左旋轉一格得到 s 接上 <code>#</code>，位於第 <code>nxt[0]</code> 列，這一列的第一個字元就是 s 的第一個字元。</li><li>之後每向左旋轉一格，第一個字元就換成 s 的下一個字元，因此令 <code>cur = nxt[0]</code>，重複取出第 <code>cur</code> 列的第一個字元 <code>t[nxt[cur]]</code>，再令 <code>cur = nxt[cur]</code>，共 n 次即得到 s。</li><li>以範例說明，t 為 <code>cb#ab</code>，<code>nxt</code> 依序為 2, 3, 1, 4, 0，從 <code>cur = 2</code> 開始依序取出 b、a、b、c，得到 babc。</li><li>計數排序與還原都是 O(n)，n 最大 10<sup>6</sup>，總運算量約數百萬次，不會超時。</li></ul></div>
+      </details>
+      <details class="collapse cses-fold">
+        <summary>AC 程式 <span class="collapse-tag">C++ · 23 行</span></summary>
+        <div class="collapse-body">
+<div class="code-block">
+  <div class="code-block-header"><span class="code-block-lang">cpp</span><button class="code-copy-btn" type="button">複製</button></div>
+<pre><code><span class="tk-kw">#include</span><span class="tk-st"> &lt;bits/stdc++.h&gt;</span>
+<span class="tk-kw">using</span> <span class="tk-kw">namespace</span> std;
+
+<span class="tk-kw">int</span> <span class="tk-fn">main</span>() {
+    string t;
+    cin &gt;&gt; t;
+    <span class="tk-kw">int</span> m = t.<span class="tk-fn">size</span>();  <span class="tk-cm">// m = n + 1，包含 #</span>
+    <span class="tk-cm">// 計數排序，counter[c] 是字元 c 的個數，start[c] 是字元 c 在排序結果中的起始位置</span>
+    vector&lt;<span class="tk-kw">int</span>&gt; <span class="tk-fn">counter</span>(<span class="tk-num">128</span>, <span class="tk-num">0</span>), <span class="tk-fn">start</span>(<span class="tk-num">128</span>, <span class="tk-num">0</span>);
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> i = <span class="tk-num">0</span>; i &lt; m; i++) counter[t[i]]++;
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> c = <span class="tk-num">1</span>; c &lt; <span class="tk-num">128</span>; c++) start[c] = start[c - <span class="tk-num">1</span>] + counter[c - <span class="tk-num">1</span>];
+    <span class="tk-cm">// 由左往右放入，相同字元維持原本順序，nxt[j] 同時是第 j 列左旋一格後所在的列</span>
+    vector&lt;<span class="tk-kw">int</span>&gt; <span class="tk-fn">nxt</span>(m);
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> i = <span class="tk-num">0</span>; i &lt; m; i++) nxt[start[t[i]]++] = i;
+    <span class="tk-cm">// 第 0 列是 # 接上 s，左旋一格得到 s 接上 #，位於第 nxt[0] 列</span>
+    string s;
+    <span class="tk-kw">int</span> cur = nxt[<span class="tk-num">0</span>];
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> i = <span class="tk-num">0</span>; i &lt; m - <span class="tk-num">1</span>; i++) {
+        s += t[nxt[cur]];  <span class="tk-cm">// 第 cur 列的第一個字元</span>
+        cur = nxt[cur];
+    }
+    cout &lt;&lt; s &lt;&lt; endl;
+}</code></pre>
+</div>
+        </div>
+      </details>
+    </section>
+    <section id="p2108" class="cses-problem">
+      <span class="section-eyebrow">第 19 題 · 後綴數組 · LCP</span>
+      <h2>Substring Order I</h2>
+      <div class="cses-meta"><span class="cses-tag">後綴數組</span><span class="cses-tag">LCP</span><span class="cses-limit">時限 1.00 s · 記憶體 512 MB</span><a class="cses-link" href="https://cses.fi/problemset/task/2108" target="_blank" rel="noopener">CSES 2108 ↗</a></div>
+      <h3>題目敘述</h3>
+      <p>給定一個長度為n的字串，將它所有相異的子字串依字典序排序，求第k小的子字串。</p>
+      <p>輸入的第一行是一個長度為n的字串，只由小寫字母 a 到 z 組成，第二行是一個整數k。輸出依字典序排序後第k小的相異子字串。題目保證k不超過相異子字串的個數。</p>
+      <p>以範例來說，前 10 小的相異子字串依序為 <code>a</code>、<code>aa</code>、<code>aab</code>、<code>aac</code>、<code>aacb</code>、<code>aacba</code>、<code>aacbaa</code>、<code>aacbaab</code>、<code>ab</code>、<code>aba</code>。</p>
+      <p class="cses-label">測資範圍</p>
+      <ul class="cses-ranges"><li>1 ≤ n ≤ 10<sup>5</sup></li><li>1 ≤ k ≤ n(n+1)/2</li></ul>
+      <h3>範例測資</h3>
+      <div class="cses-samples"><div class="cses-sample"><div class="cses-sample-head">Input</div><pre>babaacbaab
+10</pre></div><div class="cses-sample"><div class="cses-sample-head">Output</div><pre>aba</pre></div></div>
+      
+      <details class="collapse cses-fold">
+        <summary>解題思路 <span class="collapse-tag">23 個重點</span></summary>
+        <div class="collapse-body"><ul class="cses-ideas"><li>子字串是字串中連續的一段，後綴是從某個位置到字串結尾的子字串，每個子字串都是某個後綴的前綴，因此可以從排序後的後綴整理出所有子字串的順序。</li><li>後綴數組是把所有後綴依字典序排序後的起點序列，<code>sa[i]</code> 是第 i 小的後綴的起點，i 從 0 開始，<code>rk[p]</code> 則是後綴 p 的名次。</li><li>後綴數組用倍增法建立，第一輪只看每個後綴的第一個字元，先用 <code>iota</code> 把 <code>sa</code> 填成 0, 1, …, n-1，再用 <code>sort</code> 搭配 lambda 比較函式依字元排序，接著依序編出名次。</li><li>之後每一輪把比較長度 len 加倍，後綴 p 的前 2·len 個字元分成前後兩段，兩段的名次分別是 <code>rk[p]</code> 與 <code>rk[p + len]</code>，因此依數對 (<code>rk[p]</code>, <code>rk[p + len]</code>) 排序即可，後半段超出字串結尾時視為最小。</li><li>數對排序分成兩次，先依第二關鍵字 <code>rk[p + len]</code> 排序，再依第一關鍵字 <code>rk[p]</code> 做穩定排序，第一關鍵字相同的後綴就會保留第二關鍵字的順序。</li><li>第二關鍵字的順序不需要另外排序，沒有後半段的後綴排在最前面，其餘後綴 p 的第二關鍵字是後綴 p+len 的名次，而上一輪的 <code>sa</code> 已依名次排好，因此依 <code>sa</code> 的順序取出 <code>sa[i] - len</code> 放進 <code>order</code> 即可。</li><li>名次介於 0 到 n-1，第一關鍵字可以用計數排序，<code>counter</code> 統計每個名次的個數並累加成各名次的結束位置，再由後往前把 <code>order</code> 中的後綴放入，即可維持穩定。</li><li>排序後重新編名次，兩個關鍵字都相同的後綴給相同名次，最大的名次 <code>rk[sa[n - 1]]</code> 等於 n-1 時代表名次全部相異，排序完成。</li><li>每輪比較的長度加倍，最多約 log n 輪，每輪 O(n)，建後綴數組共 O(n log n)。</li><li>接著求 <code>lcp[i]</code>，也就是 <code>sa[i - 1]</code> 與 <code>sa[i]</code> 兩個後綴的最長共同前綴長度，<code>lcp[0]</code> 設為 0。</li><li>lcp 用 Kasai 演算法求出，依起點 p = 0, 1, …, n-1 的順序計算，<code>h</code> 是後綴 p 與排在它前一名的後綴 q 的共同前綴長度。</li><li>若 h &gt; 0，去掉第一個字元後，後綴 q+1 仍排在 p+1 之前且有 h-1 個共同字元，而排在 p+1 前面的後綴中，緊鄰的前一名與它的共同前綴最長，所以後綴 p+1 與前一名至少有 h-1 個共同字元。</li><li>因此下一個起點從 h-1 繼續比對即可，h 每次最多減 1 且不超過 n，總共最多增加 2n 次，Kasai 演算法是 O(n)。</li><li>排序後擁有相同前綴的後綴會相鄰成一段，所以第 i 個後綴的某個前綴若在更前面的後綴出現過，也一定是第 i-1 個後綴的前綴。</li><li>因此第 i 個後綴的前綴中，長度不超過 <code>lcp[i]</code> 的都已經出現過，長度從 <code>lcp[i] + 1</code> 到 <code>n - sa[i]</code> 的則是第一次出現，共 <code>n - sa[i] - lcp[i]</code> 個新的相異子字串。</li><li>同一個後綴新增的子字串越長越大。</li><li>設 X 是第 i 個後綴新增的子字串，Y 是排在更前面的某個後綴新增的子字串，兩個後綴的共同前綴長度為 L，由相鄰成一段的性質可知 L 不超過 <code>lcp[i]</code>，所以 X 的長度超過 L。</li><li>Y 若長度不超過 L 就是 X 的前綴，否則 Y 與 X 在第 L+1 個字元不同，而前面的後綴在這個字元較小，兩種情形都是 Y 較小。</li><li>所以依 <code>sa</code> 的順序列出各後綴新增的子字串，每個相異子字串恰好出現一次，而且正是由小到大的順序。</li><li>依序走過 <code>sa</code>，若 k 不超過第 i 個後綴新增的個數 <code>added</code>，答案就是從 <code>sa[i]</code> 開始、長度為 <code>lcp[i] + k</code> 的子字串，用 <code>s.substr(sa[i], lcp[i] + k)</code> 取出，否則 k 減去 <code>added</code> 後繼續。</li><li>以範例說明，排序後前四個後綴為 aab、aacbaab、ab、abaacbaab，分別新增 3、5、1、7 個子字串，k = 10 扣掉前三個後綴的 9 個後剩 1，答案是第四個後綴長度 2 + 1 = 3 的前綴 aba。</li><li>k 最大約 5·10<sup>9</sup>，超過 <code>int</code> 的範圍，需使用 <code>long long</code>。</li><li>建後綴數組 O(n log n)，求 lcp 與找答案都是 O(n)，n 最大 10<sup>5</sup>，總運算量約數百萬次。</li></ul></div>
+      </details>
+      <details class="collapse cses-fold">
+        <summary>AC 程式 <span class="collapse-tag">C++ · 63 行</span></summary>
+        <div class="collapse-body">
+<div class="code-block">
+  <div class="code-block-header"><span class="code-block-lang">cpp</span><button class="code-copy-btn" type="button">複製</button></div>
+<pre><code><span class="tk-kw">#include</span><span class="tk-st"> &lt;bits/stdc++.h&gt;</span>
+<span class="tk-kw">using</span> <span class="tk-kw">namespace</span> std;
+<span class="tk-kw">typedef</span> <span class="tk-kw">long</span> <span class="tk-kw">long</span> <span class="tk-kw">int</span> <span class="tk-kw">llt</span>;
+
+<span class="tk-kw">int</span> <span class="tk-fn">main</span>() {
+    string s;
+    <span class="tk-kw">llt</span> k;  <span class="tk-cm">// k 最大約 5·10^9，超過 int</span>
+    cin &gt;&gt; s &gt;&gt; k;
+    <span class="tk-kw">int</span> n = s.<span class="tk-fn">size</span>();
+    <span class="tk-cm">// 倍增法建後綴數組，sa[i] 是第 i 小的後綴的起點，rk[p] 是後綴 p 的名次</span>
+    vector&lt;<span class="tk-kw">int</span>&gt; <span class="tk-fn">sa</span>(n), <span class="tk-fn">rk</span>(n), <span class="tk-fn">tmp</span>(n), <span class="tk-fn">order</span>(n);
+    <span class="tk-cm">// 第一輪只看第一個字元</span>
+    <span class="tk-fn">iota</span>(sa.<span class="tk-fn">begin</span>(), sa.<span class="tk-fn">end</span>(), <span class="tk-num">0</span>);
+    <span class="tk-fn">sort</span>(sa.<span class="tk-fn">begin</span>(), sa.<span class="tk-fn">end</span>(), [&amp;](<span class="tk-kw">int</span> a, <span class="tk-kw">int</span> b) { <span class="tk-kw">return</span> s[a] &lt; s[b]; });
+    rk[sa[<span class="tk-num">0</span>]] = <span class="tk-num">0</span>;
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> i = <span class="tk-num">1</span>; i &lt; n; i++) rk[sa[i]] = rk[sa[i - <span class="tk-num">1</span>]] + (s[sa[i - <span class="tk-num">1</span>]] &lt; s[sa[i]]);
+    <span class="tk-cm">// 名次還有重複時把比較長度 len 加倍，依數對 (rk[p], rk[p + len]) 重新排序</span>
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> len = <span class="tk-num">1</span>; rk[sa[n - <span class="tk-num">1</span>]] &lt; n - <span class="tk-num">1</span>; len *= <span class="tk-num">2</span>) {
+        <span class="tk-cm">// 先依第二關鍵字排序，沒有後半段的後綴最小，其餘照上一輪 sa 的順序</span>
+        <span class="tk-kw">int</span> m = <span class="tk-num">0</span>;
+        <span class="tk-kw">for</span> (<span class="tk-kw">int</span> p = n - len; p &lt; n; p++) order[m++] = p;
+        <span class="tk-kw">for</span> (<span class="tk-kw">int</span> i = <span class="tk-num">0</span>; i &lt; n; i++) {
+            <span class="tk-kw">if</span> (sa[i] &gt;= len) order[m++] = sa[i] - len;
+        }
+        <span class="tk-cm">// 再依第一關鍵字做穩定的計數排序，由後往前放入</span>
+        vector&lt;<span class="tk-kw">int</span>&gt; <span class="tk-fn">counter</span>(n, <span class="tk-num">0</span>);
+        <span class="tk-kw">for</span> (<span class="tk-kw">int</span> p = <span class="tk-num">0</span>; p &lt; n; p++) counter[rk[p]]++;
+        <span class="tk-kw">for</span> (<span class="tk-kw">int</span> x = <span class="tk-num">1</span>; x &lt; n; x++) counter[x] += counter[x - <span class="tk-num">1</span>];
+        <span class="tk-kw">for</span> (<span class="tk-kw">int</span> i = n - <span class="tk-num">1</span>; i &gt;= <span class="tk-num">0</span>; i--) sa[--counter[rk[order[i]]]] = order[i];
+        <span class="tk-cm">// 兩個關鍵字都相同的後綴才給相同名次</span>
+        tmp[sa[<span class="tk-num">0</span>]] = <span class="tk-num">0</span>;
+        <span class="tk-kw">for</span> (<span class="tk-kw">int</span> i = <span class="tk-num">1</span>; i &lt; n; i++) {
+            <span class="tk-kw">int</span> a = sa[i - <span class="tk-num">1</span>], b = sa[i];
+            <span class="tk-kw">int</span> ra = -<span class="tk-num">1</span>, rb = -<span class="tk-num">1</span>;  <span class="tk-cm">// 沒有後半段視為最小</span>
+            <span class="tk-kw">if</span> (a + len &lt; n) ra = rk[a + len];
+            <span class="tk-kw">if</span> (b + len &lt; n) rb = rk[b + len];
+            tmp[b] = tmp[a] + (rk[a] != rk[b] || ra != rb);
+        }
+        rk = tmp;
+    }
+    <span class="tk-cm">// Kasai 演算法求 lcp[i]，也就是 sa[i - 1] 與 sa[i] 的最長共同前綴長度</span>
+    vector&lt;<span class="tk-kw">int</span>&gt; <span class="tk-fn">lcp</span>(n, <span class="tk-num">0</span>);
+    <span class="tk-kw">int</span> h = <span class="tk-num">0</span>;
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> p = <span class="tk-num">0</span>; p &lt; n; p++) {
+        <span class="tk-kw">if</span> (rk[p] == <span class="tk-num">0</span>) {
+            h = <span class="tk-num">0</span>;
+            <span class="tk-kw">continue</span>;
+        }
+        <span class="tk-kw">int</span> q = sa[rk[p] - <span class="tk-num">1</span>];  <span class="tk-cm">// 排在後綴 p 前一名的後綴</span>
+        <span class="tk-kw">while</span> (p + h &lt; n &amp;&amp; q + h &lt; n &amp;&amp; s[p + h] == s[q + h]) h++;
+        lcp[rk[p]] = h;
+        <span class="tk-kw">if</span> (h &gt; <span class="tk-num">0</span>) h--;  <span class="tk-cm">// 後綴 p + 1 與其前一名至少有 h - 1 個共同字元</span>
+    }
+    <span class="tk-cm">// 依 sa 的順序，第 i 個後綴新增長度 lcp[i] + 1 到 n - sa[i] 的相異子字串</span>
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> i = <span class="tk-num">0</span>; i &lt; n; i++) {
+        <span class="tk-kw">int</span> added = n - sa[i] - lcp[i];  <span class="tk-cm">// 第 i 個後綴新增的相異子字串個數</span>
+        <span class="tk-kw">if</span> (k &lt;= added) {
+            cout &lt;&lt; s.<span class="tk-fn">substr</span>(sa[i], lcp[i] + k) &lt;&lt; endl;
+            <span class="tk-kw">break</span>;
+        }
+        k -= added;
+    }
+}</code></pre>
+</div>
+        </div>
+      </details>
+    </section>
+    <section id="p2109" class="cses-problem">
+      <span class="section-eyebrow">第 20 題 · 後綴數組 · 二分搜</span>
+      <h2>Substring Order II</h2>
+      <div class="cses-meta"><span class="cses-tag">後綴數組</span><span class="cses-tag">二分搜</span><span class="cses-limit">時限 1.00 s · 記憶體 512 MB</span><a class="cses-link" href="https://cses.fi/problemset/task/2109" target="_blank" rel="noopener">CSES 2109 ↗</a></div>
+      <h3>題目敘述</h3>
+      <p>給定一個長度為n的字串，將它的所有子字串依字典序排序，求第k小的子字串。內容相同但位置不同的子字串分別計算，不合併成一個。</p>
+      <p>輸入的第一行是一個長度為n的字串，只由小寫字母 a 到 z 組成，第二行是一個整數k。輸出依字典序排序後第k小的子字串。</p>
+      <p>以範例來說，前 10 小的子字串依序為 <code>a</code>、<code>a</code>、<code>a</code>、<code>a</code>、<code>aa</code>、<code>aa</code>、<code>aab</code>、<code>aaba</code>、<code>aabaa</code>、<code>ab</code>。</p>
+      <p class="cses-label">測資範圍</p>
+      <ul class="cses-ranges"><li>1 ≤ n ≤ 10<sup>5</sup></li><li>1 ≤ k ≤ n(n+1)/2</li></ul>
+      <h3>範例測資</h3>
+      <div class="cses-samples"><div class="cses-sample"><div class="cses-sample-head">Input</div><pre>baabaa
+10</pre></div><div class="cses-sample"><div class="cses-sample-head">Output</div><pre>ab</pre></div></div>
+      
+      <details class="collapse cses-fold">
+        <summary>解題思路 <span class="collapse-tag">27 個重點</span></summary>
+        <div class="collapse-body"><ul class="cses-ideas"><li>子字串是字串中連續的一段，後綴是從某個位置到字串結尾的子字串，起點 p 的後綴長度為 n-p，它長度 1 到 n-p 的前綴恰好是起點為 p 的所有子字串。</li><li>因此所有後綴的所有前綴就是全部 n(n+1)/2 個子字串，內容重複的也分別計入，與題目的計算方式相同。</li><li>後綴數組是把所有後綴依字典序排序後的起點序列，<code>sa[i]</code> 是第 i 小的後綴的起點，i 從 0 開始，<code>rk[p]</code> 則是後綴 p 的名次。</li><li>後綴數組用倍增法建立，第一輪只看每個後綴的第一個字元，先用 <code>iota</code> 把 <code>sa</code> 填成 0, 1, …, n-1，再用 <code>sort</code> 搭配 lambda 比較函式依字元排序，接著依序編出名次。</li><li>之後每一輪把比較長度 len 加倍，後綴 p 的前 2·len 個字元分成前後兩段，兩段的名次分別是 <code>rk[p]</code> 與 <code>rk[p + len]</code>，因此依數對 (<code>rk[p]</code>, <code>rk[p + len]</code>) 排序即可，後半段超出字串結尾時視為最小。</li><li>數對排序分成兩次，先依第二關鍵字 <code>rk[p + len]</code> 排序，再依第一關鍵字 <code>rk[p]</code> 做穩定排序，第一關鍵字相同的後綴就會保留第二關鍵字的順序。</li><li>第二關鍵字的順序不需要另外排序，沒有後半段的後綴排在最前面，其餘後綴 p 的第二關鍵字是後綴 p+len 的名次，而上一輪的 <code>sa</code> 已依名次排好，因此依 <code>sa</code> 的順序取出 <code>sa[i] - len</code> 放進 <code>order</code> 即可。</li><li>名次介於 0 到 n-1，第一關鍵字可以用計數排序，<code>counter</code> 統計每個名次的個數並累加成各名次的結束位置，再由後往前把 <code>order</code> 中的後綴放入，即可維持穩定。</li><li>排序後重新編名次，兩個關鍵字都相同的後綴給相同名次，最大的名次 <code>rk[sa[n - 1]]</code> 等於 n-1 時代表名次全部相異，排序完成。</li><li>每輪比較的長度加倍，最多約 log n 輪，每輪 O(n)，建後綴數組共 O(n log n)。</li><li>排序後以同一個字串 P 開頭的後綴會在 <code>sa</code> 中相鄰成一段，P 出現的次數就是這一段的後綴個數。</li><li>答案由短到長逐字決定，過程中保持答案以長度 d 的字串 P 開頭，而 k 是答案在所有以 P 開頭的子字串中的名次。</li><li>以 P 開頭的後綴記為 <code>sa[l..r]</code>，一開始 P 是空字串，d = 0，這一段是全部的後綴。</li><li>以 P 開頭的子字串中 P 本身最小，共出現 r-l+1 次，若 k 不超過 r-l+1，答案就是 P，否則 k 減去 r-l+1，答案比 P 更長。</li><li>空字串不算子字串，所以 d = 0 時跳過這個檢查。</li><li>長度恰好為 d 的後綴只能提供 P 本身，無法再延長，它是這一段中最小的後綴，只可能是 <code>sa[l]</code>，因此遇到時把 l 加 1。</li><li>剩下的後綴都比 P 長，依下一個字元 <code>s[p + d]</code> 分成若干小段，下一個字元為 c 的小段就是以 P 接上 c 開頭的後綴，各小段依 c 由小到大排列。</li><li>起點 p 的後綴能提供以 P 接上 c 開頭的子字串 n-p-d 個，也就是長度 d+1 到 n-p 的前綴，所以小段 <code>sa[i..j-1]</code> 提供的個數 w 是這些後綴的長度總和減去 (j-i)·d。</li><li>預先算出 <code>prefix[i]</code>，也就是 <code>sa[0]</code> 到 <code>sa[i - 1]</code> 這些後綴的長度總和，w 就等於 <code>prefix[j] - prefix[i] - (j - i) * d</code>，可以 O(1) 算出。</li><li>依 c 由小到大檢查每個小段，若 k 不超過 w，答案就在這一小段，把 P 延長一個字元並把範圍縮小為這一小段，否則 k 減去 w 再檢查下一小段。</li><li>這一段的後綴都以 P 開頭，排序時會先依下一個字元排列，所以小段的右界可以對下一個字元二分搜。</li><li>二分搜用 <code>upper_bound</code> 搭配 lambda 比較函式 <code>cmp</code>，比較 c 與後綴的下一個字元，回傳第一個下一個字元大於 c 的位置，減去 <code>sa.begin()</code> 即得到索引 j。</li><li>每一層被跳過的小段數不超過範圍縮小的後綴數，範圍從 n 個後綴開始只會縮小，因此 <code>upper_bound</code> 總共呼叫不超過答案長度加 n 次，每次 O(log n)。</li><li>以範例說明，排序後的後綴為 a、aa、aabaa、abaa、baa、baabaa，以 a 開頭的提供 1+2+5+4 = 12 個子字串，不小於 10，因此答案以 a 開頭。</li><li>接著 a 本身出現 4 次，k 變為 6，去掉後綴 a 之後，以 aa 開頭的提供 1+4 = 5 個，小於 6，k 變為 1，以 ab 開頭的提供 3 個，答案以 ab 開頭，而 ab 本身出現 1 次，答案為 ab。</li><li>k 與子字串的個數最大約 5·10<sup>9</sup>，超過 <code>int</code> 的範圍，需使用 <code>long long</code>。</li><li>建後綴數組 O(n log n)，逐字決定答案也是 O(n log n)，n 最大 10<sup>5</sup>，總運算量約數百萬次。</li></ul></div>
+      </details>
+      <details class="collapse cses-fold">
+        <summary>AC 程式 <span class="collapse-tag">C++ · 73 行</span></summary>
+        <div class="collapse-body">
+<div class="code-block">
+  <div class="code-block-header"><span class="code-block-lang">cpp</span><button class="code-copy-btn" type="button">複製</button></div>
+<pre><code><span class="tk-kw">#include</span><span class="tk-st"> &lt;bits/stdc++.h&gt;</span>
+<span class="tk-kw">using</span> <span class="tk-kw">namespace</span> std;
+<span class="tk-kw">typedef</span> <span class="tk-kw">long</span> <span class="tk-kw">long</span> <span class="tk-kw">int</span> <span class="tk-kw">llt</span>;
+
+<span class="tk-kw">int</span> <span class="tk-fn">main</span>() {
+    string s;
+    <span class="tk-kw">llt</span> k;  <span class="tk-cm">// k 最大約 5·10^9，超過 int</span>
+    cin &gt;&gt; s &gt;&gt; k;
+    <span class="tk-kw">int</span> n = s.<span class="tk-fn">size</span>();
+    <span class="tk-cm">// 倍增法建後綴數組，sa[i] 是第 i 小的後綴的起點，rk[p] 是後綴 p 的名次</span>
+    vector&lt;<span class="tk-kw">int</span>&gt; <span class="tk-fn">sa</span>(n), <span class="tk-fn">rk</span>(n), <span class="tk-fn">tmp</span>(n), <span class="tk-fn">order</span>(n);
+    <span class="tk-cm">// 第一輪只看第一個字元</span>
+    <span class="tk-fn">iota</span>(sa.<span class="tk-fn">begin</span>(), sa.<span class="tk-fn">end</span>(), <span class="tk-num">0</span>);
+    <span class="tk-fn">sort</span>(sa.<span class="tk-fn">begin</span>(), sa.<span class="tk-fn">end</span>(), [&amp;](<span class="tk-kw">int</span> a, <span class="tk-kw">int</span> b) { <span class="tk-kw">return</span> s[a] &lt; s[b]; });
+    rk[sa[<span class="tk-num">0</span>]] = <span class="tk-num">0</span>;
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> i = <span class="tk-num">1</span>; i &lt; n; i++) rk[sa[i]] = rk[sa[i - <span class="tk-num">1</span>]] + (s[sa[i - <span class="tk-num">1</span>]] &lt; s[sa[i]]);
+    <span class="tk-cm">// 名次還有重複時把比較長度 len 加倍，依數對 (rk[p], rk[p + len]) 重新排序</span>
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> len = <span class="tk-num">1</span>; rk[sa[n - <span class="tk-num">1</span>]] &lt; n - <span class="tk-num">1</span>; len *= <span class="tk-num">2</span>) {
+        <span class="tk-cm">// 先依第二關鍵字排序，沒有後半段的後綴最小，其餘照上一輪 sa 的順序</span>
+        <span class="tk-kw">int</span> m = <span class="tk-num">0</span>;
+        <span class="tk-kw">for</span> (<span class="tk-kw">int</span> p = n - len; p &lt; n; p++) order[m++] = p;
+        <span class="tk-kw">for</span> (<span class="tk-kw">int</span> i = <span class="tk-num">0</span>; i &lt; n; i++) {
+            <span class="tk-kw">if</span> (sa[i] &gt;= len) order[m++] = sa[i] - len;
+        }
+        <span class="tk-cm">// 再依第一關鍵字做穩定的計數排序，由後往前放入</span>
+        vector&lt;<span class="tk-kw">int</span>&gt; <span class="tk-fn">counter</span>(n, <span class="tk-num">0</span>);
+        <span class="tk-kw">for</span> (<span class="tk-kw">int</span> p = <span class="tk-num">0</span>; p &lt; n; p++) counter[rk[p]]++;
+        <span class="tk-kw">for</span> (<span class="tk-kw">int</span> x = <span class="tk-num">1</span>; x &lt; n; x++) counter[x] += counter[x - <span class="tk-num">1</span>];
+        <span class="tk-kw">for</span> (<span class="tk-kw">int</span> i = n - <span class="tk-num">1</span>; i &gt;= <span class="tk-num">0</span>; i--) sa[--counter[rk[order[i]]]] = order[i];
+        <span class="tk-cm">// 兩個關鍵字都相同的後綴才給相同名次</span>
+        tmp[sa[<span class="tk-num">0</span>]] = <span class="tk-num">0</span>;
+        <span class="tk-kw">for</span> (<span class="tk-kw">int</span> i = <span class="tk-num">1</span>; i &lt; n; i++) {
+            <span class="tk-kw">int</span> a = sa[i - <span class="tk-num">1</span>], b = sa[i];
+            <span class="tk-kw">int</span> ra = -<span class="tk-num">1</span>, rb = -<span class="tk-num">1</span>;  <span class="tk-cm">// 沒有後半段視為最小</span>
+            <span class="tk-kw">if</span> (a + len &lt; n) ra = rk[a + len];
+            <span class="tk-kw">if</span> (b + len &lt; n) rb = rk[b + len];
+            tmp[b] = tmp[a] + (rk[a] != rk[b] || ra != rb);
+        }
+        rk = tmp;
+    }
+    <span class="tk-cm">// prefix[i] 是 sa[0] 到 sa[i - 1] 這些後綴的長度總和</span>
+    vector&lt;<span class="tk-kw">llt</span>&gt; <span class="tk-fn">prefix</span>(n + <span class="tk-num">1</span>, <span class="tk-num">0</span>);
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> i = <span class="tk-num">0</span>; i &lt; n; i++) prefix[i + <span class="tk-num">1</span>] = prefix[i] + (n - sa[i]);
+    <span class="tk-cm">// 答案以長度 d 的字串 P 開頭，以 P 開頭的後綴是 sa[l..r]，一開始 P 是空字串</span>
+    <span class="tk-kw">int</span> l = <span class="tk-num">0</span>, r = n - <span class="tk-num">1</span>, d = <span class="tk-num">0</span>;
+    <span class="tk-cm">// 比較字元 x 與後綴 p 的下一個字元，給 upper_bound 使用</span>
+    <span class="tk-kw">auto</span> cmp = [&amp;](<span class="tk-kw">char</span> x, <span class="tk-kw">int</span> p) { <span class="tk-kw">return</span> x &lt; s[p + d]; };
+    <span class="tk-kw">while</span> (<span class="tk-num">1</span>) {
+        <span class="tk-kw">if</span> (d &gt; <span class="tk-num">0</span>) {
+            <span class="tk-cm">// P 本身出現 r - l + 1 次，比其他以 P 開頭的子字串都小</span>
+            <span class="tk-kw">if</span> (k &lt;= r - l + <span class="tk-num">1</span>) <span class="tk-kw">break</span>;
+            k -= r - l + <span class="tk-num">1</span>;
+        }
+        <span class="tk-cm">// 長度恰好為 d 的後綴無法再延長，它只可能是 sa[l]</span>
+        <span class="tk-kw">if</span> (n - sa[l] == d) l++;
+        <span class="tk-cm">// 依下一個字元 c 由小到大檢查，sa[i..j-1] 是以 P 接上 c 開頭的後綴</span>
+        <span class="tk-kw">int</span> i = l;
+        <span class="tk-kw">while</span> (<span class="tk-num">1</span>) {
+            <span class="tk-kw">char</span> c = s[sa[i] + d];
+            <span class="tk-kw">int</span> j = <span class="tk-fn">upper_bound</span>(sa.<span class="tk-fn">begin</span>() + i, sa.<span class="tk-fn">begin</span>() + r + <span class="tk-num">1</span>, c, cmp) - sa.<span class="tk-fn">begin</span>();
+            <span class="tk-kw">llt</span> w = prefix[j] - prefix[i] - <span class="tk-num">1LL</span> * (j - i) * d;  <span class="tk-cm">// 以 P 接上 c 開頭的子字串個數</span>
+            <span class="tk-kw">if</span> (k &lt;= w) {
+                l = i;
+                r = j - <span class="tk-num">1</span>;
+                <span class="tk-kw">break</span>;
+            }
+            k -= w;
+            i = j;
+        }
+        d++;
+    }
+    cout &lt;&lt; s.<span class="tk-fn">substr</span>(sa[l], d) &lt;&lt; endl;
+}</code></pre>
+</div>
+        </div>
+      </details>
+    </section>
+    <section id="p2110" class="cses-problem">
+      <span class="section-eyebrow">第 21 題 · 後綴數組 · 差分</span>
+      <h2>Substring Distribution</h2>
+      <div class="cses-meta"><span class="cses-tag">後綴數組</span><span class="cses-tag">差分</span><span class="cses-limit">時限 1.00 s · 記憶體 512 MB</span><a class="cses-link" href="https://cses.fi/problemset/task/2110" target="_blank" rel="noopener">CSES 2110 ↗</a></div>
+      <h3>題目敘述</h3>
+      <p>給定一個長度為n的字串，對於1到n之間的每個整數，求該長度的相異子字串個數。</p>
+      <p>輸入只有一行，是一個長度為n的字串，只由小寫字母 a 到 z 組成。依序輸出長度為1, 2, …, n的相異子字串個數，以空白分隔。</p>
+      <p class="cses-label">測資範圍</p>
+      <ul class="cses-ranges"><li>1 ≤ n ≤ 10<sup>5</sup></li></ul>
+      <h3>範例測資</h3>
+      <div class="cses-samples"><div class="cses-sample"><div class="cses-sample-head">Input</div><pre>abab</pre></div><div class="cses-sample"><div class="cses-sample-head">Output</div><pre>2 2 2 1</pre></div></div>
+      
+      <details class="collapse cses-fold">
+        <summary>解題思路 <span class="collapse-tag">21 個重點</span></summary>
+        <div class="collapse-body"><ul class="cses-ideas"><li>範例 abab 中，長度 1 的相異子字串有 a、b，長度 2 有 ab、ba，長度 3 有 aba、bab，長度 4 只有 abab。</li><li>子字串是字串中連續的一段，後綴是從某個位置到字串結尾的子字串，每個子字串都是某個後綴的前綴，因此可以借助排序後的後綴計算相異子字串。</li><li>後綴數組是把所有後綴依字典序排序後的起點序列，<code>sa[i]</code> 是第 i 小的後綴的起點，i 從 0 開始，<code>rk[p]</code> 則是後綴 p 的名次。</li><li>後綴數組用倍增法建立，第一輪只看每個後綴的第一個字元，先用 <code>iota</code> 把 <code>sa</code> 填成 0, 1, …, n-1，再用 <code>sort</code> 搭配 lambda 比較函式依字元排序，接著依序編出名次。</li><li>之後每一輪把比較長度 len 加倍，後綴 p 的前 2·len 個字元分成前後兩段，兩段的名次分別是 <code>rk[p]</code> 與 <code>rk[p + len]</code>，因此依數對 (<code>rk[p]</code>, <code>rk[p + len]</code>) 排序即可，後半段超出字串結尾時視為最小。</li><li>數對排序分成兩次，先依第二關鍵字 <code>rk[p + len]</code> 排序，再依第一關鍵字 <code>rk[p]</code> 做穩定排序，第一關鍵字相同的後綴就會保留第二關鍵字的順序。</li><li>第二關鍵字的順序不需要另外排序，沒有後半段的後綴排在最前面，其餘後綴 p 的第二關鍵字是後綴 p+len 的名次，而上一輪的 <code>sa</code> 已依名次排好，因此依 <code>sa</code> 的順序取出 <code>sa[i] - len</code> 放進 <code>order</code> 即可。</li><li>名次介於 0 到 n-1，第一關鍵字可以用計數排序，<code>counter</code> 統計每個名次的個數並累加成各名次的結束位置，再由後往前把 <code>order</code> 中的後綴放入，即可維持穩定。</li><li>排序後重新編名次，兩個關鍵字都相同的後綴給相同名次，最大的名次 <code>rk[sa[n - 1]]</code> 等於 n-1 時代表名次全部相異，排序完成。</li><li>每輪比較的長度加倍，最多約 log n 輪，每輪 O(n)，建後綴數組共 O(n log n)。</li><li>接著求 <code>lcp[i]</code>，也就是 <code>sa[i - 1]</code> 與 <code>sa[i]</code> 兩個後綴的最長共同前綴長度，<code>lcp[0]</code> 設為 0。</li><li>lcp 用 Kasai 演算法求出，依起點 p = 0, 1, …, n-1 的順序計算，<code>h</code> 是後綴 p 與排在它前一名的後綴 q 的共同前綴長度。</li><li>若 h &gt; 0，去掉第一個字元後，後綴 q+1 仍排在 p+1 之前且有 h-1 個共同字元，而排在 p+1 前面的後綴中，緊鄰的前一名與它的共同前綴最長，所以後綴 p+1 與前一名至少有 h-1 個共同字元。</li><li>因此下一個起點從 h-1 繼續比對即可，h 每次最多減 1 且不超過 n，總共最多增加 2n 次，Kasai 演算法是 O(n)。</li><li>排序後擁有相同前綴的後綴會相鄰成一段，所以第 i 個後綴的某個前綴若在更前面的後綴出現過，也一定是第 i-1 個後綴的前綴。</li><li>因此第 i 個後綴的前綴中，長度不超過 <code>lcp[i]</code> 的都已經出現過，長度從 <code>lcp[i] + 1</code> 到 <code>n - sa[i]</code> 的則是第一次出現，每種長度各一個。</li><li>每個相異子字串只在它第一次出現的後綴被計算一次，所以對每個 i，把長度 <code>lcp[i] + 1</code> 到 <code>n - sa[i]</code> 的個數各加 1，即得到答案。</li><li>區間加 1 用差分處理，差分記錄相鄰兩項的差，長度區間 [x, y] 加 1 只需要讓 <code>diff[x]</code> 加 1、<code>diff[y + 1]</code> 減 1，最後由小到大累加 <code>diff</code> 即得到每個長度的個數。</li><li>y 最大為 n，<code>diff[y + 1]</code> 會用到索引 n+1，因此 <code>diff</code> 開 n+2 格。</li><li>以範例說明，排序後的後綴為 ab、abab、b、bab，lcp 依序為 0、2、0、1，分別讓長度 1 到 2、3 到 4、1 到 1、2 到 3 的個數加 1，得到 2 2 2 1。</li><li>建後綴數組 O(n log n)，求 lcp 與差分都是 O(n)，n 最大 10<sup>5</sup>，總運算量約數百萬次。</li></ul></div>
+      </details>
+      <details class="collapse cses-fold">
+        <summary>AC 程式 <span class="collapse-tag">C++ · 65 行</span></summary>
+        <div class="collapse-body">
+<div class="code-block">
+  <div class="code-block-header"><span class="code-block-lang">cpp</span><button class="code-copy-btn" type="button">複製</button></div>
+<pre><code><span class="tk-kw">#include</span><span class="tk-st"> &lt;bits/stdc++.h&gt;</span>
+<span class="tk-kw">using</span> <span class="tk-kw">namespace</span> std;
+
+<span class="tk-kw">int</span> <span class="tk-fn">main</span>() {
+    string s;
+    cin &gt;&gt; s;
+    <span class="tk-kw">int</span> n = s.<span class="tk-fn">size</span>();
+    <span class="tk-cm">// 倍增法建後綴數組，sa[i] 是第 i 小的後綴的起點，rk[p] 是後綴 p 的名次</span>
+    vector&lt;<span class="tk-kw">int</span>&gt; <span class="tk-fn">sa</span>(n), <span class="tk-fn">rk</span>(n), <span class="tk-fn">tmp</span>(n), <span class="tk-fn">order</span>(n);
+    <span class="tk-cm">// 第一輪只看第一個字元</span>
+    <span class="tk-fn">iota</span>(sa.<span class="tk-fn">begin</span>(), sa.<span class="tk-fn">end</span>(), <span class="tk-num">0</span>);
+    <span class="tk-fn">sort</span>(sa.<span class="tk-fn">begin</span>(), sa.<span class="tk-fn">end</span>(), [&amp;](<span class="tk-kw">int</span> a, <span class="tk-kw">int</span> b) { <span class="tk-kw">return</span> s[a] &lt; s[b]; });
+    rk[sa[<span class="tk-num">0</span>]] = <span class="tk-num">0</span>;
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> i = <span class="tk-num">1</span>; i &lt; n; i++) rk[sa[i]] = rk[sa[i - <span class="tk-num">1</span>]] + (s[sa[i - <span class="tk-num">1</span>]] &lt; s[sa[i]]);
+    <span class="tk-cm">// 名次還有重複時把比較長度 len 加倍，依數對 (rk[p], rk[p + len]) 重新排序</span>
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> len = <span class="tk-num">1</span>; rk[sa[n - <span class="tk-num">1</span>]] &lt; n - <span class="tk-num">1</span>; len *= <span class="tk-num">2</span>) {
+        <span class="tk-cm">// 先依第二關鍵字排序，沒有後半段的後綴最小，其餘照上一輪 sa 的順序</span>
+        <span class="tk-kw">int</span> m = <span class="tk-num">0</span>;
+        <span class="tk-kw">for</span> (<span class="tk-kw">int</span> p = n - len; p &lt; n; p++) order[m++] = p;
+        <span class="tk-kw">for</span> (<span class="tk-kw">int</span> i = <span class="tk-num">0</span>; i &lt; n; i++) {
+            <span class="tk-kw">if</span> (sa[i] &gt;= len) order[m++] = sa[i] - len;
+        }
+        <span class="tk-cm">// 再依第一關鍵字做穩定的計數排序，由後往前放入</span>
+        vector&lt;<span class="tk-kw">int</span>&gt; <span class="tk-fn">counter</span>(n, <span class="tk-num">0</span>);
+        <span class="tk-kw">for</span> (<span class="tk-kw">int</span> p = <span class="tk-num">0</span>; p &lt; n; p++) counter[rk[p]]++;
+        <span class="tk-kw">for</span> (<span class="tk-kw">int</span> x = <span class="tk-num">1</span>; x &lt; n; x++) counter[x] += counter[x - <span class="tk-num">1</span>];
+        <span class="tk-kw">for</span> (<span class="tk-kw">int</span> i = n - <span class="tk-num">1</span>; i &gt;= <span class="tk-num">0</span>; i--) sa[--counter[rk[order[i]]]] = order[i];
+        <span class="tk-cm">// 兩個關鍵字都相同的後綴才給相同名次</span>
+        tmp[sa[<span class="tk-num">0</span>]] = <span class="tk-num">0</span>;
+        <span class="tk-kw">for</span> (<span class="tk-kw">int</span> i = <span class="tk-num">1</span>; i &lt; n; i++) {
+            <span class="tk-kw">int</span> a = sa[i - <span class="tk-num">1</span>], b = sa[i];
+            <span class="tk-kw">int</span> ra = -<span class="tk-num">1</span>, rb = -<span class="tk-num">1</span>;  <span class="tk-cm">// 沒有後半段視為最小</span>
+            <span class="tk-kw">if</span> (a + len &lt; n) ra = rk[a + len];
+            <span class="tk-kw">if</span> (b + len &lt; n) rb = rk[b + len];
+            tmp[b] = tmp[a] + (rk[a] != rk[b] || ra != rb);
+        }
+        rk = tmp;
+    }
+    <span class="tk-cm">// Kasai 演算法求 lcp[i]，也就是 sa[i - 1] 與 sa[i] 的最長共同前綴長度</span>
+    vector&lt;<span class="tk-kw">int</span>&gt; <span class="tk-fn">lcp</span>(n, <span class="tk-num">0</span>);
+    <span class="tk-kw">int</span> h = <span class="tk-num">0</span>;
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> p = <span class="tk-num">0</span>; p &lt; n; p++) {
+        <span class="tk-kw">if</span> (rk[p] == <span class="tk-num">0</span>) {
+            h = <span class="tk-num">0</span>;
+            <span class="tk-kw">continue</span>;
+        }
+        <span class="tk-kw">int</span> q = sa[rk[p] - <span class="tk-num">1</span>];  <span class="tk-cm">// 排在後綴 p 前一名的後綴</span>
+        <span class="tk-kw">while</span> (p + h &lt; n &amp;&amp; q + h &lt; n &amp;&amp; s[p + h] == s[q + h]) h++;
+        lcp[rk[p]] = h;
+        <span class="tk-kw">if</span> (h &gt; <span class="tk-num">0</span>) h--;  <span class="tk-cm">// 後綴 p + 1 與其前一名至少有 h - 1 個共同字元</span>
+    }
+    <span class="tk-cm">// 差分，第 i 個後綴讓長度 lcp[i] + 1 到 n - sa[i] 的個數各加 1</span>
+    vector&lt;<span class="tk-kw">int</span>&gt; <span class="tk-fn">diff</span>(n + <span class="tk-num">2</span>, <span class="tk-num">0</span>);
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> i = <span class="tk-num">0</span>; i &lt; n; i++) {
+        diff[lcp[i] + <span class="tk-num">1</span>]++;
+        diff[n - sa[i] + <span class="tk-num">1</span>]--;
+    }
+    <span class="tk-cm">// 由小到大累加差分，得到每個長度的相異子字串個數</span>
+    <span class="tk-kw">int</span> ans = <span class="tk-num">0</span>;
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> x = <span class="tk-num">1</span>; x &lt;= n; x++) {
+        ans += diff[x];
+        cout &lt;&lt; ans &lt;&lt; <span class="tk-st">" "</span>;
+    }
+    cout &lt;&lt; endl;
+}</code></pre>
+</div>
+        </div>
+      </details>
+    </section>
+
+
+    <section class="references">
+      <h2>參考資料</h2>
+      <ul class="ref-list">
+        <li><div><a href="https://cses.fi/problemset/" target="_blank" rel="noopener">CSES Problem Set</a><span class=ref-meta>本系列全部題目的出處，題目原文與線上判題</span></div></li>
+        <li><div><a href="https://cses.fi/book/book.pdf" target="_blank" rel="noopener">Competitive Programmer&#x27;s Handbook（Antti Laaksonen）</a><span class=ref-meta>CSES 官方配套教材</span></div></li>
+      </ul>
+    </section>
+
+    <nav class="lesson-nav" aria-label="上一課/下一課">
+      <a class="lesson-nav-card lesson-nav-prev" href="cses_07_mathematics.html">
+        <div class="lesson-nav-eyebrow">← 上一課</div>
+        <div class="lesson-nav-title">Lesson 07 · 數學</div>
+      </a>
+      <a class="lesson-nav-card lesson-nav-next" href="cses_09_geometry.html">
+        <div class="lesson-nav-eyebrow">下一課 →</div>
+        <div class="lesson-nav-title">Lesson 09 · 計算幾何</div>
+      </a>
+    </nav>
+
+  </article>
+
+  <aside class="lesson-aside">
+    <div class="aside-card">
+      <div class="aside-title">本堂題目 <span class="progress-pill">21 題</span></div>
+      <ul class="cses-index">
+          <li><a href="#p1731"><span class="num">01</span><span>Word Combinations</span></a></li>
+          <li><a href="#p1753"><span class="num">02</span><span>String Matching</span></a></li>
+          <li><a href="#p1732"><span class="num">03</span><span>Finding Borders</span></a></li>
+          <li><a href="#p1733"><span class="num">04</span><span>Finding Periods</span></a></li>
+          <li><a href="#p1110"><span class="num">05</span><span>Minimal Rotation</span></a></li>
+          <li><a href="#p1111"><span class="num">06</span><span>Longest Palindrome</span></a></li>
+          <li><a href="#p3138"><span class="num">07</span><span>All Palindromes</span></a></li>
+          <li><a href="#p1112"><span class="num">08</span><span>Required Substring</span></a></li>
+          <li><a href="#p2420"><span class="num">09</span><span>Palindrome Queries</span></a></li>
+          <li><a href="#p2102"><span class="num">10</span><span>Finding Patterns</span></a></li>
+          <li><a href="#p2103"><span class="num">11</span><span>Counting Patterns</span></a></li>
+          <li><a href="#p2104"><span class="num">12</span><span>Pattern Positions</span></a></li>
+          <li><a href="#p2105"><span class="num">13</span><span>Distinct Substrings</span></a></li>
+          <li><a href="#p1149"><span class="num">14</span><span>Distinct Subsequences</span></a></li>
+          <li><a href="#p2106"><span class="num">15</span><span>Repeating Substring</span></a></li>
+          <li><a href="#p2107"><span class="num">16</span><span>String Functions</span></a></li>
+          <li><a href="#p3225"><span class="num">17</span><span>Inverse Suffix Array</span></a></li>
+          <li><a href="#p1113"><span class="num">18</span><span>String Transform</span></a></li>
+          <li><a href="#p2108"><span class="num">19</span><span>Substring Order I</span></a></li>
+          <li><a href="#p2109"><span class="num">20</span><span>Substring Order II</span></a></li>
+          <li><a href="#p2110"><span class="num">21</span><span>Substring Distribution</span></a></li>
+      </ul>
+    </div>
+    <div class="aside-card">
+      <div class="aside-title">14 堂課程系列 <span class="progress-pill">8 / 14</span></div>
+      <ul class="course-nav">
+        <li><a class="course-nav-item" href="cses_01_introductory.html"><span class="course-nav-num">01</span><span>入門題</span></a></li>
+        <li><a class="course-nav-item" href="cses_02_sorting_searching.html"><span class="course-nav-num">02</span><span>排序與搜尋</span></a></li>
+        <li><a class="course-nav-item" href="cses_03_dynamic_programming.html"><span class="course-nav-num">03</span><span>動態規劃</span></a></li>
+        <li><a class="course-nav-item" href="cses_04_graph_algorithms.html"><span class="course-nav-num">04</span><span>圖論演算法</span></a></li>
+        <li><a class="course-nav-item" href="cses_05_range_queries.html"><span class="course-nav-num">05</span><span>區間查詢</span></a></li>
+        <li><a class="course-nav-item" href="cses_06_tree_algorithms.html"><span class="course-nav-num">06</span><span>樹上演算法</span></a></li>
+        <li><a class="course-nav-item" href="cses_07_mathematics.html"><span class="course-nav-num">07</span><span>數學</span></a></li>
+        <li><a class="course-nav-item current" href="cses_08_string_algorithms.html"><span class="course-nav-num">08</span><span>字串演算法</span></a></li>
+        <li><a class="course-nav-item" href="cses_09_geometry.html"><span class="course-nav-num">09</span><span>計算幾何</span></a></li>
+        <li><a class="course-nav-item" href="cses_10_sliding_window.html"><span class="course-nav-num">10</span><span>滑動視窗</span></a></li>
+        <li><a class="course-nav-item" href="cses_11_bitwise_operations.html"><span class="course-nav-num">11</span><span>位元運算</span></a></li>
+        <li><span class="course-nav-item soon"><span class="course-nav-num">12</span><span>構造題<small>整理中</small></span></span></li>
+        <li><span class="course-nav-item soon"><span class="course-nav-num">13</span><span>進階圖論<small>整理中</small></span></span></li>
+        <li><span class="course-nav-item soon"><span class="course-nav-num">14</span><span>計數問題<small>整理中</small></span></span></li>
+      </ul>
+    </div>
+  </aside>
+</main>
+
+<footer class="lesson-footer">
+  Jason 的 CSES 題解系列 · Lesson 08<br>
+  題目出處：<a class="inline-link" href="https://cses.fi/problemset/" target="_blank" rel="noopener">CSES Problem Set</a>（Antti Laaksonen 等），題目敘述為中文翻譯整理，原題與判題以 CSES 網站為準
+</footer>
+
+<script src="../_shared.js"></script>
+</body>
+</html>

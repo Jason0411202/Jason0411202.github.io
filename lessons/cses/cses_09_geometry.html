@@ -1,0 +1,1466 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Lesson 09｜計算幾何：Geometry — CSES 題解系列</title>
+<meta name="description" content="以整數外積判斷方向，處理線段相交、多邊形面積、點與多邊形、凸包、最近點對與掃描線問題。全程使用整數運算，避免浮點誤差。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;500;600;700;800&family=Noto+Sans+TC:wght@300;400;500;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../_shared.css">
+<link rel="stylesheet" href="cses.css">
+</head>
+<body>
+<div class="reading-progress"></div>
+
+<header class="lesson-hero">
+  <div class="hero-inner">
+    <a class="hero-back" href="../../index.html">← 回到文章入口</a>
+    <div class="hero-eyebrow">Lesson 09 · CSES Problem Set</div>
+    <h1 class="hero-title">計算幾何：<span>Geometry</span></h1>
+    <p class="hero-desc">以整數外積判斷方向，處理線段相交、多邊形面積、點與多邊形、凸包、最近點對與掃描線問題。<strong>全程使用整數運算，避免浮點誤差。</strong></p>
+    <div class="hero-badges">
+      <span class="hero-badge"><span class="dot"></span>第 9 / 14 堂</span>
+      <span class="hero-badge"><span class="dot"></span>約 74 分鐘</span>
+      <span class="hero-badge"><span class="dot"></span>16 題</span>
+    </div>
+  </div>
+</header>
+
+<nav class="sticky-nav">
+  <div class="sticky-nav-inner">
+    <span class="toc-label">題目</span>
+    <ul class="toc-list">
+      <li><a class="toc-link" href="#p2189">01 Point Location Test</a></li>
+      <li><a class="toc-link" href="#p2190">02 Line Segment Intersection</a></li>
+      <li><a class="toc-link" href="#p2191">03 Polygon Area</a></li>
+      <li><a class="toc-link" href="#p2192">04 Point in Polygon</a></li>
+      <li><a class="toc-link" href="#p2193">05 Polygon Lattice Points</a></li>
+      <li><a class="toc-link" href="#p2194">06 Minimum Euclidean Distance</a></li>
+      <li><a class="toc-link" href="#p2195">07 Convex Hull</a></li>
+      <li><a class="toc-link" href="#p3410">08 Maximum Manhattan Distances</a></li>
+      <li><a class="toc-link" href="#p3411">09 All Manhattan Distances</a></li>
+      <li><a class="toc-link" href="#p1740">10 Intersection Points</a></li>
+      <li><a class="toc-link" href="#p3427">11 Line Segments Trace I</a></li>
+      <li><a class="toc-link" href="#p3428">12 Line Segments Trace II</a></li>
+      <li><a class="toc-link" href="#p3429">13 Lines and Queries I</a></li>
+      <li><a class="toc-link" href="#p3430">14 Lines and Queries II</a></li>
+      <li><a class="toc-link" href="#p1741">15 Area of Rectangles</a></li>
+      <li><a class="toc-link" href="#p1742">16 Robot Path</a></li>
+    </ul>
+  </div>
+</nav>
+
+<main class="lesson-main">
+  <article class="lesson-article">
+
+    <div class="callout callout-info"><div class="callout-icon">i</div><div class="callout-body"><strong>閱讀方式</strong>本堂收錄 CSES「Geometry」全部 16 題，順序與 CSES 題目列表相同。每題的「解題思路」與「AC 程式」預設摺疊，可先自行思考再展開對照。</div></div>
+
+    <section id="p2189" class="cses-problem">
+      <span class="section-eyebrow">第 01 題 · 外積</span>
+      <h2>Point Location Test</h2>
+      <div class="cses-meta"><span class="cses-tag">外積</span><span class="cses-limit">時限 1.00 s · 記憶體 512 MB</span><a class="cses-link" href="https://cses.fi/problemset/task/2189" target="_blank" rel="noopener">CSES 2189 ↗</a></div>
+      <h3>題目敘述</h3>
+      <p>有一條直線通過兩點p<sub>1</sub>=(x<sub>1</sub>,y<sub>1</sub>)與p<sub>2</sub>=(x<sub>2</sub>,y<sub>2</sub>)，另外還有一點p<sub>3</sub>=(x<sub>3</sub>,y<sub>3</sub>)。從p<sub>1</sub>朝p<sub>2</sub>的方向看，判斷p<sub>3</sub>位於直線的左側、右側，還是落在直線上。</p>
+      <p>輸入第一行是整數t，代表測試的筆數。接下來t行，每行描述一筆測試，包含六個整數x<sub>1</sub>、y<sub>1</sub>、x<sub>2</sub>、y<sub>2</sub>、x<sub>3</sub>、y<sub>3</sub>。</p>
+      <p>對每筆測試，p<sub>3</sub>在左側時輸出 <code>LEFT</code>，在右側時輸出 <code>RIGHT</code>，落在直線上時輸出 <code>TOUCH</code>。</p>
+      <p class="cses-label">測資範圍</p>
+      <ul class="cses-ranges"><li>1 ≤ t ≤ 10<sup>5</sup></li><li>-10<sup>9</sup> ≤ x<sub>1</sub>, y<sub>1</sub>, x<sub>2</sub>, y<sub>2</sub>, x<sub>3</sub>, y<sub>3</sub> ≤ 10<sup>9</sup></li><li>x<sub>1</sub> ≠ x<sub>2</sub> 或 y<sub>1</sub> ≠ y<sub>2</sub></li></ul>
+      <h3>範例測資</h3>
+      <div class="cses-samples"><div class="cses-sample"><div class="cses-sample-head">Input</div><pre>3
+1 1 5 3 2 3
+1 1 5 3 4 1
+1 1 5 3 3 2</pre></div><div class="cses-sample"><div class="cses-sample-head">Output</div><pre>LEFT
+RIGHT
+TOUCH</pre></div></div>
+      
+      <details class="collapse cses-fold">
+        <summary>解題思路 <span class="collapse-tag">14 個重點</span></summary>
+        <div class="collapse-body"><ul class="cses-ideas"><li>以 p<sub>1</sub> 為起點作兩個向量，a = p<sub>2</sub> - p<sub>1</sub> 代表直線的方向，b = p<sub>3</sub> - p<sub>1</sub> 指向待判斷的點。</li><li>二維向量 a = (a<sub>x</sub>, a<sub>y</sub>) 與 b = (b<sub>x</sub>, b<sub>y</sub>) 的外積定義為 a<sub>x</sub>·b<sub>y</sub> - a<sub>y</sub>·b<sub>x</sub>，它的正負號代表從 a 轉到 b 的旋轉方向。</li><li>外積的值等於 |a|·|b|·sin θ，其中 θ 是 a 逆時針旋轉到 b 的角度，因此外積的正負號與 sin θ 相同。</li><li>0 &lt; θ &lt; 180 度時 sin θ &gt; 0，代表 b 在 a 的逆時針方向，也就是從 p<sub>1</sub> 朝 p<sub>2</sub> 看時 p<sub>3</sub> 在左側，輸出 <code>LEFT</code>。</li><li>180 &lt; θ &lt; 360 度時 sin θ &lt; 0，代表 b 在 a 的順時針方向，p<sub>3</sub> 在右側，輸出 <code>RIGHT</code>。</li><li>外積為 0 代表 a 與 b 平行或 b 為零向量，p<sub>3</sub> 落在直線上，輸出 <code>TOUCH</code>。</li><li>以範例第一筆為例，a = (4, 2)、b = (1, 2)，外積為 4·2 - 2·1 = 6 &gt; 0，因此 p<sub>3</sub> 在左側。</li><li>直線的方向會影響左右，交換 p<sub>1</sub> 與 p<sub>2</sub> 時 a 反向，外積隨之變號，恰好對應左右互換。</li><li>座標差的絕對值最大為 2·10<sup>9</sup>，兩數相乘最大為 4·10<sup>18</sup>，相減後的絕對值最大為 8·10<sup>18</sup>。</li><li>這些值超過 <code>int</code> 的範圍，但小於 <code>long long</code> 的上限約 9.2·10<sup>18</sup>，因此座標與外積都使用 <code>long long</code>。</li><li>每筆測試只需要常數時間，總時間複雜度為 O(t)，t 最大 10<sup>5</sup>，不會超時。</li><li>輸入輸出量大，需關閉同步以加快讀寫。</li><li><code>endl</code> 在換行後會強制 flush，也就是立即把輸出緩衝區的內容寫出，輸出多達 10<sup>5</sup> 行時反覆 flush 會明顯拖慢速度。</li><li>最大測資實測 <code>endl</code> 版本的耗時約為改用 <code>"\n"</code> 後的 4 倍，因此輸出答案時改用 <code>"\n"</code>。</li></ul></div>
+      </details>
+      <details class="collapse cses-fold">
+        <summary>AC 程式 <span class="collapse-tag">C++ · 21 行</span></summary>
+        <div class="collapse-body">
+<div class="code-block">
+  <div class="code-block-header"><span class="code-block-lang">cpp</span><button class="code-copy-btn" type="button">複製</button></div>
+<pre><code><span class="tk-kw">#include</span><span class="tk-st"> &lt;bits/stdc++.h&gt;</span>
+<span class="tk-kw">using</span> <span class="tk-kw">namespace</span> std;
+<span class="tk-kw">typedef</span> <span class="tk-kw">long</span> <span class="tk-kw">long</span> <span class="tk-kw">int</span> <span class="tk-kw">llt</span>;
+
+<span class="tk-kw">int</span> <span class="tk-fn">main</span>() {
+    ios::<span class="tk-fn">sync_with_stdio</span>(<span class="tk-kw">false</span>);
+    cin.<span class="tk-fn">tie</span>(<span class="tk-kw">nullptr</span>);
+    <span class="tk-kw">int</span> t;
+    cin &gt;&gt; t;
+    <span class="tk-kw">while</span> (t--) {
+        <span class="tk-kw">llt</span> x1, y1, x2, y2, x3, y3;
+        cin &gt;&gt; x1 &gt;&gt; y1 &gt;&gt; x2 &gt;&gt; y2 &gt;&gt; x3 &gt;&gt; y3;
+        <span class="tk-cm">// 向量 p1p2 與 p1p3 的外積，乘積最大約 4·10^18，需用 llt</span>
+        <span class="tk-kw">llt</span> cross = (x2 - x1) * (y3 - y1) - (y2 - y1) * (x3 - x1);
+        <span class="tk-cm">// 外積為正在左側，為負在右側，為 0 在直線上</span>
+        <span class="tk-cm">// 輸出多達 10^5 行，用 "\n" 避免每行都 flush</span>
+        <span class="tk-kw">if</span> (cross &gt; <span class="tk-num">0</span>) cout &lt;&lt; <span class="tk-st">"LEFT"</span> &lt;&lt; <span class="tk-st">"\n"</span>;
+        <span class="tk-kw">else</span> <span class="tk-kw">if</span> (cross &lt; <span class="tk-num">0</span>) cout &lt;&lt; <span class="tk-st">"RIGHT"</span> &lt;&lt; <span class="tk-st">"\n"</span>;
+        <span class="tk-kw">else</span> cout &lt;&lt; <span class="tk-st">"TOUCH"</span> &lt;&lt; <span class="tk-st">"\n"</span>;
+    }
+}</code></pre>
+</div>
+        </div>
+      </details>
+    </section>
+    <section id="p2190" class="cses-problem">
+      <span class="section-eyebrow">第 02 題 · 線段相交 · 外積</span>
+      <h2>Line Segment Intersection</h2>
+      <div class="cses-meta"><span class="cses-tag">線段相交</span><span class="cses-tag">外積</span><span class="cses-limit">時限 1.00 s · 記憶體 512 MB</span><a class="cses-link" href="https://cses.fi/problemset/task/2190" target="_blank" rel="noopener">CSES 2190 ↗</a></div>
+      <h3>題目敘述</h3>
+      <p>有兩條線段，第一條線段的端點為(x<sub>1</sub>,y<sub>1</sub>)與(x<sub>2</sub>,y<sub>2</sub>)，第二條線段的端點為(x<sub>3</sub>,y<sub>3</sub>)與(x<sub>4</sub>,y<sub>4</sub>)。判斷這兩條線段是否相交，也就是是否至少有一個公共點。</p>
+      <p>輸入第一行是整數t，代表測試的筆數。接下來t行，每行描述一筆測試，包含八個整數x<sub>1</sub>、y<sub>1</sub>、x<sub>2</sub>、y<sub>2</sub>、x<sub>3</sub>、y<sub>3</sub>、x<sub>4</sub>、y<sub>4</sub>。</p>
+      <p>對每筆測試，兩條線段相交時輸出 <code>YES</code>，否則輸出 <code>NO</code>。</p>
+      <p class="cses-label">測資範圍</p>
+      <ul class="cses-ranges"><li>1 ≤ t ≤ 10<sup>5</sup></li><li>-10<sup>9</sup> ≤ x<sub>1</sub>, y<sub>1</sub>, x<sub>2</sub>, y<sub>2</sub>, x<sub>3</sub>, y<sub>3</sub>, x<sub>4</sub>, y<sub>4</sub> ≤ 10<sup>9</sup></li><li>(x<sub>1</sub>,y<sub>1</sub>) ≠ (x<sub>2</sub>,y<sub>2</sub>)</li><li>(x<sub>3</sub>,y<sub>3</sub>) ≠ (x<sub>4</sub>,y<sub>4</sub>)</li></ul>
+      <h3>範例測資</h3>
+      <div class="cses-samples"><div class="cses-sample"><div class="cses-sample-head">Input</div><pre>5
+1 1 5 3 1 2 4 3
+1 1 5 3 1 1 4 3
+1 1 5 3 2 3 4 1
+1 1 5 3 2 4 4 1
+1 1 5 3 3 2 7 4</pre></div><div class="cses-sample"><div class="cses-sample-head">Output</div><pre>NO
+YES
+YES
+YES
+YES</pre></div></div>
+      
+      <details class="collapse cses-fold">
+        <summary>解題思路 <span class="collapse-tag">22 個重點</span></summary>
+        <div class="collapse-body"><ul class="cses-ideas"><li>將四個端點記為 p<sub>1</sub>、p<sub>2</sub>、p<sub>3</sub>、p<sub>4</sub>，第一條線段是 p_1p_2，第二條線段是 p_3p_4。</li><li>函式 <code>cross(a, b, c)</code> 計算向量 ab 與 ac 的外積，外積是 (b.x - a.x)·(c.y - a.y) - (b.y - a.y)·(c.x - a.x)。</li><li>外積為正代表 c 在 a 朝 b 方向的左側，為負代表在右側，為 0 代表 a、b、c 三點共線。</li><li>先算出 <code>d1</code>、<code>d2</code>，分別是 p<sub>3</sub>、p<sub>4</sub> 相對於直線 p_1p_2 的外積，再算出 <code>d3</code>、<code>d4</code>，分別是 p<sub>1</sub>、p<sub>2</sub> 相對於直線 p_3p_4 的外積。</li><li>若 <code>d1</code> 與 <code>d2</code> 同為正或同為負，p<sub>3</sub> 與 p<sub>4</sub> 嚴格位於直線 p_1p_2 的同一側，整條線段 p_3p_4 都在那一側，不可能碰到線段 p_1p_2。</li><li>同理，若 <code>d3</code> 與 <code>d4</code> 同為正或同為負，兩條線段也不相交。</li><li>反過來，四點不共線時，只要兩組端點都不嚴格位於另一條直線的同一側，兩條線段就一定相交。</li><li>原因是兩條直線若平行，p<sub>3</sub> 與 p<sub>4</sub> 必定嚴格位於直線 p_1p_2 的同一側，因此通過檢查時兩條直線不平行，恰好交於一點 X。</li><li>p<sub>3</sub> 與 p<sub>4</sub> 不嚴格位於直線 p_1p_2 的同一側，線段 p_3p_4 必定碰到直線 p_1p_2，而兩條直線只交於 X，所以碰到的位置就是 X，也就是 X 在線段 p_3p_4 上。</li><li>同理 X 也在線段 p_1p_2 上，X 就是兩條線段的公共點。</li><li>「不嚴格位於同一側」寫成 <code>sgn(d1) * sgn(d2) &lt;= 0</code>，其中包含外積為 0 的情況，也就是端點恰好落在另一條直線上，例如範例第二筆的兩條線段共用端點 (1,1)。</li><li><code>d1</code> 與 <code>d2</code> 都是 0 時四點共線，此時兩條線段落在同一條直線上，外積無法區分是否相交，需要改看兩條線段的範圍是否重疊。</li><li>共線時檢查兩條線段在 x 方向的投影區間與 y 方向的投影區間是否都重疊，兩者都重疊才相交。</li><li>直線是垂直線時所有 x 座標相同，x 方向必定重疊，由 y 方向決定，水平線則相反，斜線兩個方向的判斷結果一致，因此同時檢查兩個方向可以涵蓋所有情況。</li><li>函式 <code>overlap</code> 判斷兩個區間是否重疊，先把每個區間的端點排成由小到大，左端點較大者不超過右端點較小者即代表重疊。</li><li>以範例第五筆為例，(3,2) 與 (7,4) 都在通過 (1,1) 與 (5,3) 的直線上，x 方向的投影 [1, 5] 與 [3, 7] 重疊，y 方向的投影 [1, 3] 與 [2, 4] 也重疊，因此輸出 <code>YES</code>。</li><li>座標差的絕對值最大為 2·10<sup>9</sup>，外積中的乘積最大為 4·10<sup>18</sup>，相減後的絕對值不超過 8·10<sup>18</sup>，超過 <code>int</code> 的範圍，但在 <code>long long</code> 的上限約 9.2·10<sup>18</sup> 以內，因此座標與外積都使用 <code>long long</code>。</li><li><code>d1</code> 與 <code>d2</code> 直接相乘可能達到 10<sup>37</sup> 的數量級，遠超過 <code>long long</code> 的範圍，因此改用函式 <code>sgn</code> 取出正負號 1、-1、0 再相乘。</li><li>每筆測試只需要常數時間，總時間複雜度為 O(t)，t 最大 10<sup>5</sup>，不會超時。</li><li>輸入輸出量大，需關閉同步以加快讀寫。</li><li><code>endl</code> 在換行後會強制 flush，也就是立即把輸出緩衝區的內容寫出，輸出多達 10<sup>5</sup> 行時反覆 flush 會明顯拖慢速度。</li><li>最大測資實測 <code>endl</code> 版本的耗時約為改用 <code>"\n"</code> 後的 3 到 4 倍，因此輸出答案時改用 <code>"\n"</code>。</li></ul></div>
+      </details>
+      <details class="collapse cses-fold">
+        <summary>AC 程式 <span class="collapse-tag">C++ · 51 行</span></summary>
+        <div class="collapse-body">
+<div class="code-block">
+  <div class="code-block-header"><span class="code-block-lang">cpp</span><button class="code-copy-btn" type="button">複製</button></div>
+<pre><code><span class="tk-kw">#include</span><span class="tk-st"> &lt;bits/stdc++.h&gt;</span>
+<span class="tk-kw">using</span> <span class="tk-kw">namespace</span> std;
+<span class="tk-kw">typedef</span> <span class="tk-kw">long</span> <span class="tk-kw">long</span> <span class="tk-kw">int</span> <span class="tk-kw">llt</span>;
+
+<span class="tk-kw">struct</span> Point {
+    <span class="tk-kw">llt</span> x, y;
+};
+
+<span class="tk-cm">// 向量 ab 與 ac 的外積，正代表 c 在 a 朝 b 的左側，負代表右側，0 代表三點共線</span>
+<span class="tk-kw">llt</span> <span class="tk-fn">cross</span>(Point a, Point b, Point c) {
+    <span class="tk-kw">return</span> (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x);
+}
+
+<span class="tk-cm">// 外積的正負號，以 1、-1、0 表示</span>
+<span class="tk-kw">int</span> <span class="tk-fn">sgn</span>(<span class="tk-kw">llt</span> v) {
+    <span class="tk-kw">if</span> (v &gt; <span class="tk-num">0</span>) <span class="tk-kw">return</span> <span class="tk-num">1</span>;
+    <span class="tk-kw">if</span> (v &lt; <span class="tk-num">0</span>) <span class="tk-kw">return</span> -<span class="tk-num">1</span>;
+    <span class="tk-kw">return</span> <span class="tk-num">0</span>;
+}
+
+<span class="tk-cm">// 區間 [a1, a2] 與 [b1, b2] 是否重疊，端點的大小順序不限</span>
+<span class="tk-kw">bool</span> <span class="tk-fn">overlap</span>(<span class="tk-kw">llt</span> a1, <span class="tk-kw">llt</span> a2, <span class="tk-kw">llt</span> b1, <span class="tk-kw">llt</span> b2) {
+    <span class="tk-kw">if</span> (a1 &gt; a2) <span class="tk-fn">swap</span>(a1, a2);
+    <span class="tk-kw">if</span> (b1 &gt; b2) <span class="tk-fn">swap</span>(b1, b2);
+    <span class="tk-kw">return</span> <span class="tk-fn">max</span>(a1, b1) &lt;= <span class="tk-fn">min</span>(a2, b2);
+}
+
+<span class="tk-kw">int</span> <span class="tk-fn">main</span>() {
+    ios::<span class="tk-fn">sync_with_stdio</span>(<span class="tk-kw">false</span>);
+    cin.<span class="tk-fn">tie</span>(<span class="tk-kw">nullptr</span>);
+    <span class="tk-kw">int</span> t;
+    cin &gt;&gt; t;
+    <span class="tk-kw">while</span> (t--) {
+        Point p1, p2, p3, p4;
+        cin &gt;&gt; p1.x &gt;&gt; p1.y &gt;&gt; p2.x &gt;&gt; p2.y &gt;&gt; p3.x &gt;&gt; p3.y &gt;&gt; p4.x &gt;&gt; p4.y;
+        <span class="tk-cm">// d1、d2 是 p3、p4 相對於直線 p1p2 的外積，d3、d4 是 p1、p2 相對於直線 p3p4 的外積</span>
+        <span class="tk-kw">llt</span> d1 = <span class="tk-fn">cross</span>(p1, p2, p3), d2 = <span class="tk-fn">cross</span>(p1, p2, p4);
+        <span class="tk-kw">llt</span> d3 = <span class="tk-fn">cross</span>(p3, p4, p1), d4 = <span class="tk-fn">cross</span>(p3, p4, p2);
+        <span class="tk-kw">bool</span> ok;
+        <span class="tk-kw">if</span> (d1 == <span class="tk-num">0</span> &amp;&amp; d2 == <span class="tk-num">0</span>) {
+            <span class="tk-cm">// 四點共線，x 與 y 兩個方向的投影都重疊才相交</span>
+            ok = <span class="tk-fn">overlap</span>(p1.x, p2.x, p3.x, p4.x) &amp;&amp; <span class="tk-fn">overlap</span>(p1.y, p2.y, p3.y, p4.y);
+        } <span class="tk-kw">else</span> {
+            <span class="tk-cm">// 兩組端點都不嚴格位於另一條直線的同一側才相交</span>
+            ok = <span class="tk-fn">sgn</span>(d1) * <span class="tk-fn">sgn</span>(d2) &lt;= <span class="tk-num">0</span> &amp;&amp; <span class="tk-fn">sgn</span>(d3) * <span class="tk-fn">sgn</span>(d4) &lt;= <span class="tk-num">0</span>;  <span class="tk-cm">// 外積直接相乘會溢位，只乘正負號</span>
+        }
+        <span class="tk-cm">// 輸出多達 10^5 行，用 "\n" 避免每行都 flush</span>
+        <span class="tk-kw">if</span> (ok) cout &lt;&lt; <span class="tk-st">"YES"</span> &lt;&lt; <span class="tk-st">"\n"</span>;
+        <span class="tk-kw">else</span> cout &lt;&lt; <span class="tk-st">"NO"</span> &lt;&lt; <span class="tk-st">"\n"</span>;
+    }
+}</code></pre>
+</div>
+        </div>
+      </details>
+    </section>
+    <section id="p2191" class="cses-problem">
+      <span class="section-eyebrow">第 03 題 · 鞋帶公式</span>
+      <h2>Polygon Area</h2>
+      <div class="cses-meta"><span class="cses-tag">鞋帶公式</span><span class="cses-limit">時限 1.00 s · 記憶體 512 MB</span><a class="cses-link" href="https://cses.fi/problemset/task/2191" target="_blank" rel="noopener">CSES 2191 ↗</a></div>
+      <h3>題目敘述</h3>
+      <p>計算給定多邊形的面積。</p>
+      <p>多邊形由n個頂點(x<sub>1</sub>,y<sub>1</sub>),(x<sub>2</sub>,y<sub>2</sub>),…,(x<sub>n</sub>,y<sub>n</sub>)組成。對於i=1,2,…,n-1，頂點(x<sub>i</sub>,y<sub>i</sub>)與(x<sub>i+1</sub>,y<sub>i+1</sub>)相鄰，頂點(x<sub>1</sub>,y<sub>1</sub>)與(x<sub>n</sub>,y<sub>n</sub>)也相鄰。</p>
+      <p>輸入第一行是整數n，代表頂點數。接下來n行描述頂點，第i行有兩個整數x<sub>i</sub>和y<sub>i</sub>。題目保證多邊形是簡單多邊形，也就是任兩條邊除了相鄰邊共用的頂點以外沒有交點。</p>
+      <p>設多邊形的面積為a，輸出整數2a，題目以此確保答案為整數。</p>
+      <p class="cses-label">測資範圍</p>
+      <ul class="cses-ranges"><li>3 ≤ n ≤ 1000</li><li>-10<sup>9</sup> ≤ x<sub>i</sub>, y<sub>i</sub> ≤ 10<sup>9</sup></li></ul>
+      <h3>範例測資</h3>
+      <div class="cses-samples"><div class="cses-sample"><div class="cses-sample-head">Input</div><pre>4
+1 1
+4 2
+3 5
+1 4</pre></div><div class="cses-sample"><div class="cses-sample-head">Output</div><pre>16</pre></div></div>
+      
+      <details class="collapse cses-fold">
+        <summary>解題思路 <span class="collapse-tag">14 個重點</span></summary>
+        <div class="collapse-body"><ul class="cses-ideas"><li>鞋帶公式可以由頂點座標直接算出多邊形的面積，做法是對每一組相鄰頂點 (x<sub>i</sub>, y<sub>i</sub>) 與 (x<sub>i+1</sub>, y<sub>i+1</sub>) 計算 x<sub>i</sub>·y<sub>i+1</sub> - x<sub>i+1</sub>·y<sub>i</sub>，全部加總後取絕對值，結果就是面積的兩倍。</li><li>最後一個頂點的下一個頂點是第一個頂點，程式中以 <code>j = (i + 1) % n</code> 取得下一個頂點的索引，i = n-1 時 j 回到 0。</li><li>記第 i 個頂點為 P<sub>i</sub>、原點為 O，每一項 x<sub>i</sub>·y<sub>i+1</sub> - x<sub>i+1</sub>·y<sub>i</sub> 是向量 OP_i 與 OP_{i+1} 的外積，等於三角形 O、P<sub>i</sub>、P<sub>i+1</sub> 的有號面積的兩倍。</li><li>有號面積的正負號由轉向決定，從 P<sub>i</sub> 到 P<sub>i+1</sub> 繞 O 逆時針轉時為正，順時針轉時為負。</li><li>沿著多邊形走一圈，平面上的每個位置會被這些三角形以正號或負號覆蓋，多邊形外部的位置正負次數相同而互相抵消，內部的位置淨覆蓋恰好一次，因此總和等於面積的兩倍。</li><li>頂點逆時針排列時總和為正，順時針排列時為負，題目沒有規定方向，因此最後取絕對值。</li><li>以範例為例，四項依序為 1·2 - 4·1 = -2、4·5 - 3·2 = 14、3·4 - 1·5 = 7、1·1 - 1·4 = -3，總和為 16，即為答案。</li><li>每一項都是整數，總和也是整數，因此 2a 必為整數，題目要求輸出 2a 是為了避免面積出現 0.5 的小數。</li><li>座標的絕對值最大為 10<sup>9</sup>，兩個座標相乘最大為 10<sup>18</sup>，每一項的絕對值最大為 2·10<sup>18</sup>，超過 <code>int</code> 的範圍，因此座標與每一項都使用 <code>long long</code> 計算。</li><li>多邊形位於邊長 2·10<sup>9</sup> 的正方形內，面積不超過 4·10<sup>18</sup>，因此最終結果 2a 不超過 8·10<sup>18</sup>，在 <code>long long</code> 的範圍內。</li><li>累加途中的部分和則沒有這個保證，螺旋形這類繞很多圈的多邊形走到一半時，同一塊區域會被同號重複計算許多次，部分和可能遠超過 <code>long long</code> 的上限約 9.2·10<sup>18</sup>。</li><li>因此總和 <code>sum</code> 改用 GCC 提供的 128 位元整數 <code>__int128</code> 累加，部分和的絕對值不超過 n × 2·10<sup>18</sup>，不會溢位。</li><li><code>cout</code> 無法直接輸出 <code>__int128</code>，標準的 <code>abs</code> 也不保證支援它，因此先以 <code>if</code> 判斷正負取絕對值，再轉回 <code>long long</code> 輸出，2a 不超過 8·10<sup>18</sup>，轉換後的值不變。</li><li>每個頂點只處理一次，時間複雜度為 O(n)。</li></ul></div>
+      </details>
+      <details class="collapse cses-fold">
+        <summary>AC 程式 <span class="collapse-tag">C++ · 19 行</span></summary>
+        <div class="collapse-body">
+<div class="code-block">
+  <div class="code-block-header"><span class="code-block-lang">cpp</span><button class="code-copy-btn" type="button">複製</button></div>
+<pre><code><span class="tk-kw">#include</span><span class="tk-st"> &lt;bits/stdc++.h&gt;</span>
+<span class="tk-kw">using</span> <span class="tk-kw">namespace</span> std;
+<span class="tk-kw">typedef</span> <span class="tk-kw">long</span> <span class="tk-kw">long</span> <span class="tk-kw">int</span> <span class="tk-kw">llt</span>;
+
+<span class="tk-kw">int</span> <span class="tk-fn">main</span>() {
+    <span class="tk-kw">int</span> n;
+    cin &gt;&gt; n;
+    vector&lt;<span class="tk-kw">llt</span>&gt; <span class="tk-fn">x</span>(n), <span class="tk-fn">y</span>(n);  <span class="tk-cm">// 座標相乘最大 10^18，需用 llt</span>
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> i = <span class="tk-num">0</span>; i &lt; n; i++) cin &gt;&gt; x[i] &gt;&gt; y[i];
+    <span class="tk-cm">// 鞋帶公式，累加每組相鄰頂點的外積</span>
+    <span class="tk-kw">__int128</span> sum = <span class="tk-num">0</span>;  <span class="tk-cm">// 最終結果在 llt 範圍內，但累加途中的部分和可能超過 llt</span>
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> i = <span class="tk-num">0</span>; i &lt; n; i++) {
+        <span class="tk-kw">int</span> j = (i + <span class="tk-num">1</span>) % n;  <span class="tk-cm">// 最後一個頂點的下一個是第一個頂點</span>
+        sum += x[i] * y[j] - x[j] * y[i];  <span class="tk-cm">// 每一項最大 2·10^18，先以 llt 算出再累加</span>
+    }
+    <span class="tk-cm">// 頂點可能順時針排列，取絕對值即為 2a</span>
+    <span class="tk-kw">if</span> (sum &lt; <span class="tk-num">0</span>) sum = -sum;
+    cout &lt;&lt; (<span class="tk-kw">llt</span>)sum &lt;&lt; endl;  <span class="tk-cm">// cout 無法直接輸出 __int128，2a 不超過 8·10^18，轉回 llt 輸出</span>
+}</code></pre>
+</div>
+        </div>
+      </details>
+    </section>
+    <section id="p2192" class="cses-problem">
+      <span class="section-eyebrow">第 04 題 · 射線法 · 外積</span>
+      <h2>Point in Polygon</h2>
+      <div class="cses-meta"><span class="cses-tag">射線法</span><span class="cses-tag">外積</span><span class="cses-limit">時限 1.00 s · 記憶體 512 MB</span><a class="cses-link" href="https://cses.fi/problemset/task/2192" target="_blank" rel="noopener">CSES 2192 ↗</a></div>
+      <h3>題目敘述</h3>
+      <p>給定一個有n個頂點的多邊形與m個點，判斷每個點位於多邊形的內部、外部，還是邊界上。</p>
+      <p>多邊形由n個頂點(x<sub>1</sub>,y<sub>1</sub>),(x<sub>2</sub>,y<sub>2</sub>),…,(x<sub>n</sub>,y<sub>n</sub>)組成。對於i=1,2,…,n-1，頂點(x<sub>i</sub>,y<sub>i</sub>)與(x<sub>i+1</sub>,y<sub>i+1</sub>)相鄰，頂點(x<sub>1</sub>,y<sub>1</sub>)與(x<sub>n</sub>,y<sub>n</sub>)也相鄰。</p>
+      <p>輸入第一行是兩個整數n和m，分別代表多邊形的頂點數與點的數量。接下來n行描述多邊形，第i行有兩個整數x<sub>i</sub>和y<sub>i</sub>。題目保證多邊形是簡單多邊形，也就是任兩條邊除了相鄰邊共用的頂點以外沒有交點。最後m行描述要判斷的點，每行有兩個整數x和y。</p>
+      <p>對每個點，位於內部時輸出 <code>INSIDE</code>，位於外部時輸出 <code>OUTSIDE</code>，位於邊界上時輸出 <code>BOUNDARY</code>。</p>
+      <p class="cses-label">測資範圍</p>
+      <ul class="cses-ranges"><li>3 ≤ n ≤ 1000</li><li>1 ≤ m ≤ 1000</li><li>-10<sup>9</sup> ≤ x<sub>i</sub>, y<sub>i</sub> ≤ 10<sup>9</sup></li><li>-10<sup>9</sup> ≤ x, y ≤ 10<sup>9</sup></li></ul>
+      <h3>範例測資</h3>
+      <div class="cses-samples"><div class="cses-sample"><div class="cses-sample-head">Input</div><pre>4 3
+1 1
+4 2
+3 5
+1 4
+2 3
+3 1
+1 3</pre></div><div class="cses-sample"><div class="cses-sample-head">Output</div><pre>INSIDE
+OUTSIDE
+BOUNDARY</pre></div></div>
+      
+      <details class="collapse cses-fold">
+        <summary>解題思路 <span class="collapse-tag">19 個重點</span></summary>
+        <div class="collapse-body"><ul class="cses-ideas"><li>每個點 p 分開處理，逐一掃過多邊形的每條邊，同時檢查 p 是否在這條邊上，並累計射線法需要的穿越次數。</li><li>函式 <code>cross(a, b, c)</code> 計算向量 ab 與 ac 的外積，外積為正代表 c 在 a 朝 b 方向的左側，為 0 代表三點共線。</li><li>p 在邊 ab 上的條件是 a、b、p 三點共線，也就是 <code>cross(a, b, p)</code> 為 0，而且 p 的 x 座標與 y 座標都介於 a 與 b 之間，函式 <code>onSegment</code> 檢查這兩個條件。</li><li>只檢查外積為 0 並不夠，共線的點也可能落在線段的延長線上，因此還要確認座標落在兩端點之間。</li><li>射線法的原理是從 p 向右發出一條水平射線，射線每穿過多邊形的邊一次，就在內部與外部之間切換一次。</li><li>射線最後會延伸到多邊形外部，因此穿過的邊數為奇數時 p 在內部，為偶數時 p 在外部。</li><li>判斷一條邊是否與射線相交時，先交換端點使 a 為 y 座標較小的一端，再檢查兩個條件。</li><li>第一個條件是 a.y ≤ p.y &lt; b.y，代表這條邊跨過 p 所在的水平線，其中下端點算在內、上端點不算。</li><li>第二個條件是 <code>cross(a, b, p) &gt; 0</code>，代表 p 在由下往上的邊的左側，也就是這條邊位於 p 的右方，向右的射線會穿過它。</li><li>下端點算、上端點不算的規則是為了正確處理射線恰好通過頂點的情況。</li><li>若頂點相鄰的兩條邊一條在上方、一條在下方，邊界在此真正穿越射線，這個頂點只會被上方那條邊計算一次。</li><li>若相鄰的兩條邊都在頂點上方，頂點被計算兩次，若都在下方則被計算零次，兩種情況下邊界只是碰到射線又折回，奇偶性不變，結果仍然正確。</li><li>水平的邊兩端點的 y 座標相同，不可能滿足 a.y ≤ p.y &lt; b.y，因此不會被計算，這條邊可以視為被拉長的頂點，兩側相鄰的邊依照上述頂點規則計算，結果同樣正確。</li><li>掃完所有邊後，p 在任何一條邊上就輸出 <code>BOUNDARY</code>，否則穿越次數為奇數輸出 <code>INSIDE</code>，為偶數輸出 <code>OUTSIDE</code>。</li><li>邊界的判斷必須優先，因為射線法只能區分內部與外部，無法辨識恰好落在邊上的點。</li><li>對不在邊界上的點，滿足第一個條件的邊不可能與 p 共線，否則 p 會落在這條邊上，因此第二個條件不需要考慮外積為 0 的情況。</li><li>以範例的點 (2,3) 為例，邊 (4,2) 到 (3,5) 跨過 y = 3 且位於 p 的右方，邊 (1,4) 到 (1,1) 雖然跨過 y = 3 但位於 p 的左方，穿過次數為 1，因此在內部。</li><li>座標差的絕對值最大為 2·10<sup>9</sup>，外積中的乘積最大為 4·10<sup>18</sup>，相減後的絕對值不超過 8·10<sup>18</sup>，超過 <code>int</code> 的範圍，因此座標與外積都使用 <code>long long</code>。</li><li>每個點要檢查全部 n 條邊，時間複雜度為 O(nm)，n 與 m 最大都是 1000，約 10<sup>6</sup> 次運算，不會超時。</li></ul></div>
+      </details>
+      <details class="collapse cses-fold">
+        <summary>AC 程式 <span class="collapse-tag">C++ · 46 行</span></summary>
+        <div class="collapse-body">
+<div class="code-block">
+  <div class="code-block-header"><span class="code-block-lang">cpp</span><button class="code-copy-btn" type="button">複製</button></div>
+<pre><code><span class="tk-kw">#include</span><span class="tk-st"> &lt;bits/stdc++.h&gt;</span>
+<span class="tk-kw">using</span> <span class="tk-kw">namespace</span> std;
+<span class="tk-kw">typedef</span> <span class="tk-kw">long</span> <span class="tk-kw">long</span> <span class="tk-kw">int</span> <span class="tk-kw">llt</span>;
+
+<span class="tk-kw">struct</span> Point {
+    <span class="tk-kw">llt</span> x, y;
+};
+
+<span class="tk-cm">// 向量 ab 與 ac 的外積，正代表 c 在 a 朝 b 的左側，0 代表三點共線</span>
+<span class="tk-kw">llt</span> <span class="tk-fn">cross</span>(Point a, Point b, Point c) {
+    <span class="tk-kw">return</span> (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x);
+}
+
+<span class="tk-cm">// p 是否在線段 ab 上，需要三點共線且座標落在兩端點之間</span>
+<span class="tk-kw">bool</span> <span class="tk-fn">onSegment</span>(Point a, Point b, Point p) {
+    <span class="tk-kw">if</span> (<span class="tk-fn">cross</span>(a, b, p) != <span class="tk-num">0</span>) <span class="tk-kw">return</span> <span class="tk-kw">false</span>;
+    <span class="tk-kw">bool</span> inX = <span class="tk-fn">min</span>(a.x, b.x) &lt;= p.x &amp;&amp; p.x &lt;= <span class="tk-fn">max</span>(a.x, b.x);
+    <span class="tk-kw">bool</span> inY = <span class="tk-fn">min</span>(a.y, b.y) &lt;= p.y &amp;&amp; p.y &lt;= <span class="tk-fn">max</span>(a.y, b.y);
+    <span class="tk-kw">return</span> inX &amp;&amp; inY;
+}
+
+<span class="tk-kw">int</span> <span class="tk-fn">main</span>() {
+    <span class="tk-kw">int</span> n, m;
+    cin &gt;&gt; n &gt;&gt; m;
+    vector&lt;Point&gt; <span class="tk-fn">poly</span>(n);
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> i = <span class="tk-num">0</span>; i &lt; n; i++) cin &gt;&gt; poly[i].x &gt;&gt; poly[i].y;
+    <span class="tk-kw">while</span> (m--) {
+        Point p;
+        cin &gt;&gt; p.x &gt;&gt; p.y;
+        <span class="tk-kw">bool</span> boundary = <span class="tk-kw">false</span>;
+        <span class="tk-kw">int</span> counter = <span class="tk-num">0</span>;  <span class="tk-cm">// 向右的射線穿過的邊數</span>
+        <span class="tk-cm">// 掃過每條邊，同時檢查 p 是否在邊上並累計穿越次數</span>
+        <span class="tk-kw">for</span> (<span class="tk-kw">int</span> i = <span class="tk-num">0</span>; i &lt; n; i++) {
+            Point a = poly[i], b = poly[(i + <span class="tk-num">1</span>) % n];
+            <span class="tk-kw">if</span> (<span class="tk-fn">onSegment</span>(a, b, p)) boundary = <span class="tk-kw">true</span>;
+            <span class="tk-cm">// 交換端點使 a 為 y 座標較小的一端</span>
+            <span class="tk-kw">if</span> (a.y &gt; b.y) <span class="tk-fn">swap</span>(a, b);
+            <span class="tk-cm">// 邊跨過 p 所在的水平線，下端點算、上端點不算，且邊位於 p 的右方</span>
+            <span class="tk-kw">if</span> (a.y &lt;= p.y &amp;&amp; p.y &lt; b.y &amp;&amp; <span class="tk-fn">cross</span>(a, b, p) &gt; <span class="tk-num">0</span>) counter++;
+        }
+        <span class="tk-cm">// 邊界優先，否則穿過奇數次在內部、偶數次在外部</span>
+        <span class="tk-kw">if</span> (boundary) cout &lt;&lt; <span class="tk-st">"BOUNDARY"</span> &lt;&lt; endl;
+        <span class="tk-kw">else</span> <span class="tk-kw">if</span> (counter % <span class="tk-num">2</span> == <span class="tk-num">1</span>) cout &lt;&lt; <span class="tk-st">"INSIDE"</span> &lt;&lt; endl;
+        <span class="tk-kw">else</span> cout &lt;&lt; <span class="tk-st">"OUTSIDE"</span> &lt;&lt; endl;
+    }
+}</code></pre>
+</div>
+        </div>
+      </details>
+    </section>
+    <section id="p2193" class="cses-problem">
+      <span class="section-eyebrow">第 05 題 · Pick 定理 · 鞋帶公式</span>
+      <h2>Polygon Lattice Points</h2>
+      <div class="cses-meta"><span class="cses-tag">Pick 定理</span><span class="cses-tag">鞋帶公式</span><span class="cses-limit">時限 1.00 s · 記憶體 512 MB</span><a class="cses-link" href="https://cses.fi/problemset/task/2193" target="_blank" rel="noopener">CSES 2193 ↗</a></div>
+      <h3>題目敘述</h3>
+      <p>給定一個多邊形，計算位於多邊形內部的格點數與位於邊界上的格點數。格點是指兩個座標都是整數的點。</p>
+      <p>多邊形由n個頂點(x<sub>1</sub>,y<sub>1</sub>),(x<sub>2</sub>,y<sub>2</sub>),…,(x<sub>n</sub>,y<sub>n</sub>)組成。對於i=1,2,…,n-1，頂點(x<sub>i</sub>,y<sub>i</sub>)與(x<sub>i+1</sub>,y<sub>i+1</sub>)相鄰，頂點(x<sub>1</sub>,y<sub>1</sub>)與(x<sub>n</sub>,y<sub>n</sub>)也相鄰。</p>
+      <p>輸入第一行是整數n，代表頂點數。接下來n行描述頂點，第i行有兩個整數x<sub>i</sub>和y<sub>i</sub>。題目保證多邊形是簡單多邊形，也就是任兩條邊除了相鄰邊共用的頂點以外沒有交點。</p>
+      <p>輸出兩個整數，依序是多邊形內部的格點數與邊界上的格點數。</p>
+      <p class="cses-label">測資範圍</p>
+      <ul class="cses-ranges"><li>3 ≤ n ≤ 10<sup>5</sup></li><li>-10<sup>9</sup> ≤ x<sub>i</sub>, y<sub>i</sub> ≤ 10<sup>9</sup></li></ul>
+      <h3>範例測資</h3>
+      <div class="cses-samples"><div class="cses-sample"><div class="cses-sample-head">Input</div><pre>4
+1 1
+5 3
+3 5
+1 4</pre></div><div class="cses-sample"><div class="cses-sample-head">Output</div><pre>6 8</pre></div></div>
+      
+      <details class="collapse cses-fold">
+        <summary>解題思路 <span class="collapse-tag">21 個重點</span></summary>
+        <div class="collapse-body"><ul class="cses-ideas"><li>座標範圍達 10<sup>9</sup>，多邊形內的格點最多約有 4·10<sup>18</sup> 個，無法逐一檢查，需要用公式直接算出兩種格點數。</li><li>Pick 定理描述格點多邊形的面積，對於頂點都是格點的簡單多邊形，面積 A、內部格點數 I 與邊界格點數 B 滿足 A = I + B/2 - 1。</li><li>移項得到 I = A - B/2 + 1，再寫成 I = (2A - B + 2) / 2，只要算出 2A 與 B 就能得到 I。</li><li>2A 用鞋帶公式計算，也就是把每組相鄰頂點 (x<sub>i</sub>, y<sub>i</sub>) 與 (x<sub>i+1</sub>, y<sub>i+1</sub>) 的 x<sub>i</sub>·y<sub>i+1</sub> - x<sub>i+1</sub>·y<sub>i</sub> 全部加總後取絕對值。</li><li>B 逐條邊計算，對於從 (x<sub>i</sub>, y<sub>i</sub>) 到 (x<sub>i+1</sub>, y<sub>i+1</sub>) 的邊，令 dx = x<sub>i+1</sub> - x<sub>i</sub>、dy = y<sub>i+1</sub> - y<sub>i</sub>、g = gcd(|dx|, |dy|)，這條邊上的格點恰好有 g + 1 個。</li><li>原因是邊上的點可以寫成 (x<sub>i</sub> + t·dx, y<sub>i</sub> + t·dy)，其中 0 ≤ t ≤ 1，這個點是格點的條件是 t·dx 與 t·dy 都是整數。</li><li>能讓 t·dx 與 t·dy 都是整數的 t 恰好是 1/g 的整數倍，因此格點出現在 t = 0, 1/g, 2/g, …, 1，共 g + 1 個。</li><li>每條邊只計算不含終點的 g 個格點，終點會在下一條邊被當作起點計算，因此每個頂點恰好算一次，把每條邊的 g 加總即為 B。</li><li>dx 或 dy 為 0 時 gcd(0, k) = k，水平邊與垂直邊的格點數同樣正確。</li><li><code>__gcd</code> 是 GCC 提供的最大公因數函式，<code>std::gcd</code> 要到 C++17 才加入，為了相容 C++11 因此使用 <code>__gcd</code>。</li><li>座標差可能為負，<code>__gcd</code> 遇到負數時回傳值可能是負的，因此傳入前先取絕對值。</li><li>以範例為例，2A = 18，四條邊的 g 依序為 2、2、1、3，B = 8，I = (18 - 8 + 2) / 2 = 6，與答案相符。</li><li>I 是整數，因此 2A - B + 2 = 2I 必為偶數，整數除以 2 不會產生誤差。</li><li>座標相乘最大為 10<sup>18</sup>，每一項的絕對值最大為 2·10<sup>18</sup>，超過 <code>int</code> 的範圍，因此座標與每一項都使用 <code>long long</code> 計算。</li><li>多邊形位於邊長 2·10<sup>9</sup> 的正方形內，最終的 2A 不超過 8·10<sup>18</sup>，在 <code>long long</code> 的範圍內。</li><li>累加途中的部分和則沒有這個保證，螺旋形這類繞很多圈的多邊形走到一半時，同一塊區域會被同號重複計算許多次，部分和可能遠超過 <code>long long</code> 的上限約 9.2·10<sup>18</sup>。</li><li>因此鞋帶公式的總和 <code>sum</code> 改用 GCC 提供的 128 位元整數 <code>__int128</code> 累加，部分和的絕對值不超過 n × 2·10<sup>18</sup> = 2·10<sup>23</sup>，不會溢位。</li><li>標準的 <code>abs</code> 不保證支援 <code>__int128</code>，因此以 <code>if</code> 判斷正負取絕對值，再轉回 <code>long long</code> 存進 <code>area2</code>，2A 不超過 8·10<sup>18</sup>，轉換後的值不變。</li><li>每條邊的 g 最大為 2·10<sup>9</sup>，B 最大約 10<sup>5</sup> × 2·10<sup>9</sup> = 2·10<sup>14</sup>，同樣超過 <code>int</code> 的範圍，需使用 <code>long long</code>。</li><li>每條邊計算一次外積與一次最大公因數，最大公因數的計算需要 O(log C) 時間，C 是座標差的最大值，總時間複雜度為 O(n log C)。</li><li>輸入量大，需關閉同步以加快讀取。</li></ul></div>
+      </details>
+      <details class="collapse cses-fold">
+        <summary>AC 程式 <span class="collapse-tag">C++ · 27 行</span></summary>
+        <div class="collapse-body">
+<div class="code-block">
+  <div class="code-block-header"><span class="code-block-lang">cpp</span><button class="code-copy-btn" type="button">複製</button></div>
+<pre><code><span class="tk-kw">#include</span><span class="tk-st"> &lt;bits/stdc++.h&gt;</span>
+<span class="tk-kw">using</span> <span class="tk-kw">namespace</span> std;
+<span class="tk-kw">typedef</span> <span class="tk-kw">long</span> <span class="tk-kw">long</span> <span class="tk-kw">int</span> <span class="tk-kw">llt</span>;
+
+<span class="tk-kw">int</span> <span class="tk-fn">main</span>() {
+    ios::<span class="tk-fn">sync_with_stdio</span>(<span class="tk-kw">false</span>);
+    cin.<span class="tk-fn">tie</span>(<span class="tk-kw">nullptr</span>);
+    <span class="tk-kw">int</span> n;
+    cin &gt;&gt; n;
+    vector&lt;<span class="tk-kw">llt</span>&gt; <span class="tk-fn">x</span>(n), <span class="tk-fn">y</span>(n);
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> i = <span class="tk-num">0</span>; i &lt; n; i++) cin &gt;&gt; x[i] &gt;&gt; y[i];
+    <span class="tk-kw">__int128</span> sum = <span class="tk-num">0</span>;  <span class="tk-cm">// 鞋帶公式的總和，累加途中的部分和可能超過 llt</span>
+    <span class="tk-kw">llt</span> boundary = <span class="tk-num">0</span>;  <span class="tk-cm">// 邊界格點數 B，最大約 2·10^14</span>
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> i = <span class="tk-num">0</span>; i &lt; n; i++) {
+        <span class="tk-kw">int</span> j = (i + <span class="tk-num">1</span>) % n;  <span class="tk-cm">// 最後一個頂點的下一個是第一個頂點</span>
+        <span class="tk-cm">// 鞋帶公式累加相鄰頂點的外積，每一項最大 2·10^18，先以 llt 算出再累加</span>
+        sum += x[i] * y[j] - x[j] * y[i];
+        <span class="tk-cm">// 這條邊上不含終點的格點數是 gcd(|dx|, |dy|)</span>
+        boundary += <span class="tk-fn">__gcd</span>(<span class="tk-fn">abs</span>(x[j] - x[i]), <span class="tk-fn">abs</span>(y[j] - y[i]));
+    }
+    <span class="tk-cm">// 取絕對值得到面積的兩倍 2A，最大 8·10^18，可轉回 llt</span>
+    <span class="tk-kw">if</span> (sum &lt; <span class="tk-num">0</span>) sum = -sum;
+    <span class="tk-kw">llt</span> area2 = (<span class="tk-kw">llt</span>)sum;
+    <span class="tk-cm">// Pick 定理 A = I + B/2 - 1 移項得 I = (2A - B + 2) / 2</span>
+    <span class="tk-kw">llt</span> inside = (area2 - boundary + <span class="tk-num">2</span>) / <span class="tk-num">2</span>;
+    cout &lt;&lt; inside &lt;&lt; <span class="tk-st">" "</span> &lt;&lt; boundary &lt;&lt; endl;
+}</code></pre>
+</div>
+        </div>
+      </details>
+    </section>
+    <section id="p2194" class="cses-problem">
+      <span class="section-eyebrow">第 06 題 · 最近點對 · 掃描線</span>
+      <h2>Minimum Euclidean Distance</h2>
+      <div class="cses-meta"><span class="cses-tag">最近點對</span><span class="cses-tag">掃描線</span><span class="cses-limit">時限 1.00 s · 記憶體 512 MB</span><a class="cses-link" href="https://cses.fi/problemset/task/2194" target="_blank" rel="noopener">CSES 2194 ↗</a></div>
+      <h3>題目敘述</h3>
+      <p>給定平面上的一組點，求兩個不同的點之間最小的歐幾里得距離。兩點(x<sub>1</sub>, y<sub>1</sub>)與(x<sub>2</sub>, y<sub>2</sub>)之間的歐幾里得距離為√((x<sub>1</sub> - x<sub>2</sub>)<sup>2</sup> + (y<sub>1</sub> - y<sub>2</sub>)<sup>2</sup>)。</p>
+      <p>輸入第一行是整數n，代表點的數量。接下來n行描述這些點，每行有兩個整數x和y。所有點互不相同。</p>
+      <p>輸出一個整數d<sup>2</sup>，其中d是最小的歐幾里得距離，輸出平方可以保證結果是整數。</p>
+      <p class="cses-label">測資範圍</p>
+      <ul class="cses-ranges"><li>2 ≤ n ≤ 2·10<sup>5</sup></li><li>-10<sup>9</sup> ≤ x, y ≤ 10<sup>9</sup></li></ul>
+      <h3>範例測資</h3>
+      <div class="cses-samples"><div class="cses-sample"><div class="cses-sample-head">Input</div><pre>4
+2 1
+4 4
+1 2
+6 3</pre></div><div class="cses-sample"><div class="cses-sample-head">Output</div><pre>2</pre></div></div>
+      
+      <details class="collapse cses-fold">
+        <summary>解題思路 <span class="collapse-tag">21 個重點</span></summary>
+        <div class="collapse-body"><ul class="cses-ideas"><li>枚舉所有點對需要 O(n<sup>2</sup>) 的時間，n 最大 2·10<sup>5</sup> 時約有 2·10<sup>10</sup> 個點對，會超時。</li><li>題目要求輸出距離的平方，距離越小平方也越小，因此全程比較距離平方 dx<sup>2</sup> + dy<sup>2</sup> 即可，都用整數計算，不會有浮點誤差。</li><li>這裡使用掃描線，也就是把點依某個方向排序後依序處理，並在處理過程中維護與目前位置相關的點。</li><li>先把點依 x 由小到大排序，再由左往右逐一處理，每個點只與左邊已處理過的點比較，這樣每個點對都會在處理右邊那個點時檢查到。</li><li>令 <code>Min</code> 為目前找到的最小距離平方，d 為對應的最小距離，若左邊某個點與目前的點 x 差超過 d，兩點的距離一定超過 d，不可能更新答案。</li><li>因此只需保留 x 座標落在 [x - d, x] 內的點，這些點存放在 <code>set</code> 中，<code>set</code> 是內部保持由小到大排序的容器，插入、刪除與查詢都是 O(log n)。</li><li>點以 (y, x) 的形式存進 <code>set</code>，<code>pair</code> 先比較第一個值，因此 <code>set</code> 中的點會依 y 排序。</li><li>d 只會越來越小，x 差已經超過 d 的點之後也不會再需要，所以用指標 <code>l</code> 由左往右移除這些點，每個點最多被移除一次。</li><li>同理，y 差超過 d 的點也不可能更新答案，所以只需檢查 y 座標落在 [y - d, y + d] 內的點。</li><li>在 <code>set</code> 上用 <code>lower_bound</code> 找到第一個 y 座標不小於 y - d 的點，回傳值是指向該點的 iterator，iterator 可以想成容器中某個元素的位置，從這裡往後逐一檢查，直到 y 座標超過 y + d 為止。</li><li>要檢查的點都落在寬 d、高 2d 的矩形內，而且彼此的距離都至少是 d，因為 d 是目前為止所有點對中的最小距離。</li><li>把這個矩形切成 8 個邊長 d/2 的小正方形，每個小正方形的對角線都比 d 短，最多只能放一個點，因此每次需要檢查的點只有常數個。</li><li>d 由 <code>Min</code> 開根號得到，<code>sqrt</code> 使用浮點數計算，可能有微小的誤差使結果少 1，因此取整數後再加 1，範圍稍微變大只會多檢查幾個點，不影響正確性。</li><li><code>Min</code> 的初始值是 <code>long long</code> 的最大值 <code>LLONG_MAX</code>，代表還沒有找到任何點對，此時 d 約為 3·10<sup>9</sup>，比任何 x 差與 y 差都大，因此第二個點一定會與第一個點比較。</li><li>以範例說明，依 x 排序後是 (1, 2)、(2, 1)、(4, 4)、(6, 3)，處理 (2, 1) 時與 (1, 2) 比較，得到距離平方 2，之後 d 都是 2。</li><li>處理 (4, 4) 時，(1, 2) 的 x 差為 3 而被移除，(2, 1) 的 y 座標不在 [2, 6] 內而不必檢查。</li><li>處理 (6, 3) 時，(2, 1) 的 x 差為 4 而被移除，只與 (4, 4) 比較得到 5，答案維持為 2。</li><li>排序需要 O(n log n)，每個點加入與移除 <code>set</code> 各一次，每次查詢只檢查常數個點，總時間複雜度為 O(n log n)。</li><li>座標差最大為 2·10<sup>9</sup>，距離平方最大約 2 × (2·10<sup>9</sup>)<sup>2</sup> = 8·10<sup>18</sup>，仍在 <code>long long</code> 的上限約 9.2·10<sup>18</sup> 以內。</li><li>d 最大約 3·10<sup>9</sup>，y - d 與 y + d 會超過 <code>int</code> 的範圍，因此座標也使用 <code>long long</code>。</li><li>輸入量大，需關閉同步以加快讀取。</li></ul></div>
+      </details>
+      <details class="collapse cses-fold">
+        <summary>AC 程式 <span class="collapse-tag">C++ · 34 行</span></summary>
+        <div class="collapse-body">
+<div class="code-block">
+  <div class="code-block-header"><span class="code-block-lang">cpp</span><button class="code-copy-btn" type="button">複製</button></div>
+<pre><code><span class="tk-kw">#include</span><span class="tk-st"> &lt;bits/stdc++.h&gt;</span>
+<span class="tk-kw">using</span> <span class="tk-kw">namespace</span> std;
+<span class="tk-kw">typedef</span> <span class="tk-kw">long</span> <span class="tk-kw">long</span> <span class="tk-kw">int</span> <span class="tk-kw">llt</span>;
+
+<span class="tk-kw">int</span> <span class="tk-fn">main</span>() {
+    ios::<span class="tk-fn">sync_with_stdio</span>(<span class="tk-kw">false</span>);
+    cin.<span class="tk-fn">tie</span>(<span class="tk-kw">nullptr</span>);
+    <span class="tk-kw">int</span> n;
+    cin &gt;&gt; n;
+    vector&lt;pair&lt;<span class="tk-kw">llt</span>, <span class="tk-kw">llt</span>&gt;&gt; <span class="tk-fn">p</span>(n);
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> i = <span class="tk-num">0</span>; i &lt; n; i++) cin &gt;&gt; p[i].first &gt;&gt; p[i].second;
+    <span class="tk-cm">// 依 x 由小到大排序，由左往右掃描</span>
+    <span class="tk-fn">sort</span>(p.<span class="tk-fn">begin</span>(), p.<span class="tk-fn">end</span>());
+    set&lt;pair&lt;<span class="tk-kw">llt</span>, <span class="tk-kw">llt</span>&gt;&gt; active;  <span class="tk-cm">// x 差不超過 d 的點，存成 (y, x) 使其依 y 排序</span>
+    <span class="tk-kw">llt</span> Min = LLONG_MAX;  <span class="tk-cm">// 目前最小距離的平方</span>
+    <span class="tk-kw">int</span> l = <span class="tk-num">0</span>;  <span class="tk-cm">// active 中最左邊的點在 p 中的索引</span>
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> i = <span class="tk-num">0</span>; i &lt; n; i++) {
+        <span class="tk-kw">llt</span> d = (<span class="tk-kw">llt</span>)<span class="tk-fn">sqrt</span>((<span class="tk-kw">double</span>)Min) + <span class="tk-num">1</span>;  <span class="tk-cm">// 目前的最小距離，多加 1 避免浮點誤差</span>
+        <span class="tk-cm">// 移除 x 差超過 d 的點</span>
+        <span class="tk-kw">while</span> (p[i].first - p[l].first &gt; d) {
+            active.<span class="tk-fn">erase</span>({p[l].second, p[l].first});
+            l++;
+        }
+        <span class="tk-cm">// 只檢查 y 座標落在 [y - d, y + d] 內的點</span>
+        <span class="tk-kw">auto</span> it = active.<span class="tk-fn">lower_bound</span>({p[i].second - d, LLONG_MIN});
+        <span class="tk-kw">while</span> (it != active.<span class="tk-fn">end</span>() &amp;&amp; it-&gt;first &lt;= p[i].second + d) {
+            <span class="tk-kw">llt</span> dx = p[i].first - it-&gt;second, dy = p[i].second - it-&gt;first;
+            Min = <span class="tk-fn">min</span>(Min, dx * dx + dy * dy);
+            it++;
+        }
+        active.<span class="tk-fn">insert</span>({p[i].second, p[i].first});
+    }
+    cout &lt;&lt; Min &lt;&lt; endl;
+}</code></pre>
+</div>
+        </div>
+      </details>
+    </section>
+    <section id="p2195" class="cses-problem">
+      <span class="section-eyebrow">第 07 題 · 凸包 · 外積</span>
+      <h2>Convex Hull</h2>
+      <div class="cses-meta"><span class="cses-tag">凸包</span><span class="cses-tag">外積</span><span class="cses-limit">時限 1.00 s · 記憶體 512 MB</span><a class="cses-link" href="https://cses.fi/problemset/task/2195" target="_blank" rel="noopener">CSES 2195 ↗</a></div>
+      <h3>題目敘述</h3>
+      <p>給定平面上的n個點，求出這些點的凸包。凸包是包含所有點的最小凸多邊形。</p>
+      <p>輸入第一行是整數n，代表點的數量。接下來n行描述這些點，每行有兩個整數x和y，代表一個點的座標。所有點互不相同，且凸包的面積為正。</p>
+      <p>先輸出一個整數k，代表位於凸包上的點的數量。接著輸出k行，每行是一個位於凸包上的點的座標，點的順序不限。所有位於凸包上的點都要輸出，包含落在凸包的邊上、但不是頂點的點。</p>
+      <p class="cses-label">測資範圍</p>
+      <ul class="cses-ranges"><li>3 ≤ n ≤ 2·10<sup>5</sup></li><li>-10<sup>9</sup> ≤ x, y ≤ 10<sup>9</sup></li></ul>
+      <h3>範例測資</h3>
+      <div class="cses-samples"><div class="cses-sample"><div class="cses-sample-head">Input</div><pre>6
+2 1
+2 5
+3 3
+4 3
+4 4
+6 3</pre></div><div class="cses-sample"><div class="cses-sample-head">Output</div><pre>4
+2 1
+2 5
+4 4
+6 3</pre></div></div>
+      
+      <details class="collapse cses-fold">
+        <summary>解題思路 <span class="collapse-tag">19 個重點</span></summary>
+        <div class="collapse-body"><ul class="cses-ideas"><li>凸包，也就是包含所有點的最小凸多邊形，可以想成用橡皮筋套住所有點後，橡皮筋所圍出的形狀。</li><li>判斷三個點的轉向要用外積，三點 a、b、c 的外積為 (b<sub>x</sub> - a<sub>x</sub>)(c<sub>y</sub> - a<sub>y</sub>) - (b<sub>y</sub> - a<sub>y</sub>)(c<sub>x</sub> - a<sub>x</sub>)，也就是向量 b - a 與向量 c - a 的外積。</li><li>外積為正代表 a → b → c 是逆時針方向的左轉，為負代表順時針方向的右轉，為 0 代表三點共線。</li><li>這裡使用 Andrew 演算法，先把點依 x 由小到大排序，x 相同時依 y 由小到大排序，排序後的第一個點與最後一個點一定是凸包的頂點。</li><li>凸包可以從這兩個點切成下凸包與上凸包兩段，下凸包是從最左邊的點沿著凸包下緣走到最右邊的點的折線。</li><li>沿著下凸包由左往右走時，每次轉彎都是左轉，只有經過同一條邊上的共線點時才是直走。</li><li>由左往右掃描排序後的點，用陣列 <code>hull</code> 當作堆疊，存放目前建出的折線，新的點 <code>p[i]</code> 在目前處理過的點中排序最後，也就是最右邊的點，因此它必定是這段折線新的終點。</li><li>加入 <code>p[i]</code> 之前，若 <code>hull</code> 的最後兩個點與 <code>p[i]</code> 形成右轉，代表最後一個點位於倒數第二個點與 <code>p[i]</code> 連線的上方，不可能在下凸包上，因此將它移除。</li><li>移除後再用新的最後兩個點重複檢查，直到不再右轉或只剩一個點為止，再把 <code>p[i]</code> 加入 <code>hull</code>。</li><li>題目要求輸出凸包邊上的所有點，共線的點外積為 0，因此只在外積小於 0 時移除，外積等於 0 的點保留下來。</li><li>上凸包的建法相同，把點反轉後由右往左掃描，沿著凸包上緣由右往左走時轉彎同樣都是左轉，所以兩段可以共用同一段程式。</li><li>變數 <code>start</code> 記錄這一輪的折線在 <code>hull</code> 中的起點，移除時只檢查這一輪加入的點，不會影響另一段。</li><li>下凸包的終點是最右邊的點，也就是上凸包的起點，上凸包的終點則是下凸包的起點，因此每一輪結束時移除最後一個點，兩段接起來後每個點恰好出現一次。</li><li>以範例說明，排序後依序是 (2, 1)、(2, 5)、(3, 3)、(4, 3)、(4, 4)、(6, 3)，下凸包只有 (2, 1) 與 (6, 3) 兩點。</li><li>上凸包由右往左得到 (6, 3)、(4, 4)、(2, 5)、(2, 1)，其中 (6, 3)、(4, 4)、(2, 5) 的外積為 0，(4, 4) 位於凸包的邊上而被保留，去掉重複的端點後共 4 個點。</li><li>每個點在每一輪最多被加入與移除各一次，兩輪掃描都是 O(n)，總時間複雜度由排序決定，為 O(n log n)。</li><li>座標差最大為 2·10<sup>9</sup>，外積中兩個差相乘最大約 4·10<sup>18</sup>，兩項相減後最大約 8·10<sup>18</sup>，超過 <code>int</code> 的範圍，但仍在 <code>long long</code> 的上限約 9.2·10<sup>18</sup> 以內，因此座標與外積都使用 <code>long long</code>。</li><li>輸入量大，需關閉同步以加快讀取。</li><li>所有點都在凸包上時，輸出多達 2·10<sup>5</sup> 行，每行都用 <code>endl</code> 會反覆 flush 輸出緩衝區，也就是每次都立刻把緩衝區的內容寫出，實測使最大測資的執行時間從約 0.2 秒增加到約 0.7 秒，因此輸出座標的那一行改用 <code>"\n"</code>。</li></ul></div>
+      </details>
+      <details class="collapse cses-fold">
+        <summary>AC 程式 <span class="collapse-tag">C++ · 36 行</span></summary>
+        <div class="collapse-body">
+<div class="code-block">
+  <div class="code-block-header"><span class="code-block-lang">cpp</span><button class="code-copy-btn" type="button">複製</button></div>
+<pre><code><span class="tk-kw">#include</span><span class="tk-st"> &lt;bits/stdc++.h&gt;</span>
+<span class="tk-kw">using</span> <span class="tk-kw">namespace</span> std;
+<span class="tk-kw">typedef</span> <span class="tk-kw">long</span> <span class="tk-kw">long</span> <span class="tk-kw">int</span> <span class="tk-kw">llt</span>;
+
+<span class="tk-cm">// 外積 (b - a) × (c - a)，正值代表 a → b → c 左轉，負值代表右轉，0 代表共線</span>
+<span class="tk-kw">llt</span> <span class="tk-fn">cross</span>(pair&lt;<span class="tk-kw">llt</span>, <span class="tk-kw">llt</span>&gt; a, pair&lt;<span class="tk-kw">llt</span>, <span class="tk-kw">llt</span>&gt; b, pair&lt;<span class="tk-kw">llt</span>, <span class="tk-kw">llt</span>&gt; c) {
+    <span class="tk-kw">return</span> (b.first - a.first) * (c.second - a.second) - (b.second - a.second) * (c.first - a.first);
+}
+
+<span class="tk-kw">int</span> <span class="tk-fn">main</span>() {
+    ios::<span class="tk-fn">sync_with_stdio</span>(<span class="tk-kw">false</span>);
+    cin.<span class="tk-fn">tie</span>(<span class="tk-kw">nullptr</span>);
+    <span class="tk-kw">int</span> n;
+    cin &gt;&gt; n;
+    vector&lt;pair&lt;<span class="tk-kw">llt</span>, <span class="tk-kw">llt</span>&gt;&gt; <span class="tk-fn">p</span>(n);
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> i = <span class="tk-num">0</span>; i &lt; n; i++) cin &gt;&gt; p[i].first &gt;&gt; p[i].second;
+    <span class="tk-cm">// 依 x 由小到大排序，x 相同時依 y 由小到大</span>
+    <span class="tk-fn">sort</span>(p.<span class="tk-fn">begin</span>(), p.<span class="tk-fn">end</span>());
+    vector&lt;pair&lt;<span class="tk-kw">llt</span>, <span class="tk-kw">llt</span>&gt;&gt; hull;
+    <span class="tk-cm">// 第一輪由左往右建下凸包，第二輪把點反轉後由右往左建上凸包</span>
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> pass = <span class="tk-num">0</span>; pass &lt; <span class="tk-num">2</span>; pass++) {
+        <span class="tk-kw">int</span> start = hull.<span class="tk-fn">size</span>();  <span class="tk-cm">// 這一輪的折線在 hull 中的起點</span>
+        <span class="tk-kw">for</span> (<span class="tk-kw">int</span> i = <span class="tk-num">0</span>; i &lt; n; i++) {
+            <span class="tk-cm">// 最後兩點與 p[i] 形成右轉時，最後一點不在凸包上，共線的點保留</span>
+            <span class="tk-kw">while</span> ((<span class="tk-kw">int</span>)hull.<span class="tk-fn">size</span>() - start &gt;= <span class="tk-num">2</span> &amp;&amp; <span class="tk-fn">cross</span>(hull[hull.<span class="tk-fn">size</span>() - <span class="tk-num">2</span>], hull.<span class="tk-fn">back</span>(), p[i]) &lt; <span class="tk-num">0</span>) {
+                hull.<span class="tk-fn">pop_back</span>();
+            }
+            hull.<span class="tk-fn">push_back</span>(p[i]);
+        }
+        hull.<span class="tk-fn">pop_back</span>();  <span class="tk-cm">// 終點是另一段的起點，移除以免重複</span>
+        <span class="tk-fn">reverse</span>(p.<span class="tk-fn">begin</span>(), p.<span class="tk-fn">end</span>());
+    }
+    cout &lt;&lt; hull.<span class="tk-fn">size</span>() &lt;&lt; endl;
+    <span class="tk-cm">// 輸出行數多，避免 endl 反覆 flush</span>
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> i = <span class="tk-num">0</span>; i &lt; (<span class="tk-kw">int</span>)hull.<span class="tk-fn">size</span>(); i++) cout &lt;&lt; hull[i].first &lt;&lt; <span class="tk-st">" "</span> &lt;&lt; hull[i].second &lt;&lt; <span class="tk-st">"\n"</span>;
+}</code></pre>
+</div>
+        </div>
+      </details>
+    </section>
+    <section id="p3410" class="cses-problem">
+      <span class="section-eyebrow">第 08 題 · 曼哈頓距離</span>
+      <h2>Maximum Manhattan Distances</h2>
+      <div class="cses-meta"><span class="cses-tag">曼哈頓距離</span><span class="cses-limit">時限 1.00 s · 記憶體 512 MB</span><a class="cses-link" href="https://cses.fi/problemset/task/3410" target="_blank" rel="noopener">CSES 3410 ↗</a></div>
+      <h3>題目敘述</h3>
+      <p>一個集合一開始是空的，接著依序加入n個點。每次加入一個點之後，計算集合中兩點之間的最大曼哈頓距離。兩點(x<sub>1</sub>, y<sub>1</sub>)與(x<sub>2</sub>, y<sub>2</sub>)之間的曼哈頓距離為|x<sub>1</sub> - x<sub>2</sub>| + |y<sub>1</sub> - y<sub>2</sub>|。</p>
+      <p>輸入第一行是整數n，代表點的數量。接下來n行依加入的順序描述這些點，每行有兩個整數x和y。所有點互不相同。</p>
+      <p>每次加入點之後，輸出一行目前的最大距離。集合中只有一個點時，最大距離為0。</p>
+      <p class="cses-label">測資範圍</p>
+      <ul class="cses-ranges"><li>1 ≤ n ≤ 2·10<sup>5</sup></li><li>-10<sup>9</sup> ≤ x, y ≤ 10<sup>9</sup></li></ul>
+      <h3>範例測資</h3>
+      <div class="cses-samples"><div class="cses-sample"><div class="cses-sample-head">Input</div><pre>5
+1 1
+3 2
+2 4
+2 1
+4 5</pre></div><div class="cses-sample"><div class="cses-sample-head">Output</div><pre>0
+3
+4
+4
+7</pre></div></div>
+      
+      <details class="collapse cses-fold">
+        <summary>解題思路 <span class="collapse-tag">17 個重點</span></summary>
+        <div class="collapse-body"><ul class="cses-ideas"><li>每加入一個點就與之前所有點逐一計算距離，總共需要 O(n<sup>2</sup>) 的時間，n 最大 2·10<sup>5</sup> 時約 2·10<sup>10</sup> 次運算，會超時。</li><li>絕對值滿足 |a| = max(a, -a)，因此 |x<sub>1</sub> - x<sub>2</sub>| + |y<sub>1</sub> - y<sub>2</sub>| 等於 ±(x<sub>1</sub> - x<sub>2</sub>) ± (y<sub>1</sub> - y<sub>2</sub>) 四種正負號組合中的最大值。</li><li>當兩個正負號分別與 x<sub>1</sub> - x<sub>2</sub>、y<sub>1</sub> - y<sub>2</sub> 同號時，該組合恰好等於距離，其餘組合都不會比它大，因此最大值就是距離本身。</li><li>四種組合可以分成兩對互為相反數的數，一個數與其相反數中較大的就是它的絕對值，因此距離等於 |(x<sub>1</sub> - x<sub>2</sub>) + (y<sub>1</sub> - y<sub>2</sub>)| 與 |(x<sub>1</sub> - x<sub>2</sub>) - (y<sub>1</sub> - y<sub>2</sub>)| 中較大的一個。</li><li>重新整理括號後，(x<sub>1</sub> - x<sub>2</sub>) + (y<sub>1</sub> - y<sub>2</sub>) = (x<sub>1</sub> + y<sub>1</sub>) - (x<sub>2</sub> + y<sub>2</sub>)，(x<sub>1</sub> - x<sub>2</sub>) - (y<sub>1</sub> - y<sub>2</sub>) = (x<sub>1</sub> - y<sub>1</sub>) - (x<sub>2</sub> - y<sub>2</sub>)。</li><li>令 u = x + y、v = x - y，兩點的曼哈頓距離就等於 |u<sub>1</sub> - u<sub>2</sub>| 與 |v<sub>1</sub> - v<sub>2</sub>| 中較大的一個，這個轉換相當於把座標軸旋轉 45 度。</li><li>所有點對的最大距離，等於所有點對 u 差的最大值與 v 差的最大值中較大的一個。</li><li>一群數兩兩相減的最大值，就是其中的最大值減去最小值，因此只需維護目前所有點 u 的最大值 <code>MaxU</code>、最小值 <code>MinU</code>，以及 v 的最大值 <code>MaxV</code>、最小值 <code>MinV</code>。</li><li>每加入一個點，用它的 u 與 v 更新這四個值，答案就是 <code>MaxU - MinU</code> 與 <code>MaxV - MinV</code> 中較大的一個，每次只需 O(1) 的時間。</li><li>以範例說明，五個點的 u 依序為 2、5、6、3、9，v 依序為 0、1、-2、1、-1。</li><li>加入第三個點後，u 的最大差為 6 - 2 = 4，v 的最大差為 1 - (-2) = 3，答案為 4。</li><li>加入第五個點後，u 的最大差變成 9 - 2 = 7，v 的最大差仍為 3，答案為 7。</li><li>只有一個點時，四個值都由同一個點決定，兩個差都是 0，答案自然是 0，不需要另外處理。</li><li>總時間複雜度為 O(n)。</li><li>u 與 v 的範圍是 -2·10<sup>9</sup> 到 2·10<sup>9</sup>，相減後最大可達 4·10<sup>9</sup>，超過 <code>int</code> 的範圍，因此座標與四個最值都使用 <code>long long</code>。</li><li>輸入量大，需關閉同步以加快讀取。</li><li>輸出多達 2·10<sup>5</sup> 行，每行都用 <code>endl</code> 會反覆 flush 輸出緩衝區，也就是每次都立刻把緩衝區的內容寫出，實測使最大測資的執行時間從約 0.1 秒增加到約 0.5 秒，因此這裡改用 <code>"\n"</code>。</li></ul></div>
+      </details>
+      <details class="collapse cses-fold">
+        <summary>AC 程式 <span class="collapse-tag">C++ · 23 行</span></summary>
+        <div class="collapse-body">
+<div class="code-block">
+  <div class="code-block-header"><span class="code-block-lang">cpp</span><button class="code-copy-btn" type="button">複製</button></div>
+<pre><code><span class="tk-kw">#include</span><span class="tk-st"> &lt;bits/stdc++.h&gt;</span>
+<span class="tk-kw">using</span> <span class="tk-kw">namespace</span> std;
+<span class="tk-kw">typedef</span> <span class="tk-kw">long</span> <span class="tk-kw">long</span> <span class="tk-kw">int</span> <span class="tk-kw">llt</span>;
+
+<span class="tk-kw">int</span> <span class="tk-fn">main</span>() {
+    ios::<span class="tk-fn">sync_with_stdio</span>(<span class="tk-kw">false</span>);
+    cin.<span class="tk-fn">tie</span>(<span class="tk-kw">nullptr</span>);
+    <span class="tk-kw">int</span> n;
+    cin &gt;&gt; n;
+    <span class="tk-cm">// u = x + y 與 v = x - y 的最大值與最小值</span>
+    <span class="tk-kw">llt</span> MaxU = LLONG_MIN, MinU = LLONG_MAX, MaxV = LLONG_MIN, MinV = LLONG_MAX;
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> i = <span class="tk-num">0</span>; i &lt; n; i++) {
+        <span class="tk-kw">llt</span> x, y;
+        cin &gt;&gt; x &gt;&gt; y;
+        <span class="tk-cm">// 用新點的 u 與 v 更新四個最值</span>
+        MaxU = <span class="tk-fn">max</span>(MaxU, x + y);
+        MinU = <span class="tk-fn">min</span>(MinU, x + y);
+        MaxV = <span class="tk-fn">max</span>(MaxV, x - y);
+        MinV = <span class="tk-fn">min</span>(MinV, x - y);
+        <span class="tk-cm">// 最大距離是 u 的最大差與 v 的最大差中較大的一個</span>
+        cout &lt;&lt; <span class="tk-fn">max</span>(MaxU - MinU, MaxV - MinV) &lt;&lt; <span class="tk-st">"\n"</span>;  <span class="tk-cm">// 輸出行數多，避免 endl 反覆 flush</span>
+    }
+}</code></pre>
+</div>
+        </div>
+      </details>
+    </section>
+    <section id="p3411" class="cses-problem">
+      <span class="section-eyebrow">第 09 題 · 曼哈頓距離 · 前綴和</span>
+      <h2>All Manhattan Distances</h2>
+      <div class="cses-meta"><span class="cses-tag">曼哈頓距離</span><span class="cses-tag">前綴和</span><span class="cses-limit">時限 1.00 s · 記憶體 512 MB</span><a class="cses-link" href="https://cses.fi/problemset/task/3411" target="_blank" rel="noopener">CSES 3411 ↗</a></div>
+      <h3>題目敘述</h3>
+      <p>給定平面上的n個點，計算所有點對之間曼哈頓距離的總和，每個點對只計算一次。兩點(x<sub>1</sub>, y<sub>1</sub>)與(x<sub>2</sub>, y<sub>2</sub>)之間的曼哈頓距離為|x<sub>1</sub> - x<sub>2</sub>| + |y<sub>1</sub> - y<sub>2</sub>|。</p>
+      <p>輸入第一行是整數n，代表點的數量。接下來n行描述這些點，每行有兩個整數x和y。所有點互不相同。</p>
+      <p>輸出所有點對的曼哈頓距離總和。</p>
+      <p class="cses-label">測資範圍</p>
+      <ul class="cses-ranges"><li>1 ≤ n ≤ 2·10<sup>5</sup></li><li>-10<sup>9</sup> ≤ x, y ≤ 10<sup>9</sup></li></ul>
+      <h3>範例測資</h3>
+      <div class="cses-samples"><div class="cses-sample"><div class="cses-sample-head">Input</div><pre>5
+1 1
+3 2
+2 4
+2 1
+4 5</pre></div><div class="cses-sample"><div class="cses-sample-head">Output</div><pre>36</pre></div></div>
+      
+      <details class="collapse cses-fold">
+        <summary>解題思路 <span class="collapse-tag">20 個重點</span></summary>
+        <div class="collapse-body"><ul class="cses-ideas"><li>逐一枚舉所有點對需要 O(n<sup>2</sup>) 的時間，n 最大 2·10<sup>5</sup> 時約有 2·10<sup>10</sup> 個點對，會超時。</li><li>曼哈頓距離是 x 座標差的絕對值加上 y 座標差的絕對值，兩個方向互不影響。</li><li>因此距離總和等於所有點對的 x 座標差總和，加上所有點對的 y 座標差總和，兩個方向可以分開計算。</li><li>以 x 方向為例，把 x 座標由小到大排序，記為 v<sub>0</sub> ≤ v<sub>1</sub> ≤ … ≤ v<sub>n-1</sub>，索引從 0 開始，v<sub>i</sub> 前面恰好有 i 個數。</li><li>排序後 v<sub>i</sub> 不小於前面的每一個數，它與前面每個數的差都是非負的，因此不需要取絕對值。</li><li>v<sub>i</sub> 與前面 i 個數的差總和為 (v<sub>i</sub> - v<sub>0</sub>) + (v<sub>i</sub> - v<sub>1</sub>) + … + (v<sub>i</sub> - v<sub>i-1</sub>)，整理後等於 i × v<sub>i</sub> 減去 v<sub>0</sub> 到 v<sub>i-1</sub> 的總和。</li><li>每個點對都恰好在掃描到排序較後的那個數時計算一次，因此把每個位置的結果加總，就是 x 方向所有點對的差總和。</li><li>v<sub>0</sub> 到 v<sub>i-1</sub> 的總和以變數 <code>prefix</code> 邊掃描邊累加，也就是前綴和，指陣列開頭到某個位置為止的累加總和，因此每個位置只需 O(1) 的計算。</li><li>函式 <code>sumOfDiffs</code> 負責排序與掃描，y 方向呼叫同一個函式再算一次，兩個結果相加即為答案。</li><li>以範例說明，x 座標排序後是 1、2、2、3、4，各位置的結果依序為 0、1、1、4、8，總和為 14。</li><li>y 座標排序後是 1、1、2、4、5，各位置的結果依序為 0、0、2、8、12，總和為 22，兩者相加得到 36。</li><li>排序需要 O(n log n)，掃描只需 O(n)，總時間複雜度為 O(n log n)，n 最大 2·10<sup>5</sup> 時約 3.6·10<sup>6</sup> 次運算。</li><li><code>prefix</code> 的絕對值最大約 2·10<sup>5</sup> × 10<sup>9</sup> = 2·10<sup>14</sup>，超過 <code>int</code> 的範圍，需使用 <code>long long</code>，計算 i × v<sub>i</sub> 時也要先用 <code>1LL *</code> 轉型再相乘。</li><li>答案本身的上限要另外估計，n = 2·10<sup>5</sup> 時，若一半的點靠近 x = -10<sup>9</sup>、另一半靠近 x = 10<sup>9</sup>，跨兩半的點對約有 10<sup>5</sup> × 10<sup>5</sup> 個，每對的 x 差約 2·10<sup>9</sup>，x 方向的總和約為 2·10<sup>19</sup>。</li><li>點平均分布在四個角落附近時，y 方向同樣可達約 2·10<sup>19</sup>，答案最大約 4·10<sup>19</sup>，超過 <code>long long</code> 的上限約 9.2·10<sup>18</sup>，也超過 <code>unsigned long long</code> 的上限約 1.8·10<sup>19</sup>。</li><li>即使是全範圍隨機產生的 2·10<sup>5</sup> 個點，答案也約為 2.7·10<sup>19</sup>，同樣超過 <code>unsigned long long</code> 的範圍。</li><li>因此總和使用 GCC 內建的 128 位元整數 <code>__int128</code>，它能表示的最大值約為 1.7·10<sup>38</sup>。</li><li><code>cout</code> 無法直接輸出 <code>__int128</code>，因此用 <code>ans % 10</code> 逐一取出最低位的數字組成字串，再把字串反轉後輸出。</li><li>n = 1 時沒有任何點對，答案為 0，此時迴圈不會執行，字串是空的，因此另外輸出 <code>0</code>。</li><li>輸入量大，需關閉同步以加快讀取。</li></ul></div>
+      </details>
+      <details class="collapse cses-fold">
+        <summary>AC 程式 <span class="collapse-tag">C++ · 36 行</span></summary>
+        <div class="collapse-body">
+<div class="code-block">
+  <div class="code-block-header"><span class="code-block-lang">cpp</span><button class="code-copy-btn" type="button">複製</button></div>
+<pre><code><span class="tk-kw">#include</span><span class="tk-st"> &lt;bits/stdc++.h&gt;</span>
+<span class="tk-kw">using</span> <span class="tk-kw">namespace</span> std;
+<span class="tk-kw">typedef</span> <span class="tk-kw">long</span> <span class="tk-kw">long</span> <span class="tk-kw">int</span> <span class="tk-kw">llt</span>;
+
+<span class="tk-cm">// 所有數對差的絕對值總和，最大約 2·10^19，超過 llt</span>
+<span class="tk-kw">__int128</span> <span class="tk-fn">sumOfDiffs</span>(vector&lt;<span class="tk-kw">int</span>&gt;&amp; v) {
+    <span class="tk-fn">sort</span>(v.<span class="tk-fn">begin</span>(), v.<span class="tk-fn">end</span>());
+    <span class="tk-kw">__int128</span> total = <span class="tk-num">0</span>;
+    <span class="tk-kw">llt</span> prefix = <span class="tk-num">0</span>;  <span class="tk-cm">// v[0] 到 v[i-1] 的總和，最大約 2·10^14</span>
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> i = <span class="tk-num">0</span>; i &lt; (<span class="tk-kw">int</span>)v.<span class="tk-fn">size</span>(); i++) {
+        <span class="tk-cm">// v[i] 與前面 i 個數的差總和為 i × v[i] 減去 prefix</span>
+        total += <span class="tk-num">1LL</span> * i * v[i] - prefix;
+        prefix += v[i];
+    }
+    <span class="tk-kw">return</span> total;
+}
+
+<span class="tk-kw">int</span> <span class="tk-fn">main</span>() {
+    ios::<span class="tk-fn">sync_with_stdio</span>(<span class="tk-kw">false</span>);
+    cin.<span class="tk-fn">tie</span>(<span class="tk-kw">nullptr</span>);
+    <span class="tk-kw">int</span> n;
+    cin &gt;&gt; n;
+    vector&lt;<span class="tk-kw">int</span>&gt; <span class="tk-fn">x</span>(n), <span class="tk-fn">y</span>(n);
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> i = <span class="tk-num">0</span>; i &lt; n; i++) cin &gt;&gt; x[i] &gt;&gt; y[i];
+    <span class="tk-cm">// x 方向與 y 方向分開計算再相加</span>
+    <span class="tk-kw">__int128</span> ans = <span class="tk-fn">sumOfDiffs</span>(x) + <span class="tk-fn">sumOfDiffs</span>(y);
+    <span class="tk-cm">// cout 無法輸出 __int128，從最低位開始逐位取出數字組成字串</span>
+    string s;
+    <span class="tk-kw">while</span> (ans &gt; <span class="tk-num">0</span>) {
+        s += <span class="tk-kw">char</span>(<span class="tk-st">'0'</span> + ans % <span class="tk-num">10</span>);
+        ans /= <span class="tk-num">10</span>;
+    }
+    <span class="tk-kw">if</span> (s.<span class="tk-fn">empty</span>()) s = <span class="tk-st">"0"</span>;  <span class="tk-cm">// 沒有點對時答案為 0</span>
+    <span class="tk-fn">reverse</span>(s.<span class="tk-fn">begin</span>(), s.<span class="tk-fn">end</span>());
+    cout &lt;&lt; s &lt;&lt; endl;
+}</code></pre>
+</div>
+        </div>
+      </details>
+    </section>
+    <section id="p1740" class="cses-problem">
+      <span class="section-eyebrow">第 10 題 · 掃描線 · BIT</span>
+      <h2>Intersection Points</h2>
+      <div class="cses-meta"><span class="cses-tag">掃描線</span><span class="cses-tag">BIT</span><span class="cses-limit">時限 1.00 s · 記憶體 512 MB</span><a class="cses-link" href="https://cses.fi/problemset/task/1740" target="_blank" rel="noopener">CSES 1740 ↗</a></div>
+      <h3>題目敘述</h3>
+      <p>給定n條水平或垂直的線段，計算這些線段共有幾個交點。</p>
+      <p>題目保證互相平行的線段不會相交，而且任何線段的端點都不是交點。</p>
+      <p>輸入第一行是一個整數n，代表線段的數量。接下來n行描述線段，每行有四個整數x<sub>1</sub>、y<sub>1</sub>、x<sub>2</sub>、y<sub>2</sub>，代表一條從點(x<sub>1</sub>, y<sub>1</sub>)到點(x<sub>2</sub>, y<sub>2</sub>)的線段。</p>
+      <p>輸出交點的個數。</p>
+      <p class="cses-label">測資範圍</p>
+      <ul class="cses-ranges"><li>1 ≤ n ≤ 10<sup>5</sup></li><li>-10<sup>6</sup> ≤ x<sub>1</sub> ≤ x<sub>2</sub> ≤ 10<sup>6</sup></li><li>-10<sup>6</sup> ≤ y<sub>1</sub> ≤ y<sub>2</sub> ≤ 10<sup>6</sup></li><li>(x<sub>1</sub>, y<sub>1</sub>) ≠ (x<sub>2</sub>, y<sub>2</sub>)</li></ul>
+      <h3>範例測資</h3>
+      <div class="cses-samples"><div class="cses-sample"><div class="cses-sample-head">Input</div><pre>3
+2 3 7 3
+3 1 3 5
+6 2 6 6</pre></div><div class="cses-sample"><div class="cses-sample-head">Output</div><pre>2</pre></div></div>
+      
+      <details class="collapse cses-fold">
+        <summary>解題思路 <span class="collapse-tag">21 個重點</span></summary>
+        <div class="collapse-body"><ul class="cses-ideas"><li>題目保證平行的線段不會相交，因此交點只會出現在一條水平線段與一條垂直線段之間。</li><li>若兩組不同的線段交在同一點，該點上會有兩條平行的線段相交，與題目保證矛盾，因此答案等於互相交叉的水平與垂直線段的組數。</li><li>逐一檢查每一對水平與垂直線段需要 O(n<sup>2</sup>)，n 最大 10<sup>5</sup> 時約有 2.5·10<sup>9</sup> 對，會超時。</li><li>掃描線的做法是讓一條垂直的直線由左往右掃過平面，只在事件發生的 x 座標停下來處理，把二維的問題化成一連串一維的問題。</li><li>範圍從 x<sub>1</sub> 到 x<sub>2</sub> 的水平線段，在掃描線到達 x<sub>1</sub> 時加入，到達 x<sub>2</sub> 時移除，掃描線位於兩者之間時稱這條水平線段為進行中。</li><li>x 座標為 c、範圍從 y<sub>1</sub> 到 y<sub>2</sub> 的垂直線段，與某條水平線段相交的條件是掃描線到達 c 時該水平線段正在進行中，而且其 y 座標落在 [y<sub>1</sub>, y<sub>2</sub>] 內。</li><li>因此每遇到一條垂直線段，答案就加上目前進行中、且 y 座標落在 [y<sub>1</sub>, y<sub>2</sub>] 內的水平線段數量。</li><li>以範例來說，掃描線在 x = 2 加入 y 座標為 3 的水平線段，在 x = 3 與 x = 6 遇到兩條垂直線段，y 範圍 [1, 5] 與 [2, 6] 都包含 3，各加 1，在 x = 7 移除水平線段，答案為 2。</li><li>BIT 又稱樹狀數組，在長度為 N 的陣列上可以用 O(log N) 時間完成單點加值與前綴和查詢，前綴和是從開頭累加到某個位置的總和。</li><li>以 BIT 記錄每個 y 座標上進行中的水平線段數量，加入時在該 y 座標加 1，移除時減 1。</li><li>y 座標落在 [y<sub>1</sub>, y<sub>2</sub>] 內的水平線段數量等於兩個前綴和相減，也就是 <code>sum(e.y2) - sum(e.y1 - 1)</code>。</li><li><code>k &amp; -k</code> 是 k 的二進位中最低位的 1 所代表的數，<code>add</code> 每次加上它往後更新，<code>sum</code> 每次減去它往前累加，兩者各自最多走約 log N 步。</li><li>y 座標可能是負數，而 BIT 的索引從 1 開始，因此每個 y 座標都加上 <code>OFFSET</code>，也就是 10<sup>6</sup> + 1，使索引落在 1 到 2·10<sup>6</sup> + 1 之間，這個上限就是程式中的 <code>MAXY</code>。</li><li>事件以結構 <code>Event</code> 儲存，<code>type</code> 為 1 代表加入、-1 代表移除，兩種事件都可以寫成 <code>add(e.y1, e.type)</code>，<code>type</code> 為 0 代表垂直線段的查詢。</li><li>排序時傳入 lambda 函式，只比較事件的 x 座標，lambda 是寫在函式內部的匿名函式。</li><li>同一個 x 座標上的事件不需要特別排序，若垂直線段與水平線段的端點位於同一個 x 座標且彼此相交，交點就是水平線段的端點，題目保證這種情況不會發生。</li><li>同理，進行中的水平線段的 y 座標不會恰好等於垂直線段的 y<sub>1</sub> 或 y<sub>2</sub>，查詢區間是否包含兩端都不影響答案。</li><li>交點最多約 (n/2)<sup>2</sup> = 2.5·10<sup>9</sup> 個，超過 <code>int</code> 的範圍，答案需使用 <code>long long</code>。</li><li>事件最多 2n 個，排序需要 O(n log n)，每個事件的 BIT 操作需要 O(log N)，總時間複雜度 O(n log n + n log N)，約 2·10<sup>5</sup> × 21 ≈ 4·10<sup>6</sup> 次運算。</li><li>BIT 的長度約 2·10<sup>6</sup>，以 <code>int</code> 儲存約佔 8 MB 記憶體，遠低於 512 MB 的限制。</li><li>輸入量大，需關閉同步以加快讀取。</li></ul></div>
+      </details>
+      <details class="collapse cses-fold">
+        <summary>AC 程式 <span class="collapse-tag">C++ · 56 行</span></summary>
+        <div class="collapse-body">
+<div class="code-block">
+  <div class="code-block-header"><span class="code-block-lang">cpp</span><button class="code-copy-btn" type="button">複製</button></div>
+<pre><code><span class="tk-kw">#include</span><span class="tk-st"> &lt;bits/stdc++.h&gt;</span>
+<span class="tk-kw">using</span> <span class="tk-kw">namespace</span> std;
+<span class="tk-kw">typedef</span> <span class="tk-kw">long</span> <span class="tk-kw">long</span> <span class="tk-kw">int</span> <span class="tk-kw">llt</span>;
+
+<span class="tk-kw">const</span> <span class="tk-kw">int</span> OFFSET = <span class="tk-num">1000001</span>;  <span class="tk-cm">// y 座標加上 OFFSET 後落在 1 到 MAXY</span>
+<span class="tk-kw">const</span> <span class="tk-kw">int</span> MAXY = <span class="tk-num">2000001</span>;
+vector&lt;<span class="tk-kw">int</span>&gt; <span class="tk-fn">bit</span>(MAXY + <span class="tk-num">1</span>, <span class="tk-num">0</span>);  <span class="tk-cm">// 每個 y 座標上進行中的水平線段數量</span>
+
+<span class="tk-cm">// 位置 k 加上 delta</span>
+<span class="tk-kw">void</span> <span class="tk-fn">add</span>(<span class="tk-kw">int</span> k, <span class="tk-kw">int</span> delta) {
+    <span class="tk-kw">for</span> (; k &lt;= MAXY; k += k &amp; -k) bit[k] += delta;
+}
+
+<span class="tk-cm">// 位置 1 到 k 的總和</span>
+<span class="tk-kw">int</span> <span class="tk-fn">sum</span>(<span class="tk-kw">int</span> k) {
+    <span class="tk-kw">int</span> res = <span class="tk-num">0</span>;
+    <span class="tk-kw">for</span> (; k &gt; <span class="tk-num">0</span>; k -= k &amp; -k) res += bit[k];
+    <span class="tk-kw">return</span> res;
+}
+
+<span class="tk-cm">// 掃描線事件，type 為 1 是加入水平線段，-1 是移除水平線段，0 是查詢垂直線段</span>
+<span class="tk-kw">struct</span> Event {
+    <span class="tk-kw">int</span> x, type, y1, y2;
+};
+
+<span class="tk-kw">int</span> <span class="tk-fn">main</span>() {
+    ios::<span class="tk-fn">sync_with_stdio</span>(<span class="tk-kw">false</span>);
+    cin.<span class="tk-fn">tie</span>(<span class="tk-kw">nullptr</span>);
+    <span class="tk-kw">int</span> n;
+    cin &gt;&gt; n;
+    vector&lt;Event&gt; events;
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> i = <span class="tk-num">0</span>; i &lt; n; i++) {
+        <span class="tk-kw">int</span> x1, y1, x2, y2;
+        cin &gt;&gt; x1 &gt;&gt; y1 &gt;&gt; x2 &gt;&gt; y2;
+        y1 += OFFSET;
+        y2 += OFFSET;
+        <span class="tk-kw">if</span> (y1 == y2) {
+            <span class="tk-cm">// 水平線段在 x1 加入，在 x2 移除</span>
+            events.<span class="tk-fn">push_back</span>({x1, <span class="tk-num">1</span>, y1, y2});
+            events.<span class="tk-fn">push_back</span>({x2, -<span class="tk-num">1</span>, y1, y2});
+        } <span class="tk-kw">else</span> {
+            <span class="tk-cm">// 垂直線段在 x1 查詢 [y1, y2] 內進行中的水平線段</span>
+            events.<span class="tk-fn">push_back</span>({x1, <span class="tk-num">0</span>, y1, y2});
+        }
+    }
+    <span class="tk-cm">// 依 x 座標由小到大處理，同一個 x 的順序不影響答案</span>
+    <span class="tk-fn">sort</span>(events.<span class="tk-fn">begin</span>(), events.<span class="tk-fn">end</span>(), [](<span class="tk-kw">const</span> Event&amp; a, <span class="tk-kw">const</span> Event&amp; b) {
+        <span class="tk-kw">return</span> a.x &lt; b.x;
+    });
+    <span class="tk-kw">llt</span> ans = <span class="tk-num">0</span>;  <span class="tk-cm">// 交點最多約 2.5·10^9 個，超過 int</span>
+    <span class="tk-kw">for</span> (<span class="tk-kw">const</span> Event&amp; e : events) {
+        <span class="tk-kw">if</span> (e.type == <span class="tk-num">0</span>) ans += <span class="tk-fn">sum</span>(e.y2) - <span class="tk-fn">sum</span>(e.y1 - <span class="tk-num">1</span>);
+        <span class="tk-kw">else</span> <span class="tk-fn">add</span>(e.y1, e.type);
+    }
+    cout &lt;&lt; ans &lt;&lt; endl;
+}</code></pre>
+</div>
+        </div>
+      </details>
+    </section>
+    <section id="p3427" class="cses-problem">
+      <span class="section-eyebrow">第 11 題 · 凸包 · 雙指標</span>
+      <h2>Line Segments Trace I</h2>
+      <div class="cses-meta"><span class="cses-tag">凸包</span><span class="cses-tag">雙指標</span><span class="cses-limit">時限 1.00 s · 記憶體 512 MB</span><a class="cses-link" href="https://cses.fi/problemset/task/3427" target="_blank" rel="noopener">CSES 3427 ↗</a></div>
+      <h3>題目敘述</h3>
+      <p>有n條線段，端點的座標都是整數。每條線段左端點的x座標為0，右端點的x座標為m，且每條線段的斜率都是整數。</p>
+      <p>對每個x座標0, 1, …, m，求所有線段在這個x座標上y座標的最大值。</p>
+      <p>輸入第一行有兩個整數n和m，分別代表線段的數量與最大的x座標。接下來n行描述線段，每行有兩個整數y<sub>1</sub>和y<sub>2</sub>，代表一條連接點(0, y<sub>1</sub>)與點(m, y<sub>2</sub>)的線段。</p>
+      <p>輸出m+1個整數，依序為x = 0, 1, …, m時的最大值。</p>
+      <p class="cses-label">測資範圍</p>
+      <ul class="cses-ranges"><li>1 ≤ n, m ≤ 10<sup>5</sup></li><li>0 ≤ y<sub>1</sub>, y<sub>2</sub> ≤ 10<sup>9</sup></li></ul>
+      <h3>範例測資</h3>
+      <div class="cses-samples"><div class="cses-sample"><div class="cses-sample-head">Input</div><pre>4 5
+1 6
+7 2
+5 5
+10 0</pre></div><div class="cses-sample"><div class="cses-sample-head">Output</div><pre>10 8 6 5 5 6</pre></div></div>
+      
+      <details class="collapse cses-fold">
+        <summary>解題思路 <span class="collapse-tag">23 個重點</span></summary>
+        <div class="collapse-body"><ul class="cses-ideas"><li>線段從 (0, y<sub>1</sub>) 連到 (m, y<sub>2</sub>)，斜率 k = (y<sub>2</sub> - y<sub>1</sub>) / m 是整數，因此線段可以寫成直線 y = k·x + b，其中截距 b = y<sub>1</sub>。</li><li>每條線段都涵蓋整個 0 ≤ x ≤ m 的範圍，題目等同於求 n 條直線在每個整數 x 上的最大值，斜率與截距都是整數，這些值也都是整數。</li><li>直接對每個 x 計算所有直線的值需要 O(nm)，n 與 m 最大 10<sup>5</sup> 時約 10<sup>10</sup> 次運算，會超時。</li><li>把每個 x 上的最大值連起來會得到一條折線，稱為上包絡線，它由部分直線的片段組成。</li><li>兩條直線交叉時，斜率較大的那條在交點右邊比較高，因此 x 由小到大時，構成上包絡線的直線斜率也由小到大。</li><li>於是把直線依斜率由小到大排序後依序加入，用堆疊 <code>hull</code> 保存目前的上包絡線，這種做法稱為凸包優化，名稱來自上包絡線上方的區域是凸的。</li><li>斜率相同的直線中，截距最大的那條處處最高，其他的都不會是最大值。</li><li>因此排序時斜率相同者截距小的在前，加入直線時若堆疊頂端的斜率相同，就先移除頂端。</li><li>依斜率由小到大加入直線 l<sub>3</sub> 時，設堆疊頂端的線為 l<sub>2</sub>，l<sub>2</sub> 下面的線為 l<sub>1</sub>，三者的斜率滿足 k<sub>1</sub> &lt; k<sub>2</sub> &lt; k<sub>3</sub>，截距分別為 b<sub>1</sub>、b<sub>2</sub>、b<sub>3</sub>。</li><li>l<sub>1</sub> 與 l<sub>2</sub> 交於 x<sub>12</sub> = (b<sub>1</sub> - b<sub>2</sub>) / (k<sub>2</sub> - k<sub>1</sub>)，l<sub>2</sub> 的斜率較大，只在 x<sub>12</sub> 右邊比 l<sub>1</sub> 高。</li><li>l<sub>2</sub> 與 l<sub>3</sub> 交於 x<sub>23</sub> = (b<sub>2</sub> - b<sub>3</sub>) / (k<sub>3</sub> - k<sub>2</sub>)，l<sub>2</sub> 的斜率較小，只在 x<sub>23</sub> 左邊比 l<sub>3</sub> 高。</li><li>因此 l<sub>2</sub> 只可能在 x<sub>12</sub> &lt; x &lt; x<sub>23</sub> 時成為最大值，若 x<sub>23</sub> ≤ x<sub>12</sub>，這個範圍是空的，l<sub>2</sub> 永遠不會是最大值，可以從堆疊移除。</li><li>移除後繼續用新的頂端兩條線檢查，直到不能再移除為止，再把 l<sub>3</sub> 放上堆疊。</li><li>留下來的相鄰三條線都滿足 x<sub>12</sub> &lt; x<sub>23</sub>，因此堆疊中相鄰直線的交點由下到上遞增，堆疊由下到上就是上包絡線由左到右的各段。</li><li>x<sub>23</sub> ≤ x<sub>12</sub> 的兩邊同乘兩個正的分母，得到 (b<sub>2</sub> - b<sub>3</sub>)(k<sub>2</sub> - k<sub>1</sub>) ≤ (b<sub>1</sub> - b<sub>2</sub>)(k<sub>3</sub> - k<sub>2</sub>)，改用整數比較可以避免浮點數誤差。</li><li>m = 1 時斜率可達 ±10<sup>9</sup>，斜率差最大 2·10<sup>9</sup>，乘上最大 10<sup>9</sup> 的截距差約為 2·10<sup>18</sup>，必須使用 <code>long long</code>，其上限約 9.2·10<sup>18</sup>，不會溢位。</li><li>上包絡線建好後，x 由 0 到 m 遞增時，最大值所在的直線在 <code>hull</code> 中只會往後移動，因此用指標 <code>p</code> 記錄目前的直線。</li><li>相鄰兩條線 <code>hull[p]</code> 與 <code>hull[p + 1]</code> 在交點右邊是 <code>hull[p + 1]</code> 較高，所以下一條線在 x 的值不小於目前的線時，就把 <code>p</code> 往後移。</li><li>包絡線前段可能有只在 x &lt; 0 時才是最大值的直線，從 x = 0 開始移動指標時會直接跳過它們。</li><li>以範例來說，四條直線依斜率排序為 y = -2x + 10、y = -x + 7、y = 5、y = x + 1。</li><li>其中 y = -x + 7 在 x ≤ 3 時不高於 y = -2x + 10，在 x ≥ 2 時不高於 y = 5，永遠不會是最大值，會被移除，x = 0 到 5 的最大值依序為 10、8、6、5、5、6。</li><li>排序需要 O(n log n)，每條直線最多進出堆疊各一次，指標最多移動 n 次，總時間複雜度 O(n log n + m)，n 最大 10<sup>5</sup> 時約 1.7·10<sup>6</sup> 次運算。</li><li>輸入量大，需關閉同步以加快讀取。</li></ul></div>
+      </details>
+      <details class="collapse cses-fold">
+        <summary>AC 程式 <span class="collapse-tag">C++ · 51 行</span></summary>
+        <div class="collapse-body">
+<div class="code-block">
+  <div class="code-block-header"><span class="code-block-lang">cpp</span><button class="code-copy-btn" type="button">複製</button></div>
+<pre><code><span class="tk-kw">#include</span><span class="tk-st"> &lt;bits/stdc++.h&gt;</span>
+<span class="tk-kw">using</span> <span class="tk-kw">namespace</span> std;
+<span class="tk-kw">typedef</span> <span class="tk-kw">long</span> <span class="tk-kw">long</span> <span class="tk-kw">int</span> <span class="tk-kw">llt</span>;
+
+<span class="tk-cm">// 直線 y = k·x + b</span>
+<span class="tk-kw">struct</span> Line {
+    <span class="tk-kw">llt</span> k, b;
+    <span class="tk-kw">llt</span> <span class="tk-fn">eval</span>(<span class="tk-kw">llt</span> x) <span class="tk-kw">const</span> {
+        <span class="tk-kw">return</span> k * x + b;
+    }
+};
+
+<span class="tk-cm">// 斜率 l1.k &lt; l2.k &lt; l3.k 時，判斷 l2 是否永遠不會是最大值</span>
+<span class="tk-kw">bool</span> <span class="tk-fn">useless</span>(<span class="tk-kw">const</span> Line&amp; l1, <span class="tk-kw">const</span> Line&amp; l2, <span class="tk-kw">const</span> Line&amp; l3) {
+    <span class="tk-cm">// l2 與 l3 的交點不在 l1 與 l2 的交點右邊，交叉相乘避免除法</span>
+    <span class="tk-kw">return</span> (l2.b - l3.b) * (l2.k - l1.k) &lt;= (l1.b - l2.b) * (l3.k - l2.k);
+}
+
+<span class="tk-kw">int</span> <span class="tk-fn">main</span>() {
+    ios::<span class="tk-fn">sync_with_stdio</span>(<span class="tk-kw">false</span>);
+    cin.<span class="tk-fn">tie</span>(<span class="tk-kw">nullptr</span>);
+    <span class="tk-kw">int</span> n, m;
+    cin &gt;&gt; n &gt;&gt; m;
+    vector&lt;Line&gt; <span class="tk-fn">lines</span>(n);
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> i = <span class="tk-num">0</span>; i &lt; n; i++) {
+        <span class="tk-kw">llt</span> y1, y2;
+        cin &gt;&gt; y1 &gt;&gt; y2;
+        <span class="tk-cm">// 題目保證斜率是整數，x = 0 時的高度就是截距</span>
+        lines[i] = {(y2 - y1) / m, y1};
+    }
+    <span class="tk-cm">// 依斜率由小到大排序，斜率相同時截距小的在前</span>
+    <span class="tk-fn">sort</span>(lines.<span class="tk-fn">begin</span>(), lines.<span class="tk-fn">end</span>(), [](<span class="tk-kw">const</span> Line&amp; p, <span class="tk-kw">const</span> Line&amp; q) {
+        <span class="tk-kw">if</span> (p.k != q.k) <span class="tk-kw">return</span> p.k &lt; q.k;
+        <span class="tk-kw">return</span> p.b &lt; q.b;
+    });
+    <span class="tk-cm">// 用堆疊建立上包絡線，由下到上是包絡線由左到右的各段</span>
+    vector&lt;Line&gt; hull;
+    <span class="tk-kw">for</span> (<span class="tk-kw">const</span> Line&amp; l : lines) {
+        <span class="tk-cm">// 斜率相同時截距較大的線處處較高，移除堆疊頂端</span>
+        <span class="tk-kw">if</span> (!hull.<span class="tk-fn">empty</span>() &amp;&amp; hull.<span class="tk-fn">back</span>().k == l.k) hull.<span class="tk-fn">pop_back</span>();
+        <span class="tk-kw">while</span> (hull.<span class="tk-fn">size</span>() &gt;= <span class="tk-num">2</span> &amp;&amp; <span class="tk-fn">useless</span>(hull[hull.<span class="tk-fn">size</span>() - <span class="tk-num">2</span>], hull.<span class="tk-fn">back</span>(), l)) hull.<span class="tk-fn">pop_back</span>();
+        hull.<span class="tk-fn">push_back</span>(l);
+    }
+    <span class="tk-cm">// x 由小到大時，最大值所在的直線只會往後移</span>
+    <span class="tk-kw">int</span> p = <span class="tk-num">0</span>;
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> x = <span class="tk-num">0</span>; x &lt;= m; x++) {
+        <span class="tk-kw">while</span> (p + <span class="tk-num">1</span> &lt; (<span class="tk-kw">int</span>)hull.<span class="tk-fn">size</span>() &amp;&amp; hull[p + <span class="tk-num">1</span>].<span class="tk-fn">eval</span>(x) &gt;= hull[p].<span class="tk-fn">eval</span>(x)) p++;
+        cout &lt;&lt; hull[p].<span class="tk-fn">eval</span>(x) &lt;&lt; <span class="tk-st">" "</span>;
+    }
+    cout &lt;&lt; endl;
+}</code></pre>
+</div>
+        </div>
+      </details>
+    </section>
+    <section id="p3428" class="cses-problem">
+      <span class="section-eyebrow">第 12 題 · 李超線段樹 · 線段樹</span>
+      <h2>Line Segments Trace II</h2>
+      <div class="cses-meta"><span class="cses-tag">李超線段樹</span><span class="cses-tag">線段樹</span><span class="cses-limit">時限 1.00 s · 記憶體 512 MB</span><a class="cses-link" href="https://cses.fi/problemset/task/3428" target="_blank" rel="noopener">CSES 3428 ↗</a></div>
+      <h3>題目敘述</h3>
+      <p>有n條線段，端點的座標都是整數。每個端點的x座標都介於0到m之間，且每條線段的斜率都是整數。</p>
+      <p>對每個x座標0, 1, …, m，求所有線段在這個x座標上y座標的最大值。若沒有任何線段經過某個x座標，該處的最大值為 <code>-1</code>。</p>
+      <p>輸入第一行有兩個整數n和m，分別代表線段的數量與最大的x座標。接下來n行描述線段，每行有四個整數x<sub>1</sub>、y<sub>1</sub>、x<sub>2</sub>、y<sub>2</sub>，代表一條連接點(x<sub>1</sub>, y<sub>1</sub>)與點(x<sub>2</sub>, y<sub>2</sub>)的線段。</p>
+      <p>輸出m+1個整數，依序為x = 0, 1, …, m時的最大值。</p>
+      <p class="cses-label">測資範圍</p>
+      <ul class="cses-ranges"><li>1 ≤ n, m ≤ 10<sup>5</sup></li><li>0 ≤ x<sub>1</sub> &lt; x<sub>2</sub> ≤ m</li><li>0 ≤ y<sub>1</sub>, y<sub>2</sub> ≤ 10<sup>9</sup></li></ul>
+      <h3>範例測資</h3>
+      <div class="cses-samples"><div class="cses-sample"><div class="cses-sample-head">Input</div><pre>4 5
+1 1 3 3
+1 2 4 2
+2 4 5 7
+2 8 5 2</pre></div><div class="cses-sample"><div class="cses-sample-head">Output</div><pre>-1 2 8 6 6 7</pre></div></div>
+      
+      <details class="collapse cses-fold">
+        <summary>解題思路 <span class="collapse-tag">26 個重點</span></summary>
+        <div class="collapse-body"><ul class="cses-ideas"><li>線段從 (x<sub>1</sub>, y<sub>1</sub>) 連到 (x<sub>2</sub>, y<sub>2</sub>)，斜率 k = (y<sub>2</sub> - y<sub>1</sub>) / (x<sub>2</sub> - x<sub>1</sub>) 是整數，所在的直線可以寫成 y = k·x + b，其中截距 b = y<sub>1</sub> - k·x<sub>1</sub>。</li><li>這條直線只在 x<sub>1</sub> ≤ x ≤ x<sub>2</sub> 的範圍內有效，題目要求的是每個整數 x 上所有有效直線的最大值。</li><li>直接把每條線段在範圍內的每個 x 都更新一次需要 O(nm)，n 與 m 最大 10<sup>5</sup> 時約 10<sup>10</sup> 次運算，會超時。</li><li>若每條線段都涵蓋整個範圍，可以把直線依斜率排序，維護所有直線最大值連成的折線，但這題每條線段的有效範圍不同，因此改用李超線段樹。</li><li>線段樹把區間 [0, m] 不斷對半切開，每個節點對應其中一段區間，節點 <code>node</code> 的左右子節點是 <code>2 * node</code> 與 <code>2 * node + 1</code>。</li><li>李超線段樹以提出者李超的名字命名，是在線段樹的每個節點存放一條直線的資料結構，可以在 O(log m) 時間內加入一條直線，也可以在 O(log m) 時間內查詢某個 x 上所有已加入直線的最大值。</li><li>節點 <code>tree[node]</code> 只保留在區間中點 <code>mid</code> 上較高的直線，新直線 <code>nw</code> 在中點較高時就與節點上的直線交換，交換後 <code>nw</code> 是中點較低的那條。</li><li>中點較低的直線不能直接丟掉，它仍可能在區間的某一側比較高，要交給子節點繼續處理。</li><li>兩條直線最多交叉一次，<code>nw</code> 在中點不高於節點上的直線，因此不可能在左右兩端都比較高。</li><li>若 <code>nw</code> 在左端點 l 比較高，交點落在左半邊，<code>nw</code> 只可能在左半邊較高，往左子節點傳。</li><li>若 <code>nw</code> 在右端點 r 比較高，同理往右子節點傳。</li><li>若 <code>nw</code> 在兩端都不比較高，它在整個區間內都不高於節點上的直線，可以直接丟掉。</li><li>到達葉子時區間只剩一個位置，交換後節點上的直線就是該位置較高的那條，不必再往下傳。</li><li>每次最多往一個子節點走，加入一條直線最多經過 O(log m) 個節點。</li><li>直線被丟掉或傳往某一側時，其餘範圍內留在節點上的直線都不比它低，因此對任何 x，最大值一定出現在根到 x 所在葉子的路徑上。</li><li>查詢 x 時從根走到葉子，取路徑上每個節點的直線在 x 的值的最大值即為答案。</li><li>線段只在 [x<sub>1</sub>, x<sub>2</sub>] 內有效，加入時先像線段樹的區間修改一樣，把 [x<sub>1</sub>, x<sub>2</sub>] 拆成 O(log m) 個完全被涵蓋的節點，再從這些節點開始加入直線。</li><li>直線只會被放在完全落在 [x<sub>1</sub>, x<sub>2</sub>] 內的節點與其子孫節點中，查詢 x 時只會碰到在 x 上有效的線段，比較高低時用的位置也都在線段的有效範圍內。</li><li>每個節點一開始存放直線 y = -1，也就是 k = 0、b = -1，所有線段的 y 座標都不小於 0，沒有線段經過的 x 查到的最大值自然是 <code>-1</code>。</li><li>直線第一次進入某個節點時會與 y = -1 交換，換下來的 y = -1 在兩端都不比較高，會直接被丟掉。</li><li>以範例來說，x = 0 沒有任何線段經過，答案為 <code>-1</code>，x = 2 時四條線段的值依序為 2、2、4、8，答案為 8。</li><li>每條線段拆成 O(log m) 個節點，每個節點加入直線需要 O(log m)，m+1 次查詢各需要 O(log m)，總時間複雜度 O(n log<sup>2</sup> m + m log m)。</li><li>n 與 m 最大 10<sup>5</sup> 時 log m 約為 17，加入線段約需 10<sup>5</sup> × 17 × 17 ≈ 2.9·10<sup>7</sup> 次運算，不會超時。</li><li>k 最大可達 10<sup>9</sup>，x<sub>1</sub> 最大可達 10<sup>5</sup>，截距 b = y<sub>1</sub> - k·x<sub>1</sub> 的絕對值可達約 10<sup>14</sup>，超過 <code>int</code> 的範圍，直線的 k 與 b 都需使用 <code>long long</code>。</li><li>線段樹的節點數取 4(m+1) 即可容納所有節點。</li><li>輸入量大，需關閉同步以加快讀取。</li></ul></div>
+      </details>
+      <details class="collapse cses-fold">
+        <summary>AC 程式 <span class="collapse-tag">C++ · 63 行</span></summary>
+        <div class="collapse-body">
+<div class="code-block">
+  <div class="code-block-header"><span class="code-block-lang">cpp</span><button class="code-copy-btn" type="button">複製</button></div>
+<pre><code><span class="tk-kw">#include</span><span class="tk-st"> &lt;bits/stdc++.h&gt;</span>
+<span class="tk-kw">using</span> <span class="tk-kw">namespace</span> std;
+<span class="tk-kw">typedef</span> <span class="tk-kw">long</span> <span class="tk-kw">long</span> <span class="tk-kw">int</span> <span class="tk-kw">llt</span>;
+
+<span class="tk-cm">// 直線 y = k·x + b</span>
+<span class="tk-kw">struct</span> Line {
+    <span class="tk-kw">llt</span> k, b;
+    <span class="tk-kw">llt</span> <span class="tk-fn">eval</span>(<span class="tk-kw">llt</span> x) <span class="tk-kw">const</span> {
+        <span class="tk-kw">return</span> k * x + b;
+    }
+};
+
+vector&lt;Line&gt; tree;  <span class="tk-cm">// 每個節點存一條直線，是節點區間中點上較高的那條</span>
+
+<span class="tk-cm">// 在節點 node 的區間 [l, r] 加入直線 nw</span>
+<span class="tk-kw">void</span> <span class="tk-fn">insertLine</span>(<span class="tk-kw">int</span> node, <span class="tk-kw">int</span> l, <span class="tk-kw">int</span> r, Line nw) {
+    <span class="tk-kw">int</span> mid = (l + r) / <span class="tk-num">2</span>;
+    <span class="tk-cm">// 節點留下中點較高的線，nw 換成中點較低的線</span>
+    <span class="tk-kw">if</span> (nw.<span class="tk-fn">eval</span>(mid) &gt; tree[node].<span class="tk-fn">eval</span>(mid)) <span class="tk-fn">swap</span>(tree[node], nw);
+    <span class="tk-kw">if</span> (l == r) <span class="tk-kw">return</span>;
+    <span class="tk-cm">// 中點較低的線只可能在其中一端較高，往那一側傳，兩端都不較高就丟掉</span>
+    <span class="tk-kw">if</span> (nw.<span class="tk-fn">eval</span>(l) &gt; tree[node].<span class="tk-fn">eval</span>(l)) <span class="tk-fn">insertLine</span>(<span class="tk-num">2</span> * node, l, mid, nw);
+    <span class="tk-kw">else</span> <span class="tk-kw">if</span> (nw.<span class="tk-fn">eval</span>(r) &gt; tree[node].<span class="tk-fn">eval</span>(r)) <span class="tk-fn">insertLine</span>(<span class="tk-num">2</span> * node + <span class="tk-num">1</span>, mid + <span class="tk-num">1</span>, r, nw);
+}
+
+<span class="tk-cm">// 線段只在 [ql, qr] 有效，拆成完全被涵蓋的節點後再加入直線</span>
+<span class="tk-kw">void</span> <span class="tk-fn">insertSegment</span>(<span class="tk-kw">int</span> node, <span class="tk-kw">int</span> l, <span class="tk-kw">int</span> r, <span class="tk-kw">int</span> ql, <span class="tk-kw">int</span> qr, <span class="tk-kw">const</span> Line&amp; seg) {
+    <span class="tk-kw">if</span> (qr &lt; l || r &lt; ql) <span class="tk-kw">return</span>;
+    <span class="tk-kw">if</span> (ql &lt;= l &amp;&amp; r &lt;= qr) {
+        <span class="tk-fn">insertLine</span>(node, l, r, seg);
+        <span class="tk-kw">return</span>;
+    }
+    <span class="tk-kw">int</span> mid = (l + r) / <span class="tk-num">2</span>;
+    <span class="tk-fn">insertSegment</span>(<span class="tk-num">2</span> * node, l, mid, ql, qr, seg);
+    <span class="tk-fn">insertSegment</span>(<span class="tk-num">2</span> * node + <span class="tk-num">1</span>, mid + <span class="tk-num">1</span>, r, ql, qr, seg);
+}
+
+<span class="tk-cm">// 根到葉子 x 的路徑上，所有直線在 x 的最大值</span>
+<span class="tk-kw">llt</span> <span class="tk-fn">query</span>(<span class="tk-kw">int</span> node, <span class="tk-kw">int</span> l, <span class="tk-kw">int</span> r, <span class="tk-kw">int</span> x) {
+    <span class="tk-kw">llt</span> res = tree[node].<span class="tk-fn">eval</span>(x);
+    <span class="tk-kw">if</span> (l == r) <span class="tk-kw">return</span> res;
+    <span class="tk-kw">int</span> mid = (l + r) / <span class="tk-num">2</span>;
+    <span class="tk-kw">if</span> (x &lt;= mid) <span class="tk-kw">return</span> <span class="tk-fn">max</span>(res, <span class="tk-fn">query</span>(<span class="tk-num">2</span> * node, l, mid, x));
+    <span class="tk-kw">return</span> <span class="tk-fn">max</span>(res, <span class="tk-fn">query</span>(<span class="tk-num">2</span> * node + <span class="tk-num">1</span>, mid + <span class="tk-num">1</span>, r, x));
+}
+
+<span class="tk-kw">int</span> <span class="tk-fn">main</span>() {
+    ios::<span class="tk-fn">sync_with_stdio</span>(<span class="tk-kw">false</span>);
+    cin.<span class="tk-fn">tie</span>(<span class="tk-kw">nullptr</span>);
+    <span class="tk-kw">int</span> n, m;
+    cin &gt;&gt; n &gt;&gt; m;
+    <span class="tk-cm">// 每個節點一開始存 y = -1，沒有線段經過的 x 查到的就是 -1</span>
+    tree.<span class="tk-fn">assign</span>(<span class="tk-num">4</span> * (m + <span class="tk-num">1</span>), Line{<span class="tk-num">0</span>, -<span class="tk-num">1</span>});
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> i = <span class="tk-num">0</span>; i &lt; n; i++) {
+        <span class="tk-kw">int</span> x1, x2;
+        <span class="tk-kw">llt</span> y1, y2;
+        cin &gt;&gt; x1 &gt;&gt; y1 &gt;&gt; x2 &gt;&gt; y2;
+        <span class="tk-kw">llt</span> k = (y2 - y1) / (x2 - x1);  <span class="tk-cm">// 題目保證斜率是整數</span>
+        <span class="tk-fn">insertSegment</span>(<span class="tk-num">1</span>, <span class="tk-num">0</span>, m, x1, x2, Line{k, y1 - k * x1});  <span class="tk-cm">// 截距可達約 10^14，超過 int</span>
+    }
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> x = <span class="tk-num">0</span>; x &lt;= m; x++) cout &lt;&lt; <span class="tk-fn">query</span>(<span class="tk-num">1</span>, <span class="tk-num">0</span>, m, x) &lt;&lt; <span class="tk-st">" "</span>;
+    cout &lt;&lt; endl;
+}</code></pre>
+</div>
+        </div>
+      </details>
+    </section>
+    <section id="p3429" class="cses-problem">
+      <span class="section-eyebrow">第 13 題 · 李超線段樹</span>
+      <h2>Lines and Queries I</h2>
+      <div class="cses-meta"><span class="cses-tag">李超線段樹</span><span class="cses-limit">時限 1.00 s · 記憶體 512 MB</span><a class="cses-link" href="https://cses.fi/problemset/task/3429" target="_blank" rel="noopener">CSES 3429 ↗</a></div>
+      <h3>題目敘述</h3>
+      <p>依序處理以下兩種查詢。類型1是加入一條直線ax+b，類型2是給定位置x，求所有已加入的直線在位置x的值之中的最大值。</p>
+      <p>輸入第一行是整數n，代表查詢的數量。接下來n行描述查詢，每行的格式為「1 a b」或「2 x」。保證第一筆查詢是類型1。</p>
+      <p>對每筆類型2的查詢，輸出答案。</p>
+      <p class="cses-label">測資範圍</p>
+      <ul class="cses-ranges"><li>1 ≤ n ≤ 2·10<sup>5</sup></li><li>-10<sup>9</sup> ≤ a, b ≤ 10<sup>9</sup></li><li>0 ≤ x ≤ 10<sup>5</sup></li></ul>
+      <h3>範例測資</h3>
+      <div class="cses-samples"><div class="cses-sample"><div class="cses-sample-head">Input</div><pre>6
+1 1 2
+2 1
+2 3
+1 0 4
+2 1
+2 3</pre></div><div class="cses-sample"><div class="cses-sample-head">Output</div><pre>3
+5
+4
+5</pre></div></div>
+      
+      <details class="collapse cses-fold">
+        <summary>解題思路 <span class="collapse-tag">22 個重點</span></summary>
+        <div class="collapse-body"><ul class="cses-ideas"><li>直線 ax + b 在位置 x 的值是 a·x + b，暴力做法是每筆查詢都把所有直線算一次，最壞約有 10<sup>5</sup> 條直線與 10<sup>5</sup> 筆查詢，共 10<sup>10</sup> 次運算，會超時。</li><li>查詢的位置只有 0 到 10<sup>5</sup> 的整數，可以在這些位置上建一棵線段樹，每個節點負責一段位置區間並保留一條直線，這種結構稱為李超線段樹。</li><li>李超線段樹維持一個性質，對任何位置 x 與任何已加入的直線，從根走到 x 的葉節點的路徑上，一定有某個節點保留的直線在 x 的值不小於該直線。</li><li>因此查詢位置 x 時，從根走到 x 的葉節點，沿路計算每個節點的直線在 x 的值，取最大值即為答案。</li><li>把新直線放進負責區間 [l, r] 的節點時，先比較新直線與節點原有的直線在中點 m 的值，較高的那條留在節點，較低的那條繼續往下處理。</li><li>較低的直線若斜率較小，在中點右側與留下的直線的差距只會越來越大，處處不高於留下的直線，只可能在左半段勝出，因此往左子節點繼續處理。</li><li>反過來，較低的直線若斜率較大，在中點左側處處不高於留下的直線，只可能在右半段勝出，因此往右子節點繼續處理。</li><li>兩條直線斜率相同時互相平行，較低的那條處處不高於另一條，可以直接捨棄。</li><li>沒有往下處理的那半段，較低的直線都不會勝過留在節點的直線，而這些位置的路徑都經過目前的節點，因此性質仍然成立。</li><li>到達葉節點時區間只剩一個位置，留下較高的直線後，較低的直線直接捨棄。</li><li>程式中新直線在中點勝出時用 <code>swap</code> 交換兩者，交換後節點保留的是中點較高的直線，<code>nw</code> 一定是較低的那條，接著只需比較兩者的斜率 a。</li><li>以範例來說，先加入 y = x + 2，根節點負責 [0, 10<sup>5</sup>]，中點為 50000，y = x + 2 留在根節點。</li><li>再加入 y = 4，它在中點 50000 輸給 y = x + 2，而且斜率 0 比 1 小，因此往左子節點 [0, 50000] 處理並留在那裡。</li><li>查詢 x = 1 時，路徑經過根節點與 [0, 50000] 的節點，兩條直線的值分別為 3 與 4，答案為 4，查詢 x = 3 時分別為 5 與 4，答案為 5。</li><li>一開始每個節點放一條 a = 0、b = <code>LLONG_MIN</code> 的水平線，<code>LLONG_MIN</code> 是 <code>long long</code> 能表示的最小值，任何真正的直線都比它高，而且 0·x 加上 <code>LLONG_MIN</code> 不會溢位。</li><li>直線以結構 <code>Line</code> 儲存，成員函式 <code>eval(x)</code> 回傳直線在 x 的值。</li><li>位置共 10<sup>5</sup> + 1 個，節點編號沿用根為 1、節點 v 的左右子節點為 2v 與 2v+1 的方式，<code>vector</code> 開到位置數量的 4 倍一定足夠。</li><li>插入時每一層只往一個子節點走，查詢也只走一條路徑，樹高約 log 10<sup>5</sup> ≈ 17，總時間複雜度為 O(n log C)，其中 C = 10<sup>5</sup> 是位置的範圍，約 2·10<sup>5</sup> × 17 ≈ 3.4·10<sup>6</sup> 次運算。</li><li>直線的值最大約 10<sup>9</sup> × 10<sup>5</sup> + 10<sup>9</sup> ≈ 10<sup>14</sup>，超過 <code>int</code> 的範圍，a、b 與計算結果都使用 <code>long long</code>。</li><li>輸入輸出量大，需關閉同步以加快讀寫。</li><li><code>endl</code> 在換行後會強制 flush，也就是立即把輸出緩衝區的內容寫出，輸出多達 2·10<sup>5</sup> 行時反覆 flush 會明顯拖慢速度。</li><li>最大測資實測 <code>endl</code> 版本的耗時約為改用 <code>"\n"</code> 後的 5 倍，因此輸出答案時改用 <code>"\n"</code>。</li></ul></div>
+      </details>
+      <details class="collapse cses-fold">
+        <summary>AC 程式 <span class="collapse-tag">C++ · 58 行</span></summary>
+        <div class="collapse-body">
+<div class="code-block">
+  <div class="code-block-header"><span class="code-block-lang">cpp</span><button class="code-copy-btn" type="button">複製</button></div>
+<pre><code><span class="tk-kw">#include</span><span class="tk-st"> &lt;bits/stdc++.h&gt;</span>
+<span class="tk-kw">using</span> <span class="tk-kw">namespace</span> std;
+<span class="tk-kw">typedef</span> <span class="tk-kw">long</span> <span class="tk-kw">long</span> <span class="tk-kw">int</span> <span class="tk-kw">llt</span>;
+
+<span class="tk-kw">const</span> <span class="tk-kw">int</span> C = <span class="tk-num">100000</span>;  <span class="tk-cm">// 位置 x 的範圍是 0 到 C</span>
+
+<span class="tk-cm">// 直線 y = ax + b</span>
+<span class="tk-kw">struct</span> Line {
+    <span class="tk-kw">llt</span> a, b;
+    <span class="tk-kw">llt</span> <span class="tk-fn">eval</span>(<span class="tk-kw">llt</span> x) {
+        <span class="tk-kw">return</span> a * x + b;
+    }
+};
+
+vector&lt;Line&gt; tree;  <span class="tk-cm">// tree[v] 是節點 v 保留的直線</span>
+
+<span class="tk-cm">// 把直線 nw 放進節點 v 的子樹，節點 v 負責位置 [l, r]</span>
+<span class="tk-kw">void</span> <span class="tk-fn">insert</span>(<span class="tk-kw">int</span> v, <span class="tk-kw">int</span> l, <span class="tk-kw">int</span> r, Line nw) {
+    <span class="tk-kw">int</span> m = (l + r) / <span class="tk-num">2</span>;
+    <span class="tk-cm">// 在中點較高的直線留在節點 v，較低的直線繼續往下</span>
+    <span class="tk-kw">if</span> (nw.<span class="tk-fn">eval</span>(m) &gt; tree[v].<span class="tk-fn">eval</span>(m)) <span class="tk-fn">swap</span>(tree[v], nw);
+    <span class="tk-cm">// 斜率相同時較低的直線處處不高於另一條，直接捨棄</span>
+    <span class="tk-kw">if</span> (l == r || nw.a == tree[v].a) <span class="tk-kw">return</span>;
+    <span class="tk-cm">// 較低的直線斜率較小時只可能在左半段勝出，較大時只可能在右半段勝出</span>
+    <span class="tk-kw">if</span> (nw.a &lt; tree[v].a) <span class="tk-fn">insert</span>(<span class="tk-num">2</span> * v, l, m, nw);
+    <span class="tk-kw">else</span> <span class="tk-fn">insert</span>(<span class="tk-num">2</span> * v + <span class="tk-num">1</span>, m + <span class="tk-num">1</span>, r, nw);
+}
+
+<span class="tk-cm">// 從根走到位置 x 的葉節點，沿路取各節點直線在 x 的最大值</span>
+<span class="tk-kw">llt</span> <span class="tk-fn">query</span>(<span class="tk-kw">int</span> v, <span class="tk-kw">int</span> l, <span class="tk-kw">int</span> r, <span class="tk-kw">int</span> x) {
+    <span class="tk-kw">llt</span> res = tree[v].<span class="tk-fn">eval</span>(x);
+    <span class="tk-kw">if</span> (l == r) <span class="tk-kw">return</span> res;
+    <span class="tk-kw">int</span> m = (l + r) / <span class="tk-num">2</span>;
+    <span class="tk-kw">if</span> (x &lt;= m) <span class="tk-kw">return</span> <span class="tk-fn">max</span>(res, <span class="tk-fn">query</span>(<span class="tk-num">2</span> * v, l, m, x));
+    <span class="tk-kw">return</span> <span class="tk-fn">max</span>(res, <span class="tk-fn">query</span>(<span class="tk-num">2</span> * v + <span class="tk-num">1</span>, m + <span class="tk-num">1</span>, r, x));
+}
+
+<span class="tk-kw">int</span> <span class="tk-fn">main</span>() {
+    ios::<span class="tk-fn">sync_with_stdio</span>(<span class="tk-kw">false</span>);
+    cin.<span class="tk-fn">tie</span>(<span class="tk-kw">nullptr</span>);
+    <span class="tk-kw">int</span> n;
+    cin &gt;&gt; n;
+    <span class="tk-cm">// 每個節點一開始放 y = LLONG_MIN 的水平線，任何直線都比它高</span>
+    tree.<span class="tk-fn">assign</span>(<span class="tk-num">4</span> * (C + <span class="tk-num">1</span>), Line{<span class="tk-num">0</span>, LLONG_MIN});
+    <span class="tk-kw">while</span> (n--) {
+        <span class="tk-kw">int</span> type;
+        cin &gt;&gt; type;
+        <span class="tk-kw">if</span> (type == <span class="tk-num">1</span>) {
+            <span class="tk-kw">llt</span> a, b;
+            cin &gt;&gt; a &gt;&gt; b;
+            <span class="tk-fn">insert</span>(<span class="tk-num">1</span>, <span class="tk-num">0</span>, C, Line{a, b});
+        } <span class="tk-kw">else</span> {
+            <span class="tk-kw">int</span> x;
+            cin &gt;&gt; x;
+            cout &lt;&lt; <span class="tk-fn">query</span>(<span class="tk-num">1</span>, <span class="tk-num">0</span>, C, x) &lt;&lt; <span class="tk-st">"\n"</span>;  <span class="tk-cm">// 輸出行數多，用 "\n" 避免反覆 flush</span>
+        }
+    }
+}</code></pre>
+</div>
+        </div>
+      </details>
+    </section>
+    <section id="p3430" class="cses-problem">
+      <span class="section-eyebrow">第 14 題 · 李超線段樹 · 線段樹</span>
+      <h2>Lines and Queries II</h2>
+      <div class="cses-meta"><span class="cses-tag">李超線段樹</span><span class="cses-tag">線段樹</span><span class="cses-limit">時限 1.00 s · 記憶體 512 MB</span><a class="cses-link" href="https://cses.fi/problemset/task/3430" target="_blank" rel="noopener">CSES 3430 ↗</a></div>
+      <h3>題目敘述</h3>
+      <p>依序處理以下兩種查詢。類型1是加入一條直線ax+b，這條直線只在區間[l, r]內有效。類型2是給定位置x，求所有在位置x有效的直線在x的值之中的最大值。</p>
+      <p>輸入第一行是整數n，代表查詢的數量。接下來n行描述查詢，每行的格式為「1 a b l r」或「2 x」。</p>
+      <p>對每筆類型2的查詢輸出答案，若位置x沒有任何有效的直線，輸出 <code>NO</code>。</p>
+      <p class="cses-label">測資範圍</p>
+      <ul class="cses-ranges"><li>1 ≤ n ≤ 2·10<sup>5</sup></li><li>-10<sup>9</sup> ≤ a, b ≤ 10<sup>9</sup></li><li>0 ≤ x ≤ 10<sup>5</sup></li><li>0 ≤ l ≤ r ≤ 10<sup>5</sup></li></ul>
+      <h3>範例測資</h3>
+      <div class="cses-samples"><div class="cses-sample"><div class="cses-sample-head">Input</div><pre>6
+1 1 2 1 3
+2 3
+2 4
+1 0 4 1 5
+2 3
+2 4</pre></div><div class="cses-sample"><div class="cses-sample-head">Output</div><pre>5
+NO
+5
+4</pre></div></div>
+      
+      <details class="collapse cses-fold">
+        <summary>解題思路 <span class="collapse-tag">22 個重點</span></summary>
+        <div class="collapse-body"><ul class="cses-ideas"><li>與 Lines and Queries I 的差別在於每條直線只在 [l, r] 內有效，查詢位置 x 時只能考慮有效範圍包含 x 的直線。</li><li>暴力做法是每筆查詢都檢查所有直線，最壞約 10<sup>5</sup> 條直線乘上 10<sup>5</sup> 筆查詢，共 10<sup>10</sup> 次運算，會超時。</li><li>李超線段樹是建在位置 0 到 10<sup>5</sup> 上的線段樹，每個節點負責一段位置區間並保留一條直線，查詢位置 x 時從根走到 x 的葉節點，沿路取各節點直線在 x 的最大值。</li><li>把直線放進某個節點時，比較新直線與原有直線在節點區間中點 m 的值，較高的留在節點，較低的繼續往下處理。</li><li>較低的直線若斜率較小，在中點右側處處不高於留下的直線，只可能在左半段勝出，因此往左子節點繼續處理，斜率較大時則往右子節點，斜率相同時直接捨棄。</li><li>沒有往下處理的那半段由留在節點的直線負責，因此任何位置的最大值都會出現在從根到該位置的路徑上。</li><li>這個插入方式要求直線在整個節點區間內都有效，因此先像線段樹的區間查詢一樣，把有效範圍拆成若干個完全落在範圍內的節點。</li><li><code>addSegment</code> 遇到與有效範圍沒有交集的節點直接返回，遇到完全落在範圍內的節點就在該節點呼叫 <code>insert</code>，其餘情況往兩個子節點遞迴。</li><li>一條直線只會放進這些節點的子樹中，這些子樹涵蓋的位置都在有效範圍內，因此查詢位置 x 不在範圍內時，路徑不會經過這條直線。</li><li>若 x 在有效範圍內，x 一定屬於其中一個拆出的節點，該節點子樹內維持的性質保證路徑上的最大值不小於這條直線在 x 的值。</li><li>一開始每個節點放一條 a = 0、b = <code>LLONG_MIN</code> 的水平線，<code>LLONG_MIN</code> 是 <code>long long</code> 能表示的最小值，代表節點還沒有直線。</li><li>查詢結果仍為 <code>LLONG_MIN</code> 代表路徑上沒有任何有效的直線，輸出 <code>NO</code>。</li><li>真正的直線在任何位置的值都大於 -2·10<sup>14</sup>，不可能等於 <code>LLONG_MIN</code>，因此這個判斷不會誤判。</li><li>以範例來說，y = x + 2 在 [1, 3] 有效，查詢 x = 3 得到 5，x = 4 不在範圍內而且沒有其他直線，輸出 <code>NO</code>。</li><li>加入在 [1, 5] 有效的 y = 4 之後，x = 3 時兩條直線分別為 5 與 4，答案為 5，x = 4 時只有 y = 4 有效，答案為 4。</li><li>有效範圍在線段樹的每一層最多拆出兩個節點，總共 O(log C) 個，其中 C = 10<sup>5</sup> 是位置的範圍。</li><li>每個拆出的節點往下插入需要 O(log C)，因此每次加入直線需要 O(log<sup>2</sup> C)，查詢只走一條路徑，需要 O(log C)。</li><li>總時間複雜度為 O(n log<sup>2</sup> C)，約 2·10<sup>5</sup> × 17 × 17 ≈ 5.8·10<sup>7</sup> 次運算，而且越深的節點子樹越矮，實際運算量更少。</li><li>直線的值最大約 10<sup>9</sup> × 10<sup>5</sup> + 10<sup>9</sup> ≈ 10<sup>14</sup>，超過 <code>int</code> 的範圍，需使用 <code>long long</code>。</li><li>輸入輸出量大，需關閉同步以加快讀寫。</li><li><code>endl</code> 在換行後會強制 flush，也就是立即把輸出緩衝區的內容寫出，輸出多達 2·10<sup>5</sup> 行時反覆 flush 會明顯拖慢速度。</li><li>最大測資實測 <code>endl</code> 版本的耗時約為改用 <code>"\n"</code> 後的 5 倍，因此輸出答案時改用 <code>"\n"</code>。</li></ul></div>
+      </details>
+      <details class="collapse cses-fold">
+        <summary>AC 程式 <span class="collapse-tag">C++ · 75 行</span></summary>
+        <div class="collapse-body">
+<div class="code-block">
+  <div class="code-block-header"><span class="code-block-lang">cpp</span><button class="code-copy-btn" type="button">複製</button></div>
+<pre><code><span class="tk-kw">#include</span><span class="tk-st"> &lt;bits/stdc++.h&gt;</span>
+<span class="tk-kw">using</span> <span class="tk-kw">namespace</span> std;
+<span class="tk-kw">typedef</span> <span class="tk-kw">long</span> <span class="tk-kw">long</span> <span class="tk-kw">int</span> <span class="tk-kw">llt</span>;
+
+<span class="tk-kw">const</span> <span class="tk-kw">int</span> C = <span class="tk-num">100000</span>;  <span class="tk-cm">// 位置的範圍是 0 到 C</span>
+
+<span class="tk-cm">// 直線 y = ax + b</span>
+<span class="tk-kw">struct</span> Line {
+    <span class="tk-kw">llt</span> a, b;
+    <span class="tk-kw">llt</span> <span class="tk-fn">eval</span>(<span class="tk-kw">llt</span> x) {
+        <span class="tk-kw">return</span> a * x + b;
+    }
+};
+
+vector&lt;Line&gt; tree;  <span class="tk-cm">// tree[v] 是節點 v 保留的直線</span>
+
+<span class="tk-cm">// 把直線 nw 放進節點 v 的子樹，節點 v 負責位置 [l, r]</span>
+<span class="tk-kw">void</span> <span class="tk-fn">insert</span>(<span class="tk-kw">int</span> v, <span class="tk-kw">int</span> l, <span class="tk-kw">int</span> r, Line nw) {
+    <span class="tk-kw">int</span> m = (l + r) / <span class="tk-num">2</span>;
+    <span class="tk-cm">// 在中點較高的直線留在節點 v，較低的直線繼續往下</span>
+    <span class="tk-kw">if</span> (nw.<span class="tk-fn">eval</span>(m) &gt; tree[v].<span class="tk-fn">eval</span>(m)) <span class="tk-fn">swap</span>(tree[v], nw);
+    <span class="tk-cm">// 斜率相同時較低的直線處處不高於另一條，直接捨棄</span>
+    <span class="tk-kw">if</span> (l == r || nw.a == tree[v].a) <span class="tk-kw">return</span>;
+    <span class="tk-cm">// 較低的直線斜率較小時只可能在左半段勝出，較大時只可能在右半段勝出</span>
+    <span class="tk-kw">if</span> (nw.a &lt; tree[v].a) <span class="tk-fn">insert</span>(<span class="tk-num">2</span> * v, l, m, nw);
+    <span class="tk-kw">else</span> <span class="tk-fn">insert</span>(<span class="tk-num">2</span> * v + <span class="tk-num">1</span>, m + <span class="tk-num">1</span>, r, nw);
+}
+
+<span class="tk-cm">// 只在 [ql, qr] 有效的直線，拆到完全落在 [ql, qr] 內的節點再各自插入</span>
+<span class="tk-kw">void</span> <span class="tk-fn">addSegment</span>(<span class="tk-kw">int</span> v, <span class="tk-kw">int</span> l, <span class="tk-kw">int</span> r, <span class="tk-kw">int</span> ql, <span class="tk-kw">int</span> qr, Line nw) {
+    <span class="tk-kw">if</span> (qr &lt; l || r &lt; ql) <span class="tk-kw">return</span>;
+    <span class="tk-kw">if</span> (ql &lt;= l &amp;&amp; r &lt;= qr) {
+        <span class="tk-fn">insert</span>(v, l, r, nw);
+        <span class="tk-kw">return</span>;
+    }
+    <span class="tk-kw">int</span> m = (l + r) / <span class="tk-num">2</span>;
+    <span class="tk-fn">addSegment</span>(<span class="tk-num">2</span> * v, l, m, ql, qr, nw);
+    <span class="tk-fn">addSegment</span>(<span class="tk-num">2</span> * v + <span class="tk-num">1</span>, m + <span class="tk-num">1</span>, r, ql, qr, nw);
+}
+
+<span class="tk-cm">// 從根走到位置 x 的葉節點，沿路取各節點直線在 x 的最大值</span>
+<span class="tk-kw">llt</span> <span class="tk-fn">query</span>(<span class="tk-kw">int</span> v, <span class="tk-kw">int</span> l, <span class="tk-kw">int</span> r, <span class="tk-kw">int</span> x) {
+    <span class="tk-kw">llt</span> res = tree[v].<span class="tk-fn">eval</span>(x);
+    <span class="tk-kw">if</span> (l == r) <span class="tk-kw">return</span> res;
+    <span class="tk-kw">int</span> m = (l + r) / <span class="tk-num">2</span>;
+    <span class="tk-kw">if</span> (x &lt;= m) <span class="tk-kw">return</span> <span class="tk-fn">max</span>(res, <span class="tk-fn">query</span>(<span class="tk-num">2</span> * v, l, m, x));
+    <span class="tk-kw">return</span> <span class="tk-fn">max</span>(res, <span class="tk-fn">query</span>(<span class="tk-num">2</span> * v + <span class="tk-num">1</span>, m + <span class="tk-num">1</span>, r, x));
+}
+
+<span class="tk-kw">int</span> <span class="tk-fn">main</span>() {
+    ios::<span class="tk-fn">sync_with_stdio</span>(<span class="tk-kw">false</span>);
+    cin.<span class="tk-fn">tie</span>(<span class="tk-kw">nullptr</span>);
+    <span class="tk-kw">int</span> n;
+    cin &gt;&gt; n;
+    <span class="tk-cm">// 每個節點一開始放 y = LLONG_MIN 的水平線，代表還沒有直線</span>
+    tree.<span class="tk-fn">assign</span>(<span class="tk-num">4</span> * (C + <span class="tk-num">1</span>), Line{<span class="tk-num">0</span>, LLONG_MIN});
+    <span class="tk-kw">while</span> (n--) {
+        <span class="tk-kw">int</span> type;
+        cin &gt;&gt; type;
+        <span class="tk-kw">if</span> (type == <span class="tk-num">1</span>) {
+            <span class="tk-kw">llt</span> a, b;
+            <span class="tk-kw">int</span> l, r;
+            cin &gt;&gt; a &gt;&gt; b &gt;&gt; l &gt;&gt; r;
+            <span class="tk-fn">addSegment</span>(<span class="tk-num">1</span>, <span class="tk-num">0</span>, C, l, r, Line{a, b});
+        } <span class="tk-kw">else</span> {
+            <span class="tk-kw">int</span> x;
+            cin &gt;&gt; x;
+            <span class="tk-kw">llt</span> res = <span class="tk-fn">query</span>(<span class="tk-num">1</span>, <span class="tk-num">0</span>, C, x);
+            <span class="tk-cm">// 結果仍是 LLONG_MIN 代表位置 x 沒有任何有效的直線</span>
+            <span class="tk-cm">// 輸出行數多，用 "\n" 避免反覆 flush</span>
+            <span class="tk-kw">if</span> (res == LLONG_MIN) cout &lt;&lt; <span class="tk-st">"NO"</span> &lt;&lt; <span class="tk-st">"\n"</span>;
+            <span class="tk-kw">else</span> cout &lt;&lt; res &lt;&lt; <span class="tk-st">"\n"</span>;
+        }
+    }
+}</code></pre>
+</div>
+        </div>
+      </details>
+    </section>
+    <section id="p1741" class="cses-problem">
+      <span class="section-eyebrow">第 15 題 · 掃描線 · 線段樹</span>
+      <h2>Area of Rectangles</h2>
+      <div class="cses-meta"><span class="cses-tag">掃描線</span><span class="cses-tag">線段樹</span><span class="cses-limit">時限 1.00 s · 記憶體 512 MB</span><a class="cses-link" href="https://cses.fi/problemset/task/1741" target="_blank" rel="noopener">CSES 1741 ↗</a></div>
+      <h3>題目敘述</h3>
+      <p>給定n個矩形，求這些矩形聯集的總面積，也就是被至少一個矩形覆蓋的區域面積。</p>
+      <p>輸入第一行是整數n，代表矩形的數量。接下來n行描述矩形，每行有四個整數x<sub>1</sub>、y<sub>1</sub>、x<sub>2</sub>、y<sub>2</sub>，代表一個從點(x<sub>1</sub>, y<sub>1</sub>)延伸到點(x<sub>2</sub>, y<sub>2</sub>)的矩形，也就是左下角為(x<sub>1</sub>, y<sub>1</sub>)、右上角為(x<sub>2</sub>, y<sub>2</sub>)，邊與座標軸平行。</p>
+      <p>輸出被這些矩形覆蓋的總面積。</p>
+      <p class="cses-label">測資範圍</p>
+      <ul class="cses-ranges"><li>1 ≤ n ≤ 10<sup>5</sup></li><li>-10<sup>6</sup> ≤ x<sub>1</sub> &lt; x<sub>2</sub> ≤ 10<sup>6</sup></li><li>-10<sup>6</sup> ≤ y<sub>1</sub> &lt; y<sub>2</sub> ≤ 10<sup>6</sup></li></ul>
+      <h3>範例測資</h3>
+      <div class="cses-samples"><div class="cses-sample"><div class="cses-sample-head">Input</div><pre>3
+1 3 4 5
+3 1 7 4
+5 3 8 6</pre></div><div class="cses-sample"><div class="cses-sample-head">Output</div><pre>24</pre></div></div>
+      
+      <details class="collapse cses-fold">
+        <summary>解題思路 <span class="collapse-tag">24 個重點</span></summary>
+        <div class="collapse-body"><ul class="cses-ideas"><li>矩形之間可能互相重疊，重疊的部分只能算一次，因此不能直接把各矩形的面積相加。</li><li>掃描線的做法是讓一條垂直的直線由左往右掃過平面，只在矩形的左右邊界停下來處理。</li><li>在相鄰兩個停下的位置之間，掃描線碰到的矩形不會改變，被覆蓋的 y 範圍也不會改變，這一條帶狀區域的面積等於被覆蓋的 y 長度乘上兩個位置的距離。</li><li>每個矩形在 x<sub>1</sub> 加入、在 x<sub>2</sub> 移除，加入時把它的 y 範圍的覆蓋次數加 1，移除時減 1，覆蓋次數大於 0 的部分就是被覆蓋的 y 範圍。</li><li>因此需要一個資料結構支援兩種操作，把一段 y 範圍的覆蓋次數加 1 或減 1，以及查詢覆蓋次數大於 0 的總長度。</li><li>覆蓋次數只會在矩形的上下邊界改變，因此把所有 y<sub>1</sub>、y<sub>2</sub> 排序去重存進 <code>ys</code>，從 <code>ys[i]</code> 到 <code>ys[i+1]</code> 的區間稱為單位區間 i，這個技巧稱為座標壓縮。</li><li>相異的 y 座標最多 2n 個，單位區間少於 2n 個，同一個單位區間內每個位置的覆蓋次數都相同，因此可以把單位區間當成線段樹的葉節點。</li><li>矩形覆蓋編號 a 到 b 的單位區間，a 是 y<sub>1</sub> 在 <code>ys</code> 中的編號，b 是 y<sub>2</sub> 的編號減 1，編號用 <code>lower_bound</code> 求得，它回傳第一個不小於給定值的位置，減去 <code>ys.begin()</code> 就是編號。</li><li>線段樹的每個節點存兩個值，<code>counter[v]</code> 是更新時恰好停在節點 v 的矩形數量，這些矩形都完整覆蓋節點 v 的區間，<code>len[v]</code> 是節點 v 的區間內被覆蓋的總長度。</li><li>更新時和一般線段樹的區間操作一樣，把 [ql, qr] 拆成若干個完全落在其中的節點，只修改這些節點的 <code>counter</code>，不往子節點傳遞。</li><li>遞迴時只往與 [ql, qr] 有交集的子節點走，左子節點負責 [l, m]，ql ≤ m 時才有交集，右子節點負責 [m+1, r]，qr &gt; m 時才有交集。</li><li>節點 v 負責單位區間 l 到 r，也就是從 <code>ys[l]</code> 到 <code>ys[r + 1]</code> 的範圍，修改後由下往上重算 <code>len</code>。</li><li>若 <code>counter[v]</code> 大於 0，整個範圍都被覆蓋，<code>len[v]</code> 等於實際長度 <code>ys[r + 1] - ys[l]</code>，否則葉節點的 <code>len</code> 為 0，其餘節點等於兩個子節點的 <code>len</code> 相加。</li><li>這裡不需要懶標記，也就是不需要把修改往子節點傳遞，因為只查詢根節點的 <code>len</code>，而且每次移除的範圍與先前加入的範圍完全相同，會拆成同一組節點，<code>counter</code> 恰好抵銷，不會變成負數。</li><li>根節點的 <code>len[1]</code> 就是目前被覆蓋的 y 總長度。</li><li>事件依 x 座標排序，處理第 i 個事件前，先把 <code>len[1]</code> 乘上與前一個事件的 x 距離累加到答案，再更新線段樹。</li><li>同一個 x 座標上的多個事件之間距離為 0，處理順序不影響答案。</li><li>以範例來說，掃描線依序停在 x = 1、3、4、5、7、8，五條帶狀區域被覆蓋的 y 長度分別為 2、4、3、5、3，寬度分別為 2、1、1、2、1，面積總和為 4 + 4 + 3 + 10 + 3 = 24。</li><li>事件以結構 <code>Event</code> 儲存，排序時傳入 lambda 函式，只比較事件的 x 座標，lambda 是寫在函式內部的匿名函式。</li><li>每次更新在線段樹的每一層最多走過 4 個節點，單位區間少於 2·10<sup>5</sup> 個，樹高約 18，因此每次更新需要 O(log n)。</li><li>排序與座標壓縮需要 O(n log n)，2n 次更新也需要 O(n log n)，總時間複雜度為 O(n log n)，約 2·10<sup>5</sup> × 4 × 18 ≈ 1.4·10<sup>7</sup> 次運算。</li><li>y 座標的範圍只有 -10<sup>6</sup> 到 10<sup>6</sup>，也可以不做座標壓縮，直接以長度 1 的區間當作葉節點，但線段樹會有約 2·10<sup>6</sup> 個葉節點，記憶體與時間都比座標壓縮的版本多。</li><li>面積最大為 (2·10<sup>6</sup>)<sup>2</sup> = 4·10<sup>12</sup>，超過 <code>int</code> 的範圍，答案需使用 <code>long long</code>，長度與寬度相乘前先用 <code>1LL *</code> 轉型。</li><li>輸入量大，需關閉同步以加快讀取。</li></ul></div>
+      </details>
+      <details class="collapse cses-fold">
+        <summary>AC 程式 <span class="collapse-tag">C++ · 65 行</span></summary>
+        <div class="collapse-body">
+<div class="code-block">
+  <div class="code-block-header"><span class="code-block-lang">cpp</span><button class="code-copy-btn" type="button">複製</button></div>
+<pre><code><span class="tk-kw">#include</span><span class="tk-st"> &lt;bits/stdc++.h&gt;</span>
+<span class="tk-kw">using</span> <span class="tk-kw">namespace</span> std;
+<span class="tk-kw">typedef</span> <span class="tk-kw">long</span> <span class="tk-kw">long</span> <span class="tk-kw">int</span> <span class="tk-kw">llt</span>;
+
+vector&lt;<span class="tk-kw">int</span>&gt; ys;  <span class="tk-cm">// 排序去重後的 y 座標，單位區間 i 是 ys[i] 到 ys[i+1]</span>
+vector&lt;<span class="tk-kw">int</span>&gt; counter;  <span class="tk-cm">// counter[v] 是停在節點 v、完整覆蓋其區間的矩形數</span>
+vector&lt;<span class="tk-kw">int</span>&gt; len;  <span class="tk-cm">// len[v] 是節點 v 的區間內被覆蓋的長度</span>
+
+<span class="tk-cm">// 單位區間 [ql, qr] 的覆蓋次數加上 d，節點 v 負責單位區間 [l, r]</span>
+<span class="tk-kw">void</span> <span class="tk-fn">update</span>(<span class="tk-kw">int</span> v, <span class="tk-kw">int</span> l, <span class="tk-kw">int</span> r, <span class="tk-kw">int</span> ql, <span class="tk-kw">int</span> qr, <span class="tk-kw">int</span> d) {
+    <span class="tk-kw">if</span> (ql &lt;= l &amp;&amp; r &lt;= qr) {
+        counter[v] += d;
+    } <span class="tk-kw">else</span> {
+        <span class="tk-cm">// 只往與 [ql, qr] 有交集的子節點遞迴</span>
+        <span class="tk-kw">int</span> m = (l + r) / <span class="tk-num">2</span>;
+        <span class="tk-kw">if</span> (ql &lt;= m) <span class="tk-fn">update</span>(<span class="tk-num">2</span> * v, l, m, ql, qr, d);
+        <span class="tk-kw">if</span> (qr &gt; m) <span class="tk-fn">update</span>(<span class="tk-num">2</span> * v + <span class="tk-num">1</span>, m + <span class="tk-num">1</span>, r, ql, qr, d);
+    }
+    <span class="tk-cm">// 有矩形完整覆蓋時整段都算，否則由子節點合併</span>
+    <span class="tk-kw">if</span> (counter[v] &gt; <span class="tk-num">0</span>) len[v] = ys[r + <span class="tk-num">1</span>] - ys[l];
+    <span class="tk-kw">else</span> <span class="tk-kw">if</span> (l == r) len[v] = <span class="tk-num">0</span>;
+    <span class="tk-kw">else</span> len[v] = len[<span class="tk-num">2</span> * v] + len[<span class="tk-num">2</span> * v + <span class="tk-num">1</span>];
+}
+
+<span class="tk-cm">// 掃描線事件，在 x 把單位區間 [a, b] 的覆蓋次數加上 d</span>
+<span class="tk-kw">struct</span> Event {
+    <span class="tk-kw">int</span> x, a, b, d;
+};
+
+<span class="tk-kw">int</span> <span class="tk-fn">main</span>() {
+    ios::<span class="tk-fn">sync_with_stdio</span>(<span class="tk-kw">false</span>);
+    cin.<span class="tk-fn">tie</span>(<span class="tk-kw">nullptr</span>);
+    <span class="tk-kw">int</span> n;
+    cin &gt;&gt; n;
+    vector&lt;<span class="tk-kw">int</span>&gt; <span class="tk-fn">x1</span>(n), <span class="tk-fn">y1</span>(n), <span class="tk-fn">x2</span>(n), <span class="tk-fn">y2</span>(n);
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> i = <span class="tk-num">0</span>; i &lt; n; i++) {
+        cin &gt;&gt; x1[i] &gt;&gt; y1[i] &gt;&gt; x2[i] &gt;&gt; y2[i];
+        ys.<span class="tk-fn">push_back</span>(y1[i]);
+        ys.<span class="tk-fn">push_back</span>(y2[i]);
+    }
+    <span class="tk-cm">// 座標壓縮，相鄰兩個 y 座標之間是一個單位區間</span>
+    <span class="tk-fn">sort</span>(ys.<span class="tk-fn">begin</span>(), ys.<span class="tk-fn">end</span>());
+    ys.<span class="tk-fn">erase</span>(<span class="tk-fn">unique</span>(ys.<span class="tk-fn">begin</span>(), ys.<span class="tk-fn">end</span>()), ys.<span class="tk-fn">end</span>());
+    <span class="tk-kw">int</span> k = ys.<span class="tk-fn">size</span>() - <span class="tk-num">1</span>;  <span class="tk-cm">// 單位區間的個數</span>
+    vector&lt;Event&gt; events;
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> i = <span class="tk-num">0</span>; i &lt; n; i++) {
+        <span class="tk-cm">// 矩形覆蓋單位區間 a 到 b，在 x1 加入、在 x2 移除</span>
+        <span class="tk-kw">int</span> a = <span class="tk-fn">lower_bound</span>(ys.<span class="tk-fn">begin</span>(), ys.<span class="tk-fn">end</span>(), y1[i]) - ys.<span class="tk-fn">begin</span>();
+        <span class="tk-kw">int</span> b = <span class="tk-fn">lower_bound</span>(ys.<span class="tk-fn">begin</span>(), ys.<span class="tk-fn">end</span>(), y2[i]) - ys.<span class="tk-fn">begin</span>() - <span class="tk-num">1</span>;
+        events.<span class="tk-fn">push_back</span>({x1[i], a, b, <span class="tk-num">1</span>});
+        events.<span class="tk-fn">push_back</span>({x2[i], a, b, -<span class="tk-num">1</span>});
+    }
+    <span class="tk-fn">sort</span>(events.<span class="tk-fn">begin</span>(), events.<span class="tk-fn">end</span>(), [](<span class="tk-kw">const</span> Event&amp; p, <span class="tk-kw">const</span> Event&amp; q) {
+        <span class="tk-kw">return</span> p.x &lt; q.x;
+    });
+    counter.<span class="tk-fn">assign</span>(<span class="tk-num">4</span> * k, <span class="tk-num">0</span>);
+    len.<span class="tk-fn">assign</span>(<span class="tk-num">4</span> * k, <span class="tk-num">0</span>);
+    <span class="tk-kw">llt</span> ans = <span class="tk-num">0</span>;  <span class="tk-cm">// 面積最大 4·10^12，超過 int</span>
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> i = <span class="tk-num">0</span>; i &lt; <span class="tk-num">2</span> * n; i++) {
+        <span class="tk-cm">// 上一個事件到這個事件之間，被覆蓋的 y 長度固定是 len[1]</span>
+        <span class="tk-kw">if</span> (i &gt; <span class="tk-num">0</span>) ans += <span class="tk-num">1LL</span> * len[<span class="tk-num">1</span>] * (events[i].x - events[i - <span class="tk-num">1</span>].x);
+        <span class="tk-fn">update</span>(<span class="tk-num">1</span>, <span class="tk-num">0</span>, k - <span class="tk-num">1</span>, events[i].a, events[i].b, events[i].d);
+    }
+    cout &lt;&lt; ans &lt;&lt; endl;
+}</code></pre>
+</div>
+        </div>
+      </details>
+    </section>
+    <section id="p1742" class="cses-problem">
+      <span class="section-eyebrow">第 16 題 · 二分搜 · 掃描線</span>
+      <h2>Robot Path</h2>
+      <div class="cses-meta"><span class="cses-tag">二分搜</span><span class="cses-tag">掃描線</span><span class="cses-limit">時限 1.00 s · 記憶體 512 MB</span><a class="cses-link" href="https://cses.fi/problemset/task/1742" target="_blank" rel="noopener">CSES 1742 ↗</a></div>
+      <h3>題目敘述</h3>
+      <p>給定一個機器人移動路徑的描述。機器人從點(0, 0)出發，依序執行n個指令，每個指令讓機器人往上、下、左或右移動一段距離。</p>
+      <p>機器人在執行完所有指令時停下，或是在回到一個先前已經經過的點時立刻停下。求機器人總共移動的距離。</p>
+      <p>輸入第一行是整數n，代表指令的數量。接下來n行描述指令，每行有一個字元d與一個整數x，代表機器人往方向d移動距離x。方向d是 <code>U</code>、<code>D</code>、<code>L</code>、<code>R</code> 其中之一，分別代表上、下、左、右。</p>
+      <p>輸出機器人總共移動的距離。</p>
+      <p class="cses-label">測資範圍</p>
+      <ul class="cses-ranges"><li>1 ≤ n ≤ 10<sup>5</sup></li><li>1 ≤ x ≤ 10<sup>6</sup></li></ul>
+      <h3>範例測資</h3>
+      <div class="cses-samples"><div class="cses-sample"><div class="cses-sample-head">Input</div><pre>5
+U 2
+R 3
+D 1
+L 5
+U 2</pre></div><div class="cses-sample"><div class="cses-sample-head">Output</div><pre>9</pre></div></div>
+      
+      <details class="collapse cses-fold">
+        <summary>解題思路 <span class="collapse-tag">35 個重點</span></summary>
+        <div class="collapse-body"><ul class="cses-ideas"><li>範例中機器人依序走到 (0, 2)、(3, 2)、(3, 1)，第四個指令往左走 3 單位到達 (0, 1) 時，這個點在第一段路徑上，因此停下，總距離為 2 + 3 + 1 + 3 = 9。</li><li>機器人往回走時，例如往上走之後立刻往下，離開轉折點的瞬間就踏上剛走過的點，因此在轉折點立刻停下，這個指令走的距離為 0。</li><li>每個指令走過的點構成一條水平或垂直的線段，把每個指令的線段視為不含起點，起點已經算在前一個指令裡，只有第一個指令包含原點。</li><li>如此一來，機器人回到走過的點，等價於某個指令的線段與更早指令的線段有公共點，以下簡稱兩條線段相交。</li><li>設 <code>bad(k)</code> 代表前 k 個指令的線段中是否有兩條相交，指令越多只會讓相交更容易發生，所以 <code>bad(k)</code> 由假變真之後就一直為真，可以用二分搜找出第一個為真的 k。</li><li>第一個為真的 k 代表機器人走完前 k-1 個指令都沒有停下，並在執行第 k 個指令的過程中停下。</li><li>不含起點的線段不方便直接判斷相交，由於所有座標都是整數，可以把座標全部乘以 2，再把第一個指令以外每條線段的起點沿著前進方向移動 1，得到包含兩端點的閉線段。</li><li>原本只交於一點的兩條線段，交點與起點都是整數點，放大後座標都是偶數，交點若不是起點，兩者沿線段的距離至少為 2，起點移動 1 不會排除這個交點。</li><li>同一條直線上的兩條線段若重疊一段長度，放大後重疊部分的長度至少為 2，兩端各縮短 1 仍至少留下一個點，因此閉線段之間的相交關係與原本不含起點的線段完全相同。</li><li>往回走的情況也自動包含在內，例如往上走到 (0, 2) 後往下，放大後上一段的終點是 (0, 4)，新的線段從 (0, 3) 開始往下，兩者重疊。</li><li>轉彎或同方向繼續前進時，放大後新線段的起點與上一段的終點相距 1，兩者沒有公共點，符合沒有回到舊點的事實。</li><li>兩條閉線段相交分成兩種情況，一條水平線段與一條垂直線段交叉，或是同一條直線上的兩條線段重疊。</li><li>檢查重疊時，把線段依方向、所在直線、起點排序，同一條直線上依序檢查，若某條線段的起點不超過前面線段終點的最大值 <code>Max</code>，兩者就重疊。</li><li>檢查交叉時使用掃描線，讓一條垂直的直線由左往右掃過平面，水平線段在左端點加入、在右端點移除，兩者之間稱這條水平線段為進行中。</li><li>遇到垂直線段時，若有進行中的水平線段的 y 座標落在垂直線段的 y 範圍內，兩者就交叉。</li><li>事件的 <code>type</code> 依序設為加入 0、查詢 1、移除 2，同一個 x 座標上依序處理加入、查詢、移除，端點恰好相碰也會算成相交。</li><li>進行中的水平線段以 BIT 記錄，BIT 又稱樹狀數組，可以在 O(log m) 時間完成單點加值與前綴和查詢，前綴和是從開頭累加到某個位置的總和，加入時在該 y 座標加 1，移除時減 1。</li><li>放大後的 y 座標可達 2·10<sup>11</sup>，無法直接當成 BIT 的索引，因此把水平線段的 y 座標排序去重後換成 1 到 m 的編號，這個技巧稱為座標壓縮。</li><li>垂直線段的範圍 [s, e] 換成編號區間 [lo, hi]，<code>lo</code> 是第一個不小於 s 的編號，用 <code>lower_bound</code> 求得，<code>hi</code> 是最後一個不超過 e 的編號，用 <code>upper_bound</code> 求得。</li><li>查詢時計算 <code>sum(ev.hi) - sum(ev.lo - 1)</code>，也就是編號落在 [lo, hi] 內的進行中水平線段數量，大於 0 代表交叉。</li><li>排序與座標壓縮在二分搜之前只做一次，每次呼叫 <code>bad(k)</code> 只需依序掃過排好的資料，並跳過編號不小於 k 的指令。</li><li>只有一個指令時不可能相交，<code>bad(1)</code> 一定為假，若 <code>bad(n)</code> 也為假，機器人走完全部指令，答案是所有距離的總和 <code>dist[n]</code>。</li><li>否則二分搜維持 <code>bad(lo)</code> 為假、<code>bad(hi)</code> 為真，區間縮到 hi = lo + 1 時，hi 就是第一個為真的指令數。</li><li>指令從 0 開始編號，機器人在執行編號 <code>j = hi - 1</code> 的指令時停下，前 j 個指令的總距離是 <code>dist[j]</code>。</li><li>接著在原始座標下逐一檢查更早的線段，找出第 j 個指令出發後第一次碰到舊路徑的距離 <code>best</code>，只需 O(n)。</li><li>若第 j 個指令與前一個指令方向相反，機器人在起點立刻停下，<code>best</code> 為 0。</li><li>前一個指令的線段除了往回走的情況之外，只在起點與第 j 個指令相接，因此只需檢查編號小於 j-1 的線段，而前 j 個指令沒有相交，起點不會落在這些線段上。</li><li>水平前進時，第 i 段的 y 範圍必須包含起點的 y 座標才可能碰到，此時第 i 段兩端沿前進方向的距離是 <code>(x1 - px[j]) * dx[j]</code> 與 <code>(x2 - px[j]) * dx[j]</code>。</li><li>垂直線段的兩端 x 相同，這個距離就是交叉點的距離，水平線段則取兩端中較近的一端，也就是兩個距離的較小值，結果小於 0 代表線段在背後。</li><li>垂直前進時把 x 與 y 的角色互換，所有碰得到的距離取最小值即為 <code>best</code>，答案是 <code>dist[j] + best</code>。</li><li><code>best</code> 的初始值設為第 j 個指令的長度，因為已知機器人一定在這個指令內停下。</li><li>方向以方向陣列處理，字串 <code>URDL</code> 中字元的位置對應 <code>DX</code> 與 <code>DY</code> 的位移，<code>dirs.find(c)</code> 回傳字元 c 在字串中的位置。</li><li>座標最大約 10<sup>5</sup> × 10<sup>6</sup> = 10<sup>11</sup>，放大兩倍後為 2·10<sup>11</sup>，總距離也可達 10<sup>11</sup>，都超過 <code>int</code> 的範圍，需使用 <code>long long</code>。</li><li>預處理的排序需要 O(n log n)，每次 <code>bad(k)</code> 需要 O(n log n)，二分搜約呼叫 log n 次，總時間複雜度 O(n log<sup>2</sup> n)，n 最大 10<sup>5</sup> 時約 17 × 3·10<sup>5</sup> × 17 ≈ 8.7·10<sup>7</sup> 次基本運算。</li><li>輸入量大，需關閉同步以加快讀取。</li></ul></div>
+      </details>
+      <details class="collapse cses-fold">
+        <summary>AC 程式 <span class="collapse-tag">C++ · 153 行</span></summary>
+        <div class="collapse-body">
+<div class="code-block">
+  <div class="code-block-header"><span class="code-block-lang">cpp</span><button class="code-copy-btn" type="button">複製</button></div>
+<pre><code><span class="tk-kw">#include</span><span class="tk-st"> &lt;bits/stdc++.h&gt;</span>
+<span class="tk-kw">using</span> <span class="tk-kw">namespace</span> std;
+<span class="tk-kw">typedef</span> <span class="tk-kw">long</span> <span class="tk-kw">long</span> <span class="tk-kw">int</span> <span class="tk-kw">llt</span>;
+
+<span class="tk-cm">// 座標放大兩倍後的閉線段，dir 為 0 是水平線 y = line，為 1 是垂直線 x = line，範圍是 [s, e]</span>
+<span class="tk-kw">struct</span> Seg {
+    <span class="tk-kw">int</span> dir;
+    <span class="tk-kw">llt</span> line, s, e;
+    <span class="tk-kw">int</span> id;  <span class="tk-cm">// 屬於第幾個指令</span>
+};
+
+<span class="tk-cm">// 掃描線事件，type 為 0 加入水平線段、1 查詢垂直線段、2 移除水平線段</span>
+<span class="tk-kw">struct</span> Event {
+    <span class="tk-kw">llt</span> x;
+    <span class="tk-kw">int</span> type, lo, hi, id;  <span class="tk-cm">// y 座標編號的範圍 [lo, hi]，水平線段的 lo 等於 hi</span>
+};
+
+<span class="tk-kw">int</span> m;  <span class="tk-cm">// 水平線段相異 y 座標的個數，也就是 BIT 的長度</span>
+vector&lt;<span class="tk-kw">int</span>&gt; bit;
+vector&lt;Seg&gt; segs;  <span class="tk-cm">// 依方向、所在直線、起點排序</span>
+vector&lt;Event&gt; events;  <span class="tk-cm">// 依 x 座標與 type 排序</span>
+
+<span class="tk-cm">// 位置 k 加上 delta</span>
+<span class="tk-kw">void</span> <span class="tk-fn">add</span>(<span class="tk-kw">int</span> k, <span class="tk-kw">int</span> delta) {
+    <span class="tk-kw">for</span> (; k &lt;= m; k += k &amp; -k) bit[k] += delta;
+}
+
+<span class="tk-cm">// 位置 1 到 k 的總和</span>
+<span class="tk-kw">int</span> <span class="tk-fn">sum</span>(<span class="tk-kw">int</span> k) {
+    <span class="tk-kw">int</span> res = <span class="tk-num">0</span>;
+    <span class="tk-kw">for</span> (; k &gt; <span class="tk-num">0</span>; k -= k &amp; -k) res += bit[k];
+    <span class="tk-kw">return</span> res;
+}
+
+<span class="tk-cm">// 前 k 個指令的線段中是否有兩條相交</span>
+<span class="tk-kw">bool</span> <span class="tk-fn">bad</span>(<span class="tk-kw">int</span> k) {
+    <span class="tk-cm">// 同一條直線上的線段依起點排序，起點不超過先前終點的最大值代表重疊</span>
+    <span class="tk-kw">int</span> last = -<span class="tk-num">1</span>;  <span class="tk-cm">// 上一條納入檢查的線段</span>
+    <span class="tk-kw">llt</span> Max = <span class="tk-num">0</span>;  <span class="tk-cm">// 同一條直線上目前為止的最大終點</span>
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> i = <span class="tk-num">0</span>; i &lt; (<span class="tk-kw">int</span>)segs.<span class="tk-fn">size</span>(); i++) {
+        <span class="tk-kw">if</span> (segs[i].id &gt;= k) <span class="tk-kw">continue</span>;
+        <span class="tk-kw">if</span> (last != -<span class="tk-num">1</span> &amp;&amp; segs[last].dir == segs[i].dir &amp;&amp; segs[last].line == segs[i].line) {
+            <span class="tk-kw">if</span> (segs[i].s &lt;= Max) <span class="tk-kw">return</span> <span class="tk-kw">true</span>;
+            Max = <span class="tk-fn">max</span>(Max, segs[i].e);
+        } <span class="tk-kw">else</span> {
+            Max = segs[i].e;
+        }
+        last = i;
+    }
+    <span class="tk-cm">// 掃描線檢查水平線段與垂直線段的交叉</span>
+    bit.<span class="tk-fn">assign</span>(m + <span class="tk-num">1</span>, <span class="tk-num">0</span>);
+    <span class="tk-kw">for</span> (<span class="tk-kw">const</span> Event&amp; ev : events) {
+        <span class="tk-kw">if</span> (ev.id &gt;= k) <span class="tk-kw">continue</span>;
+        <span class="tk-kw">if</span> (ev.type == <span class="tk-num">0</span>) <span class="tk-fn">add</span>(ev.lo, <span class="tk-num">1</span>);
+        <span class="tk-kw">else</span> <span class="tk-kw">if</span> (ev.type == <span class="tk-num">2</span>) <span class="tk-fn">add</span>(ev.lo, -<span class="tk-num">1</span>);
+        <span class="tk-kw">else</span> <span class="tk-kw">if</span> (<span class="tk-fn">sum</span>(ev.hi) - <span class="tk-fn">sum</span>(ev.lo - <span class="tk-num">1</span>) &gt; <span class="tk-num">0</span>) <span class="tk-kw">return</span> <span class="tk-kw">true</span>;
+    }
+    <span class="tk-kw">return</span> <span class="tk-kw">false</span>;
+}
+
+<span class="tk-kw">int</span> <span class="tk-fn">main</span>() {
+    ios::<span class="tk-fn">sync_with_stdio</span>(<span class="tk-kw">false</span>);
+    cin.<span class="tk-fn">tie</span>(<span class="tk-kw">nullptr</span>);
+    <span class="tk-kw">int</span> n;
+    cin &gt;&gt; n;
+    <span class="tk-cm">// 方向陣列，依序是 U、R、D、L</span>
+    string dirs = <span class="tk-st">"URDL"</span>;
+    vector&lt;<span class="tk-kw">int</span>&gt; DX = {<span class="tk-num">0</span>, <span class="tk-num">1</span>, <span class="tk-num">0</span>, -<span class="tk-num">1</span>}, DY = {<span class="tk-num">1</span>, <span class="tk-num">0</span>, -<span class="tk-num">1</span>, <span class="tk-num">0</span>};
+    vector&lt;<span class="tk-kw">int</span>&gt; <span class="tk-fn">dx</span>(n), <span class="tk-fn">dy</span>(n), <span class="tk-fn">len</span>(n);
+    vector&lt;<span class="tk-kw">llt</span>&gt; <span class="tk-fn">px</span>(n + <span class="tk-num">1</span>, <span class="tk-num">0</span>), <span class="tk-fn">py</span>(n + <span class="tk-num">1</span>, <span class="tk-num">0</span>);  <span class="tk-cm">// 第 i 個指令的起點，最後一項是全部走完的終點</span>
+    vector&lt;<span class="tk-kw">llt</span>&gt; <span class="tk-fn">dist</span>(n + <span class="tk-num">1</span>, <span class="tk-num">0</span>);  <span class="tk-cm">// dist[i] 是前 i 個指令的總距離</span>
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> i = <span class="tk-num">0</span>; i &lt; n; i++) {
+        <span class="tk-kw">char</span> c;
+        cin &gt;&gt; c &gt;&gt; len[i];
+        <span class="tk-kw">int</span> d = dirs.<span class="tk-fn">find</span>(c);
+        dx[i] = DX[d];
+        dy[i] = DY[d];
+        px[i + <span class="tk-num">1</span>] = px[i] + <span class="tk-num">1LL</span> * dx[i] * len[i];
+        py[i + <span class="tk-num">1</span>] = py[i] + <span class="tk-num">1LL</span> * dy[i] * len[i];
+        dist[i + <span class="tk-num">1</span>] = dist[i] + len[i];
+    }
+    <span class="tk-cm">// 座標放大兩倍，除了第一段之外，起點都沿前進方向移動 1</span>
+    vector&lt;<span class="tk-kw">llt</span>&gt; ys;
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> i = <span class="tk-num">0</span>; i &lt; n; i++) {
+        <span class="tk-kw">llt</span> sx = <span class="tk-num">2</span> * px[i], sy = <span class="tk-num">2</span> * py[i];
+        <span class="tk-kw">if</span> (i &gt; <span class="tk-num">0</span>) {
+            sx += dx[i];
+            sy += dy[i];
+        }
+        <span class="tk-kw">llt</span> ex = <span class="tk-num">2</span> * px[i + <span class="tk-num">1</span>], ey = <span class="tk-num">2</span> * py[i + <span class="tk-num">1</span>];
+        <span class="tk-kw">if</span> (dy[i] == <span class="tk-num">0</span>) {
+            segs.<span class="tk-fn">push_back</span>({<span class="tk-num">0</span>, sy, <span class="tk-fn">min</span>(sx, ex), <span class="tk-fn">max</span>(sx, ex), i});
+            ys.<span class="tk-fn">push_back</span>(sy);
+        } <span class="tk-kw">else</span> {
+            segs.<span class="tk-fn">push_back</span>({<span class="tk-num">1</span>, sx, <span class="tk-fn">min</span>(sy, ey), <span class="tk-fn">max</span>(sy, ey), i});
+        }
+    }
+    <span class="tk-cm">// 水平線段的 y 座標壓縮成 1 到 m 的編號</span>
+    <span class="tk-fn">sort</span>(ys.<span class="tk-fn">begin</span>(), ys.<span class="tk-fn">end</span>());
+    ys.<span class="tk-fn">erase</span>(<span class="tk-fn">unique</span>(ys.<span class="tk-fn">begin</span>(), ys.<span class="tk-fn">end</span>()), ys.<span class="tk-fn">end</span>());
+    m = ys.<span class="tk-fn">size</span>();
+    <span class="tk-kw">for</span> (<span class="tk-kw">const</span> Seg&amp; sg : segs) {
+        <span class="tk-kw">if</span> (sg.dir == <span class="tk-num">0</span>) {
+            <span class="tk-kw">int</span> k = <span class="tk-fn">lower_bound</span>(ys.<span class="tk-fn">begin</span>(), ys.<span class="tk-fn">end</span>(), sg.line) - ys.<span class="tk-fn">begin</span>() + <span class="tk-num">1</span>;
+            events.<span class="tk-fn">push_back</span>({sg.s, <span class="tk-num">0</span>, k, k, sg.id});
+            events.<span class="tk-fn">push_back</span>({sg.e, <span class="tk-num">2</span>, k, k, sg.id});
+        } <span class="tk-kw">else</span> {
+            <span class="tk-cm">// 編號落在 [lo, hi] 的 y 座標恰好是落在 [s, e] 內的 y 座標</span>
+            <span class="tk-kw">int</span> lo = <span class="tk-fn">lower_bound</span>(ys.<span class="tk-fn">begin</span>(), ys.<span class="tk-fn">end</span>(), sg.s) - ys.<span class="tk-fn">begin</span>() + <span class="tk-num">1</span>;
+            <span class="tk-kw">int</span> hi = <span class="tk-fn">upper_bound</span>(ys.<span class="tk-fn">begin</span>(), ys.<span class="tk-fn">end</span>(), sg.e) - ys.<span class="tk-fn">begin</span>();
+            events.<span class="tk-fn">push_back</span>({sg.line, <span class="tk-num">1</span>, lo, hi, sg.id});
+        }
+    }
+    <span class="tk-cm">// 同一個 x 先加入、再查詢、最後移除，端點相碰也算相交</span>
+    <span class="tk-fn">sort</span>(events.<span class="tk-fn">begin</span>(), events.<span class="tk-fn">end</span>(), [](<span class="tk-kw">const</span> Event&amp; a, <span class="tk-kw">const</span> Event&amp; b) {
+        <span class="tk-kw">if</span> (a.x != b.x) <span class="tk-kw">return</span> a.x &lt; b.x;
+        <span class="tk-kw">return</span> a.type &lt; b.type;
+    });
+    <span class="tk-fn">sort</span>(segs.<span class="tk-fn">begin</span>(), segs.<span class="tk-fn">end</span>(), [](<span class="tk-kw">const</span> Seg&amp; a, <span class="tk-kw">const</span> Seg&amp; b) {
+        <span class="tk-kw">if</span> (a.dir != b.dir) <span class="tk-kw">return</span> a.dir &lt; b.dir;
+        <span class="tk-kw">if</span> (a.line != b.line) <span class="tk-kw">return</span> a.line &lt; b.line;
+        <span class="tk-kw">return</span> a.s &lt; b.s;
+    });
+    <span class="tk-cm">// 全部指令的線段都不相交時，機器人走完所有指令</span>
+    <span class="tk-kw">if</span> (!<span class="tk-fn">bad</span>(n)) {
+        cout &lt;&lt; dist[n] &lt;&lt; endl;
+        <span class="tk-kw">return</span> <span class="tk-num">0</span>;
+    }
+    <span class="tk-cm">// 二分搜第一個出現相交的指令數 hi，bad(lo) 為假、bad(hi) 為真</span>
+    <span class="tk-kw">int</span> lo = <span class="tk-num">1</span>, hi = n;
+    <span class="tk-kw">while</span> (hi - lo &gt; <span class="tk-num">1</span>) {
+        <span class="tk-kw">int</span> mid = (lo + hi) / <span class="tk-num">2</span>;
+        <span class="tk-kw">if</span> (<span class="tk-fn">bad</span>(mid)) hi = mid;
+        <span class="tk-kw">else</span> lo = mid;
+    }
+    <span class="tk-cm">// 機器人在執行編號 j 的指令時停下，起點是 (px[j], py[j])</span>
+    <span class="tk-kw">int</span> j = hi - <span class="tk-num">1</span>;
+    <span class="tk-kw">llt</span> best = len[j];  <span class="tk-cm">// 第 j 個指令出發後第一次碰到舊路徑的距離</span>
+    <span class="tk-kw">if</span> (j &gt; <span class="tk-num">0</span> &amp;&amp; dx[j] == -dx[j - <span class="tk-num">1</span>] &amp;&amp; dy[j] == -dy[j - <span class="tk-num">1</span>]) best = <span class="tk-num">0</span>;  <span class="tk-cm">// 往回走會立刻回到上一段</span>
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> i = <span class="tk-num">0</span>; i + <span class="tk-num">1</span> &lt; j; i++) {
+        <span class="tk-cm">// 原始座標下第 i 段閉線段的 x 範圍與 y 範圍</span>
+        <span class="tk-kw">llt</span> x1 = <span class="tk-fn">min</span>(px[i], px[i + <span class="tk-num">1</span>]), x2 = <span class="tk-fn">max</span>(px[i], px[i + <span class="tk-num">1</span>]);
+        <span class="tk-kw">llt</span> y1 = <span class="tk-fn">min</span>(py[i], py[i + <span class="tk-num">1</span>]), y2 = <span class="tk-fn">max</span>(py[i], py[i + <span class="tk-num">1</span>]);
+        <span class="tk-kw">llt</span> t = -<span class="tk-num">1</span>;  <span class="tk-cm">// 沿前進方向碰到第 i 段的距離，-1 代表碰不到</span>
+        <span class="tk-kw">if</span> (dy[j] == <span class="tk-num">0</span>) {
+            <span class="tk-kw">if</span> (y1 &lt;= py[j] &amp;&amp; py[j] &lt;= y2) t = <span class="tk-fn">min</span>((x1 - px[j]) * dx[j], (x2 - px[j]) * dx[j]);
+        } <span class="tk-kw">else</span> {
+            <span class="tk-kw">if</span> (x1 &lt;= px[j] &amp;&amp; px[j] &lt;= x2) t = <span class="tk-fn">min</span>((y1 - py[j]) * dy[j], (y2 - py[j]) * dy[j]);
+        }
+        <span class="tk-kw">if</span> (t &gt;= <span class="tk-num">0</span>) best = <span class="tk-fn">min</span>(best, t);
+    }
+    cout &lt;&lt; dist[j] + best &lt;&lt; endl;
+}</code></pre>
+</div>
+        </div>
+      </details>
+    </section>
+
+
+    <section class="references">
+      <h2>參考資料</h2>
+      <ul class="ref-list">
+        <li><div><a href="https://cses.fi/problemset/" target="_blank" rel="noopener">CSES Problem Set</a><span class=ref-meta>本系列全部題目的出處，題目原文與線上判題</span></div></li>
+        <li><div><a href="https://cses.fi/book/book.pdf" target="_blank" rel="noopener">Competitive Programmer&#x27;s Handbook（Antti Laaksonen）</a><span class=ref-meta>CSES 官方配套教材</span></div></li>
+      </ul>
+    </section>
+
+    <nav class="lesson-nav" aria-label="上一課/下一課">
+      <a class="lesson-nav-card lesson-nav-prev" href="cses_08_string_algorithms.html">
+        <div class="lesson-nav-eyebrow">← 上一課</div>
+        <div class="lesson-nav-title">Lesson 08 · 字串演算法</div>
+      </a>
+      <a class="lesson-nav-card lesson-nav-next" href="cses_10_sliding_window.html">
+        <div class="lesson-nav-eyebrow">下一課 →</div>
+        <div class="lesson-nav-title">Lesson 10 · 滑動視窗</div>
+      </a>
+    </nav>
+
+  </article>
+
+  <aside class="lesson-aside">
+    <div class="aside-card">
+      <div class="aside-title">本堂題目 <span class="progress-pill">16 題</span></div>
+      <ul class="cses-index">
+          <li><a href="#p2189"><span class="num">01</span><span>Point Location Test</span></a></li>
+          <li><a href="#p2190"><span class="num">02</span><span>Line Segment Intersection</span></a></li>
+          <li><a href="#p2191"><span class="num">03</span><span>Polygon Area</span></a></li>
+          <li><a href="#p2192"><span class="num">04</span><span>Point in Polygon</span></a></li>
+          <li><a href="#p2193"><span class="num">05</span><span>Polygon Lattice Points</span></a></li>
+          <li><a href="#p2194"><span class="num">06</span><span>Minimum Euclidean Distance</span></a></li>
+          <li><a href="#p2195"><span class="num">07</span><span>Convex Hull</span></a></li>
+          <li><a href="#p3410"><span class="num">08</span><span>Maximum Manhattan Distances</span></a></li>
+          <li><a href="#p3411"><span class="num">09</span><span>All Manhattan Distances</span></a></li>
+          <li><a href="#p1740"><span class="num">10</span><span>Intersection Points</span></a></li>
+          <li><a href="#p3427"><span class="num">11</span><span>Line Segments Trace I</span></a></li>
+          <li><a href="#p3428"><span class="num">12</span><span>Line Segments Trace II</span></a></li>
+          <li><a href="#p3429"><span class="num">13</span><span>Lines and Queries I</span></a></li>
+          <li><a href="#p3430"><span class="num">14</span><span>Lines and Queries II</span></a></li>
+          <li><a href="#p1741"><span class="num">15</span><span>Area of Rectangles</span></a></li>
+          <li><a href="#p1742"><span class="num">16</span><span>Robot Path</span></a></li>
+      </ul>
+    </div>
+    <div class="aside-card">
+      <div class="aside-title">14 堂課程系列 <span class="progress-pill">9 / 14</span></div>
+      <ul class="course-nav">
+        <li><a class="course-nav-item" href="cses_01_introductory.html"><span class="course-nav-num">01</span><span>入門題</span></a></li>
+        <li><a class="course-nav-item" href="cses_02_sorting_searching.html"><span class="course-nav-num">02</span><span>排序與搜尋</span></a></li>
+        <li><a class="course-nav-item" href="cses_03_dynamic_programming.html"><span class="course-nav-num">03</span><span>動態規劃</span></a></li>
+        <li><a class="course-nav-item" href="cses_04_graph_algorithms.html"><span class="course-nav-num">04</span><span>圖論演算法</span></a></li>
+        <li><a class="course-nav-item" href="cses_05_range_queries.html"><span class="course-nav-num">05</span><span>區間查詢</span></a></li>
+        <li><a class="course-nav-item" href="cses_06_tree_algorithms.html"><span class="course-nav-num">06</span><span>樹上演算法</span></a></li>
+        <li><a class="course-nav-item" href="cses_07_mathematics.html"><span class="course-nav-num">07</span><span>數學</span></a></li>
+        <li><a class="course-nav-item" href="cses_08_string_algorithms.html"><span class="course-nav-num">08</span><span>字串演算法</span></a></li>
+        <li><a class="course-nav-item current" href="cses_09_geometry.html"><span class="course-nav-num">09</span><span>計算幾何</span></a></li>
+        <li><a class="course-nav-item" href="cses_10_sliding_window.html"><span class="course-nav-num">10</span><span>滑動視窗</span></a></li>
+        <li><a class="course-nav-item" href="cses_11_bitwise_operations.html"><span class="course-nav-num">11</span><span>位元運算</span></a></li>
+        <li><span class="course-nav-item soon"><span class="course-nav-num">12</span><span>構造題<small>整理中</small></span></span></li>
+        <li><span class="course-nav-item soon"><span class="course-nav-num">13</span><span>進階圖論<small>整理中</small></span></span></li>
+        <li><span class="course-nav-item soon"><span class="course-nav-num">14</span><span>計數問題<small>整理中</small></span></span></li>
+      </ul>
+    </div>
+  </aside>
+</main>
+
+<footer class="lesson-footer">
+  Jason 的 CSES 題解系列 · Lesson 09<br>
+  題目出處：<a class="inline-link" href="https://cses.fi/problemset/" target="_blank" rel="noopener">CSES Problem Set</a>（Antti Laaksonen 等），題目敘述為中文翻譯整理，原題與判題以 CSES 網站為準
+</footer>
+
+<script src="../_shared.js"></script>
+</body>
+</html>

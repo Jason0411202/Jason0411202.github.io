@@ -1,0 +1,863 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Lesson 10｜滑動視窗：Sliding Window Problems — CSES 題解系列</title>
+<meta name="description" content="固定長度的視窗在陣列上移動時，以單調佇列、計數結構、multiset 與 BIT 維護視窗內的統計量。每次移動只更新進出視窗的元素，避免整個視窗重新計算。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;500;600;700;800&family=Noto+Sans+TC:wght@300;400;500;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../_shared.css">
+<link rel="stylesheet" href="cses.css">
+</head>
+<body>
+<div class="reading-progress"></div>
+
+<header class="lesson-hero">
+  <div class="hero-inner">
+    <a class="hero-back" href="../../index.html">← 回到文章入口</a>
+    <div class="hero-eyebrow">Lesson 10 · CSES Problem Set</div>
+    <h1 class="hero-title">滑動視窗：<span>Sliding Window Problems</span></h1>
+    <p class="hero-desc">固定長度的視窗在陣列上移動時，以單調佇列、計數結構、multiset 與 BIT 維護視窗內的統計量。<strong>每次移動只更新進出視窗的元素，避免整個視窗重新計算。</strong></p>
+    <div class="hero-badges">
+      <span class="hero-badge"><span class="dot"></span>第 10 / 14 堂</span>
+      <span class="hero-badge"><span class="dot"></span>約 40 分鐘</span>
+      <span class="hero-badge"><span class="dot"></span>11 題</span>
+    </div>
+  </div>
+</header>
+
+<nav class="sticky-nav">
+  <div class="sticky-nav-inner">
+    <span class="toc-label">題目</span>
+    <ul class="toc-list">
+      <li><a class="toc-link" href="#p3220">01 Sliding Window Sum</a></li>
+      <li><a class="toc-link" href="#p3221">02 Sliding Window Minimum</a></li>
+      <li><a class="toc-link" href="#p3426">03 Sliding Window Xor</a></li>
+      <li><a class="toc-link" href="#p3405">04 Sliding Window Or</a></li>
+      <li><a class="toc-link" href="#p3222">05 Sliding Window Distinct Values</a></li>
+      <li><a class="toc-link" href="#p3224">06 Sliding Window Mode</a></li>
+      <li><a class="toc-link" href="#p3219">07 Sliding Window Mex</a></li>
+      <li><a class="toc-link" href="#p1076">08 Sliding Window Median</a></li>
+      <li><a class="toc-link" href="#p1077">09 Sliding Window Cost</a></li>
+      <li><a class="toc-link" href="#p3223">10 Sliding Window Inversions</a></li>
+      <li><a class="toc-link" href="#p3227">11 Sliding Window Advertisement</a></li>
+    </ul>
+  </div>
+</nav>
+
+<main class="lesson-main">
+  <article class="lesson-article">
+
+    <div class="callout callout-info"><div class="callout-icon">i</div><div class="callout-body"><strong>閱讀方式</strong>本堂收錄 CSES「Sliding Window Problems」全部 11 題，順序與 CSES 題目列表相同。每題的「解題思路」與「AC 程式」預設摺疊，可先自行思考再展開對照。</div></div>
+
+    <section id="p3220" class="cses-problem">
+      <span class="section-eyebrow">第 01 題 · 滑動視窗</span>
+      <h2>Sliding Window Sum</h2>
+      <div class="cses-meta"><span class="cses-tag">滑動視窗</span><span class="cses-limit">時限 1.00 s · 記憶體 512 MB</span><a class="cses-link" href="https://cses.fi/problemset/task/3220" target="_blank" rel="noopener">CSES 3220 ↗</a></div>
+      <h3>題目敘述</h3>
+      <p>給定一個包含n個整數的陣列，由左到右計算每個大小為k的視窗內所有元素的總和。視窗指的是陣列中連續的k個元素。</p>
+      <p>本題的輸入資料量很大，因此陣列改由產生器產生。</p>
+      <p>輸入第一行有兩個整數n和k，分別代表元素的數量與視窗的大小。第二行有四個整數x、a、b、c，代表產生器的參數。</p>
+      <p>陣列的產生方式為x<sub>1</sub> = x，接著對i = 2, 3, …, n依序計算x<sub>i</sub> = (a·x<sub>i-1</sub> + b) mod c。</p>
+      <p>輸出所有視窗總和的 XOR 結果。</p>
+      <p class="cses-label">測資範圍</p>
+      <ul class="cses-ranges"><li>1 ≤ k ≤ n ≤ 10<sup>7</sup></li><li>0 ≤ x, a, b ≤ 10<sup>9</sup></li><li>1 ≤ c ≤ 10<sup>9</sup></li></ul>
+      <h3>範例測資</h3>
+      <div class="cses-samples"><div class="cses-sample"><div class="cses-sample-head">Input</div><pre>8 5
+3 7 1 11</pre></div><div class="cses-sample"><div class="cses-sample-head">Output</div><pre>12</pre></div></div>
+      
+      <details class="collapse cses-fold">
+        <summary>解題思路 <span class="collapse-tag">13 個重點</span></summary>
+        <div class="collapse-body"><ul class="cses-ideas"><li>視窗由左到右共有 n-k+1 個，若每個視窗都把 k 個元素重新相加，n=10<sup>7</sup>、k=5·10<sup>6</sup> 時約需 2.5·10<sup>13</sup> 次運算，會超時。</li><li>視窗往右移動一格時，最左邊的元素離開視窗，右邊的一個新元素加入視窗，其餘 k-1 個元素都不變。</li><li>因此只需維護目前視窗的總和 <code>sum</code>，每移動一格就加上新加入的元素、減去離開的元素，這種逐格更新視窗資訊的做法稱為滑動視窗。</li><li>陣列索引從 0 開始，處理到 <code>v[i]</code> 時視窗是 <code>v[i - k + 1]</code> 到 <code>v[i]</code>，離開視窗的元素是 <code>v[i - k]</code>，所以 i ≥ k 時才需要減去。</li><li>從 i = k-1 開始，每一步都形成一個完整的視窗，將它的總和 XOR 進答案。</li><li>XOR 是逐位元比較、相同為 0、相異為 1 的位元運算，C++ 寫成 <code>^</code>，題目要求輸出所有視窗總和的 XOR，用意是把 n-k+1 個答案壓縮成一個數字。</li><li>以範例說明，產生的陣列為 [3, 0, 1, 8, 2, 4, 7, 6]，第一個視窗的總和為 14，往右移一格時減去 3、加上 4，總和變成 15。</li><li>x<sub>i</sub> 只依賴前一項，先用一個迴圈依序產生整個陣列存進 <code>vector</code>，之後再做滑動視窗。</li><li>a·x<sub>i-1</sub> 最大約 10<sup>9</sup> × 10<sup>9</sup> = 10<sup>18</sup>，超過 <code>int</code> 但仍在 <code>long long</code> 的範圍內，因此四個參數都宣告為 <code>long long</code>，相乘時會以 <code>long long</code> 計算。</li><li>取模後的元素都小於 c，x<sub>1</sub> = x 也不超過 10<sup>9</sup>，所有元素都在 <code>int</code> 的範圍內，用 <code>int</code> 陣列儲存約需 40 MB，在 512 MB 的記憶體限制內。</li><li>視窗總和最大約 10<sup>7</sup> × 10<sup>9</sup> = 10<sup>16</sup>，超過 <code>int</code> 的範圍，<code>sum</code> 與答案需使用 <code>long long</code>。</li><li>產生陣列與滑動視窗各掃描一次，時間複雜度 O(n)，n 最大 10<sup>7</sup> 時約 2·10<sup>7</sup> 次運算。</li><li>輸入只有六個整數，不需要關閉同步。</li></ul></div>
+      </details>
+      <details class="collapse cses-fold">
+        <summary>AC 程式 <span class="collapse-tag">C++ · 23 行</span></summary>
+        <div class="collapse-body">
+<div class="code-block">
+  <div class="code-block-header"><span class="code-block-lang">cpp</span><button class="code-copy-btn" type="button">複製</button></div>
+<pre><code><span class="tk-kw">#include</span><span class="tk-st"> &lt;bits/stdc++.h&gt;</span>
+<span class="tk-kw">using</span> <span class="tk-kw">namespace</span> std;
+<span class="tk-kw">typedef</span> <span class="tk-kw">long</span> <span class="tk-kw">long</span> <span class="tk-kw">int</span> <span class="tk-kw">llt</span>;
+
+<span class="tk-kw">int</span> <span class="tk-fn">main</span>() {
+    <span class="tk-kw">int</span> n, k;
+    cin &gt;&gt; n &gt;&gt; k;
+    <span class="tk-kw">llt</span> x, a, b, c;  <span class="tk-cm">// a 乘上前一項最大約 10^18，需以 llt 計算</span>
+    cin &gt;&gt; x &gt;&gt; a &gt;&gt; b &gt;&gt; c;
+    <span class="tk-cm">// 依規則產生整個陣列，每個元素都不超過 10^9</span>
+    vector&lt;<span class="tk-kw">int</span>&gt; <span class="tk-fn">v</span>(n);
+    v[<span class="tk-num">0</span>] = x;
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> i = <span class="tk-num">1</span>; i &lt; n; i++) v[i] = (a * v[i - <span class="tk-num">1</span>] + b) % c;
+    <span class="tk-cm">// sum 是目前視窗的總和，加入新元素並減去離開視窗的 v[i - k]</span>
+    <span class="tk-kw">llt</span> sum = <span class="tk-num">0</span>, ans = <span class="tk-num">0</span>;  <span class="tk-cm">// 視窗總和最大約 10^16，超過 int</span>
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> i = <span class="tk-num">0</span>; i &lt; n; i++) {
+        sum += v[i];
+        <span class="tk-kw">if</span> (i &gt;= k) sum -= v[i - k];
+        <span class="tk-cm">// 從 i = k - 1 開始，每一步都形成一個完整的視窗</span>
+        <span class="tk-kw">if</span> (i &gt;= k - <span class="tk-num">1</span>) ans ^= sum;
+    }
+    cout &lt;&lt; ans &lt;&lt; endl;
+}</code></pre>
+</div>
+        </div>
+      </details>
+    </section>
+    <section id="p3221" class="cses-problem">
+      <span class="section-eyebrow">第 02 題 · 單調佇列 · 滑動視窗</span>
+      <h2>Sliding Window Minimum</h2>
+      <div class="cses-meta"><span class="cses-tag">單調佇列</span><span class="cses-tag">滑動視窗</span><span class="cses-limit">時限 1.00 s · 記憶體 512 MB</span><a class="cses-link" href="https://cses.fi/problemset/task/3221" target="_blank" rel="noopener">CSES 3221 ↗</a></div>
+      <h3>題目敘述</h3>
+      <p>給定一個包含n個整數的陣列，由左到右計算每個大小為k的視窗內元素的最小值。視窗指的是陣列中連續的k個元素。</p>
+      <p>本題的輸入資料量很大，因此陣列改由產生器產生。</p>
+      <p>輸入第一行有兩個整數n和k，分別代表元素的數量與視窗的大小。第二行有四個整數x、a、b、c，代表產生器的參數。</p>
+      <p>陣列的產生方式為x<sub>1</sub> = x，接著對i = 2, 3, …, n依序計算x<sub>i</sub> = (a·x<sub>i-1</sub> + b) mod c。</p>
+      <p>輸出所有視窗最小值的 XOR 結果。</p>
+      <p class="cses-label">測資範圍</p>
+      <ul class="cses-ranges"><li>1 ≤ k ≤ n ≤ 10<sup>7</sup></li><li>0 ≤ x, a, b ≤ 10<sup>9</sup></li><li>1 ≤ c ≤ 10<sup>9</sup></li></ul>
+      <h3>範例測資</h3>
+      <div class="cses-samples"><div class="cses-sample"><div class="cses-sample-head">Input</div><pre>8 5
+3 7 1 11</pre></div><div class="cses-sample"><div class="cses-sample-head">Output</div><pre>3</pre></div></div>
+      
+      <details class="collapse cses-fold">
+        <summary>解題思路 <span class="collapse-tag">18 個重點</span></summary>
+        <div class="collapse-body"><ul class="cses-ideas"><li>若每個視窗都重新掃描 k 個元素找最小值，n=10<sup>7</sup>、k=5·10<sup>6</sup> 時約需 2.5·10<sup>13</sup> 次運算，會超時。</li><li>總和可以在元素離開時減回去，最小值卻不行，最小值離開視窗後必須知道剩下元素中的最小值，因此要保留之後可能成為最小值的候選元素。</li><li>若 j &lt; i 且 x<sub>j</sub> ≥ x<sub>i</sub>，之後包含 x<sub>j</sub> 的視窗一定也包含比它晚離開的 x<sub>i</sub>，而 x<sub>i</sub> 不比 x<sub>j</sub> 大，所以 x<sub>j</sub> 不可能再成為任何視窗的最小值。</li><li>因此加入新元素時，可以永久捨棄前面所有不小於它的元素，留下來的候選元素由舊到新排列時，值一定嚴格遞增。</li><li>候選元素存在 <code>deque</code> 中，<code>deque</code> 是兩端都能在常數時間加入與移除元素的佇列，內容維持單調的這種佇列稱為單調佇列。</li><li><code>deque</code> 的每一項是一個 <code>pair</code>，<code>first</code> 存值、<code>second</code> 存索引，值用來比較大小，索引用來判斷元素是否已經離開視窗。</li><li>加入新元素前，先從後端彈出所有值不小於它的候選元素，再把新元素放到後端。</li><li>索引從 0 開始，處理到索引 i 時視窗是索引 i-k+1 到 i，最前端是最舊、也是值最小的候選元素，它的索引 ≤ i-k 時代表已經離開視窗，從前端移除。</li><li>每一步只有索引 i-k 會離開視窗，而 <code>deque</code> 內的索引由前往後遞增，它若還在 <code>deque</code> 中必定位於最前端，所以用一次 <code>if</code> 檢查即可。</li><li>移除過期的元素後，最前端的值就是目前視窗的最小值，從 i = k-1 開始把它 XOR 進答案，XOR 是逐位元比較、相同為 0、相異為 1 的位元運算，C++ 寫成 <code>^</code>。</li><li>以範例說明，產生的陣列為 [3, 0, 1, 8, 2, 4, 7, 6]，加入第 5 個元素 2 時彈出 8，<code>deque</code> 內的值依序是 0、1、2，最前端的 0 就是第一個視窗的最小值。</li><li>彈出後端的 <code>while</code> 迴圈單次可能執行很多次，但每個元素只會被加入一次、最多被移除一次，所有步驟的加入與移除合計不超過 2n 次，因此總時間複雜度是 O(n)。</li><li>彈出條件用 <code>&gt;=</code>，值相同時只保留較新的元素，它比較晚離開視窗，最小值不受影響。</li><li>x<sub>i</sub> 只依賴前一項，而判斷所需的值與索引都已經存在 <code>deque</code> 中，因此可以邊產生邊處理，不必存下整個陣列，<code>cur</code> 記錄目前產生到的元素。</li><li>a·x<sub>i-1</sub> 最大約 10<sup>9</sup> × 10<sup>9</sup> = 10<sup>18</sup>，需以 <code>long long</code> 計算，因此四個參數都宣告為 <code>long long</code>，取模後的元素小於 c，x<sub>1</sub> = x 也不超過 10<sup>9</sup>，<code>cur</code> 用 <code>int</code> 即可。</li><li>最小值都小於 2<sup>30</sup>，XOR 的結果也小於 2<sup>30</sup>，答案用 <code>int</code> 即可。</li><li>n 最大 10<sup>7</sup>，產生元素加上單調佇列的操作約 3·10<sup>7</sup> 次，不會超時。</li><li>輸入只有六個整數，不需要關閉同步。</li></ul></div>
+      </details>
+      <details class="collapse cses-fold">
+        <summary>AC 程式 <span class="collapse-tag">C++ · 26 行</span></summary>
+        <div class="collapse-body">
+<div class="code-block">
+  <div class="code-block-header"><span class="code-block-lang">cpp</span><button class="code-copy-btn" type="button">複製</button></div>
+<pre><code><span class="tk-kw">#include</span><span class="tk-st"> &lt;bits/stdc++.h&gt;</span>
+<span class="tk-kw">using</span> <span class="tk-kw">namespace</span> std;
+<span class="tk-kw">typedef</span> <span class="tk-kw">long</span> <span class="tk-kw">long</span> <span class="tk-kw">int</span> <span class="tk-kw">llt</span>;
+
+<span class="tk-kw">int</span> <span class="tk-fn">main</span>() {
+    <span class="tk-kw">int</span> n, k;
+    cin &gt;&gt; n &gt;&gt; k;
+    <span class="tk-kw">llt</span> x, a, b, c;  <span class="tk-cm">// a 乘上前一項最大約 10^18，需以 llt 計算</span>
+    cin &gt;&gt; x &gt;&gt; a &gt;&gt; b &gt;&gt; c;
+    <span class="tk-cm">// dq 存候選元素，first 是值、second 是索引，值由前往後嚴格遞增</span>
+    deque&lt;pair&lt;<span class="tk-kw">int</span>, <span class="tk-kw">int</span>&gt;&gt; dq;
+    <span class="tk-kw">int</span> cur = x;  <span class="tk-cm">// 目前產生到的元素，每個元素都不超過 10^9</span>
+    <span class="tk-kw">int</span> ans = <span class="tk-num">0</span>;
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> i = <span class="tk-num">0</span>; i &lt; n; i++) {
+        <span class="tk-cm">// 邊產生邊處理，第 0 個元素是 x，之後由前一個元素算出</span>
+        <span class="tk-kw">if</span> (i &gt; <span class="tk-num">0</span>) cur = (a * cur + b) % c;
+        <span class="tk-cm">// 不小於 cur 的舊元素不可能再成為最小值，從後端彈出</span>
+        <span class="tk-kw">while</span> (!dq.<span class="tk-fn">empty</span>() &amp;&amp; dq.<span class="tk-fn">back</span>().first &gt;= cur) dq.<span class="tk-fn">pop_back</span>();
+        dq.<span class="tk-fn">push_back</span>({cur, i});
+        <span class="tk-cm">// 最前端的元素離開視窗就移除，每一步最多只有一個</span>
+        <span class="tk-kw">if</span> (dq.<span class="tk-fn">front</span>().second &lt;= i - k) dq.<span class="tk-fn">pop_front</span>();
+        <span class="tk-cm">// 最前端就是目前視窗的最小值</span>
+        <span class="tk-kw">if</span> (i &gt;= k - <span class="tk-num">1</span>) ans ^= dq.<span class="tk-fn">front</span>().first;
+    }
+    cout &lt;&lt; ans &lt;&lt; endl;
+}</code></pre>
+</div>
+        </div>
+      </details>
+    </section>
+    <section id="p3426" class="cses-problem">
+      <span class="section-eyebrow">第 03 題 · 滑動視窗 · XOR</span>
+      <h2>Sliding Window Xor</h2>
+      <div class="cses-meta"><span class="cses-tag">滑動視窗</span><span class="cses-tag">XOR</span><span class="cses-limit">時限 1.00 s · 記憶體 512 MB</span><a class="cses-link" href="https://cses.fi/problemset/task/3426" target="_blank" rel="noopener">CSES 3426 ↗</a></div>
+      <h3>題目敘述</h3>
+      <p>給定一個包含n個整數的陣列，由左到右計算每個大小為k的視窗內所有元素的位元 XOR。視窗指的是陣列中連續的k個元素。</p>
+      <p>本題的輸入資料量很大，因此陣列改由產生器產生。</p>
+      <p>輸入第一行有兩個整數n和k，分別代表元素的數量與視窗的大小。第二行有四個整數x、a、b、c，代表產生器的參數。</p>
+      <p>陣列的產生方式為x<sub>1</sub> = x，接著對i = 2, 3, …, n依序計算x<sub>i</sub> = (a·x<sub>i-1</sub> + b) mod c。</p>
+      <p>輸出所有視窗 XOR 值的 XOR 結果。</p>
+      <p class="cses-label">測資範圍</p>
+      <ul class="cses-ranges"><li>1 ≤ k ≤ n ≤ 10<sup>7</sup></li><li>0 ≤ x, a, b ≤ 10<sup>9</sup></li><li>1 ≤ c ≤ 10<sup>9</sup></li></ul>
+      <h3>範例測資</h3>
+      <div class="cses-samples"><div class="cses-sample"><div class="cses-sample-head">Input</div><pre>8 5
+3 7 1 11</pre></div><div class="cses-sample"><div class="cses-sample-head">Output</div><pre>0</pre></div></div>
+      
+      <details class="collapse cses-fold">
+        <summary>解題思路 <span class="collapse-tag">11 個重點</span></summary>
+        <div class="collapse-body"><ul class="cses-ideas"><li>XOR 是逐位元比較、相同為 0、相異為 1 的位元運算，C++ 寫成 <code>^</code>。</li><li>若每個視窗都重新計算 k 個元素的 XOR，n=10<sup>7</sup>、k=5·10<sup>6</sup> 時約需 2.5·10<sup>13</sup> 次運算，會超時。</li><li>XOR 滿足交換律與結合律，任何數與自己 XOR 的結果為 0，與 0 XOR 的結果為自己。</li><li>因此把視窗的 XOR 值再與離開視窗的元素 XOR 一次，該元素的影響就會被抵消，效果如同總和減去離開的元素。</li><li>維護目前視窗的 XOR 值 <code>cur</code>，每移動一格先 XOR 新加入的 <code>v[i]</code>，i ≥ k 時再 XOR 離開視窗的 <code>v[i - k]</code>，這種逐格更新視窗資訊的做法稱為滑動視窗。</li><li>從 i = k-1 開始，每一步都形成一個完整的視窗，將 <code>cur</code> XOR 進答案。</li><li>以範例說明，產生的陣列為 [3, 0, 1, 8, 2, 4, 7, 6]，第一個視窗的 XOR 值為 8，往右移一格時再 XOR 離開的 3 與加入的 4，得到 8 XOR 3 XOR 4 = 15。</li><li>x<sub>i</sub> 只依賴前一項，先依序產生整個陣列，a·x<sub>i-1</sub> 最大約 10<sup>18</sup>，需以 <code>long long</code> 計算。</li><li>元素都不超過 10<sup>9</sup>，小於 2<sup>30</sup>，XOR 只在這 30 個位元內運算，結果仍小於 2<sup>30</sup>，<code>cur</code> 與答案用 <code>int</code> 即可。</li><li>產生陣列與滑動視窗各掃描一次，時間複雜度 O(n)，n 最大 10<sup>7</sup> 時約 2·10<sup>7</sup> 次運算。</li><li>輸入只有六個整數，不需要關閉同步。</li></ul></div>
+      </details>
+      <details class="collapse cses-fold">
+        <summary>AC 程式 <span class="collapse-tag">C++ · 23 行</span></summary>
+        <div class="collapse-body">
+<div class="code-block">
+  <div class="code-block-header"><span class="code-block-lang">cpp</span><button class="code-copy-btn" type="button">複製</button></div>
+<pre><code><span class="tk-kw">#include</span><span class="tk-st"> &lt;bits/stdc++.h&gt;</span>
+<span class="tk-kw">using</span> <span class="tk-kw">namespace</span> std;
+<span class="tk-kw">typedef</span> <span class="tk-kw">long</span> <span class="tk-kw">long</span> <span class="tk-kw">int</span> <span class="tk-kw">llt</span>;
+
+<span class="tk-kw">int</span> <span class="tk-fn">main</span>() {
+    <span class="tk-kw">int</span> n, k;
+    cin &gt;&gt; n &gt;&gt; k;
+    <span class="tk-kw">llt</span> x, a, b, c;  <span class="tk-cm">// a 乘上前一項最大約 10^18，需以 llt 計算</span>
+    cin &gt;&gt; x &gt;&gt; a &gt;&gt; b &gt;&gt; c;
+    <span class="tk-cm">// 依規則產生整個陣列，每個元素都不超過 10^9</span>
+    vector&lt;<span class="tk-kw">int</span>&gt; <span class="tk-fn">v</span>(n);
+    v[<span class="tk-num">0</span>] = x;
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> i = <span class="tk-num">1</span>; i &lt; n; i++) v[i] = (a * v[i - <span class="tk-num">1</span>] + b) % c;
+    <span class="tk-cm">// cur 是目前視窗的 XOR 值，加入新元素並以 XOR 抵消離開視窗的 v[i - k]</span>
+    <span class="tk-kw">int</span> cur = <span class="tk-num">0</span>, ans = <span class="tk-num">0</span>;
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> i = <span class="tk-num">0</span>; i &lt; n; i++) {
+        cur ^= v[i];
+        <span class="tk-kw">if</span> (i &gt;= k) cur ^= v[i - k];  <span class="tk-cm">// 同一個數 XOR 兩次會互相抵消</span>
+        <span class="tk-cm">// 從 i = k - 1 開始，每一步都形成一個完整的視窗</span>
+        <span class="tk-kw">if</span> (i &gt;= k - <span class="tk-num">1</span>) ans ^= cur;
+    }
+    cout &lt;&lt; ans &lt;&lt; endl;
+}</code></pre>
+</div>
+        </div>
+      </details>
+    </section>
+    <section id="p3405" class="cses-problem">
+      <span class="section-eyebrow">第 04 題 · 滑動視窗 · 前綴和</span>
+      <h2>Sliding Window Or</h2>
+      <div class="cses-meta"><span class="cses-tag">滑動視窗</span><span class="cses-tag">前綴和</span><span class="cses-limit">時限 1.00 s · 記憶體 512 MB</span><a class="cses-link" href="https://cses.fi/problemset/task/3405" target="_blank" rel="noopener">CSES 3405 ↗</a></div>
+      <h3>題目敘述</h3>
+      <p>給定一個包含n個整數的陣列，由左到右計算每個大小為k的視窗內所有元素的位元 OR。視窗指的是陣列中連續的k個元素。</p>
+      <p>本題的輸入資料量很大，因此陣列改由產生器產生。</p>
+      <p>輸入第一行有兩個整數n和k，分別代表元素的數量與視窗的大小。第二行有四個整數x、a、b、c，代表產生器的參數。</p>
+      <p>陣列的產生方式為x<sub>1</sub> = x，接著對i = 2, 3, …, n依序計算x<sub>i</sub> = (a·x<sub>i-1</sub> + b) mod c。</p>
+      <p>輸出所有視窗 OR 值的 XOR 結果。</p>
+      <p class="cses-label">測資範圍</p>
+      <ul class="cses-ranges"><li>1 ≤ k ≤ n ≤ 10<sup>7</sup></li><li>0 ≤ x, a, b ≤ 10<sup>9</sup></li><li>1 ≤ c ≤ 10<sup>9</sup></li></ul>
+      <h3>範例測資</h3>
+      <div class="cses-samples"><div class="cses-sample"><div class="cses-sample-head">Input</div><pre>8 5
+3 7 1 11</pre></div><div class="cses-sample"><div class="cses-sample-head">Output</div><pre>4</pre></div></div>
+      
+      <details class="collapse cses-fold">
+        <summary>解題思路 <span class="collapse-tag">17 個重點</span></summary>
+        <div class="collapse-body"><ul class="cses-ideas"><li>OR 是逐位元比較、只要有一邊為 1 結果就為 1 的位元運算，C++ 寫成 <code>|</code>，XOR 則是相同為 0、相異為 1，寫成 <code>^</code>。</li><li>若每個視窗都重新計算 k 個元素的 OR，n=10<sup>7</sup>、k=5·10<sup>6</sup> 時約需 2.5·10<sup>13</sup> 次運算，會超時。</li><li>OR 無法像總和那樣把離開的元素扣回去，離開的元素在某個位元為 1 時，無從得知視窗內是否還有其他元素在這個位元也為 1。</li><li>改用分塊的方式，把陣列從頭開始每 k 個元素切成一塊，索引 0 到 k-1 是第一塊，k 到 2k-1 是第二塊，依此類推，最後一塊可能不足 k 個。</li><li>視窗長度與塊的長度同為 k，因此視窗最多只會碰到相鄰的兩塊，左端點恰好是某一塊的開頭時，視窗就是完整的一塊。</li><li>其餘情況下，視窗的左半部是左塊從左端點到塊尾的一段，稱為後綴，右半部是右塊從塊頭到右端點的一段，稱為前綴。</li><li>令 <code>pre[i]</code> 為 i 所在的塊中從塊頭到 i 的 OR，<code>suf[i]</code> 為從 i 到塊尾的 OR，每一塊內由前往後、由後往前各掃描一次即可算出，累積方式與前綴和相同，只是把加法換成 OR。</li><li>以 <code>s</code> 與 <code>e</code> 表示一塊的開頭與結尾，<code>e</code> 取 <code>min(s + k, n) - 1</code>，最後一塊不足 k 個時也不會超出陣列。</li><li>視窗 [i-k+1, i] 的 OR 就是 <code>suf[i - k + 1] | pre[i]</code>，前者涵蓋左塊中屬於視窗的部分，後者涵蓋右塊中屬於視窗的部分。</li><li>視窗恰好是一整塊時，<code>suf[i - k + 1]</code> 與 <code>pre[i]</code> 都等於整塊的 OR，任何數與自己 OR 的結果不變，公式同樣成立，不需要特判。</li><li>以範例說明，產生的陣列為 [3, 0, 1, 8, 2, 4, 7, 6]，k=5 時兩塊分別是 [3, 0, 1, 8, 2] 與 [4, 7, 6]，第二個視窗 [0, 1, 8, 2, 4] 由左塊的後綴 0 OR 1 OR 8 OR 2 = 11 與右塊的前綴 4 組成，兩者 OR 得到 15。</li><li>每個元素在計算 <code>pre</code>、<code>suf</code> 與答案時各只用到常數次，時間複雜度 O(n)，n 最大 10<sup>7</sup> 時約 4·10<sup>7</sup> 次運算。</li><li>另一種做法是統計視窗內每個位元為 1 的元素個數，但每一步都要處理 30 個位元，n=10<sup>7</sup> 時需要數億次運算，比分塊慢得多。</li><li>同樣的分塊方法也能用在最小值、最大值、AND、gcd 這類無法扣回的運算。</li><li>x<sub>i</sub> 只依賴前一項，先依序產生整個陣列，a·x<sub>i-1</sub> 最大約 10<sup>18</sup>，需以 <code>long long</code> 計算。</li><li>元素都小於 2<sup>30</sup>，OR 與 XOR 的結果也小於 2<sup>30</sup>，陣列與答案用 <code>int</code> 即可，三個長度 10<sup>7</sup> 的 <code>int</code> 陣列共約 120 MB，在 512 MB 的記憶體限制內。</li><li>輸入只有六個整數，不需要關閉同步。</li></ul></div>
+      </details>
+      <details class="collapse cses-fold">
+        <summary>AC 程式 <span class="collapse-tag">C++ · 27 行</span></summary>
+        <div class="collapse-body">
+<div class="code-block">
+  <div class="code-block-header"><span class="code-block-lang">cpp</span><button class="code-copy-btn" type="button">複製</button></div>
+<pre><code><span class="tk-kw">#include</span><span class="tk-st"> &lt;bits/stdc++.h&gt;</span>
+<span class="tk-kw">using</span> <span class="tk-kw">namespace</span> std;
+<span class="tk-kw">typedef</span> <span class="tk-kw">long</span> <span class="tk-kw">long</span> <span class="tk-kw">int</span> <span class="tk-kw">llt</span>;
+
+<span class="tk-kw">int</span> <span class="tk-fn">main</span>() {
+    <span class="tk-kw">int</span> n, k;
+    cin &gt;&gt; n &gt;&gt; k;
+    <span class="tk-kw">llt</span> x, a, b, c;  <span class="tk-cm">// a 乘上前一項最大約 10^18，需以 llt 計算</span>
+    cin &gt;&gt; x &gt;&gt; a &gt;&gt; b &gt;&gt; c;
+    <span class="tk-cm">// 依規則產生整個陣列，每個元素都不超過 10^9</span>
+    vector&lt;<span class="tk-kw">int</span>&gt; <span class="tk-fn">v</span>(n);
+    v[<span class="tk-num">0</span>] = x;
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> i = <span class="tk-num">1</span>; i &lt; n; i++) v[i] = (a * v[i - <span class="tk-num">1</span>] + b) % c;
+    <span class="tk-cm">// 每 k 個元素切成一塊，pre[i] 是塊頭到 i 的 OR，suf[i] 是 i 到塊尾的 OR</span>
+    vector&lt;<span class="tk-kw">int</span>&gt; <span class="tk-fn">pre</span>(n), <span class="tk-fn">suf</span>(n);
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> s = <span class="tk-num">0</span>; s &lt; n; s += k) {
+        <span class="tk-kw">int</span> e = <span class="tk-fn">min</span>(s + k, n) - <span class="tk-num">1</span>;  <span class="tk-cm">// 這一塊是 v[s] 到 v[e]，最後一塊可能不足 k 個</span>
+        pre[s] = v[s];
+        <span class="tk-kw">for</span> (<span class="tk-kw">int</span> i = s + <span class="tk-num">1</span>; i &lt;= e; i++) pre[i] = pre[i - <span class="tk-num">1</span>] | v[i];
+        suf[e] = v[e];
+        <span class="tk-kw">for</span> (<span class="tk-kw">int</span> i = e - <span class="tk-num">1</span>; i &gt;= s; i--) suf[i] = suf[i + <span class="tk-num">1</span>] | v[i];
+    }
+    <span class="tk-cm">// 視窗 [i - k + 1, i] 由左塊的後綴與右塊的前綴組成</span>
+    <span class="tk-kw">int</span> ans = <span class="tk-num">0</span>;
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> i = k - <span class="tk-num">1</span>; i &lt; n; i++) ans ^= suf[i - k + <span class="tk-num">1</span>] | pre[i];
+    cout &lt;&lt; ans &lt;&lt; endl;
+}</code></pre>
+</div>
+        </div>
+      </details>
+    </section>
+    <section id="p3222" class="cses-problem">
+      <span class="section-eyebrow">第 05 題 · 滑動視窗 · 座標壓縮</span>
+      <h2>Sliding Window Distinct Values</h2>
+      <div class="cses-meta"><span class="cses-tag">滑動視窗</span><span class="cses-tag">座標壓縮</span><span class="cses-limit">時限 1.00 s · 記憶體 512 MB</span><a class="cses-link" href="https://cses.fi/problemset/task/3222" target="_blank" rel="noopener">CSES 3222 ↗</a></div>
+      <h3>題目敘述</h3>
+      <p>給定一個包含n個整數的陣列，由左到右計算每個大小為k的視窗內有幾種不同的值。視窗指的是陣列中連續的k個元素。</p>
+      <p>輸入第一行有兩個整數n和k，分別代表元素的數量與視窗的大小。第二行有n個整數x<sub>1</sub>, x<sub>2</sub>, …, x<sub>n</sub>，代表陣列的內容。</p>
+      <p>輸出n-k+1個整數，依序代表每個視窗內不同值的數量。</p>
+      <p class="cses-label">測資範圍</p>
+      <ul class="cses-ranges"><li>1 ≤ k ≤ n ≤ 2·10<sup>5</sup></li><li>1 ≤ x<sub>i</sub> ≤ 10<sup>9</sup></li></ul>
+      <h3>範例測資</h3>
+      <div class="cses-samples"><div class="cses-sample"><div class="cses-sample-head">Input</div><pre>8 3
+1 2 3 2 5 2 2 2</pre></div><div class="cses-sample"><div class="cses-sample-head">Output</div><pre>3 2 3 2 2 1</pre></div></div>
+      
+      <details class="collapse cses-fold">
+        <summary>解題思路 <span class="collapse-tag">14 個重點</span></summary>
+        <div class="collapse-body"><ul class="cses-ideas"><li>若每個視窗都重新統計不同的值，n=2·10<sup>5</sup>、k=10<sup>5</sup> 時約需 10<sup>10</sup> 次運算，會超時。</li><li>視窗往右移動一格時，只有一個元素離開、一個元素加入，因此維護每個值在視窗內出現的次數 <code>counter</code>，以及出現次數大於 0 的值有幾種 <code>distinct</code>。</li><li>加入一個值時，若它的出現次數從 0 變成 1，代表視窗內多了一種值，<code>distinct</code> 加一。</li><li>移除一個值時，若它的出現次數從 1 變成 0，代表這種值已經不在視窗內，<code>distinct</code> 減一。</li><li>值最大到 10<sup>9</sup>，無法直接當作 <code>vector</code> 的索引，因此先做座標壓縮，也就是把所有出現過的值排序並去除重複，再以每個值在排序結果中的位置取代原本的值。</li><li><code>sort</code> 後用 <code>unique</code> 把不重複的元素依序移到前面並回傳其結尾位置，再用 <code>erase</code> 刪掉後面多餘的部分，得到排序且不重複的 <code>vals</code>。</li><li>每個值在 <code>vals</code> 中的位置用 <code>lower_bound</code> 以二分搜找出，它回傳第一個不小於目標的位置，減去 <code>vals.begin()</code> 就是索引。</li><li>壓縮後的值介於 0 到 m-1，m 是不同值的數量，<code>counter</code> 可以用長度為 m 的 <code>vector</code>，每次更新只需常數時間。</li><li>陣列索引從 0 開始，處理到 <code>x[i]</code> 時先加入它，i ≥ k 時再移除離開視窗的 <code>x[i - k]</code>，從 i = k-1 開始每一步輸出一次 <code>distinct</code>。</li><li>以範例說明，第一個視窗 1 2 3 有 3 種值，往右移一格時 1 離開、2 加入，1 的次數歸零而 2 的次數變成 2，<code>distinct</code> 變成 2。</li><li>座標壓縮需要排序與 n 次二分搜，時間複雜度 O(n log n)，滑動視窗本身是 O(n)，n 最大 2·10<sup>5</sup> 時約 4·10<sup>6</sup> 次運算。</li><li>改用 <code>map</code> 記錄出現次數也能得到正確答案，但每次存取都要 O(log n) 時間且常數較大，壓縮後改用 <code>vector</code> 較快。</li><li>輸出依照範例的格式，n-k+1 個數字以空白隔開印在同一行。</li><li>輸入量大，需關閉同步以加快讀取。</li></ul></div>
+      </details>
+      <details class="collapse cses-fold">
+        <summary>AC 程式 <span class="collapse-tag">C++ · 32 行</span></summary>
+        <div class="collapse-body">
+<div class="code-block">
+  <div class="code-block-header"><span class="code-block-lang">cpp</span><button class="code-copy-btn" type="button">複製</button></div>
+<pre><code><span class="tk-kw">#include</span><span class="tk-st"> &lt;bits/stdc++.h&gt;</span>
+<span class="tk-kw">using</span> <span class="tk-kw">namespace</span> std;
+
+<span class="tk-kw">int</span> <span class="tk-fn">main</span>() {
+    ios::<span class="tk-fn">sync_with_stdio</span>(<span class="tk-kw">false</span>);
+    cin.<span class="tk-fn">tie</span>(<span class="tk-kw">nullptr</span>);
+    <span class="tk-kw">int</span> n, k;
+    cin &gt;&gt; n &gt;&gt; k;
+    vector&lt;<span class="tk-kw">int</span>&gt; <span class="tk-fn">x</span>(n);
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> i = <span class="tk-num">0</span>; i &lt; n; i++) cin &gt;&gt; x[i];
+    <span class="tk-cm">// 座標壓縮，vals 是排序並去除重複後的所有值</span>
+    vector&lt;<span class="tk-kw">int</span>&gt; vals = x;
+    <span class="tk-fn">sort</span>(vals.<span class="tk-fn">begin</span>(), vals.<span class="tk-fn">end</span>());
+    vals.<span class="tk-fn">erase</span>(<span class="tk-fn">unique</span>(vals.<span class="tk-fn">begin</span>(), vals.<span class="tk-fn">end</span>()), vals.<span class="tk-fn">end</span>());
+    <span class="tk-cm">// x[i] 改存它在 vals 中的位置，範圍是 0 到 m - 1</span>
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> i = <span class="tk-num">0</span>; i &lt; n; i++) x[i] = <span class="tk-fn">lower_bound</span>(vals.<span class="tk-fn">begin</span>(), vals.<span class="tk-fn">end</span>(), x[i]) - vals.<span class="tk-fn">begin</span>();
+    <span class="tk-kw">int</span> m = vals.<span class="tk-fn">size</span>();
+    vector&lt;<span class="tk-kw">int</span>&gt; <span class="tk-fn">counter</span>(m, <span class="tk-num">0</span>);  <span class="tk-cm">// counter[v] 是 v 在目前視窗內出現的次數</span>
+    <span class="tk-kw">int</span> distinct = <span class="tk-num">0</span>;  <span class="tk-cm">// 目前視窗內出現次數大於 0 的值有幾種</span>
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> i = <span class="tk-num">0</span>; i &lt; n; i++) {
+        <span class="tk-cm">// 加入 x[i]，次數從 0 變成 1 代表多一種值</span>
+        counter[x[i]]++;
+        <span class="tk-kw">if</span> (counter[x[i]] == <span class="tk-num">1</span>) distinct++;
+        <span class="tk-cm">// 移除離開視窗的 x[i - k]，次數歸零代表少一種值</span>
+        <span class="tk-kw">if</span> (i &gt;= k) {
+            counter[x[i - k]]--;
+            <span class="tk-kw">if</span> (counter[x[i - k]] == <span class="tk-num">0</span>) distinct--;
+        }
+        <span class="tk-kw">if</span> (i &gt;= k - <span class="tk-num">1</span>) cout &lt;&lt; distinct &lt;&lt; <span class="tk-st">" "</span>;
+    }
+    cout &lt;&lt; endl;
+}</code></pre>
+</div>
+        </div>
+      </details>
+    </section>
+    <section id="p3224" class="cses-problem">
+      <span class="section-eyebrow">第 06 題 · 滑動視窗 · priority_queue</span>
+      <h2>Sliding Window Mode</h2>
+      <div class="cses-meta"><span class="cses-tag">滑動視窗</span><span class="cses-tag">priority_queue</span><span class="cses-limit">時限 1.00 s · 記憶體 512 MB</span><a class="cses-link" href="https://cses.fi/problemset/task/3224" target="_blank" rel="noopener">CSES 3224 ↗</a></div>
+      <h3>題目敘述</h3>
+      <p>給定一個包含n個整數的陣列，由左到右計算每個大小為k的視窗內的眾數。視窗指的是陣列中連續的k個元素。</p>
+      <p>眾數是陣列中出現次數最多的元素，若有多個元素的出現次數同樣最多，選擇其中最小的一個。</p>
+      <p>輸入第一行有兩個整數n和k，分別代表元素的數量與視窗的大小。第二行有n個整數x<sub>1</sub>, x<sub>2</sub>, …, x<sub>n</sub>，代表陣列的內容。</p>
+      <p>輸出n-k+1個整數，依序代表每個視窗的眾數。</p>
+      <p class="cses-label">測資範圍</p>
+      <ul class="cses-ranges"><li>1 ≤ k ≤ n ≤ 2·10<sup>5</sup></li><li>1 ≤ x<sub>i</sub> ≤ 10<sup>9</sup></li></ul>
+      <h3>範例測資</h3>
+      <div class="cses-samples"><div class="cses-sample"><div class="cses-sample-head">Input</div><pre>8 3
+1 2 3 2 5 2 4 4</pre></div><div class="cses-sample"><div class="cses-sample-head">Output</div><pre>1 2 2 2 2 4</pre></div></div>
+      
+      <details class="collapse cses-fold">
+        <summary>解題思路 <span class="collapse-tag">16 個重點</span></summary>
+        <div class="collapse-body"><ul class="cses-ideas"><li>若每個視窗都重新統計出現次數，n=2·10<sup>5</sup>、k=10<sup>5</sup> 時約需 10<sup>10</sup> 次運算，會超時。</li><li>視窗往右移動一格時，只有一個元素離開、一個元素加入，因此維護每個值在視窗內出現的次數 <code>counter</code>，每一步只需更新兩個值的次數。</li><li>值最大到 10<sup>9</sup>，先做座標壓縮，也就是把所有值排序並去除重複得到 <code>vals</code>，再以每個值在 <code>vals</code> 中的位置取代原本的值，<code>counter</code> 就能用 <code>vector</code> 儲存。</li><li>座標壓縮保留了大小順序，壓縮後的值越小，原本的值也越小，因此在壓縮後的值中找最小的眾數，再透過 <code>vals</code> 換回原本的值即可。</li><li>接著需要快速找出出現次數最多、次數相同時值最小的元素，這裡使用 <code>priority_queue</code>，它能在 O(log n) 時間加入元素或移除最大的元素，並在常數時間查看最大的元素。</li><li><code>priority_queue</code> 存 <code>{counter[v], -v}</code> 這樣的 <code>pair</code>，<code>pair</code> 先比較 <code>first</code>，相同時再比較 <code>second</code>，因此最大的紀錄是次數最多者，次數相同時 -v 最大、也就是 v 最小者。</li><li><code>priority_queue</code> 無法修改或刪除內部的元素，因此每當某個值的次數改變，就放入一筆新的紀錄，舊的紀錄留在裡面不處理。</li><li>一筆紀錄 <code>{c, -v}</code> 只有在 <code>counter[v]</code> 仍等於 c 時才代表目前的狀態，否則就是過期的紀錄。</li><li>查詢眾數時，若最上面的紀錄已經過期就丟掉，直到最上面是有效的紀錄為止，這種等到需要時才刪除的做法稱為延遲刪除。</li><li>視窗內的每個值都保有它最後一次改變次數時放入的有效紀錄，因此最上面的有效紀錄一定是目前視窗的眾數。</li><li>次數降為 0 的值不放入新紀錄，它的舊紀錄全部過期，到達最上面時就會被丟掉。</li><li>以範例說明，第三個視窗是 3 2 5，最上面依序是「2 出現 2 次」與「1 出現 1 次」兩筆舊紀錄，但 2 現在只出現 1 次、1 已經離開視窗，兩筆都過期而被丟掉，接著最上面是「2 出現 1 次」的有效紀錄，輸出 2。</li><li>每一步最多放入兩筆紀錄，總共不超過 2n 筆，每筆最多被丟掉一次，每次操作 O(log n)，總時間複雜度 O(n log n)，n 最大 2·10<sup>5</sup> 時約 10<sup>7</sup> 次運算。</li><li>改用 <code>set</code> 存 <code>{-counter[v], v}</code>，在次數改變時刪除舊紀錄、插入新紀錄也是正確的做法，但 <code>set</code> 的常數較大，最大測資下明顯比 <code>priority_queue</code> 慢。</li><li>輸出依照範例的格式，n-k+1 個數字以空白隔開印在同一行。</li><li>輸入量大，需關閉同步以加快讀取。</li></ul></div>
+      </details>
+      <details class="collapse cses-fold">
+        <summary>AC 程式 <span class="collapse-tag">C++ · 36 行</span></summary>
+        <div class="collapse-body">
+<div class="code-block">
+  <div class="code-block-header"><span class="code-block-lang">cpp</span><button class="code-copy-btn" type="button">複製</button></div>
+<pre><code><span class="tk-kw">#include</span><span class="tk-st"> &lt;bits/stdc++.h&gt;</span>
+<span class="tk-kw">using</span> <span class="tk-kw">namespace</span> std;
+
+<span class="tk-kw">int</span> <span class="tk-fn">main</span>() {
+    ios::<span class="tk-fn">sync_with_stdio</span>(<span class="tk-kw">false</span>);
+    cin.<span class="tk-fn">tie</span>(<span class="tk-kw">nullptr</span>);
+    <span class="tk-kw">int</span> n, k;
+    cin &gt;&gt; n &gt;&gt; k;
+    vector&lt;<span class="tk-kw">int</span>&gt; <span class="tk-fn">x</span>(n);
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> i = <span class="tk-num">0</span>; i &lt; n; i++) cin &gt;&gt; x[i];
+    <span class="tk-cm">// 座標壓縮，壓縮後的位置越小代表原本的值越小</span>
+    vector&lt;<span class="tk-kw">int</span>&gt; vals = x;
+    <span class="tk-fn">sort</span>(vals.<span class="tk-fn">begin</span>(), vals.<span class="tk-fn">end</span>());
+    vals.<span class="tk-fn">erase</span>(<span class="tk-fn">unique</span>(vals.<span class="tk-fn">begin</span>(), vals.<span class="tk-fn">end</span>()), vals.<span class="tk-fn">end</span>());
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> i = <span class="tk-num">0</span>; i &lt; n; i++) x[i] = <span class="tk-fn">lower_bound</span>(vals.<span class="tk-fn">begin</span>(), vals.<span class="tk-fn">end</span>(), x[i]) - vals.<span class="tk-fn">begin</span>();
+    vector&lt;<span class="tk-kw">int</span>&gt; <span class="tk-fn">counter</span>(vals.<span class="tk-fn">size</span>(), <span class="tk-num">0</span>);  <span class="tk-cm">// counter[v] 是 v 在目前視窗內出現的次數</span>
+    <span class="tk-cm">// 紀錄 {counter[v], -v}，最大者是次數最多、次數相同時 v 最小的值</span>
+    priority_queue&lt;pair&lt;<span class="tk-kw">int</span>, <span class="tk-kw">int</span>&gt;&gt; pq;
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> i = <span class="tk-num">0</span>; i &lt; n; i++) {
+        <span class="tk-cm">// 加入 x[i]，次數改變就放入一筆新紀錄</span>
+        counter[x[i]]++;
+        pq.<span class="tk-fn">push</span>({counter[x[i]], -x[i]});
+        <span class="tk-cm">// 移除離開視窗的 x[i - k]，次數歸零就不放入紀錄</span>
+        <span class="tk-kw">if</span> (i &gt;= k) {
+            <span class="tk-kw">int</span> y = x[i - k];
+            counter[y]--;
+            <span class="tk-kw">if</span> (counter[y] &gt; <span class="tk-num">0</span>) pq.<span class="tk-fn">push</span>({counter[y], -y});
+        }
+        <span class="tk-kw">if</span> (i &gt;= k - <span class="tk-num">1</span>) {
+            <span class="tk-cm">// 丟掉次數與目前不符的過期紀錄，最上面的有效紀錄就是眾數</span>
+            <span class="tk-kw">while</span> (pq.<span class="tk-fn">top</span>().first != counter[-pq.<span class="tk-fn">top</span>().second]) pq.<span class="tk-fn">pop</span>();
+            cout &lt;&lt; vals[-pq.<span class="tk-fn">top</span>().second] &lt;&lt; <span class="tk-st">" "</span>;
+        }
+    }
+    cout &lt;&lt; endl;
+}</code></pre>
+</div>
+        </div>
+      </details>
+    </section>
+    <section id="p3219" class="cses-problem">
+      <span class="section-eyebrow">第 07 題 · 滑動視窗 · set</span>
+      <h2>Sliding Window Mex</h2>
+      <div class="cses-meta"><span class="cses-tag">滑動視窗</span><span class="cses-tag">set</span><span class="cses-limit">時限 1.00 s · 記憶體 512 MB</span><a class="cses-link" href="https://cses.fi/problemset/task/3219" target="_blank" rel="noopener">CSES 3219 ↗</a></div>
+      <h3>題目敘述</h3>
+      <p>給定一個包含n個整數的陣列。對每個長度為k的視窗，由左到右依序求出視窗內元素的 mex。</p>
+      <p>mex 是沒有出現在陣列中的最小非負整數。例如[3,1,4,3,0,5]的 mex 是2。</p>
+      <p>輸入第一行有兩個整數n和k，分別是元素個數與視窗大小。接著有n個整數x<sub>1</sub>, x<sub>2</sub>, …, x<sub>n</sub>，代表陣列的內容。</p>
+      <p>輸出n-k+1個數，也就是每個視窗的 mex。</p>
+      <p class="cses-label">測資範圍</p>
+      <ul class="cses-ranges"><li>1 ≤ k ≤ n ≤ 2·10<sup>5</sup></li><li>0 ≤ x<sub>i</sub> ≤ 10<sup>9</sup></li></ul>
+      <h3>範例測資</h3>
+      <div class="cses-samples"><div class="cses-sample"><div class="cses-sample-head">Input</div><pre>8 3
+1 2 1 0 5 1 1 0</pre></div><div class="cses-sample"><div class="cses-sample-head">Output</div><pre>0 3 2 2 0 2</pre></div></div>
+      
+      <details class="collapse cses-fold">
+        <summary>解題思路 <span class="collapse-tag">12 個重點</span></summary>
+        <div class="collapse-body"><ul class="cses-ideas"><li>若每個視窗都從 0 開始逐一檢查每個數是否出現，一個視窗最多要檢查 k 個數，總共需要 O(nk)，k 約為 n 的一半時約 10<sup>10</sup> 次運算，會超時。</li><li>視窗內只有 k 個元素，最多只能湊齊 0 到 k-1 這 k 個數，所以 mex 一定不超過 k。</li><li>因此大於等於 k 的元素不可能影響答案，可以直接忽略，只需用長度為 k 的 <code>counter</code> 記錄 0 到 k-1 每個數在視窗內出現的次數，x<sub>i</sub> 高達 10<sup>9</sup> 也不會讓索引超出範圍。</li><li>另外用 <code>set</code> 維護 <code>missing</code>，存放 0 到 k 之中目前沒有出現在視窗內的數，<code>set</code> 會自動由小到大排序，最小值 <code>*missing.begin()</code> 就是 mex。</li><li>一開始視窗是空的，<code>missing</code> 放入 0 到 k 全部的數，其中 k 永遠不會被刪除，對應 0 到 k-1 全部出現時 mex 為 k 的情況，也保證 <code>missing</code> 不會是空的。</li><li>視窗往右移動一格時，只需加入右邊的新元素並移除左邊離開的元素，不必重新計算整個視窗，這種做法稱為滑動視窗。</li><li>加入數值 v 時，若 <code>counter[v]</code> 從 0 變成 1，代表 v 開始出現在視窗內，要從 <code>missing</code> 刪除。</li><li>移除數值 v 時，若 <code>counter[v]</code> 從 1 變成 0，代表 v 已經不在視窗內，要放回 <code>missing</code>。</li><li>程式先加入 <code>x[i]</code>，當 i ≥ k 時再移除 <code>x[i - k]</code>，處理完後視窗恰好是 <code>x[i - k + 1]</code> 到 <code>x[i]</code> 這 k 個元素。</li><li>範例的第二個視窗是 2、1、0，0、1、2 都已從 <code>missing</code> 刪除，只剩下 3，因此 mex 為 3。</li><li>建立 <code>missing</code> 需要 O(k log k)，之後每個元素只會加入與移除各一次，<code>set</code> 的插入與刪除是 O(log k)，<code>begin()</code> 取最小值是 O(1)，總時間複雜度為 O(n log k)，n 最大 2·10<sup>5</sup> 時約 3.6·10<sup>6</sup> 次運算。</li><li>輸入量大，需關閉同步以加快讀取。</li></ul></div>
+      </details>
+      <details class="collapse cses-fold">
+        <summary>AC 程式 <span class="collapse-tag">C++ · 32 行</span></summary>
+        <div class="collapse-body">
+<div class="code-block">
+  <div class="code-block-header"><span class="code-block-lang">cpp</span><button class="code-copy-btn" type="button">複製</button></div>
+<pre><code><span class="tk-kw">#include</span><span class="tk-st"> &lt;bits/stdc++.h&gt;</span>
+<span class="tk-kw">using</span> <span class="tk-kw">namespace</span> std;
+
+<span class="tk-kw">int</span> <span class="tk-fn">main</span>() {
+    ios::<span class="tk-fn">sync_with_stdio</span>(<span class="tk-kw">false</span>);
+    cin.<span class="tk-fn">tie</span>(<span class="tk-kw">nullptr</span>);
+    <span class="tk-kw">int</span> n, k;
+    cin &gt;&gt; n &gt;&gt; k;
+    vector&lt;<span class="tk-kw">int</span>&gt; <span class="tk-fn">x</span>(n);
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> i = <span class="tk-num">0</span>; i &lt; n; i++) cin &gt;&gt; x[i];
+    <span class="tk-cm">// mex 不超過 k，只需記錄 0 到 k-1 在視窗內的出現次數</span>
+    vector&lt;<span class="tk-kw">int</span>&gt; <span class="tk-fn">counter</span>(k, <span class="tk-num">0</span>);
+    <span class="tk-cm">// missing 存放 0 到 k 之中沒有出現在視窗內的數，k 永遠留在裡面</span>
+    set&lt;<span class="tk-kw">int</span>&gt; missing;
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> v = <span class="tk-num">0</span>; v &lt;= k; v++) missing.<span class="tk-fn">insert</span>(v);
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> i = <span class="tk-num">0</span>; i &lt; n; i++) {
+        <span class="tk-cm">// 加入新元素 x[i]，出現次數從 0 變成 1 時從 missing 刪除</span>
+        <span class="tk-kw">if</span> (x[i] &lt; k) {
+            <span class="tk-kw">if</span> (counter[x[i]] == <span class="tk-num">0</span>) missing.<span class="tk-fn">erase</span>(x[i]);
+            counter[x[i]]++;
+        }
+        <span class="tk-cm">// 移除離開視窗的元素 x[i - k]，出現次數從 1 變成 0 時放回 missing</span>
+        <span class="tk-kw">if</span> (i &gt;= k &amp;&amp; x[i - k] &lt; k) {
+            <span class="tk-kw">int</span> v = x[i - k];
+            counter[v]--;
+            <span class="tk-kw">if</span> (counter[v] == <span class="tk-num">0</span>) missing.<span class="tk-fn">insert</span>(v);
+        }
+        <span class="tk-cm">// 視窗滿 k 個元素後，missing 的最小值就是 mex</span>
+        <span class="tk-kw">if</span> (i &gt;= k - <span class="tk-num">1</span>) cout &lt;&lt; *missing.<span class="tk-fn">begin</span>() &lt;&lt; <span class="tk-st">" "</span>;
+    }
+    cout &lt;&lt; endl;
+}</code></pre>
+</div>
+        </div>
+      </details>
+    </section>
+    <section id="p1076" class="cses-problem">
+      <span class="section-eyebrow">第 08 題 · 滑動視窗 · multiset</span>
+      <h2>Sliding Window Median</h2>
+      <div class="cses-meta"><span class="cses-tag">滑動視窗</span><span class="cses-tag">multiset</span><span class="cses-limit">時限 1.00 s · 記憶體 512 MB</span><a class="cses-link" href="https://cses.fi/problemset/task/1076" target="_blank" rel="noopener">CSES 1076 ↗</a></div>
+      <h3>題目敘述</h3>
+      <p>給定一個包含n個整數的陣列。對每個長度為k的視窗，由左到右依序求出視窗內元素的中位數。</p>
+      <p>中位數是元素排序後位於正中間的元素。若元素個數為偶數，正中間會有兩個可能的中位數，此時取較小的那一個。</p>
+      <p>輸入第一行有兩個整數n和k，分別是元素個數與視窗大小。接著有n個整數x<sub>1</sub>, x<sub>2</sub>, …, x<sub>n</sub>，代表陣列的內容。</p>
+      <p>輸出n-k+1個數，也就是每個視窗的中位數。</p>
+      <p class="cses-label">測資範圍</p>
+      <ul class="cses-ranges"><li>1 ≤ k ≤ n ≤ 2·10<sup>5</sup></li><li>1 ≤ x<sub>i</sub> ≤ 10<sup>9</sup></li></ul>
+      <h3>範例測資</h3>
+      <div class="cses-samples"><div class="cses-sample"><div class="cses-sample-head">Input</div><pre>8 3
+2 4 3 5 8 1 2 1</pre></div><div class="cses-sample"><div class="cses-sample-head">Output</div><pre>3 4 5 5 2 1</pre></div></div>
+      
+      <details class="collapse cses-fold">
+        <summary>解題思路 <span class="collapse-tag">16 個重點</span></summary>
+        <div class="collapse-body"><ul class="cses-ideas"><li>每個視窗都重新排序需要 O(k log k)，總共 O(nk log k)，k 約 10<sup>5</sup> 時會超時，因此視窗移動時要沿用上一個視窗的資訊，只處理加入與移除的兩個元素。</li><li>中位數是視窗排序後第 (k+1)/2 小的元素，整數除法無條件捨去，k 為偶數時恰好取到較小的那一個。</li><li>把視窗的元素分成兩個 <code>multiset</code>，<code>multiset</code> 是會自動由小到大排序、且允許重複值的集合。</li><li><code>low</code> 存放較小的 (k+1)/2 個元素，<code>high</code> 存放其餘較大的元素，並維持 <code>low</code> 的每個元素都不大於 <code>high</code> 的每個元素。</li><li>在這個條件下，<code>low</code> 的最大值就是第 (k+1)/2 小的元素，也就是中位數，可以用 <code>*low.rbegin()</code> 取得。</li><li>加入新元素時，若它不大於 <code>low</code> 的最大值就放進 <code>low</code>，否則放進 <code>high</code>，兩邊的大小關係仍然成立，第一個元素加入時 <code>low</code> 是空的，直接放進 <code>low</code>。</li><li>移除元素 y 時，若 y 不大於 <code>low</code> 的最大值就從 <code>low</code> 刪除，否則從 <code>high</code> 刪除。</li><li>y 不大於 <code>low</code> 的最大值時一定能在 <code>low</code> 找到 y，因為 <code>high</code> 的元素都不小於 <code>low</code> 的最大值，y 只有在恰好等於這個最大值時才可能也出現在 <code>high</code>，而此時 <code>low</code> 本身也有 y。</li><li>刪除時要寫成 <code>low.erase(low.find(y))</code>，只刪除一個 y，若寫成 <code>low.erase(y)</code> 會把所有等於 y 的元素一起刪掉。</li><li>加入與移除後兩邊的個數可能失衡，<code>low</code> 比 <code>high</code> 多超過一個時，把 <code>low</code> 的最大值移到 <code>high</code>，<code>low</code> 比 <code>high</code> 少時，把 <code>high</code> 的最小值移到 <code>low</code>。</li><li><code>prev(low.end())</code> 是指向 <code>low</code> 最大值的迭代器，用來刪除最大值，<code>high.begin()</code> 則指向 <code>high</code> 的最小值。</li><li>調整後 <code>low</code> 恰好比 <code>high</code> 多 0 或 1 個元素，視窗有 k 個元素時 <code>low</code> 的個數就是 (k+1)/2。</li><li>每次移動只加入與移除各一個元素，個數差最多偏離 2，而移動一個元素會讓個數差改變 2，所以兩個 <code>while</code> 迴圈最多只會執行一次。</li><li>範例第一個視窗是 2、4、3，<code>low</code> 為 2、3，<code>high</code> 為 4，中位數是 <code>low</code> 的最大值 3。</li><li>每次移動只做常數次 <code>multiset</code> 操作，每次 O(log k)，總時間複雜度為 O(n log k)，n 最大 2·10<sup>5</sup> 時約 10<sup>7</sup> 次運算。</li><li>輸入量大，需關閉同步以加快讀取。</li></ul></div>
+      </details>
+      <details class="collapse cses-fold">
+        <summary>AC 程式 <span class="collapse-tag">C++ · 36 行</span></summary>
+        <div class="collapse-body">
+<div class="code-block">
+  <div class="code-block-header"><span class="code-block-lang">cpp</span><button class="code-copy-btn" type="button">複製</button></div>
+<pre><code><span class="tk-kw">#include</span><span class="tk-st"> &lt;bits/stdc++.h&gt;</span>
+<span class="tk-kw">using</span> <span class="tk-kw">namespace</span> std;
+
+<span class="tk-kw">int</span> <span class="tk-fn">main</span>() {
+    ios::<span class="tk-fn">sync_with_stdio</span>(<span class="tk-kw">false</span>);
+    cin.<span class="tk-fn">tie</span>(<span class="tk-kw">nullptr</span>);
+    <span class="tk-kw">int</span> n, k;
+    cin &gt;&gt; n &gt;&gt; k;
+    vector&lt;<span class="tk-kw">int</span>&gt; <span class="tk-fn">x</span>(n);
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> i = <span class="tk-num">0</span>; i &lt; n; i++) cin &gt;&gt; x[i];
+    <span class="tk-cm">// low 存放較小的一半，high 存放較大的一半，low 的元素都不大於 high 的元素</span>
+    multiset&lt;<span class="tk-kw">int</span>&gt; low, high;
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> i = <span class="tk-num">0</span>; i &lt; n; i++) {
+        <span class="tk-cm">// 加入新元素，不大於 low 的最大值就放進 low，否則放進 high</span>
+        <span class="tk-kw">if</span> (low.<span class="tk-fn">empty</span>() || x[i] &lt;= *low.<span class="tk-fn">rbegin</span>()) low.<span class="tk-fn">insert</span>(x[i]);
+        <span class="tk-kw">else</span> high.<span class="tk-fn">insert</span>(x[i]);
+        <span class="tk-cm">// 移除離開視窗的元素，用 find 只刪除一個相同的值</span>
+        <span class="tk-kw">if</span> (i &gt;= k) {
+            <span class="tk-kw">int</span> y = x[i - k];
+            <span class="tk-kw">if</span> (y &lt;= *low.<span class="tk-fn">rbegin</span>()) low.<span class="tk-fn">erase</span>(low.<span class="tk-fn">find</span>(y));
+            <span class="tk-kw">else</span> high.<span class="tk-fn">erase</span>(high.<span class="tk-fn">find</span>(y));
+        }
+        <span class="tk-cm">// 調整個數，使 low 比 high 多 0 或 1 個元素</span>
+        <span class="tk-kw">while</span> (low.<span class="tk-fn">size</span>() &gt; high.<span class="tk-fn">size</span>() + <span class="tk-num">1</span>) {
+            high.<span class="tk-fn">insert</span>(*low.<span class="tk-fn">rbegin</span>());
+            low.<span class="tk-fn">erase</span>(<span class="tk-fn">prev</span>(low.<span class="tk-fn">end</span>()));
+        }
+        <span class="tk-kw">while</span> (low.<span class="tk-fn">size</span>() &lt; high.<span class="tk-fn">size</span>()) {
+            low.<span class="tk-fn">insert</span>(*high.<span class="tk-fn">begin</span>());
+            high.<span class="tk-fn">erase</span>(high.<span class="tk-fn">begin</span>());
+        }
+        <span class="tk-cm">// 視窗滿 k 個元素後，low 的最大值就是中位數</span>
+        <span class="tk-kw">if</span> (i &gt;= k - <span class="tk-num">1</span>) cout &lt;&lt; *low.<span class="tk-fn">rbegin</span>() &lt;&lt; <span class="tk-st">" "</span>;
+    }
+    cout &lt;&lt; endl;
+}</code></pre>
+</div>
+        </div>
+      </details>
+    </section>
+    <section id="p1077" class="cses-problem">
+      <span class="section-eyebrow">第 09 題 · 滑動視窗 · multiset</span>
+      <h2>Sliding Window Cost</h2>
+      <div class="cses-meta"><span class="cses-tag">滑動視窗</span><span class="cses-tag">multiset</span><span class="cses-limit">時限 1.00 s · 記憶體 512 MB</span><a class="cses-link" href="https://cses.fi/problemset/task/1077" target="_blank" rel="noopener">CSES 1077 ↗</a></div>
+      <h3>題目敘述</h3>
+      <p>給定一個包含n個整數的陣列。對每個長度為k的視窗，由左到右依序求出使視窗內所有元素相等的最小總成本。</p>
+      <p>每個元素都可以增加或減少，成本等於新值與原值的差距。總成本是所有元素成本的總和。</p>
+      <p>輸入第一行有兩個整數n和k，分別是元素個數與視窗大小。接著有n個整數x<sub>1</sub>, x<sub>2</sub>, …, x<sub>n</sub>，代表陣列的內容。</p>
+      <p>輸出n-k+1個數，也就是每個視窗的最小總成本。</p>
+      <p class="cses-label">測資範圍</p>
+      <ul class="cses-ranges"><li>1 ≤ k ≤ n ≤ 2·10<sup>5</sup></li><li>1 ≤ x<sub>i</sub> ≤ 10<sup>9</sup></li></ul>
+      <h3>範例測資</h3>
+      <div class="cses-samples"><div class="cses-sample"><div class="cses-sample-head">Input</div><pre>8 3
+2 4 3 5 8 1 2 1</pre></div><div class="cses-sample"><div class="cses-sample-head">Output</div><pre>2 2 5 7 7 1</pre></div></div>
+      
+      <details class="collapse cses-fold">
+        <summary>解題思路 <span class="collapse-tag">16 個重點</span></summary>
+        <div class="collapse-body"><ul class="cses-ideas"><li>把一組數全部改成同一個值 t 的成本，是每個數與 t 的差距總和。</li><li>t 增加 1 時，不大於 t 的數成本各增加 1，大於 t 的數成本各減少 1，所以只要不大於 t 的數少於一半，成本就會下降，達到一半以上後成本就不再下降。</li><li>因此 t 取這組數的中位數時成本最小，k 為偶數時兩個中間值之間的任何 t 成本都相同，取較小的中位數同樣是最小值。</li><li>每個視窗的中位數用 Sliding Window Median 的方法維護，<code>multiset</code> 是會自動排序且允許重複值的集合，<code>low</code> 存放較小的 (k+1)/2 個元素，<code>high</code> 存放其餘的元素。</li><li><code>low</code> 的每個元素都不大於 <code>high</code> 的每個元素，所以 <code>low</code> 的最大值就是中位數 <code>med</code>。</li><li>加入元素時，不大於 <code>low</code> 最大值的放進 <code>low</code>，否則放進 <code>high</code>，移除元素時用 <code>find</code> 找到其中一個再刪除，避免把相同的值全部刪掉。</li><li>加入與移除後，若 <code>low</code> 比 <code>high</code> 多超過一個，就把 <code>low</code> 的最大值移到 <code>high</code>，若 <code>low</code> 比 <code>high</code> 少，就把 <code>high</code> 的最小值移到 <code>low</code>。</li><li>若每個視窗都逐一計算每個元素與 <code>med</code> 的差距，一個視窗需要 O(k)，總共 O(nk)，會超時。</li><li><code>low</code> 的元素都不大於 <code>med</code>，它們的差距總和等於 <code>med</code> 乘上 <code>low</code> 的個數，再減去 <code>low</code> 的元素總和 <code>sumLow</code>。</li><li><code>high</code> 的元素都不小於 <code>med</code>，它們的差距總和等於 <code>high</code> 的元素總和 <code>sumHigh</code>，再減去 <code>med</code> 乘上 <code>high</code> 的個數。</li><li>因此在加入、移除元素以及兩邊互相移動元素時同步更新 <code>sumLow</code> 與 <code>sumHigh</code>，每個視窗的成本即可在 O(1) 時間算出。</li><li>範例第三個視窗是 3、5、8，中位數是 5，成本為 (5 - 3) + (8 - 5) = 5。</li><li>總和最大約為 2·10<sup>5</sup> × 10<sup>9</sup> = 2·10<sup>14</sup>，<code>med</code> 乘上個數也會超過 <code>int</code> 的範圍，需使用 <code>long long</code>。</li><li><code>size()</code> 回傳的是無號整數，與 <code>llt</code> 相乘時會被轉成無號數運算，因此先寫成 <code>(llt)low.size()</code> 轉型再相乘。</li><li>每次移動只做常數次 <code>multiset</code> 操作，每次 O(log k)，總時間複雜度為 O(n log k)，n 最大 2·10<sup>5</sup> 時約 10<sup>7</sup> 次運算。</li><li>輸入量大，需關閉同步以加快讀取。</li></ul></div>
+      </details>
+      <details class="collapse cses-fold">
+        <summary>AC 程式 <span class="collapse-tag">C++ · 58 行</span></summary>
+        <div class="collapse-body">
+<div class="code-block">
+  <div class="code-block-header"><span class="code-block-lang">cpp</span><button class="code-copy-btn" type="button">複製</button></div>
+<pre><code><span class="tk-kw">#include</span><span class="tk-st"> &lt;bits/stdc++.h&gt;</span>
+<span class="tk-kw">using</span> <span class="tk-kw">namespace</span> std;
+<span class="tk-kw">typedef</span> <span class="tk-kw">long</span> <span class="tk-kw">long</span> <span class="tk-kw">int</span> <span class="tk-kw">llt</span>;
+
+<span class="tk-kw">int</span> <span class="tk-fn">main</span>() {
+    ios::<span class="tk-fn">sync_with_stdio</span>(<span class="tk-kw">false</span>);
+    cin.<span class="tk-fn">tie</span>(<span class="tk-kw">nullptr</span>);
+    <span class="tk-kw">int</span> n, k;
+    cin &gt;&gt; n &gt;&gt; k;
+    vector&lt;<span class="tk-kw">int</span>&gt; <span class="tk-fn">x</span>(n);
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> i = <span class="tk-num">0</span>; i &lt; n; i++) cin &gt;&gt; x[i];
+    <span class="tk-cm">// low 存放較小的一半，high 存放較大的一半，同時記錄兩邊的元素總和</span>
+    multiset&lt;<span class="tk-kw">int</span>&gt; low, high;
+    <span class="tk-kw">llt</span> sumLow = <span class="tk-num">0</span>, sumHigh = <span class="tk-num">0</span>;  <span class="tk-cm">// 總和最大約 2·10^14，超過 int</span>
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> i = <span class="tk-num">0</span>; i &lt; n; i++) {
+        <span class="tk-cm">// 加入新元素，不大於 low 的最大值就放進 low，否則放進 high</span>
+        <span class="tk-kw">if</span> (low.<span class="tk-fn">empty</span>() || x[i] &lt;= *low.<span class="tk-fn">rbegin</span>()) {
+            low.<span class="tk-fn">insert</span>(x[i]);
+            sumLow += x[i];
+        } <span class="tk-kw">else</span> {
+            high.<span class="tk-fn">insert</span>(x[i]);
+            sumHigh += x[i];
+        }
+        <span class="tk-cm">// 移除離開視窗的元素，用 find 只刪除一個相同的值</span>
+        <span class="tk-kw">if</span> (i &gt;= k) {
+            <span class="tk-kw">int</span> y = x[i - k];
+            <span class="tk-kw">if</span> (y &lt;= *low.<span class="tk-fn">rbegin</span>()) {
+                low.<span class="tk-fn">erase</span>(low.<span class="tk-fn">find</span>(y));
+                sumLow -= y;
+            } <span class="tk-kw">else</span> {
+                high.<span class="tk-fn">erase</span>(high.<span class="tk-fn">find</span>(y));
+                sumHigh -= y;
+            }
+        }
+        <span class="tk-cm">// 調整個數，使 low 比 high 多 0 或 1 個元素，移動時同步更新總和</span>
+        <span class="tk-kw">while</span> (low.<span class="tk-fn">size</span>() &gt; high.<span class="tk-fn">size</span>() + <span class="tk-num">1</span>) {
+            <span class="tk-kw">int</span> v = *low.<span class="tk-fn">rbegin</span>();
+            low.<span class="tk-fn">erase</span>(<span class="tk-fn">prev</span>(low.<span class="tk-fn">end</span>()));
+            high.<span class="tk-fn">insert</span>(v);
+            sumLow -= v;
+            sumHigh += v;
+        }
+        <span class="tk-kw">while</span> (low.<span class="tk-fn">size</span>() &lt; high.<span class="tk-fn">size</span>()) {
+            <span class="tk-kw">int</span> v = *high.<span class="tk-fn">begin</span>();
+            high.<span class="tk-fn">erase</span>(high.<span class="tk-fn">begin</span>());
+            low.<span class="tk-fn">insert</span>(v);
+            sumHigh -= v;
+            sumLow += v;
+        }
+        <span class="tk-cm">// low 的元素都增加到 med，high 的元素都減少到 med</span>
+        <span class="tk-kw">if</span> (i &gt;= k - <span class="tk-num">1</span>) {
+            <span class="tk-kw">llt</span> med = *low.<span class="tk-fn">rbegin</span>();
+            <span class="tk-kw">llt</span> cost = med * (<span class="tk-kw">llt</span>)low.<span class="tk-fn">size</span>() - sumLow + sumHigh - med * (<span class="tk-kw">llt</span>)high.<span class="tk-fn">size</span>();
+            cout &lt;&lt; cost &lt;&lt; <span class="tk-st">" "</span>;
+        }
+    }
+    cout &lt;&lt; endl;
+}</code></pre>
+</div>
+        </div>
+      </details>
+    </section>
+    <section id="p3223" class="cses-problem">
+      <span class="section-eyebrow">第 10 題 · 滑動視窗 · BIT</span>
+      <h2>Sliding Window Inversions</h2>
+      <div class="cses-meta"><span class="cses-tag">滑動視窗</span><span class="cses-tag">BIT</span><span class="cses-limit">時限 1.00 s · 記憶體 512 MB</span><a class="cses-link" href="https://cses.fi/problemset/task/3223" target="_blank" rel="noopener">CSES 3223 ↗</a></div>
+      <h3>題目敘述</h3>
+      <p>給定一個包含n個整數的陣列。對每個長度為k的視窗，由左到右依序求出視窗內的逆序對個數。</p>
+      <p>逆序對是一對元素，其中左邊的元素大於右邊的元素。</p>
+      <p>輸入第一行有兩個整數n和k，分別是元素個數與視窗大小。接著有n個整數x<sub>1</sub>, x<sub>2</sub>, …, x<sub>n</sub>，代表陣列的內容。</p>
+      <p>輸出n-k+1個數，也就是每個視窗的逆序對個數。</p>
+      <p class="cses-label">測資範圍</p>
+      <ul class="cses-ranges"><li>1 ≤ k ≤ n ≤ 2·10<sup>5</sup></li><li>1 ≤ x<sub>i</sub> ≤ 10<sup>9</sup></li></ul>
+      <h3>範例測資</h3>
+      <div class="cses-samples"><div class="cses-sample"><div class="cses-sample-head">Input</div><pre>8 3
+1 2 3 2 5 2 4 4</pre></div><div class="cses-sample"><div class="cses-sample-head">Output</div><pre>0 1 1 1 2 0</pre></div></div>
+      
+      <details class="collapse cses-fold">
+        <summary>解題思路 <span class="collapse-tag">17 個重點</span></summary>
+        <div class="collapse-body"><ul class="cses-ideas"><li>逆序對是位置 i &lt; j 但 x<sub>i</sub> &gt; x<sub>j</sub> 的一對元素，每個視窗都重新計算的話，即使用 O(k log k) 的方法，總共也需要 O(nk log k)，k 約 10<sup>5</sup> 時會超時。</li><li>視窗往右移動一格時，只有最左邊的元素離開、新元素從最右邊加入，其餘 k-1 個元素之間的逆序對不變，因此只需計算這兩個元素造成的變化。</li><li>離開的元素 <code>x[i - k]</code> 位在視窗最左邊，它參與的逆序對都是它與右邊比它小的元素組成，個數等於剩下 k-1 個元素中小於它的個數。</li><li>加入的元素 <code>x[i]</code> 位在視窗最右邊，它參與的逆序對都是它與左邊比它大的元素組成，個數等於原本 k-1 個元素中大於它的個數。</li><li>這需要一個能加入、刪除元素，並查詢小於某個值的元素個數的資料結構，這裡使用 BIT，BIT 又稱樹狀數組，可以在 O(log n) 時間內單點修改並查詢前綴和。</li><li>BIT 的第 v 格記錄數值 v 在視窗內出現的次數，<code>query(v)</code> 回傳 1 到 v 的總和，也就是視窗內不大於 v 的元素個數。</li><li><code>v &amp; -v</code> 會取出 v 最低位的 1，<code>add</code> 每次加上它往上更新，<code>query</code> 每次減去它往下累加，兩者都只需 O(log n) 步。</li><li>數值最大可達 10<sup>9</sup>，無法直接當作 BIT 的索引，因此先做座標壓縮，也就是把所有數值排序去重後換成 1 到 m 的排名，大小關係保持不變。</li><li>壓縮時先用 <code>sort</code> 排序，再用 <code>unique</code> 把重複值移到尾端並以 <code>erase</code> 刪除，最後用 <code>lower_bound</code> 找出每個數值在 <code>vals</code> 中的位置。</li><li><code>lower_bound</code> 回傳第一個不小於目標值的位置，減去 <code>vals.begin()</code> 得到從 0 開始的索引，再加 1 讓排名從 1 開始，因為 BIT 不能使用第 0 格。</li><li>第一個視窗由左到右加入元素，加入 <code>x[i]</code> 時前面已有 i 個元素，其中大於 <code>x[i]</code> 的個數是 <code>i - query(x[i])</code>，全部累加就是第一個視窗的逆序對數。</li><li>之後每次移動，先在 BIT 中刪除 <code>x[i - k]</code>，再減去 <code>query(x[i - k] - 1)</code>，也就是剩下元素中小於它的個數。</li><li>接著加上 <code>(k - 1) - query(x[i])</code>，也就是剩下 k-1 個元素中大於 <code>x[i]</code> 的個數，最後把 <code>x[i]</code> 加入 BIT。</li><li>範例從第四個視窗 2、5、2 移到第五個視窗 5、2、4 時，刪除最左邊的 2，剩下的 5、2 沒有比 2 小的元素，加入 4 時，5、2 中有 1 個比 4 大，逆序對從 1 變成 2。</li><li>逆序對最多有 k(k-1)/2 個，k 為 2·10<sup>5</sup> 時約 2·10<sup>10</sup>，超過 <code>int</code> 的範圍，需使用 <code>long long</code>。</li><li>每次移動只做常數次 BIT 操作，總時間複雜度為 O(n log n)，n 最大 2·10<sup>5</sup> 時約 10<sup>7</sup> 次運算。</li><li>輸入量大，需關閉同步以加快讀取。</li></ul></div>
+      </details>
+      <details class="collapse cses-fold">
+        <summary>AC 程式 <span class="collapse-tag">C++ · 51 行</span></summary>
+        <div class="collapse-body">
+<div class="code-block">
+  <div class="code-block-header"><span class="code-block-lang">cpp</span><button class="code-copy-btn" type="button">複製</button></div>
+<pre><code><span class="tk-kw">#include</span><span class="tk-st"> &lt;bits/stdc++.h&gt;</span>
+<span class="tk-kw">using</span> <span class="tk-kw">namespace</span> std;
+<span class="tk-kw">typedef</span> <span class="tk-kw">long</span> <span class="tk-kw">long</span> <span class="tk-kw">int</span> <span class="tk-kw">llt</span>;
+
+<span class="tk-kw">int</span> m;  <span class="tk-cm">// 座標壓縮後的數值個數</span>
+vector&lt;<span class="tk-kw">int</span>&gt; bit;
+
+<span class="tk-cm">// 數值 v 的出現次數加上 delta</span>
+<span class="tk-kw">void</span> <span class="tk-fn">add</span>(<span class="tk-kw">int</span> v, <span class="tk-kw">int</span> delta) {
+    <span class="tk-kw">for</span> (; v &lt;= m; v += v &amp; -v) bit[v] += delta;
+}
+
+<span class="tk-cm">// 回傳數值不大於 v 的元素個數</span>
+<span class="tk-kw">int</span> <span class="tk-fn">query</span>(<span class="tk-kw">int</span> v) {
+    <span class="tk-kw">int</span> sum = <span class="tk-num">0</span>;
+    <span class="tk-kw">for</span> (; v &gt; <span class="tk-num">0</span>; v -= v &amp; -v) sum += bit[v];
+    <span class="tk-kw">return</span> sum;
+}
+
+<span class="tk-kw">int</span> <span class="tk-fn">main</span>() {
+    ios::<span class="tk-fn">sync_with_stdio</span>(<span class="tk-kw">false</span>);
+    cin.<span class="tk-fn">tie</span>(<span class="tk-kw">nullptr</span>);
+    <span class="tk-kw">int</span> n, k;
+    cin &gt;&gt; n &gt;&gt; k;
+    vector&lt;<span class="tk-kw">int</span>&gt; <span class="tk-fn">x</span>(n);
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> i = <span class="tk-num">0</span>; i &lt; n; i++) cin &gt;&gt; x[i];
+    <span class="tk-cm">// 座標壓縮，把數值換成 1 到 m 的排名</span>
+    vector&lt;<span class="tk-kw">int</span>&gt; <span class="tk-fn">vals</span>(x);
+    <span class="tk-fn">sort</span>(vals.<span class="tk-fn">begin</span>(), vals.<span class="tk-fn">end</span>());
+    vals.<span class="tk-fn">erase</span>(<span class="tk-fn">unique</span>(vals.<span class="tk-fn">begin</span>(), vals.<span class="tk-fn">end</span>()), vals.<span class="tk-fn">end</span>());
+    m = vals.<span class="tk-fn">size</span>();
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> i = <span class="tk-num">0</span>; i &lt; n; i++) x[i] = <span class="tk-fn">lower_bound</span>(vals.<span class="tk-fn">begin</span>(), vals.<span class="tk-fn">end</span>(), x[i]) - vals.<span class="tk-fn">begin</span>() + <span class="tk-num">1</span>;
+    bit.<span class="tk-fn">assign</span>(m + <span class="tk-num">1</span>, <span class="tk-num">0</span>);
+    <span class="tk-cm">// 第一個視窗，每個新元素與前面比它大的元素形成逆序對</span>
+    <span class="tk-kw">llt</span> inv = <span class="tk-num">0</span>;  <span class="tk-cm">// 逆序對最多約 2·10^10，超過 int</span>
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> i = <span class="tk-num">0</span>; i &lt; k; i++) {
+        inv += i - <span class="tk-fn">query</span>(x[i]);
+        <span class="tk-fn">add</span>(x[i], <span class="tk-num">1</span>);
+    }
+    cout &lt;&lt; inv &lt;&lt; <span class="tk-st">" "</span>;
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> i = k; i &lt; n; i++) {
+        <span class="tk-cm">// 刪除最左邊的元素，扣掉它與右邊比它小的元素形成的逆序對</span>
+        <span class="tk-fn">add</span>(x[i - k], -<span class="tk-num">1</span>);
+        inv -= <span class="tk-fn">query</span>(x[i - k] - <span class="tk-num">1</span>);
+        <span class="tk-cm">// 加入新元素，加上它與左邊比它大的元素形成的逆序對</span>
+        inv += (k - <span class="tk-num">1</span>) - <span class="tk-fn">query</span>(x[i]);
+        <span class="tk-fn">add</span>(x[i], <span class="tk-num">1</span>);
+        cout &lt;&lt; inv &lt;&lt; <span class="tk-st">" "</span>;
+    }
+    cout &lt;&lt; endl;
+}</code></pre>
+</div>
+        </div>
+      </details>
+    </section>
+    <section id="p3227" class="cses-problem">
+      <span class="section-eyebrow">第 11 題 · 單調堆疊 · 李超線段樹</span>
+      <h2>Sliding Window Advertisement</h2>
+      <div class="cses-meta"><span class="cses-tag">單調堆疊</span><span class="cses-tag">李超線段樹</span><span class="cses-limit">時限 1.00 s · 記憶體 512 MB</span><a class="cses-link" href="https://cses.fi/problemset/task/3227" target="_blank" rel="noopener">CSES 3227 ↗</a></div>
+      <h3>題目敘述</h3>
+      <p>一道圍籬由n塊直立的木板組成，每塊木板的寬度都是1，高度可能各不相同。</p>
+      <p>要在圍籬上貼一張矩形廣告。對每個由k塊相鄰木板組成的視窗，由左到右依序求出能貼在這k塊木板上的廣告的最大面積。廣告必須完全貼在木板上，因此廣告涵蓋的每塊木板都不能比廣告矮。</p>
+      <p>輸入第一行有兩個整數n和k，分別是圍籬的寬度與視窗大小。接著有n個整數x<sub>1</sub>, x<sub>2</sub>, …, x<sub>n</sub>，代表每塊木板的高度。</p>
+      <p>輸出n-k+1個整數，也就是每個視窗內廣告的最大面積。</p>
+      <p class="cses-label">測資範圍</p>
+      <ul class="cses-ranges"><li>1 ≤ k ≤ n ≤ 2·10<sup>5</sup></li><li>1 ≤ x<sub>i</sub> ≤ 10<sup>9</sup></li></ul>
+      <h3>範例測資</h3>
+      <div class="cses-samples"><div class="cses-sample"><div class="cses-sample-head">Input</div><pre>8 3
+4 1 5 3 3 2 4 1</pre></div><div class="cses-sample"><div class="cses-sample-head">Output</div><pre>5 6 9 6 6 4</pre></div></div>
+      
+      <details class="collapse cses-fold">
+        <summary>解題思路 <span class="collapse-tag">31 個重點</span></summary>
+        <div class="collapse-body"><ul class="cses-ideas"><li>單一視窗的問題是直方圖中的最大矩形，最佳矩形的高度一定等於它涵蓋範圍內最矮木板的高度，否則還能再加高。</li><li>若每個視窗分別在 O(k) 時間求出最大矩形，總共需要 O(nk)，k 約為 n 的一半時約 10<sup>10</sup> 次運算，會超時。</li><li>改從每塊木板的角度思考，以 x<sub>i</sub> 當作矩形高度時，矩形最多只能延伸到兩側第一塊比它矮的木板之前，令這段範圍是 l<sub>i</sub> 到 r<sub>i</sub>，程式中存放在 <code>l[i]</code> 與 <code>r[i]</code>。</li><li>l<sub>i</sub> 用 Nearest Smaller Values 的單調堆疊求出，單調堆疊是由底到頂維持單調的堆疊，這裡存放木板位置，對應的高度由底到頂嚴格遞增。</li><li>由左到右掃描時先彈出所有不比 x<sub>i</sub> 矮的木板，剩下的頂端就是左邊第一塊比它矮的木板，l<sub>i</sub> 是它的下一個位置，堆疊為空時 l<sub>i</sub> 為 0，每塊木板最多進出堆疊一次，總共 O(n)。</li><li>r<sub>i</sub> 用同樣的方法由右到左掃描求出，堆疊為空時 r<sub>i</sub> 為 n-1，高度相同的木板會得到相同的範圍，重複計算不影響最大值。</li><li>木板與視窗都從 0 開始編號，視窗 s 涵蓋木板 s 到 s+k-1，以 x<sub>i</sub> 為高度並貼在這個視窗內的最大矩形，範圍是 l<sub>i</sub> 到 r<sub>i</sub> 與視窗的交集，面積是 x<sub>i</sub> 乘上交集的長度。</li><li>交集內的木板都不比 x<sub>i</sub> 矮，所以只要交集不是空的，這個面積就對應一張合法的廣告，即使木板 i 本身不在視窗內也一樣。</li><li>視窗內的最佳廣告，高度等於它涵蓋的最矮木板 j 的高度，範圍也不會超出木板 j 的交集，面積不超過木板 j 的交集面積，所以每個視窗的答案就是所有木板的交集面積取最大值。</li><li>固定木板 i 並讓 s 由小到大移動，令 P = min(l<sub>i</sub>, r<sub>i</sub>-k+1)、Q = max(l<sub>i</sub>, r<sub>i</sub>-k+1)，面積會依序經過上升、水平、下降三段，形狀像一個梯形。</li><li>s ≤ P 時視窗左端 s 不超過 l<sub>i</sub>、右端 s+k-1 不超過 r<sub>i</sub>，交集是 l<sub>i</sub> 到 s+k-1，面積為 x<sub>i</sub>·(s+k-l<sub>i</sub>)，隨 s 增加而上升。</li><li>P ≤ s ≤ Q 時面積固定，範圍長度不超過 k 時整段範圍都在視窗內，長度超過 k 時整個視窗都在範圍內，面積都是 x<sub>i</sub> 乘上範圍長度與 k 的較小值。</li><li>s ≥ Q 時視窗左端不小於 l<sub>i</sub>、右端不小於 r<sub>i</sub>，交集是 s 到 r<sub>i</sub>，面積為 x<sub>i</sub>·(r<sub>i</sub>+1-s)，隨 s 增加而下降。</li><li>上升段的公式對所有 s ≤ P 都成立，交集為空時算出的值不大於 0，不影響取最大值，下降段的公式同樣對所有 s ≥ Q 都成立。</li><li>因此上升段可以看成直線 y = x<sub>i</sub>·s + x<sub>i</sub>·(k-l<sub>i</sub>)，s 由 m-1 往 0 掃描到 P 時加入，之後一直有效，其中 m = n-k+1 是視窗個數。</li><li>下降段是直線 y = -x<sub>i</sub>·s + x<sub>i</sub>·(r<sub>i</sub>+1)，s 由 0 往 m-1 掃描到 Q 時加入，之後也一直有效，兩次掃描都只需要加入直線，不需要刪除。</li><li>每個 s 要查詢目前所有直線在 s 的最大值，這裡使用李超線段樹，也就是每個節點保存一條直線的線段樹，加入直線與查詢某一點的最大值都只需 O(log m)。</li><li>加入直線時，比較新直線與節點直線在區間中點的值，中點較大的留在節點，另一條在中點已經較小，而兩條直線最多只有一個交點，所以它只可能在中點的其中一側較大。</li><li>若兩條直線在左端點與在中點的勝負不同，交點在左半邊，在中點較小的直線往左子節點遞迴，否則往右子節點遞迴，每層只走一個子節點。</li><li>查詢 s 時，s 上的最大值一定保存在根到葉子 s 的路徑上，沿路取所有節點的直線在 s 的最大值即可。</li><li>每個節點一開始保存 y = 0 這條直線，答案一定是正數，不受影響。</li><li>水平段是 P 到 Q 之間的常數，由 0 往 m-1 掃描到 P 時，把面積與 Q 一起放進 <code>priority_queue</code>，依面積由大到小排列。</li><li>堆頂的 Q 小於 s 代表這個水平段已經結束，不斷彈出這類堆頂，剩下的堆頂面積就是目前最大的水平段。</li><li>不在堆頂的過期項目暫時留著，等到它們成為堆頂時再彈出，這種做法稱為延遲刪除，因為只有堆頂會被讀取，留著過期項目不影響答案。</li><li>視窗內最矮那塊木板的範圍涵蓋整個視窗，它的水平段一定包含 s，所以 <code>priority_queue</code> 不會被彈空。</li><li>r<sub>i</sub>-k+1 不超過 n-k，所以 P 不超過 m-1，而 l<sub>i</sub> 不小於 0，所以 Q 不小於 0。</li><li>P 小於 0 時上升段不對應任何視窗，Q 大於 m-1 時下降段也不對應任何視窗，兩者都直接略過，水平段則從 max(P, 0) 開始。</li><li>範例的第三個視窗是 5、3、3，高度為 3 的木板範圍恰好是整個視窗，水平段給出面積 9。</li><li>面積最大約 2·10<sup>5</sup> × 10<sup>9</sup> = 2·10<sup>14</sup>，直線的斜率與截距也在這個量級，需使用 <code>long long</code>，計算截距時先用 <code>1LL *</code> 轉型再相乘。</li><li>單調堆疊是 O(n)，每條直線加入一次、每個視窗查詢兩次，加上 <code>priority_queue</code> 的操作，總時間複雜度為 O(n log n)，n 最大 2·10<sup>5</sup> 時約 10<sup>7</sup> 次運算。</li><li>輸入量大，需關閉同步以加快讀取。</li></ul></div>
+      </details>
+      <details class="collapse cses-fold">
+        <summary>AC 程式 <span class="collapse-tag">C++ · 85 行</span></summary>
+        <div class="collapse-body">
+<div class="code-block">
+  <div class="code-block-header"><span class="code-block-lang">cpp</span><button class="code-copy-btn" type="button">複製</button></div>
+<pre><code><span class="tk-kw">#include</span><span class="tk-st"> &lt;bits/stdc++.h&gt;</span>
+<span class="tk-kw">using</span> <span class="tk-kw">namespace</span> std;
+<span class="tk-kw">typedef</span> <span class="tk-kw">long</span> <span class="tk-kw">long</span> <span class="tk-kw">int</span> <span class="tk-kw">llt</span>;
+
+<span class="tk-cm">// 李超線段樹，每個節點保存一條直線 y = a·s + b，查詢整數點 s 上所有直線的最大值</span>
+<span class="tk-kw">struct</span> LiChao {
+    vector&lt;<span class="tk-kw">llt</span>&gt; a, b;
+    <span class="tk-cm">// 每個節點一開始保存 y = 0，答案一定是正數，不受影響</span>
+    <span class="tk-fn">LiChao</span>(<span class="tk-kw">int</span> m) : <span class="tk-fn">a</span>(<span class="tk-num">4</span> * m, <span class="tk-num">0</span>), <span class="tk-fn">b</span>(<span class="tk-num">4</span> * m, <span class="tk-num">0</span>) {}
+    <span class="tk-cm">// 加入直線 y = na·s + nb，節點 id 負責區間 [lo, hi]</span>
+    <span class="tk-kw">void</span> <span class="tk-fn">insert</span>(<span class="tk-kw">int</span> id, <span class="tk-kw">int</span> lo, <span class="tk-kw">int</span> hi, <span class="tk-kw">llt</span> na, <span class="tk-kw">llt</span> nb) {
+        <span class="tk-kw">int</span> mid = (lo + hi) / <span class="tk-num">2</span>;
+        <span class="tk-kw">bool</span> leftBetter = na * lo + nb &gt; a[id] * lo + b[id];
+        <span class="tk-kw">bool</span> midBetter = na * mid + nb &gt; a[id] * mid + b[id];
+        <span class="tk-cm">// 中點較大的直線留在節點</span>
+        <span class="tk-kw">if</span> (midBetter) {
+            <span class="tk-fn">swap</span>(a[id], na);
+            <span class="tk-fn">swap</span>(b[id], nb);
+        }
+        <span class="tk-kw">if</span> (lo == hi) <span class="tk-kw">return</span>;
+        <span class="tk-cm">// 左端點與中點的勝負不同代表交點在左半邊，較小的直線往那一側遞迴</span>
+        <span class="tk-kw">if</span> (leftBetter != midBetter) <span class="tk-fn">insert</span>(id * <span class="tk-num">2</span>, lo, mid, na, nb);
+        <span class="tk-kw">else</span> <span class="tk-fn">insert</span>(id * <span class="tk-num">2</span> + <span class="tk-num">1</span>, mid + <span class="tk-num">1</span>, hi, na, nb);
+    }
+    <span class="tk-cm">// 取根到葉子 s 路徑上所有直線在 s 的最大值</span>
+    <span class="tk-kw">llt</span> <span class="tk-fn">query</span>(<span class="tk-kw">int</span> id, <span class="tk-kw">int</span> lo, <span class="tk-kw">int</span> hi, <span class="tk-kw">int</span> s) {
+        <span class="tk-kw">llt</span> res = a[id] * s + b[id];
+        <span class="tk-kw">if</span> (lo == hi) <span class="tk-kw">return</span> res;
+        <span class="tk-kw">int</span> mid = (lo + hi) / <span class="tk-num">2</span>;
+        <span class="tk-kw">if</span> (s &lt;= mid) <span class="tk-kw">return</span> <span class="tk-fn">max</span>(res, <span class="tk-fn">query</span>(id * <span class="tk-num">2</span>, lo, mid, s));
+        <span class="tk-kw">return</span> <span class="tk-fn">max</span>(res, <span class="tk-fn">query</span>(id * <span class="tk-num">2</span> + <span class="tk-num">1</span>, mid + <span class="tk-num">1</span>, hi, s));
+    }
+};
+
+<span class="tk-kw">int</span> <span class="tk-fn">main</span>() {
+    ios::<span class="tk-fn">sync_with_stdio</span>(<span class="tk-kw">false</span>);
+    cin.<span class="tk-fn">tie</span>(<span class="tk-kw">nullptr</span>);
+    <span class="tk-kw">int</span> n, k;
+    cin &gt;&gt; n &gt;&gt; k;
+    vector&lt;<span class="tk-kw">int</span>&gt; <span class="tk-fn">x</span>(n);
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> i = <span class="tk-num">0</span>; i &lt; n; i++) cin &gt;&gt; x[i];
+    <span class="tk-cm">// 單調堆疊求出以 x[i] 為高度時最遠能延伸到的範圍 l[i] 到 r[i]</span>
+    vector&lt;<span class="tk-kw">int</span>&gt; <span class="tk-fn">l</span>(n, <span class="tk-num">0</span>), <span class="tk-fn">r</span>(n, n - <span class="tk-num">1</span>), st;
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> i = <span class="tk-num">0</span>; i &lt; n; i++) {
+        <span class="tk-kw">while</span> (!st.<span class="tk-fn">empty</span>() &amp;&amp; x[st.<span class="tk-fn">back</span>()] &gt;= x[i]) st.<span class="tk-fn">pop_back</span>();
+        <span class="tk-kw">if</span> (!st.<span class="tk-fn">empty</span>()) l[i] = st.<span class="tk-fn">back</span>() + <span class="tk-num">1</span>;  <span class="tk-cm">// 左邊第一塊比它矮的木板的下一個位置</span>
+        st.<span class="tk-fn">push_back</span>(i);
+    }
+    st.<span class="tk-fn">clear</span>();
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> i = n - <span class="tk-num">1</span>; i &gt;= <span class="tk-num">0</span>; i--) {
+        <span class="tk-kw">while</span> (!st.<span class="tk-fn">empty</span>() &amp;&amp; x[st.<span class="tk-fn">back</span>()] &gt;= x[i]) st.<span class="tk-fn">pop_back</span>();
+        <span class="tk-kw">if</span> (!st.<span class="tk-fn">empty</span>()) r[i] = st.<span class="tk-fn">back</span>() - <span class="tk-num">1</span>;  <span class="tk-cm">// 右邊第一塊比它矮的木板的前一個位置</span>
+        st.<span class="tk-fn">push_back</span>(i);
+    }
+    <span class="tk-cm">// 依照 P 與 Q 把三段分配到開始生效的視窗，視窗 s 涵蓋木板 s 到 s+k-1</span>
+    <span class="tk-kw">int</span> m = n - k + <span class="tk-num">1</span>;
+    vector&lt;<span class="tk-kw">int</span>&gt; <span class="tk-fn">Q</span>(n);
+    vector&lt;vector&lt;<span class="tk-kw">int</span>&gt;&gt; <span class="tk-fn">riseAt</span>(m), <span class="tk-fn">fallAt</span>(m), <span class="tk-fn">flatAt</span>(m);
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> i = <span class="tk-num">0</span>; i &lt; n; i++) {
+        <span class="tk-kw">int</span> P = <span class="tk-fn">min</span>(l[i], r[i] - k + <span class="tk-num">1</span>);  <span class="tk-cm">// P 不超過 m-1</span>
+        Q[i] = <span class="tk-fn">max</span>(l[i], r[i] - k + <span class="tk-num">1</span>);  <span class="tk-cm">// Q 不小於 0</span>
+        <span class="tk-kw">if</span> (P &gt;= <span class="tk-num">0</span>) riseAt[P].<span class="tk-fn">push_back</span>(i);
+        <span class="tk-kw">if</span> (Q[i] &lt; m) fallAt[Q[i]].<span class="tk-fn">push_back</span>(i);
+        flatAt[<span class="tk-fn">max</span>(P, <span class="tk-num">0</span>)].<span class="tk-fn">push_back</span>(i);
+    }
+    vector&lt;<span class="tk-kw">llt</span>&gt; <span class="tk-fn">ans</span>(m);
+    <span class="tk-cm">// 上升段由大到小掃描 s，s ≤ P 時面積為 x[i]·(s+k-l[i])</span>
+    LiChao <span class="tk-fn">rise</span>(m);
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> s = m - <span class="tk-num">1</span>; s &gt;= <span class="tk-num">0</span>; s--) {
+        <span class="tk-kw">for</span> (<span class="tk-kw">int</span> i : riseAt[s]) rise.<span class="tk-fn">insert</span>(<span class="tk-num">1</span>, <span class="tk-num">0</span>, m - <span class="tk-num">1</span>, x[i], <span class="tk-num">1LL</span> * x[i] * (k - l[i]));
+        ans[s] = rise.<span class="tk-fn">query</span>(<span class="tk-num">1</span>, <span class="tk-num">0</span>, m - <span class="tk-num">1</span>, s);
+    }
+    <span class="tk-cm">// 下降段由小到大掃描 s，s ≥ Q 時面積為 x[i]·(r[i]+1-s)</span>
+    LiChao <span class="tk-fn">fall</span>(m);
+    <span class="tk-cm">// 水平段在 P ≤ s ≤ Q 時面積為 x[i] 乘上範圍長度與 k 的較小值，與結束位置 Q 一起放進 flat</span>
+    priority_queue&lt;pair&lt;<span class="tk-kw">llt</span>, <span class="tk-kw">int</span>&gt;&gt; flat;
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> s = <span class="tk-num">0</span>; s &lt; m; s++) {
+        <span class="tk-kw">for</span> (<span class="tk-kw">int</span> i : fallAt[s]) fall.<span class="tk-fn">insert</span>(<span class="tk-num">1</span>, <span class="tk-num">0</span>, m - <span class="tk-num">1</span>, -x[i], <span class="tk-num">1LL</span> * x[i] * (r[i] + <span class="tk-num">1</span>));
+        <span class="tk-kw">for</span> (<span class="tk-kw">int</span> i : flatAt[s]) flat.<span class="tk-fn">push</span>(<span class="tk-fn">make_pair</span>(<span class="tk-num">1LL</span> * x[i] * <span class="tk-fn">min</span>(r[i] - l[i] + <span class="tk-num">1</span>, k), Q[i]));
+        <span class="tk-kw">while</span> (flat.<span class="tk-fn">top</span>().second &lt; s) flat.<span class="tk-fn">pop</span>();  <span class="tk-cm">// 彈出已經結束的水平段，最矮木板的水平段一定還在</span>
+        ans[s] = <span class="tk-fn">max</span>({ans[s], fall.<span class="tk-fn">query</span>(<span class="tk-num">1</span>, <span class="tk-num">0</span>, m - <span class="tk-num">1</span>, s), flat.<span class="tk-fn">top</span>().first});
+    }
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> s = <span class="tk-num">0</span>; s &lt; m; s++) cout &lt;&lt; ans[s] &lt;&lt; <span class="tk-st">" "</span>;
+    cout &lt;&lt; endl;
+}</code></pre>
+</div>
+        </div>
+      </details>
+    </section>
+
+
+    <section class="references">
+      <h2>參考資料</h2>
+      <ul class="ref-list">
+        <li><div><a href="https://cses.fi/problemset/" target="_blank" rel="noopener">CSES Problem Set</a><span class=ref-meta>本系列全部題目的出處，題目原文與線上判題</span></div></li>
+        <li><div><a href="https://cses.fi/book/book.pdf" target="_blank" rel="noopener">Competitive Programmer&#x27;s Handbook（Antti Laaksonen）</a><span class=ref-meta>CSES 官方配套教材</span></div></li>
+      </ul>
+    </section>
+
+    <nav class="lesson-nav" aria-label="上一課/下一課">
+      <a class="lesson-nav-card lesson-nav-prev" href="cses_09_geometry.html">
+        <div class="lesson-nav-eyebrow">← 上一課</div>
+        <div class="lesson-nav-title">Lesson 09 · 計算幾何</div>
+      </a>
+      <a class="lesson-nav-card lesson-nav-next" href="cses_11_bitwise_operations.html">
+        <div class="lesson-nav-eyebrow">下一課 →</div>
+        <div class="lesson-nav-title">Lesson 11 · 位元運算</div>
+      </a>
+    </nav>
+
+  </article>
+
+  <aside class="lesson-aside">
+    <div class="aside-card">
+      <div class="aside-title">本堂題目 <span class="progress-pill">11 題</span></div>
+      <ul class="cses-index">
+          <li><a href="#p3220"><span class="num">01</span><span>Sliding Window Sum</span></a></li>
+          <li><a href="#p3221"><span class="num">02</span><span>Sliding Window Minimum</span></a></li>
+          <li><a href="#p3426"><span class="num">03</span><span>Sliding Window Xor</span></a></li>
+          <li><a href="#p3405"><span class="num">04</span><span>Sliding Window Or</span></a></li>
+          <li><a href="#p3222"><span class="num">05</span><span>Sliding Window Distinct Values</span></a></li>
+          <li><a href="#p3224"><span class="num">06</span><span>Sliding Window Mode</span></a></li>
+          <li><a href="#p3219"><span class="num">07</span><span>Sliding Window Mex</span></a></li>
+          <li><a href="#p1076"><span class="num">08</span><span>Sliding Window Median</span></a></li>
+          <li><a href="#p1077"><span class="num">09</span><span>Sliding Window Cost</span></a></li>
+          <li><a href="#p3223"><span class="num">10</span><span>Sliding Window Inversions</span></a></li>
+          <li><a href="#p3227"><span class="num">11</span><span>Sliding Window Advertisement</span></a></li>
+      </ul>
+    </div>
+    <div class="aside-card">
+      <div class="aside-title">14 堂課程系列 <span class="progress-pill">10 / 14</span></div>
+      <ul class="course-nav">
+        <li><a class="course-nav-item" href="cses_01_introductory.html"><span class="course-nav-num">01</span><span>入門題</span></a></li>
+        <li><a class="course-nav-item" href="cses_02_sorting_searching.html"><span class="course-nav-num">02</span><span>排序與搜尋</span></a></li>
+        <li><a class="course-nav-item" href="cses_03_dynamic_programming.html"><span class="course-nav-num">03</span><span>動態規劃</span></a></li>
+        <li><a class="course-nav-item" href="cses_04_graph_algorithms.html"><span class="course-nav-num">04</span><span>圖論演算法</span></a></li>
+        <li><a class="course-nav-item" href="cses_05_range_queries.html"><span class="course-nav-num">05</span><span>區間查詢</span></a></li>
+        <li><a class="course-nav-item" href="cses_06_tree_algorithms.html"><span class="course-nav-num">06</span><span>樹上演算法</span></a></li>
+        <li><a class="course-nav-item" href="cses_07_mathematics.html"><span class="course-nav-num">07</span><span>數學</span></a></li>
+        <li><a class="course-nav-item" href="cses_08_string_algorithms.html"><span class="course-nav-num">08</span><span>字串演算法</span></a></li>
+        <li><a class="course-nav-item" href="cses_09_geometry.html"><span class="course-nav-num">09</span><span>計算幾何</span></a></li>
+        <li><a class="course-nav-item current" href="cses_10_sliding_window.html"><span class="course-nav-num">10</span><span>滑動視窗</span></a></li>
+        <li><a class="course-nav-item" href="cses_11_bitwise_operations.html"><span class="course-nav-num">11</span><span>位元運算</span></a></li>
+        <li><span class="course-nav-item soon"><span class="course-nav-num">12</span><span>構造題<small>整理中</small></span></span></li>
+        <li><span class="course-nav-item soon"><span class="course-nav-num">13</span><span>進階圖論<small>整理中</small></span></span></li>
+        <li><span class="course-nav-item soon"><span class="course-nav-num">14</span><span>計數問題<small>整理中</small></span></span></li>
+      </ul>
+    </div>
+  </aside>
+</main>
+
+<footer class="lesson-footer">
+  Jason 的 CSES 題解系列 · Lesson 10<br>
+  題目出處：<a class="inline-link" href="https://cses.fi/problemset/" target="_blank" rel="noopener">CSES Problem Set</a>（Antti Laaksonen 等），題目敘述為中文翻譯整理，原題與判題以 CSES 網站為準
+</footer>
+
+<script src="../_shared.js"></script>
+</body>
+</html>
