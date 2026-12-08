@@ -21,7 +21,7 @@
     <p class="hero-desc">位元計數、前綴 XOR、線性基、SOS DP 與二項式係數的奇偶性。<strong>把整數視為位元向量，許多問題可以逐位元處理，或在 XOR 的空間中處理。</strong></p>
     <div class="hero-badges">
       <span class="hero-badge"><span class="dot"></span>第 11 / 14 堂</span>
-      <span class="hero-badge"><span class="dot"></span>約 45 分鐘</span>
+      <span class="hero-badge"><span class="dot"></span>約 82 分鐘</span>
       <span class="hero-badge"><span class="dot"></span>11 題</span>
     </div>
   </div>
@@ -42,6 +42,8 @@
       <li><a class="toc-link" href="#p3195">09 Xor Pyramid Row</a></li>
       <li><a class="toc-link" href="#p1654">10 SOS Bit Problem</a></li>
       <li><a class="toc-link" href="#p3141">11 And Subset Count</a></li>
+      <li><a class="toc-link" href="#techniques">技巧總覽</a></li>
+      <li><a class="toc-link" href="#templates">模板速查</a></li>
     </ul>
   </div>
 </nav>
@@ -49,7 +51,7 @@
 <main class="lesson-main">
   <article class="lesson-article">
 
-    <div class="callout callout-info"><div class="callout-icon">i</div><div class="callout-body"><strong>閱讀方式</strong>本堂收錄 CSES「Bitwise Operations」全部 11 題，順序與 CSES 題目列表相同。每題的「解題思路」與「AC 程式」預設摺疊，可先自行思考再展開對照。</div></div>
+    <div class="callout callout-info"><div class="callout-icon">i</div><div class="callout-body"><strong>閱讀方式</strong>本堂收錄 CSES「Bitwise Operations」全部 11 題，順序與 CSES 題目列表相同。每題的「解題思路」與「AC 程式」預設摺疊，可先自行思考再展開對照；本章用到的演算法與資料結構，整理在最後的「技巧總覽」與「模板速查」。</div></div>
 
     <section id="p1146" class="cses-problem">
       <span class="section-eyebrow">第 01 題 · 位元運算 · 找規律</span>
@@ -765,12 +767,1735 @@ vector&lt;array&lt;<span class="tk-kw">int</span>, <span class="tk-num">2</span>
       </details>
     </section>
 
+    <section id="techniques" class="cses-techniques">
+      <span class="section-eyebrow">技巧總覽</span>
+      <h2>本章技巧總覽</h2>
+<div class="cses-tech" id="c11-bit-ops">
+  <h3>位元運算基礎</h3>
+  <p>整數在電腦中以二進位儲存，位元運算直接對這些位元操作。以 <code>/</code> 與 <code>%</code> 逐位取出二進位需要一個迴圈，位元運算則一次處理整個整數的所有位元，每個運算只需要一個 CPU 指令，時間為 O(1)。本章的題目都建立在少數幾個運算與慣用寫法上，熟悉之後，「檢查第 b 個位元」「把一組選擇存成一個整數」這類操作都能寫成一行。</p>
+  <h4>位元的編號</h4>
+  <p>位元由最低位往高位編號，最低位是第 0 個位元，第 b 個位元代表 2<sup>b</sup>。例如 12 的二進位是 1100，第 3 與第 2 個位元為 1，12 = 2<sup>3</sup> + 2<sup>2</sup>。</p>
+  <h4>六個運算子</h4>
+  <p>以 a = 12 = 1100、b = 10 = 1010 為例：</p>
+  <table>
+    <thead><tr><th>運算</th><th>寫法</th><th>每個位元的規則</th><th>例子</th></tr></thead>
+    <tbody>
+      <tr><td>AND</td><td><code>a &amp; b</code></td><td>兩者皆為 1 才是 1</td><td>1000 = 8</td></tr>
+      <tr><td>OR</td><td><code>a | b</code></td><td>至少一個為 1 就是 1</td><td>1110 = 14</td></tr>
+      <tr><td>XOR</td><td><code>a ^ b</code></td><td>兩者不同才是 1</td><td>0110 = 6</td></tr>
+      <tr><td>NOT</td><td><code>~a</code></td><td>0 與 1 互換</td><td>低 4 位為 0011</td></tr>
+      <tr><td>左移</td><td><code>a &lt;&lt; k</code></td><td>全部位元往高位移 k 格，低位補 0，等於乘以 2<sup>k</sup></td><td><code>a &lt;&lt; 1</code> 為 11000 = 24</td></tr>
+      <tr><td>右移</td><td><code>a &gt;&gt; k</code></td><td>全部位元往低位移 k 格，最低的 k 個位元捨去，非負整數時等於除以 2<sup>k</sup> 取整數部分</td><td><code>a &gt;&gt; 2</code> 為 0011 = 3</td></tr>
+    </tbody>
+  </table>
+  <div class="diagram">
+    <svg viewBox="0 0 720 184" xmlns="http://www.w3.org/2000/svg" aria-label="位元運算對照圖：a = 12（1100）與 b = 10（1010）分別做 AND、OR、XOR，結果為 8、14、6">
+      <g font-family="JetBrains Mono, monospace">
+        <rect x="10" y="8" width="226" height="166" rx="8" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1" />
+        <text x="123" y="32" font-family="Syne, sans-serif" font-size="14" fill="#0a0a0f" text-anchor="middle" font-weight="600">AND（&amp;）</text>
+        <text x="86" y="54.0" font-size="11" fill="#6b6b7e" text-anchor="middle">3</text>
+        <text x="116" y="54.0" font-size="11" fill="#6b6b7e" text-anchor="middle">2</text>
+        <text x="146" y="54.0" font-size="11" fill="#6b6b7e" text-anchor="middle">1</text>
+        <text x="176" y="54.0" font-size="11" fill="#6b6b7e" text-anchor="middle">0</text>
+        <text x="64" y="77.7" font-size="13" fill="#0a0a0f" text-anchor="end">a</text>
+        <rect x="72" y="60" width="28" height="26" rx="4" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1" />
+        <text x="86" y="77.7" font-size="13" fill="#0a0a0f" text-anchor="middle">1</text>
+        <rect x="102" y="60" width="28" height="26" rx="4" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1" />
+        <text x="116" y="77.7" font-size="13" fill="#0a0a0f" text-anchor="middle">1</text>
+        <rect x="132" y="60" width="28" height="26" rx="4" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1" />
+        <text x="146" y="77.7" font-size="13" fill="#6b6b7e" text-anchor="middle">0</text>
+        <rect x="162" y="60" width="28" height="26" rx="4" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1" />
+        <text x="176" y="77.7" font-size="13" fill="#6b6b7e" text-anchor="middle">0</text>
+        <text x="196" y="77.7" font-size="13" fill="#0a0a0f" text-anchor="start">= 12</text>
+        <text x="64" y="109.7" font-size="13" fill="#0a0a0f" text-anchor="end">b</text>
+        <rect x="72" y="92" width="28" height="26" rx="4" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1" />
+        <text x="86" y="109.7" font-size="13" fill="#0a0a0f" text-anchor="middle">1</text>
+        <rect x="102" y="92" width="28" height="26" rx="4" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1" />
+        <text x="116" y="109.7" font-size="13" fill="#6b6b7e" text-anchor="middle">0</text>
+        <rect x="132" y="92" width="28" height="26" rx="4" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1" />
+        <text x="146" y="109.7" font-size="13" fill="#0a0a0f" text-anchor="middle">1</text>
+        <rect x="162" y="92" width="28" height="26" rx="4" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1" />
+        <text x="176" y="109.7" font-size="13" fill="#6b6b7e" text-anchor="middle">0</text>
+        <text x="196" y="109.7" font-size="13" fill="#0a0a0f" text-anchor="start">= 10</text>
+        <text x="64" y="149.7" font-size="13" fill="#7c3aed" text-anchor="end" font-weight="700">a &amp; b</text>
+        <rect x="72" y="132" width="28" height="26" rx="4" fill="#ede9fe" stroke="#7c3aed" stroke-width="1" />
+        <text x="86" y="149.7" font-size="13" fill="#7c3aed" text-anchor="middle" font-weight="700">1</text>
+        <rect x="102" y="132" width="28" height="26" rx="4" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1" />
+        <text x="116" y="149.7" font-size="13" fill="#6b6b7e" text-anchor="middle">0</text>
+        <rect x="132" y="132" width="28" height="26" rx="4" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1" />
+        <text x="146" y="149.7" font-size="13" fill="#6b6b7e" text-anchor="middle">0</text>
+        <rect x="162" y="132" width="28" height="26" rx="4" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1" />
+        <text x="176" y="149.7" font-size="13" fill="#6b6b7e" text-anchor="middle">0</text>
+        <text x="196" y="149.7" font-size="13" fill="#7c3aed" text-anchor="start" font-weight="700">= 8</text>
+        <line x1="24" y1="125" x2="222" y2="125" stroke="#6b6b7e" stroke-width="1" />
+        <rect x="247" y="8" width="226" height="166" rx="8" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1" />
+        <text x="360" y="32" font-family="Syne, sans-serif" font-size="14" fill="#0a0a0f" text-anchor="middle" font-weight="600">OR（|）</text>
+        <text x="323" y="54.0" font-size="11" fill="#6b6b7e" text-anchor="middle">3</text>
+        <text x="353" y="54.0" font-size="11" fill="#6b6b7e" text-anchor="middle">2</text>
+        <text x="383" y="54.0" font-size="11" fill="#6b6b7e" text-anchor="middle">1</text>
+        <text x="413" y="54.0" font-size="11" fill="#6b6b7e" text-anchor="middle">0</text>
+        <text x="301" y="77.7" font-size="13" fill="#0a0a0f" text-anchor="end">a</text>
+        <rect x="309" y="60" width="28" height="26" rx="4" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1" />
+        <text x="323" y="77.7" font-size="13" fill="#0a0a0f" text-anchor="middle">1</text>
+        <rect x="339" y="60" width="28" height="26" rx="4" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1" />
+        <text x="353" y="77.7" font-size="13" fill="#0a0a0f" text-anchor="middle">1</text>
+        <rect x="369" y="60" width="28" height="26" rx="4" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1" />
+        <text x="383" y="77.7" font-size="13" fill="#6b6b7e" text-anchor="middle">0</text>
+        <rect x="399" y="60" width="28" height="26" rx="4" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1" />
+        <text x="413" y="77.7" font-size="13" fill="#6b6b7e" text-anchor="middle">0</text>
+        <text x="433" y="77.7" font-size="13" fill="#0a0a0f" text-anchor="start">= 12</text>
+        <text x="301" y="109.7" font-size="13" fill="#0a0a0f" text-anchor="end">b</text>
+        <rect x="309" y="92" width="28" height="26" rx="4" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1" />
+        <text x="323" y="109.7" font-size="13" fill="#0a0a0f" text-anchor="middle">1</text>
+        <rect x="339" y="92" width="28" height="26" rx="4" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1" />
+        <text x="353" y="109.7" font-size="13" fill="#6b6b7e" text-anchor="middle">0</text>
+        <rect x="369" y="92" width="28" height="26" rx="4" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1" />
+        <text x="383" y="109.7" font-size="13" fill="#0a0a0f" text-anchor="middle">1</text>
+        <rect x="399" y="92" width="28" height="26" rx="4" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1" />
+        <text x="413" y="109.7" font-size="13" fill="#6b6b7e" text-anchor="middle">0</text>
+        <text x="433" y="109.7" font-size="13" fill="#0a0a0f" text-anchor="start">= 10</text>
+        <text x="301" y="149.7" font-size="13" fill="#7c3aed" text-anchor="end" font-weight="700">a | b</text>
+        <rect x="309" y="132" width="28" height="26" rx="4" fill="#ede9fe" stroke="#7c3aed" stroke-width="1" />
+        <text x="323" y="149.7" font-size="13" fill="#7c3aed" text-anchor="middle" font-weight="700">1</text>
+        <rect x="339" y="132" width="28" height="26" rx="4" fill="#ede9fe" stroke="#7c3aed" stroke-width="1" />
+        <text x="353" y="149.7" font-size="13" fill="#7c3aed" text-anchor="middle" font-weight="700">1</text>
+        <rect x="369" y="132" width="28" height="26" rx="4" fill="#ede9fe" stroke="#7c3aed" stroke-width="1" />
+        <text x="383" y="149.7" font-size="13" fill="#7c3aed" text-anchor="middle" font-weight="700">1</text>
+        <rect x="399" y="132" width="28" height="26" rx="4" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1" />
+        <text x="413" y="149.7" font-size="13" fill="#6b6b7e" text-anchor="middle">0</text>
+        <text x="433" y="149.7" font-size="13" fill="#7c3aed" text-anchor="start" font-weight="700">= 14</text>
+        <line x1="261" y1="125" x2="459" y2="125" stroke="#6b6b7e" stroke-width="1" />
+        <rect x="484" y="8" width="226" height="166" rx="8" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1" />
+        <text x="597" y="32" font-family="Syne, sans-serif" font-size="14" fill="#0a0a0f" text-anchor="middle" font-weight="600">XOR（^）</text>
+        <text x="560" y="54.0" font-size="11" fill="#6b6b7e" text-anchor="middle">3</text>
+        <text x="590" y="54.0" font-size="11" fill="#6b6b7e" text-anchor="middle">2</text>
+        <text x="620" y="54.0" font-size="11" fill="#6b6b7e" text-anchor="middle">1</text>
+        <text x="650" y="54.0" font-size="11" fill="#6b6b7e" text-anchor="middle">0</text>
+        <text x="538" y="77.7" font-size="13" fill="#0a0a0f" text-anchor="end">a</text>
+        <rect x="546" y="60" width="28" height="26" rx="4" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1" />
+        <text x="560" y="77.7" font-size="13" fill="#0a0a0f" text-anchor="middle">1</text>
+        <rect x="576" y="60" width="28" height="26" rx="4" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1" />
+        <text x="590" y="77.7" font-size="13" fill="#0a0a0f" text-anchor="middle">1</text>
+        <rect x="606" y="60" width="28" height="26" rx="4" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1" />
+        <text x="620" y="77.7" font-size="13" fill="#6b6b7e" text-anchor="middle">0</text>
+        <rect x="636" y="60" width="28" height="26" rx="4" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1" />
+        <text x="650" y="77.7" font-size="13" fill="#6b6b7e" text-anchor="middle">0</text>
+        <text x="670" y="77.7" font-size="13" fill="#0a0a0f" text-anchor="start">= 12</text>
+        <text x="538" y="109.7" font-size="13" fill="#0a0a0f" text-anchor="end">b</text>
+        <rect x="546" y="92" width="28" height="26" rx="4" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1" />
+        <text x="560" y="109.7" font-size="13" fill="#0a0a0f" text-anchor="middle">1</text>
+        <rect x="576" y="92" width="28" height="26" rx="4" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1" />
+        <text x="590" y="109.7" font-size="13" fill="#6b6b7e" text-anchor="middle">0</text>
+        <rect x="606" y="92" width="28" height="26" rx="4" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1" />
+        <text x="620" y="109.7" font-size="13" fill="#0a0a0f" text-anchor="middle">1</text>
+        <rect x="636" y="92" width="28" height="26" rx="4" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1" />
+        <text x="650" y="109.7" font-size="13" fill="#6b6b7e" text-anchor="middle">0</text>
+        <text x="670" y="109.7" font-size="13" fill="#0a0a0f" text-anchor="start">= 10</text>
+        <text x="538" y="149.7" font-size="13" fill="#7c3aed" text-anchor="end" font-weight="700">a ^ b</text>
+        <rect x="546" y="132" width="28" height="26" rx="4" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1" />
+        <text x="560" y="149.7" font-size="13" fill="#6b6b7e" text-anchor="middle">0</text>
+        <rect x="576" y="132" width="28" height="26" rx="4" fill="#ede9fe" stroke="#7c3aed" stroke-width="1" />
+        <text x="590" y="149.7" font-size="13" fill="#7c3aed" text-anchor="middle" font-weight="700">1</text>
+        <rect x="606" y="132" width="28" height="26" rx="4" fill="#ede9fe" stroke="#7c3aed" stroke-width="1" />
+        <text x="620" y="149.7" font-size="13" fill="#7c3aed" text-anchor="middle" font-weight="700">1</text>
+        <rect x="636" y="132" width="28" height="26" rx="4" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1" />
+        <text x="650" y="149.7" font-size="13" fill="#6b6b7e" text-anchor="middle">0</text>
+        <text x="670" y="149.7" font-size="13" fill="#7c3aed" text-anchor="start" font-weight="700">= 6</text>
+        <line x1="498" y1="125" x2="696" y2="125" stroke="#6b6b7e" stroke-width="1" />
+      </g>
+    </svg>
+    <div class="diagram-caption">圖：AND、OR、XOR 逐位元進行，每一行的結果只由同一行的兩個位元決定，不會進位到其他位元。紫色格是結果為 1 的位元。</div>
+  </div>
+  <p>AND、OR、XOR 都逐位元進行，每個位元的結果只由兩個數在同一個位元上的值決定，不會像加法一樣進位到其他位元。因此許多位元問題可以拆成「每個位元分開處理」，這是本章反覆使用的思路。</p>
+  <h4>常用寫法</h4>
+  <table>
+    <thead><tr><th>目的</th><th>寫法</th><th>說明</th></tr></thead>
+    <tbody>
+      <tr><td>取出第 b 個位元</td><td><code>(x &gt;&gt; b) &amp; 1</code></td><td>結果是 0 或 1</td></tr>
+      <tr><td>判斷第 b 個位元是否為 1</td><td><code>x &amp; (1 &lt;&lt; b)</code></td><td>結果不為 0 代表該位元為 1，結果的值是 2<sup>b</sup> 而不是 1</td></tr>
+      <tr><td>第 b 個位元設為 1</td><td><code>x | (1 &lt;&lt; b)</code></td><td>其他位元不變</td></tr>
+      <tr><td>第 b 個位元設為 0</td><td><code>x &amp; ~(1 &lt;&lt; b)</code></td><td><code>~(1 &lt;&lt; b)</code> 只有第 b 位是 0，AND 後只清掉第 b 位</td></tr>
+      <tr><td>翻轉第 b 個位元</td><td><code>x ^ (1 &lt;&lt; b)</code></td><td>0 變 1、1 變 0</td></tr>
+      <tr><td>低 n 個位元全為 1</td><td><code>(1 &lt;&lt; n) - 1</code></td><td>n = 4 時為 1111 = 15</td></tr>
+      <tr><td>最低的 1 代表的值</td><td><code>x &amp; -x</code></td><td>44 = 101100 得到 100 = 4</td></tr>
+      <tr><td>去掉最低的 1</td><td><code>x &amp; (x - 1)</code></td><td>44 得到 101000 = 40，結果為 0 代表 x 是 2 的冪次</td></tr>
+      <tr><td>1 的個數</td><td><code>__builtin_popcount(x)</code></td><td><code>llt</code> 改用 <code>__builtin_popcountll(x)</code></td></tr>
+      <tr><td>最高位元的位置</td><td><code>__lg(x)</code></td><td><code>__lg(12)</code> 為 3，x 必須大於 0</td></tr>
+    </tbody>
+  </table>
+  <h4>比較大小只看最高的相異位元</h4>
+  <p>第 b 個位元代表的 2<sup>b</sup>，比所有更低位元合計的 2<sup>0</sup> + 2<sup>1</sup> + … + 2<sup>b-1</sup> = 2<sup>b</sup> - 1 還大。因此比較兩個非負整數時，由最高位元往下找第一個不同的位元，該位元為 1 的數較大，更低的位元不影響結果。例如 1000 = 8 大於 0111 = 7。</p>
+  <p>這個性質讓「使結果最大」的問題可以由高位往低位逐位決定：先盡量讓最高位元為 1，確定之後再處理下一位，前面的決定不會被後面推翻。後面的二進位 Trie 與線性基求最大 XOR，以及線性基依大小列舉，都建立在這個性質上。</p>
+  <div class="callout callout-warn"><div class="callout-icon">!</div><div class="callout-body"><strong>容易出錯的地方</strong>常數 <code>1</code> 的型別是 <code>int</code>，<code>1 &lt;&lt; b</code> 在 b ≥ 31 時會溢位，需要 64 位元時寫成 <code>1LL &lt;&lt; b</code>。比較運算子 <code>==</code> 的優先順序高於 <code>&amp;</code>、<code>|</code>、<code>^</code>，<code>x &amp; 1 == 0</code> 會被解讀成 <code>x &amp; (1 == 0)</code>，必須寫成 <code>(x &amp; 1) == 0</code>。位移的優先順序低於加減，<code>1 &lt;&lt; n - 1</code> 代表 <code>1 &lt;&lt; (n - 1)</code>。位移量不可以是負數，也不可以大於等於型別的位元數。</div></div>
+  <p class="cses-related">本章相關題目：<a href="#p1146">Counting Bits</a>、<a href="#p1655">Maximum Xor Subarray</a>、<a href="#p3191">Maximum Xor Subset</a>、<a href="#p3192">K Subset Xors</a>。</p>
+</div>
+
+<div class="cses-tech" id="c11-mask">
+  <h3>遮罩：用整數表示集合</h3>
+  <p>元素個數不多的集合，可以用一個整數表示：第 i 個位元為 1 代表元素 i 在集合中。這種把整數看成「哪些位元為 1」的集合的用法稱為遮罩。集合的聯集、交集等操作都變成一次位元運算，遮罩本身也能直接當作陣列索引。n 個元素的每一種選法恰好對應 0 到 2<sup>n</sup> - 1 的一個整數，因此迴圈由 0 跑到 2<sup>n</sup> - 1 即可列舉所有子集合，這種做法稱為位元枚舉。</p>
+  <h4>集合操作對照</h4>
+  <table>
+    <thead><tr><th>集合操作</th><th>寫法</th></tr></thead>
+    <tbody>
+      <tr><td>聯集</td><td><code>a | b</code></td></tr>
+      <tr><td>交集</td><td><code>a &amp; b</code></td></tr>
+      <tr><td>差集，屬於 a 但不屬於 b</td><td><code>a &amp; ~b</code></td></tr>
+      <tr><td>元素 i 是否屬於 a</td><td><code>(a &gt;&gt; i) &amp; 1</code></td></tr>
+      <tr><td>加入元素 i</td><td><code>a | (1 &lt;&lt; i)</code></td></tr>
+      <tr><td>元素個數</td><td><code>__builtin_popcount(a)</code></td></tr>
+      <tr><td>B 個元素的全集</td><td><code>(1 &lt;&lt; B) - 1</code></td></tr>
+    </tbody>
+  </table>
+  <h4>子遮罩、超遮罩與補數</h4>
+  <p>本章以下列名詞描述兩個遮罩之間的關係，B 是使用的位元數，<code>FULL</code> 是 B 個位元全為 1 的 2<sup>B</sup> - 1。</p>
+  <ul>
+    <li><strong>子遮罩</strong>：s 為 1 的位元在 m 中也都是 1，寫成 <code>(s &amp; m) == s</code>，等價於 <code>(s | m) == m</code>。</li>
+    <li><strong>超遮罩</strong>：s 包含 m 所有為 1 的位元，寫成 <code>(s &amp; m) == m</code>，也就是 m 是 s 的子遮罩。</li>
+    <li><strong>補數</strong>：把 B 個位元全部反轉，寫成 <code>m ^ FULL</code>。x AND y = 0 代表兩者沒有共同的 1，等價於 y 是 x 的補數的子遮罩。</li>
+  </ul>
+  <div class="diagram">
+    <svg viewBox="0 0 720 272" xmlns="http://www.w3.org/2000/svg" aria-label="遮罩關係圖：m = 1011 的子遮罩 0011、超遮罩 1111、補數 0100，以及用 (s - 1) &amp; m 依序枚舉 m 的 8 個子遮罩">
+      <defs>
+        <marker id="c11-mk-mask" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#6b6b7e" /></marker>
+      </defs>
+      <g font-family="JetBrains Mono, monospace">
+        <text x="195" y="30.0" font-size="11" fill="#6b6b7e" text-anchor="middle">3</text>
+        <text x="229" y="30.0" font-size="11" fill="#6b6b7e" text-anchor="middle">2</text>
+        <text x="263" y="30.0" font-size="11" fill="#6b6b7e" text-anchor="middle">1</text>
+        <text x="297" y="30.0" font-size="11" fill="#6b6b7e" text-anchor="middle">0</text>
+        <text x="170" y="55.7" font-size="13" fill="#0a0a0f" text-anchor="end" font-weight="600">遮罩 m</text>
+        <rect x="180" y="38" width="30" height="26" rx="4" fill="#ede9fe" stroke="#7c3aed" stroke-width="1" />
+        <text x="195" y="55.7" font-size="13" fill="#7c3aed" text-anchor="middle" font-weight="700">1</text>
+        <rect x="214" y="38" width="30" height="26" rx="4" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1" />
+        <text x="229" y="55.7" font-size="13" fill="#6b6b7e" text-anchor="middle">0</text>
+        <rect x="248" y="38" width="30" height="26" rx="4" fill="#ede9fe" stroke="#7c3aed" stroke-width="1" />
+        <text x="263" y="55.7" font-size="13" fill="#7c3aed" text-anchor="middle" font-weight="700">1</text>
+        <rect x="282" y="38" width="30" height="26" rx="4" fill="#ede9fe" stroke="#7c3aed" stroke-width="1" />
+        <text x="297" y="55.7" font-size="13" fill="#7c3aed" text-anchor="middle" font-weight="700">1</text>
+        <text x="324" y="55.7" font-size="13" fill="#0a0a0f" text-anchor="start">= 11</text>
+        <text x="380" y="55.3" font-size="12" fill="#6b6b7e" text-anchor="start">元素 0、1、3 在集合中</text>
+        <text x="170" y="89.7" font-size="13" fill="#0a0a0f" text-anchor="end">子遮罩</text>
+        <rect x="180" y="72" width="30" height="26" rx="4" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1" />
+        <text x="195" y="89.7" font-size="13" fill="#6b6b7e" text-anchor="middle">0</text>
+        <rect x="214" y="72" width="30" height="26" rx="4" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1" />
+        <text x="229" y="89.7" font-size="13" fill="#6b6b7e" text-anchor="middle">0</text>
+        <rect x="248" y="72" width="30" height="26" rx="4" fill="#dcfce7" stroke="#15803d" stroke-width="1" />
+        <text x="263" y="89.7" font-size="13" fill="#15803d" text-anchor="middle" font-weight="700">1</text>
+        <rect x="282" y="72" width="30" height="26" rx="4" fill="#dcfce7" stroke="#15803d" stroke-width="1" />
+        <text x="297" y="89.7" font-size="13" fill="#15803d" text-anchor="middle" font-weight="700">1</text>
+        <text x="324" y="89.7" font-size="13" fill="#0a0a0f" text-anchor="start">= 3</text>
+        <text x="380" y="89.3" font-size="12" fill="#6b6b7e" text-anchor="start">1 只出現在 m 為 1 的位置</text>
+        <text x="170" y="123.7" font-size="13" fill="#0a0a0f" text-anchor="end">超遮罩</text>
+        <rect x="180" y="106" width="30" height="26" rx="4" fill="#ccfbf1" stroke="#0f766e" stroke-width="1" />
+        <text x="195" y="123.7" font-size="13" fill="#0f766e" text-anchor="middle" font-weight="700">1</text>
+        <rect x="214" y="106" width="30" height="26" rx="4" fill="#ccfbf1" stroke="#0f766e" stroke-width="1" />
+        <text x="229" y="123.7" font-size="13" fill="#0f766e" text-anchor="middle" font-weight="700">1</text>
+        <rect x="248" y="106" width="30" height="26" rx="4" fill="#ccfbf1" stroke="#0f766e" stroke-width="1" />
+        <text x="263" y="123.7" font-size="13" fill="#0f766e" text-anchor="middle" font-weight="700">1</text>
+        <rect x="282" y="106" width="30" height="26" rx="4" fill="#ccfbf1" stroke="#0f766e" stroke-width="1" />
+        <text x="297" y="123.7" font-size="13" fill="#0f766e" text-anchor="middle" font-weight="700">1</text>
+        <text x="324" y="123.7" font-size="13" fill="#0a0a0f" text-anchor="start">= 15</text>
+        <text x="380" y="123.3" font-size="12" fill="#6b6b7e" text-anchor="start">包含 m 所有為 1 的位置</text>
+        <text x="170" y="157.7" font-size="13" fill="#0a0a0f" text-anchor="end">補數</text>
+        <rect x="180" y="140" width="30" height="26" rx="4" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1" />
+        <text x="195" y="157.7" font-size="13" fill="#6b6b7e" text-anchor="middle">0</text>
+        <rect x="214" y="140" width="30" height="26" rx="4" fill="#fafaf8" stroke="#ff3d1f" stroke-width="1" />
+        <text x="229" y="157.7" font-size="13" fill="#ff3d1f" text-anchor="middle" font-weight="700">1</text>
+        <rect x="248" y="140" width="30" height="26" rx="4" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1" />
+        <text x="263" y="157.7" font-size="13" fill="#6b6b7e" text-anchor="middle">0</text>
+        <rect x="282" y="140" width="30" height="26" rx="4" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1" />
+        <text x="297" y="157.7" font-size="13" fill="#6b6b7e" text-anchor="middle">0</text>
+        <text x="324" y="157.7" font-size="13" fill="#0a0a0f" text-anchor="start">= 4</text>
+        <text x="380" y="157.3" font-size="12" fill="#6b6b7e" text-anchor="start">m 為 0 的位置，m ^ FULL</text>
+        <text x="20" y="196" font-size="13" fill="#0a0a0f" text-anchor="start" font-weight="600">枚舉 m = 1011 的所有子遮罩，每次 s = (s - 1) &amp; m</text>
+        <rect x="20" y="210" width="64" height="28" rx="4" fill="#ede9fe" stroke="#7c3aed" stroke-width="1" />
+        <text x="52" y="228.7" font-size="13" fill="#7c3aed" text-anchor="middle" font-weight="700">1011</text>
+        <text x="52" y="258.0" font-size="11" fill="#6b6b7e" text-anchor="middle">11</text>
+        <line x1="86" y1="224" x2="106" y2="224" stroke="#6b6b7e" stroke-width="1.2" marker-end="url(#c11-mk-mask)" />
+        <rect x="108" y="210" width="64" height="28" rx="4" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1" />
+        <text x="140" y="228.7" font-size="13" fill="#0a0a0f" text-anchor="middle">1010</text>
+        <text x="140" y="258.0" font-size="11" fill="#6b6b7e" text-anchor="middle">10</text>
+        <line x1="174" y1="224" x2="194" y2="224" stroke="#6b6b7e" stroke-width="1.2" marker-end="url(#c11-mk-mask)" />
+        <rect x="196" y="210" width="64" height="28" rx="4" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1" />
+        <text x="228" y="228.7" font-size="13" fill="#0a0a0f" text-anchor="middle">1001</text>
+        <text x="228" y="258.0" font-size="11" fill="#6b6b7e" text-anchor="middle">9</text>
+        <line x1="262" y1="224" x2="282" y2="224" stroke="#6b6b7e" stroke-width="1.2" marker-end="url(#c11-mk-mask)" />
+        <rect x="284" y="210" width="64" height="28" rx="4" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1" />
+        <text x="316" y="228.7" font-size="13" fill="#0a0a0f" text-anchor="middle">1000</text>
+        <text x="316" y="258.0" font-size="11" fill="#6b6b7e" text-anchor="middle">8</text>
+        <line x1="350" y1="224" x2="370" y2="224" stroke="#6b6b7e" stroke-width="1.2" marker-end="url(#c11-mk-mask)" />
+        <rect x="372" y="210" width="64" height="28" rx="4" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1" />
+        <text x="404" y="228.7" font-size="13" fill="#0a0a0f" text-anchor="middle">0011</text>
+        <text x="404" y="258.0" font-size="11" fill="#6b6b7e" text-anchor="middle">3</text>
+        <line x1="438" y1="224" x2="458" y2="224" stroke="#6b6b7e" stroke-width="1.2" marker-end="url(#c11-mk-mask)" />
+        <rect x="460" y="210" width="64" height="28" rx="4" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1" />
+        <text x="492" y="228.7" font-size="13" fill="#0a0a0f" text-anchor="middle">0010</text>
+        <text x="492" y="258.0" font-size="11" fill="#6b6b7e" text-anchor="middle">2</text>
+        <line x1="526" y1="224" x2="546" y2="224" stroke="#6b6b7e" stroke-width="1.2" marker-end="url(#c11-mk-mask)" />
+        <rect x="548" y="210" width="64" height="28" rx="4" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1" />
+        <text x="580" y="228.7" font-size="13" fill="#0a0a0f" text-anchor="middle">0001</text>
+        <text x="580" y="258.0" font-size="11" fill="#6b6b7e" text-anchor="middle">1</text>
+        <line x1="614" y1="224" x2="634" y2="224" stroke="#6b6b7e" stroke-width="1.2" marker-end="url(#c11-mk-mask)" />
+        <rect x="636" y="210" width="64" height="28" rx="4" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1" />
+        <text x="668" y="228.7" font-size="13" fill="#0a0a0f" text-anchor="middle">0000</text>
+        <text x="668" y="258.0" font-size="11" fill="#6b6b7e" text-anchor="middle">0</text>
+      </g>
+    </svg>
+    <div class="diagram-caption">圖：上半部是 m = 1011 與三種關係的例子。下半部從 m 開始反覆執行 s = (s - 1) &amp; m，由大到小走過 m 的全部 2<sup>3</sup> = 8 個子遮罩，下方是對應的十進位值。</div>
+  </div>
+  <h4>枚舉一個遮罩的所有子遮罩</h4>
+  <p>列出 m 的所有子遮罩時，逐一檢查 0 到 m 的每個數需要 m + 1 次。下面的迴圈只走過真正的子遮罩：s 從 m 開始，每次換成 <code>(s - 1) &amp; m</code>。s - 1 會把 s 最低的 1 變成 0、把更低的位元全部變成 1，再與 m 做 AND 只保留 m 中為 1 的位元，結果恰好是比 s 小的下一個子遮罩。</p>
+  <div class="code-block">
+    <div class="code-block-header"><span class="code-block-lang">cpp</span><button class="code-copy-btn" type="button">複製</button></div>
+<pre><code><span class="tk-kw">int</span> s = m;
+<span class="tk-kw">while</span> (<span class="tk-num">1</span>) {
+    <span class="tk-cm">// 處理子遮罩 s</span>
+    <span class="tk-kw">if</span> (s == <span class="tk-num">0</span>) <span class="tk-kw">break</span>;
+    s = (s - <span class="tk-num">1</span>) &amp; m;
+}</code></pre>
+  </div>
+  <p>m = 1011 時依序得到 1011、1010、1001、1000、0011、0010、0001、0000，共 2<sup>3</sup> = 8 個。0 也是子遮罩，因此處理完 s = 0 之後才結束迴圈。</p>
+  <h4>複雜度</h4>
+  <p>有 k 個 1 的遮罩有 2<sup>k</sup> 個子遮罩，上面的迴圈需要 O(2<sup>k</sup>)。若對 B 個位元的全部遮罩各枚舉一次子遮罩，每個位元在 m 與 s 中只有「都是 0」「m 為 1、s 為 0」「都是 1」三種情形，總次數是 3<sup>B</sup>。B = 20 時約 3.5·10<sup>9</sup>，需要改用 <a href="#c11-sos-dp">SOS DP</a>。</p>
+  <h4>注意事項</h4>
+  <ul>
+    <li>遮罩的位元數受型別限制，<code>int</code> 最多表示 31 個元素，<code>long long</code> 最多 63 個，需要更多位元時改用 <code>bitset</code>。</li>
+    <li>位元枚舉共有 2<sup>n</sup> 種選法，n 約 20 以內才可行。n = 20 時約 10<sup>6</sup> 種，每種再花 O(n) 檢查，共約 2·10<sup>7</sup> 次運算。</li>
+  </ul>
+  <p class="cses-related">本章相關題目：<a href="#p2419">Xor Pyramid Peak</a>、<a href="#p3194">Xor Pyramid Diagonal</a>、<a href="#p1654">SOS Bit Problem</a>、<a href="#p3141">And Subset Count</a>。</p>
+</div>
+
+<div class="cses-tech" id="c11-bit-count">
+  <h3>逐位元計數</h3>
+  <p>計算 0 到 n 所有整數的二進位中總共有幾個 1 時，逐一檢查每個數需要 O(n log n) 次運算，n 到 10<sup>15</sup> 時無法在時限內完成。位元之間沒有進位，所以改為對每個位元 b 分別計算「0 到 n 之中有幾個數在第 b 個位元為 1」，再把所有位元的結果相加。這種把總和拆成每個位元各自貢獻的做法，是位元計數題的基本思路。</p>
+  <h4>週期規律</h4>
+  <p>由 0 往上數時，第 b 個位元先連續 2<sup>b</sup> 個 0，再連續 2<sup>b</sup> 個 1，以 2<sup>b+1</sup> 個數為週期重複。原因是比 b 低的 b 個位元只能表示 2<sup>b</sup> 種值，每數 2<sup>b</sup> 個數就會進位到第 b 個位元一次，使它在 0 與 1 之間切換。</p>
+  <div class="diagram">
+    <svg viewBox="0 0 720 194" xmlns="http://www.w3.org/2000/svg" aria-label="0 到 15 的二進位方格圖：第 b 個位元以 2 的 b+1 次方為週期，先 2 的 b 次方個 0 再 2 的 b 次方個 1，虛線標出 n = 10 的位置">
+      <g font-family="JetBrains Mono, monospace">
+        <text x="125" y="26.3" font-size="12" fill="#0a0a0f" text-anchor="middle">0</text>
+        <text x="157" y="26.3" font-size="12" fill="#0a0a0f" text-anchor="middle">1</text>
+        <text x="189" y="26.3" font-size="12" fill="#0a0a0f" text-anchor="middle">2</text>
+        <text x="221" y="26.3" font-size="12" fill="#0a0a0f" text-anchor="middle">3</text>
+        <text x="253" y="26.3" font-size="12" fill="#0a0a0f" text-anchor="middle">4</text>
+        <text x="285" y="26.3" font-size="12" fill="#0a0a0f" text-anchor="middle">5</text>
+        <text x="317" y="26.3" font-size="12" fill="#0a0a0f" text-anchor="middle">6</text>
+        <text x="349" y="26.3" font-size="12" fill="#0a0a0f" text-anchor="middle">7</text>
+        <text x="381" y="26.3" font-size="12" fill="#0a0a0f" text-anchor="middle">8</text>
+        <text x="413" y="26.3" font-size="12" fill="#0a0a0f" text-anchor="middle">9</text>
+        <text x="445" y="26.3" font-size="12" fill="#0a0a0f" text-anchor="middle">10</text>
+        <text x="477" y="26.3" font-size="12" fill="#a8a8b8" text-anchor="middle">11</text>
+        <text x="509" y="26.3" font-size="12" fill="#a8a8b8" text-anchor="middle">12</text>
+        <text x="541" y="26.3" font-size="12" fill="#a8a8b8" text-anchor="middle">13</text>
+        <text x="573" y="26.3" font-size="12" fill="#a8a8b8" text-anchor="middle">14</text>
+        <text x="605" y="26.3" font-size="12" fill="#a8a8b8" text-anchor="middle">15</text>
+        <text x="668" y="26.0" font-size="11" fill="#6b6b7e" text-anchor="middle">1 的個數</text>
+        <text x="100" y="53.3" font-size="12" fill="#0a0a0f" text-anchor="end">第 3 位</text>
+        <rect x="111" y="36" width="28" height="26" rx="4" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1" />
+        <text x="125" y="53.3" font-size="12" fill="#6b6b7e" text-anchor="middle">0</text>
+        <rect x="143" y="36" width="28" height="26" rx="4" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1" />
+        <text x="157" y="53.3" font-size="12" fill="#6b6b7e" text-anchor="middle">0</text>
+        <rect x="175" y="36" width="28" height="26" rx="4" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1" />
+        <text x="189" y="53.3" font-size="12" fill="#6b6b7e" text-anchor="middle">0</text>
+        <rect x="207" y="36" width="28" height="26" rx="4" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1" />
+        <text x="221" y="53.3" font-size="12" fill="#6b6b7e" text-anchor="middle">0</text>
+        <rect x="239" y="36" width="28" height="26" rx="4" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1" />
+        <text x="253" y="53.3" font-size="12" fill="#6b6b7e" text-anchor="middle">0</text>
+        <rect x="271" y="36" width="28" height="26" rx="4" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1" />
+        <text x="285" y="53.3" font-size="12" fill="#6b6b7e" text-anchor="middle">0</text>
+        <rect x="303" y="36" width="28" height="26" rx="4" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1" />
+        <text x="317" y="53.3" font-size="12" fill="#6b6b7e" text-anchor="middle">0</text>
+        <rect x="335" y="36" width="28" height="26" rx="4" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1" />
+        <text x="349" y="53.3" font-size="12" fill="#6b6b7e" text-anchor="middle">0</text>
+        <rect x="367" y="36" width="28" height="26" rx="4" fill="#ede9fe" stroke="#7c3aed" stroke-width="1" />
+        <text x="381" y="53.3" font-size="12" fill="#7c3aed" text-anchor="middle" font-weight="700">1</text>
+        <rect x="399" y="36" width="28" height="26" rx="4" fill="#ede9fe" stroke="#7c3aed" stroke-width="1" />
+        <text x="413" y="53.3" font-size="12" fill="#7c3aed" text-anchor="middle" font-weight="700">1</text>
+        <rect x="431" y="36" width="28" height="26" rx="4" fill="#ede9fe" stroke="#7c3aed" stroke-width="1" />
+        <text x="445" y="53.3" font-size="12" fill="#7c3aed" text-anchor="middle" font-weight="700">1</text>
+        <rect x="463" y="36" width="28" height="26" rx="4" fill="#fafaf8" stroke="#e4e3dc" stroke-width="1" />
+        <text x="477" y="53.3" font-size="12" fill="#a8a8b8" text-anchor="middle">1</text>
+        <rect x="495" y="36" width="28" height="26" rx="4" fill="#fafaf8" stroke="#e4e3dc" stroke-width="1" />
+        <text x="509" y="53.3" font-size="12" fill="#a8a8b8" text-anchor="middle">1</text>
+        <rect x="527" y="36" width="28" height="26" rx="4" fill="#fafaf8" stroke="#e4e3dc" stroke-width="1" />
+        <text x="541" y="53.3" font-size="12" fill="#a8a8b8" text-anchor="middle">1</text>
+        <rect x="559" y="36" width="28" height="26" rx="4" fill="#fafaf8" stroke="#e4e3dc" stroke-width="1" />
+        <text x="573" y="53.3" font-size="12" fill="#a8a8b8" text-anchor="middle">1</text>
+        <rect x="591" y="36" width="28" height="26" rx="4" fill="#fafaf8" stroke="#e4e3dc" stroke-width="1" />
+        <text x="605" y="53.3" font-size="12" fill="#a8a8b8" text-anchor="middle">1</text>
+        <text x="668" y="53.7" font-size="13" fill="#7c3aed" text-anchor="middle" font-weight="700">3</text>
+        <text x="100" y="83.3" font-size="12" fill="#0a0a0f" text-anchor="end">第 2 位</text>
+        <rect x="111" y="66" width="28" height="26" rx="4" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1" />
+        <text x="125" y="83.3" font-size="12" fill="#6b6b7e" text-anchor="middle">0</text>
+        <rect x="143" y="66" width="28" height="26" rx="4" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1" />
+        <text x="157" y="83.3" font-size="12" fill="#6b6b7e" text-anchor="middle">0</text>
+        <rect x="175" y="66" width="28" height="26" rx="4" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1" />
+        <text x="189" y="83.3" font-size="12" fill="#6b6b7e" text-anchor="middle">0</text>
+        <rect x="207" y="66" width="28" height="26" rx="4" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1" />
+        <text x="221" y="83.3" font-size="12" fill="#6b6b7e" text-anchor="middle">0</text>
+        <rect x="239" y="66" width="28" height="26" rx="4" fill="#ede9fe" stroke="#7c3aed" stroke-width="1" />
+        <text x="253" y="83.3" font-size="12" fill="#7c3aed" text-anchor="middle" font-weight="700">1</text>
+        <rect x="271" y="66" width="28" height="26" rx="4" fill="#ede9fe" stroke="#7c3aed" stroke-width="1" />
+        <text x="285" y="83.3" font-size="12" fill="#7c3aed" text-anchor="middle" font-weight="700">1</text>
+        <rect x="303" y="66" width="28" height="26" rx="4" fill="#ede9fe" stroke="#7c3aed" stroke-width="1" />
+        <text x="317" y="83.3" font-size="12" fill="#7c3aed" text-anchor="middle" font-weight="700">1</text>
+        <rect x="335" y="66" width="28" height="26" rx="4" fill="#ede9fe" stroke="#7c3aed" stroke-width="1" />
+        <text x="349" y="83.3" font-size="12" fill="#7c3aed" text-anchor="middle" font-weight="700">1</text>
+        <rect x="367" y="66" width="28" height="26" rx="4" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1" />
+        <text x="381" y="83.3" font-size="12" fill="#6b6b7e" text-anchor="middle">0</text>
+        <rect x="399" y="66" width="28" height="26" rx="4" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1" />
+        <text x="413" y="83.3" font-size="12" fill="#6b6b7e" text-anchor="middle">0</text>
+        <rect x="431" y="66" width="28" height="26" rx="4" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1" />
+        <text x="445" y="83.3" font-size="12" fill="#6b6b7e" text-anchor="middle">0</text>
+        <rect x="463" y="66" width="28" height="26" rx="4" fill="#fafaf8" stroke="#e4e3dc" stroke-width="1" />
+        <text x="477" y="83.3" font-size="12" fill="#a8a8b8" text-anchor="middle">0</text>
+        <rect x="495" y="66" width="28" height="26" rx="4" fill="#fafaf8" stroke="#e4e3dc" stroke-width="1" />
+        <text x="509" y="83.3" font-size="12" fill="#a8a8b8" text-anchor="middle">1</text>
+        <rect x="527" y="66" width="28" height="26" rx="4" fill="#fafaf8" stroke="#e4e3dc" stroke-width="1" />
+        <text x="541" y="83.3" font-size="12" fill="#a8a8b8" text-anchor="middle">1</text>
+        <rect x="559" y="66" width="28" height="26" rx="4" fill="#fafaf8" stroke="#e4e3dc" stroke-width="1" />
+        <text x="573" y="83.3" font-size="12" fill="#a8a8b8" text-anchor="middle">1</text>
+        <rect x="591" y="66" width="28" height="26" rx="4" fill="#fafaf8" stroke="#e4e3dc" stroke-width="1" />
+        <text x="605" y="83.3" font-size="12" fill="#a8a8b8" text-anchor="middle">1</text>
+        <text x="668" y="83.7" font-size="13" fill="#7c3aed" text-anchor="middle" font-weight="700">4</text>
+        <text x="100" y="113.3" font-size="12" fill="#0a0a0f" text-anchor="end">第 1 位</text>
+        <rect x="111" y="96" width="28" height="26" rx="4" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1" />
+        <text x="125" y="113.3" font-size="12" fill="#6b6b7e" text-anchor="middle">0</text>
+        <rect x="143" y="96" width="28" height="26" rx="4" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1" />
+        <text x="157" y="113.3" font-size="12" fill="#6b6b7e" text-anchor="middle">0</text>
+        <rect x="175" y="96" width="28" height="26" rx="4" fill="#ede9fe" stroke="#7c3aed" stroke-width="1" />
+        <text x="189" y="113.3" font-size="12" fill="#7c3aed" text-anchor="middle" font-weight="700">1</text>
+        <rect x="207" y="96" width="28" height="26" rx="4" fill="#ede9fe" stroke="#7c3aed" stroke-width="1" />
+        <text x="221" y="113.3" font-size="12" fill="#7c3aed" text-anchor="middle" font-weight="700">1</text>
+        <rect x="239" y="96" width="28" height="26" rx="4" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1" />
+        <text x="253" y="113.3" font-size="12" fill="#6b6b7e" text-anchor="middle">0</text>
+        <rect x="271" y="96" width="28" height="26" rx="4" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1" />
+        <text x="285" y="113.3" font-size="12" fill="#6b6b7e" text-anchor="middle">0</text>
+        <rect x="303" y="96" width="28" height="26" rx="4" fill="#ede9fe" stroke="#7c3aed" stroke-width="1" />
+        <text x="317" y="113.3" font-size="12" fill="#7c3aed" text-anchor="middle" font-weight="700">1</text>
+        <rect x="335" y="96" width="28" height="26" rx="4" fill="#ede9fe" stroke="#7c3aed" stroke-width="1" />
+        <text x="349" y="113.3" font-size="12" fill="#7c3aed" text-anchor="middle" font-weight="700">1</text>
+        <rect x="367" y="96" width="28" height="26" rx="4" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1" />
+        <text x="381" y="113.3" font-size="12" fill="#6b6b7e" text-anchor="middle">0</text>
+        <rect x="399" y="96" width="28" height="26" rx="4" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1" />
+        <text x="413" y="113.3" font-size="12" fill="#6b6b7e" text-anchor="middle">0</text>
+        <rect x="431" y="96" width="28" height="26" rx="4" fill="#ede9fe" stroke="#7c3aed" stroke-width="1" />
+        <text x="445" y="113.3" font-size="12" fill="#7c3aed" text-anchor="middle" font-weight="700">1</text>
+        <rect x="463" y="96" width="28" height="26" rx="4" fill="#fafaf8" stroke="#e4e3dc" stroke-width="1" />
+        <text x="477" y="113.3" font-size="12" fill="#a8a8b8" text-anchor="middle">1</text>
+        <rect x="495" y="96" width="28" height="26" rx="4" fill="#fafaf8" stroke="#e4e3dc" stroke-width="1" />
+        <text x="509" y="113.3" font-size="12" fill="#a8a8b8" text-anchor="middle">0</text>
+        <rect x="527" y="96" width="28" height="26" rx="4" fill="#fafaf8" stroke="#e4e3dc" stroke-width="1" />
+        <text x="541" y="113.3" font-size="12" fill="#a8a8b8" text-anchor="middle">0</text>
+        <rect x="559" y="96" width="28" height="26" rx="4" fill="#fafaf8" stroke="#e4e3dc" stroke-width="1" />
+        <text x="573" y="113.3" font-size="12" fill="#a8a8b8" text-anchor="middle">1</text>
+        <rect x="591" y="96" width="28" height="26" rx="4" fill="#fafaf8" stroke="#e4e3dc" stroke-width="1" />
+        <text x="605" y="113.3" font-size="12" fill="#a8a8b8" text-anchor="middle">1</text>
+        <text x="668" y="113.7" font-size="13" fill="#7c3aed" text-anchor="middle" font-weight="700">5</text>
+        <text x="100" y="143.3" font-size="12" fill="#0a0a0f" text-anchor="end">第 0 位</text>
+        <rect x="111" y="126" width="28" height="26" rx="4" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1" />
+        <text x="125" y="143.3" font-size="12" fill="#6b6b7e" text-anchor="middle">0</text>
+        <rect x="143" y="126" width="28" height="26" rx="4" fill="#ede9fe" stroke="#7c3aed" stroke-width="1" />
+        <text x="157" y="143.3" font-size="12" fill="#7c3aed" text-anchor="middle" font-weight="700">1</text>
+        <rect x="175" y="126" width="28" height="26" rx="4" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1" />
+        <text x="189" y="143.3" font-size="12" fill="#6b6b7e" text-anchor="middle">0</text>
+        <rect x="207" y="126" width="28" height="26" rx="4" fill="#ede9fe" stroke="#7c3aed" stroke-width="1" />
+        <text x="221" y="143.3" font-size="12" fill="#7c3aed" text-anchor="middle" font-weight="700">1</text>
+        <rect x="239" y="126" width="28" height="26" rx="4" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1" />
+        <text x="253" y="143.3" font-size="12" fill="#6b6b7e" text-anchor="middle">0</text>
+        <rect x="271" y="126" width="28" height="26" rx="4" fill="#ede9fe" stroke="#7c3aed" stroke-width="1" />
+        <text x="285" y="143.3" font-size="12" fill="#7c3aed" text-anchor="middle" font-weight="700">1</text>
+        <rect x="303" y="126" width="28" height="26" rx="4" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1" />
+        <text x="317" y="143.3" font-size="12" fill="#6b6b7e" text-anchor="middle">0</text>
+        <rect x="335" y="126" width="28" height="26" rx="4" fill="#ede9fe" stroke="#7c3aed" stroke-width="1" />
+        <text x="349" y="143.3" font-size="12" fill="#7c3aed" text-anchor="middle" font-weight="700">1</text>
+        <rect x="367" y="126" width="28" height="26" rx="4" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1" />
+        <text x="381" y="143.3" font-size="12" fill="#6b6b7e" text-anchor="middle">0</text>
+        <rect x="399" y="126" width="28" height="26" rx="4" fill="#ede9fe" stroke="#7c3aed" stroke-width="1" />
+        <text x="413" y="143.3" font-size="12" fill="#7c3aed" text-anchor="middle" font-weight="700">1</text>
+        <rect x="431" y="126" width="28" height="26" rx="4" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1" />
+        <text x="445" y="143.3" font-size="12" fill="#6b6b7e" text-anchor="middle">0</text>
+        <rect x="463" y="126" width="28" height="26" rx="4" fill="#fafaf8" stroke="#e4e3dc" stroke-width="1" />
+        <text x="477" y="143.3" font-size="12" fill="#a8a8b8" text-anchor="middle">1</text>
+        <rect x="495" y="126" width="28" height="26" rx="4" fill="#fafaf8" stroke="#e4e3dc" stroke-width="1" />
+        <text x="509" y="143.3" font-size="12" fill="#a8a8b8" text-anchor="middle">0</text>
+        <rect x="527" y="126" width="28" height="26" rx="4" fill="#fafaf8" stroke="#e4e3dc" stroke-width="1" />
+        <text x="541" y="143.3" font-size="12" fill="#a8a8b8" text-anchor="middle">1</text>
+        <rect x="559" y="126" width="28" height="26" rx="4" fill="#fafaf8" stroke="#e4e3dc" stroke-width="1" />
+        <text x="573" y="143.3" font-size="12" fill="#a8a8b8" text-anchor="middle">0</text>
+        <rect x="591" y="126" width="28" height="26" rx="4" fill="#fafaf8" stroke="#e4e3dc" stroke-width="1" />
+        <text x="605" y="143.3" font-size="12" fill="#a8a8b8" text-anchor="middle">1</text>
+        <text x="668" y="143.7" font-size="13" fill="#7c3aed" text-anchor="middle" font-weight="700">5</text>
+        <line x1="461.5" y1="12" x2="461.5" y2="160" stroke="#ff3d1f" stroke-width="1.5" stroke-dasharray="5 4" />
+        <text x="461.5" y="180.3" font-size="12" fill="#ff3d1f" text-anchor="middle" font-weight="600">n = 10</text>
+        <text x="668" y="180.3" font-size="12" fill="#0a0a0f" text-anchor="middle" font-weight="600">合計 17</text>
+      </g>
+    </svg>
+    <div class="diagram-caption">圖：0 到 15 的二進位，由上往下依序是第 3 到第 0 個位元。第 b 個位元以 2<sup>b+1</sup> 為週期，先 2<sup>b</sup> 個 0 再 2<sup>b</sup> 個 1。虛線左側是 0 到 n = 10，右側欄位是各位元 1 的個數。</div>
+  </div>
+  <p>0 到 n 共 n + 1 個數。以週期長度 2<sup>b+1</sup> 除 n + 1，商 <code>full</code> 是完整週期的個數，每個完整週期有 2<sup>b</sup> 個 1。餘數 <code>rest</code> 是最後不完整週期的長度，這些數位於下一個週期的開頭，前 2<sup>b</sup> 個為 0，只有超過的 <code>rest</code> - 2<sup>b</sup> 個為 1，<code>rest</code> 不超過 2<sup>b</sup> 時沒有 1。以 n = 10 為例：</p>
+  <table>
+    <thead><tr><th>位元 b</th><th>週期 2<sup>b+1</sup></th><th>完整週期 <code>full</code></th><th>剩餘 <code>rest</code></th><th>1 的個數</th></tr></thead>
+    <tbody>
+      <tr><td>0</td><td>2</td><td>5</td><td>1</td><td>5 × 1 + 0 = 5</td></tr>
+      <tr><td>1</td><td>4</td><td>2</td><td>3</td><td>2 × 2 + (3 - 2) = 5</td></tr>
+      <tr><td>2</td><td>8</td><td>1</td><td>3</td><td>1 × 4 + 0 = 4</td></tr>
+      <tr><td>3</td><td>16</td><td>0</td><td>11</td><td>0 × 8 + (11 - 8) = 3</td></tr>
+    </tbody>
+  </table>
+  <p>四個位元合計 17，與逐一計算 0 到 10 每個數的 1 的個數相加的結果相同。</p>
+  <h4>複雜度</h4>
+  <p>第 b 個位元為 1 的數至少是 2<sup>b</sup>，只需處理 2<sup>b</sup> ≤ n 的位元，共約 log<sub>2</sub> n 個，每個位元 O(1)，總計 O(log n)。n = 10<sup>15</sup> 時只有 50 個位元。</p>
+  <h4>常見變形與注意事項</h4>
+  <ul>
+    <li>區間 [l, r] 的總數等於 f(r) - f(l - 1)，其中 f(n) 是 0 到 n 的總數。</li>
+    <li>陣列中所有數對的 XOR 總和：第 b 個位元為 1 的數有 c 個時，恰好有 c × (n - c) 個數對在該位元一個為 0、一個為 1，XOR 後該位元為 1，貢獻 c × (n - c) × 2<sup>b</sup>。AND 與 OR 的總和也能用同樣的方式逐位元計算。</li>
+    <li>n 達 10<sup>15</sup> 時，n、2<sup>b</sup> 與答案都需要 <code>long long</code>，2<sup>b</sup> 要寫成 <code>1LL &lt;&lt; b</code>。0 到 10<sup>15</sup> 的 1 的總數約 2.5·10<sup>16</sup>，仍在 <code>long long</code> 的範圍內。</li>
+  </ul>
+  <p class="cses-related">本章相關題目：<a href="#p1146">Counting Bits</a>。</p>
+</div>
+
+<div class="cses-tech" id="c11-xor-prefix">
+  <h3>XOR 的性質與前綴 XOR</h3>
+  <p>XOR 是本章出現最多的運算。它逐位元進行，兩個位元相同得 0、不同得 1，可以看成「不進位的二進位加法」。XOR 滿足交換律與結合律，一串數做 XOR 時順序可以任意調整。另外有兩個關鍵性質：</p>
+  <ul>
+    <li>a XOR 0 = a。</li>
+    <li>a XOR a = 0，同一個數 XOR 兩次會互相抵消。</li>
+  </ul>
+  <p>由這兩個性質可以推出：一串數做 XOR 時，出現偶數次的數全部抵消，出現奇數次的數等於只出現一次。XOR 也是自己的逆運算，若 a XOR b = c，則 c XOR b = a，「加上 b」與「減去 b」是同一個動作。</p>
+  <h4>前綴 XOR</h4>
+  <p>子陣列是陣列中連續的一段，共約 n<sup>2</sup> / 2 個，n = 2·10<sup>5</sup> 時約 2·10<sup>10</sup> 個，無法逐一計算 XOR 和。仿照前綴和，令 P<sub>i</sub> 為前 i 個元素的 XOR，P<sub>0</sub> = 0，則子陣列 x<sub>l</sub>, …, x<sub>r</sub> 的 XOR 和為</p>
+  <p>x<sub>l</sub> XOR x<sub>l+1</sub> XOR … XOR x<sub>r</sub> = P<sub>r</sub> XOR P<sub>l-1</sub>。</p>
+  <p>P<sub>r</sub> 與 P<sub>l-1</sub> 都包含前 l - 1 個元素，這些元素各被 XOR 兩次而抵消，只剩下 x<sub>l</sub> 到 x<sub>r</sub>。前綴和用減法求區間和，XOR 是自己的逆運算，前綴 XOR 同樣用 XOR 即可。</p>
+  <div class="diagram">
+    <svg viewBox="0 0 720 206" xmlns="http://www.w3.org/2000/svg" aria-label="前綴 XOR 示意圖：陣列 5 1 5 9，P4 與 P1 都包含 a1，兩者 XOR 後 a1 抵消，得到子陣列 1 5 9 的 XOR 和 13">
+      <g font-family="JetBrains Mono, monospace">
+        <text x="231" y="28.3" font-size="12" fill="#6b6b7e" text-anchor="middle">a₁</text>
+        <rect x="190" y="34" width="82" height="28" rx="4" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1" />
+        <text x="231" y="53.0" font-size="14" fill="#0a0a0f" text-anchor="middle" font-weight="600">5</text>
+        <text x="321" y="28.3" font-size="12" fill="#6b6b7e" text-anchor="middle">a₂</text>
+        <rect x="280" y="34" width="82" height="28" rx="4" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1" />
+        <text x="321" y="53.0" font-size="14" fill="#0a0a0f" text-anchor="middle" font-weight="600">1</text>
+        <text x="411" y="28.3" font-size="12" fill="#6b6b7e" text-anchor="middle">a₃</text>
+        <rect x="370" y="34" width="82" height="28" rx="4" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1" />
+        <text x="411" y="53.0" font-size="14" fill="#0a0a0f" text-anchor="middle" font-weight="600">5</text>
+        <text x="501" y="28.3" font-size="12" fill="#6b6b7e" text-anchor="middle">a₄</text>
+        <rect x="460" y="34" width="82" height="28" rx="4" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1" />
+        <text x="501" y="53.0" font-size="14" fill="#0a0a0f" text-anchor="middle" font-weight="600">9</text>
+        <text x="176" y="52.3" font-size="12" fill="#0a0a0f" text-anchor="end">陣列</text>
+        <rect x="190" y="80" width="352" height="26" rx="4" fill="#ede9fe" stroke="#7c3aed" stroke-width="1" />
+        <text x="366" y="97.3" font-size="12" fill="#7c3aed" text-anchor="middle" font-weight="600">5 XOR 1 XOR 5 XOR 9 = 8</text>
+        <text x="176" y="97.7" font-size="13" fill="#7c3aed" text-anchor="end" font-weight="700">P₄</text>
+        <rect x="190" y="118" width="82" height="26" rx="4" fill="#fafaf8" stroke="#ff3d1f" stroke-width="1.5" />
+        <text x="231" y="135.3" font-size="12" fill="#ff3d1f" text-anchor="middle" font-weight="600">5</text>
+        <text x="176" y="135.7" font-size="13" fill="#ff3d1f" text-anchor="end" font-weight="700">P₁</text>
+        <text x="290" y="135.3" font-size="12" fill="#ff3d1f" text-anchor="start">a₁ 在兩個前綴中各出現一次，XOR 後抵消</text>
+        <rect x="280" y="162" width="262" height="28" rx="4" fill="#dcfce7" stroke="#15803d" stroke-width="1" />
+        <text x="411" y="180.3" font-size="12" fill="#15803d" text-anchor="middle" font-weight="700">1 XOR 5 XOR 9 = 13</text>
+        <text x="266" y="180.7" font-size="13" fill="#15803d" text-anchor="end" font-weight="700">P₄ XOR P₁</text>
+        <text x="600" y="28.3" font-size="12" fill="#6b6b7e" text-anchor="start">前綴 XOR</text>
+        <text x="600" y="54.3" font-size="12" fill="#0a0a0f" text-anchor="start">P₀ = 0</text>
+        <text x="600" y="80.3" font-size="12" fill="#ff3d1f" text-anchor="start" font-weight="700">P₁ = 5</text>
+        <text x="600" y="106.3" font-size="12" fill="#0a0a0f" text-anchor="start">P₂ = 4</text>
+        <text x="600" y="132.3" font-size="12" fill="#0a0a0f" text-anchor="start">P₃ = 1</text>
+        <text x="600" y="158.3" font-size="12" fill="#7c3aed" text-anchor="start" font-weight="700">P₄ = 8</text>
+      </g>
+    </svg>
+    <div class="diagram-caption">圖：P<sub>4</sub> 與 P<sub>1</sub> 共同包含 a<sub>1</sub>，做 XOR 後 a<sub>1</sub> 被 XOR 兩次而抵消，剩下 a<sub>2</sub> 到 a<sub>4</sub> 的 XOR 和 13。</div>
+  </div>
+  <h4>轉換後的問題</h4>
+  <p>有了前綴 XOR，「子陣列的 XOR 和」轉換成「P<sub>0</sub>, P<sub>1</sub>, …, P<sub>n</sub> 中兩個不同位置的 XOR」，以區間描述的問題變成數對問題，再依問法選擇工具：</p>
+  <ul>
+    <li>最大的子陣列 XOR：對每個 r，在 P<sub>0</sub> 到 P<sub>r-1</sub> 中找與 P<sub>r</sub> 做 XOR 最大的值，使用<a href="#c11-xor-trie">二進位 Trie</a>。</li>
+    <li>所有可能的子陣列 XOR 值：數值範圍不大時，所有數對的 XOR 可以用 <a href="#c11-fwht">FWHT</a> 一次求出。</li>
+    <li>XOR 等於 k 的子陣列個數：P<sub>r</sub> XOR P<sub>l-1</sub> = k 等價於 P<sub>l-1</sub> = P<sub>r</sub> XOR k，掃描時以 <code>map</code> 記錄每個前綴值出現的次數，邊掃描邊累加。</li>
+  </ul>
+  <h4>複雜度</h4>
+  <p>計算全部前綴 XOR 需要 O(n)，之後任一子陣列的 XOR 和都能在 O(1) 求出。</p>
+  <div class="callout callout-tip"><div class="callout-icon">i</div><div class="callout-body"><strong>遇到 XOR 先想抵消</strong>只要問題能寫成「某些數各被 XOR 若干次」，每個數只需要看次數的奇偶。前綴 XOR 的區間公式、XOR 金字塔的頂端只看二項式係數的奇偶、線性基中把 x 換成 x XOR <code>basis[b]</code> 而不改變能湊出的值，都是同一個性質的應用。</div></div>
+  <p class="cses-related">本章相關題目：<a href="#p1655">Maximum Xor Subarray</a>、<a href="#p3233">All Subarray Xors</a>、<a href="#p2419">Xor Pyramid Peak</a>、<a href="#p3194">Xor Pyramid Diagonal</a>、<a href="#p3195">Xor Pyramid Row</a>。</p>
+</div>
+
+<div class="cses-tech" id="c11-xor-trie">
+  <h3>二進位 Trie 與最大 XOR</h3>
+  <p>給定一組數 S 與查詢值 x，求 S 中與 x 做 XOR 結果最大的數。逐一比較時每次查詢需要 O(|S|)，Maximum Xor Subarray 對每個前綴 XOR 都要查詢一次，總計 O(n<sup>2</sup>)，n = 2·10<sup>5</sup> 時約 2·10<sup>10</sup> 次，太慢。</p>
+  <h4>核心想法</h4>
+  <p>依「比較大小只看最高的相異位元」，XOR 結果的最高位能為 1 就一定要讓它為 1，之後再考慮下一位。因此查詢時由最高位往低位逐位決定：第 b 位若存在與 x 該位相反的數，結果的第 b 位就是 1，並把候選範圍縮小到這些數，否則只能保留與 x 該位相同的數。</p>
+  <p>Trie 是把字串逐字元存成一棵樹的結構，從根往下的每條路徑代表一個前綴，有共同前綴的字串共用同一段路徑。把每個數看成由最高位到最低位排列、長度 B 的 0／1 字串存進 Trie，每個節點最多只有 0 與 1 兩個子節點，而「目前的候選範圍」恰好是目前所在節點的子樹。</p>
+  <p>查詢 x 時從根出發，第 b 層優先走與 x 第 b 位相反的子節點，並把結果的第 b 位設為 1。該子節點不存在時，只能走相同的子節點。每個插入的數都走滿 B 層，所以每一層至少有一條路可以走。</p>
+  <div class="diagram">
+    <svg viewBox="0 0 720 334" xmlns="http://www.w3.org/2000/svg" aria-label="二進位 Trie 示意圖：插入 0000、0001、0100、0101 後查詢 x = 1000，由高位往低位優先走相反的位元，最後抵達 0101，XOR 結果為 13">
+      <g font-family="JetBrains Mono, monospace">
+        <line x1="190" y1="48" x2="190" y2="84" stroke="#7c3aed" stroke-width="3" />
+        <text x="178" y="70.3" font-size="12" fill="#7c3aed" text-anchor="middle" font-weight="700">0</text>
+        <line x1="180.4" y1="103.2" x2="119.6" y2="148.8" stroke="#a8a8b8" stroke-width="1.5" />
+        <text x="138" y="126.3" font-size="12" fill="#6b6b7e" text-anchor="middle">0</text>
+        <line x1="199.6" y1="103.2" x2="260.4" y2="148.8" stroke="#7c3aed" stroke-width="3" />
+        <text x="242" y="126.3" font-size="12" fill="#7c3aed" text-anchor="middle" font-weight="700">1</text>
+        <line x1="110" y1="168" x2="110" y2="204" stroke="#a8a8b8" stroke-width="1.5" />
+        <text x="98" y="190.3" font-size="12" fill="#6b6b7e" text-anchor="middle">0</text>
+        <line x1="270" y1="168" x2="270" y2="204" stroke="#7c3aed" stroke-width="3" />
+        <text x="258" y="190.3" font-size="12" fill="#7c3aed" text-anchor="middle" font-weight="700">0</text>
+        <line x1="103.3" y1="226.0" x2="76.7" y2="266.0" stroke="#a8a8b8" stroke-width="1.5" />
+        <text x="78" y="246.3" font-size="12" fill="#6b6b7e" text-anchor="middle">0</text>
+        <line x1="116.7" y1="226.0" x2="143.3" y2="266.0" stroke="#a8a8b8" stroke-width="1.5" />
+        <text x="142" y="246.3" font-size="12" fill="#6b6b7e" text-anchor="middle">1</text>
+        <line x1="263.3" y1="226.0" x2="236.7" y2="266.0" stroke="#a8a8b8" stroke-width="1.5" />
+        <text x="238" y="246.3" font-size="12" fill="#6b6b7e" text-anchor="middle">0</text>
+        <line x1="276.7" y1="226.0" x2="303.3" y2="266.0" stroke="#7c3aed" stroke-width="3" />
+        <text x="302" y="246.3" font-size="12" fill="#7c3aed" text-anchor="middle" font-weight="700">1</text>
+        <circle cx="190" cy="36" r="12" fill="#ede9fe" stroke="#7c3aed" stroke-width="2" />
+        <circle cx="190" cy="96" r="12" fill="#ede9fe" stroke="#7c3aed" stroke-width="2" />
+        <circle cx="110" cy="156" r="12" fill="#fafaf8" stroke="#a8a8b8" stroke-width="1.2" />
+        <circle cx="270" cy="156" r="12" fill="#ede9fe" stroke="#7c3aed" stroke-width="2" />
+        <circle cx="110" cy="216" r="12" fill="#fafaf8" stroke="#a8a8b8" stroke-width="1.2" />
+        <circle cx="270" cy="216" r="12" fill="#ede9fe" stroke="#7c3aed" stroke-width="2" />
+        <circle cx="70" cy="276" r="12" fill="#fafaf8" stroke="#a8a8b8" stroke-width="1.2" />
+        <circle cx="150" cy="276" r="12" fill="#fafaf8" stroke="#a8a8b8" stroke-width="1.2" />
+        <circle cx="230" cy="276" r="12" fill="#fafaf8" stroke="#a8a8b8" stroke-width="1.2" />
+        <circle cx="310" cy="276" r="12" fill="#ede9fe" stroke="#7c3aed" stroke-width="2" />
+        <text x="190" y="40.0" font-size="11" fill="#7c3aed" text-anchor="middle" font-weight="600">根</text>
+        <text x="70" y="306.3" font-size="12" fill="#0a0a0f" text-anchor="middle">0000</text>
+        <text x="70" y="324.0" font-size="11" fill="#6b6b7e" text-anchor="middle">= 0</text>
+        <text x="150" y="306.3" font-size="12" fill="#0a0a0f" text-anchor="middle">0001</text>
+        <text x="150" y="324.0" font-size="11" fill="#6b6b7e" text-anchor="middle">= 1</text>
+        <text x="230" y="306.3" font-size="12" fill="#0a0a0f" text-anchor="middle">0100</text>
+        <text x="230" y="324.0" font-size="11" fill="#6b6b7e" text-anchor="middle">= 4</text>
+        <text x="310" y="306.3" font-size="12" fill="#7c3aed" text-anchor="middle" font-weight="700">0101</text>
+        <text x="310" y="324.0" font-size="11" fill="#7c3aed" text-anchor="middle">= 5</text>
+        <text x="14" y="70.0" font-size="11" fill="#6b6b7e" text-anchor="start">第 3 位</text>
+        <text x="14" y="130.0" font-size="11" fill="#6b6b7e" text-anchor="start">第 2 位</text>
+        <text x="14" y="190.0" font-size="11" fill="#6b6b7e" text-anchor="start">第 1 位</text>
+        <text x="14" y="250.0" font-size="11" fill="#6b6b7e" text-anchor="start">第 0 位</text>
+        <text x="380" y="40.7" font-size="13" fill="#0a0a0f" text-anchor="start" font-weight="700">查詢 x = 8 = 1000</text>
+        <text x="380" y="66.3" font-size="12" fill="#0a0a0f" text-anchor="start">第 3 位：x 為 1，想走 0</text>
+        <text x="380" y="85.3" font-size="12" fill="#7c3aed" text-anchor="start" font-weight="600">存在，結果此位為 1</text>
+        <text x="380" y="126.3" font-size="12" fill="#0a0a0f" text-anchor="start">第 2 位：x 為 0，想走 1</text>
+        <text x="380" y="145.3" font-size="12" fill="#7c3aed" text-anchor="start" font-weight="600">存在，結果此位為 1</text>
+        <text x="380" y="186.3" font-size="12" fill="#0a0a0f" text-anchor="start">第 1 位：x 為 0，想走 1</text>
+        <text x="380" y="205.3" font-size="12" fill="#ff3d1f" text-anchor="start" font-weight="600">不存在，只能走 0，結果此位為 0</text>
+        <text x="380" y="246.3" font-size="12" fill="#0a0a0f" text-anchor="start">第 0 位：x 為 0，想走 1</text>
+        <text x="380" y="265.3" font-size="12" fill="#7c3aed" text-anchor="start" font-weight="600">存在，結果此位為 1</text>
+        <text x="380" y="310.7" font-size="13" fill="#7c3aed" text-anchor="start" font-weight="700">抵達 0101 = 5，8 XOR 5 = 1101 = 13</text>
+      </g>
+    </svg>
+    <div class="diagram-caption">圖：插入 0、5、4、1 後的 Trie，每個節點往下的邊代表該層的位元。查詢 x = 8 時沿紫色路徑由高位往低位，每層優先走與 x 相反的位元。</div>
+  </div>
+  <p>例：插入 0、5、4、1，以 B = 4 個位元表示為 0000、0101、0100、0001，查詢 x = 8 = 1000。第 3 位 x 為 1，走 0；第 2 位 x 為 0，走 1；第 1 位想走 1 但不存在，只能走 0；第 0 位走 1。最後抵達 0101 = 5，結果為 8 XOR 5 = 1101 = 13。這四個數正是陣列 5 1 5 9 的前四個前綴 XOR，13 就是該陣列最大的子陣列 XOR。</p>
+  <h4>實作</h4>
+  <p>以 <code>trie[v][c]</code> 存節點 v 往位元 c 走的子節點編號。根節點的編號是 0，而根不會是任何節點的子節點，所以可以用 0 代表子節點不存在。插入時子節點不存在就配置新節點，查詢時依上述規則往下走，完整程式整理在本章模板速查。</p>
+  <h4>複雜度</h4>
+  <p>插入與查詢都走 B 層，時間 O(B)。每次插入最多新增 B 個節點，插入 m 個數最多 B·m + 1 個節點。n = 2·10<sup>5</sup>、B = 30 時約 6·10<sup>6</sup> 個節點，以 <code>vector&lt;array&lt;int, 2&gt;&gt;</code> 事先配置約 48 MB。</p>
+  <h4>常見變形</h4>
+  <ul>
+    <li>最大子陣列 XOR：先插入 P<sub>0</sub> = 0，再對每個前綴 XOR P<sub>r</sub> 先查詢、後插入，查到的一定是更前面的前綴，對應的子陣列至少有一個元素。</li>
+    <li>最小 XOR：改成優先走與 x 相同的子節點。</li>
+    <li>需要刪除數字時，每個節點多存「經過這個節點的數字個數」，刪除時沿路減一，查詢時只走個數大於 0 的子節點。</li>
+  </ul>
+  <p class="cses-related">本章相關題目：<a href="#p1655">Maximum Xor Subarray</a>。</p>
+</div>
+
+<div class="cses-tech" id="c11-linear-basis">
+  <h3>線性基</h3>
+  <p>從 n 個數中任選一個子集合做 XOR，常見的問法有：能得到的最大值、能得到幾種不同的值、某個值能否得到。子集合共有 2<sup>n</sup> 個，n 到 2·10<sup>5</sup> 時無法枚舉，需要先掌握子集合 XOR 值的結構。</p>
+  <h4>核心想法</h4>
+  <p>XOR 是每個位元各自做「1 + 1 = 0」的加法，B 個位元的整數可以看成長度 B 的 0／1 向量，子集合 XOR 就是挑出若干向量相加。線性基是一組最高位元互不相同的數，從中選出若干個做 XOR 所能得到的值，與原陣列所有子集合 XOR 能得到的值完全相同。最高位元互不相同，所以 B 個位元最多只有 B 個基底。</p>
+  <p>程式以 <code>basis[b]</code> 存最高位元為 b 的基底，0 代表不存在。插入 x 時由高位往低位，只處理 x 中為 1 的位元 b：</p>
+  <ul>
+    <li><code>basis[b]</code> 為 0：把目前的 x 放進 <code>basis[b]</code>，結束插入。此時 x 比 b 高的位元都已經是 0，最高位元正好是 b。</li>
+    <li><code>basis[b]</code> 不為 0：把 x 換成 x XOR <code>basis[b]</code> 以消去第 b 位，繼續處理更低的位元。</li>
+    <li>x 一路被消成 0：x 能由現有的基底湊出，加入它不會產生新的值，不放進線性基。</li>
+  </ul>
+  <p>消去不會改變能得到的值：替換後的數再 XOR 一次 <code>basis[b]</code> 就還原成 x，兩者可以互相換算。<code>basis[b]</code> 的最高位元是 b，XOR 它只影響第 b 位與更低的位元，已經消成 0 的高位不會再變回 1。依序插入 9、12、6、10，以 4 個位元表示：</p>
+  <table>
+    <thead><tr><th>插入</th><th>消去過程</th><th>結果</th></tr></thead>
+    <tbody>
+      <tr><td>9 = 1001</td><td>第 3 位的 <code>basis[3]</code> 為空</td><td><code>basis[3]</code> = 1001</td></tr>
+      <tr><td>12 = 1100</td><td>第 3 位 XOR 1001 得 0101，第 2 位的 <code>basis[2]</code> 為空</td><td><code>basis[2]</code> = 0101</td></tr>
+      <tr><td>6 = 0110</td><td>第 2 位 XOR 0101 得 0011，第 1 位的 <code>basis[1]</code> 為空</td><td><code>basis[1]</code> = 0011</td></tr>
+      <tr><td>10 = 1010</td><td>第 3 位 XOR 1001 得 0011，第 1 位 XOR 0011 得 0000</td><td>被消成 0，不放入</td></tr>
+    </tbody>
+  </table>
+  <p>10 被消成 0，因為 10 = 12 XOR 6，能由前面的數湊出。</p>
+  <h4>相異值的個數</h4>
+  <p>設線性基有 r 個基底，2<sup>r</sup> 種選法得到的值兩兩不同，所以相異的子集合 XOR 值恰好有 2<sup>r</sup> 種。上例 r = 3，16 個子集合共得到 0、3、5、6、9、10、12、15 這 8 種值。</p>
+  <details class="collapse">
+    <summary>為什麼不同的選法得到不同的值 <span class="collapse-tag">證明</span></summary>
+    <div class="collapse-body"><p>若兩種不同的選法得到相同的值，把兩個結果做 XOR 會得到 0。兩邊都選的基底互相抵消，等於只把「只被其中一方選到」的那些基底做 XOR 得到 0。這些基底之中最高位元最大的那一個，其餘基底的最高位元都比它低，在它的最高位元上都是 0，所以 XOR 結果在這個位元必定是 1，不可能等於 0，矛盾。</p></div>
+  </details>
+  <h4>最大值</h4>
+  <p><code>ans</code> 從 0 開始，由最高位往低位，每個位元執行 <code>ans = max(ans, ans ^ basis[b])</code>。<code>basis[b]</code> 只影響第 b 位與更低的位元，XOR 後變大恰好代表 <code>ans</code> 的第 b 位由 0 變成 1。依「比較大小只看最高的相異位元」，能讓第 b 位變成 1 就一定要選。處理第 b 位時，更高位的基底已經決定，剩下的基底中只有 <code>basis[b]</code> 能改變第 b 位，所以逐位決定的結果就是最大值。</p>
+  <div class="diagram">
+    <svg viewBox="0 0 720 232" xmlns="http://www.w3.org/2000/svg" aria-label="線性基示意圖：插入 9、12、6、10 後 basis[3] = 1001、basis[2] = 0101、basis[1] = 0011，求最大值時 ans 依序為 0、9、12、15">
+      <g font-family="JetBrains Mono, monospace">
+        <text x="20" y="24" font-size="13" fill="#0a0a0f" text-anchor="start" font-weight="600">插入 9、12、6、10 後的線性基</text>
+        <text x="124" y="50.0" font-size="11" fill="#6b6b7e" text-anchor="middle">3</text>
+        <text x="154" y="50.0" font-size="11" fill="#6b6b7e" text-anchor="middle">2</text>
+        <text x="184" y="50.0" font-size="11" fill="#6b6b7e" text-anchor="middle">1</text>
+        <text x="214" y="50.0" font-size="11" fill="#6b6b7e" text-anchor="middle">0</text>
+        <text x="100" y="73.3" font-size="12" fill="#0a0a0f" text-anchor="end">basis[3]</text>
+        <rect x="110" y="56" width="28" height="26" rx="4" fill="#ede9fe" stroke="#7c3aed" stroke-width="1" />
+        <text x="124" y="73.7" font-size="13" fill="#7c3aed" text-anchor="middle" font-weight="700">1</text>
+        <rect x="140" y="56" width="28" height="26" rx="4" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1" />
+        <text x="154" y="73.7" font-size="13" fill="#6b6b7e" text-anchor="middle">0</text>
+        <rect x="170" y="56" width="28" height="26" rx="4" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1" />
+        <text x="184" y="73.7" font-size="13" fill="#6b6b7e" text-anchor="middle">0</text>
+        <rect x="200" y="56" width="28" height="26" rx="4" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1" />
+        <text x="214" y="73.7" font-size="13" fill="#0a0a0f" text-anchor="middle">1</text>
+        <text x="236" y="73.7" font-size="13" fill="#0a0a0f" text-anchor="start">= 9</text>
+        <text x="100" y="105.3" font-size="12" fill="#0a0a0f" text-anchor="end">basis[2]</text>
+        <rect x="110" y="88" width="28" height="26" rx="4" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1" />
+        <text x="124" y="105.7" font-size="13" fill="#6b6b7e" text-anchor="middle">0</text>
+        <rect x="140" y="88" width="28" height="26" rx="4" fill="#ede9fe" stroke="#7c3aed" stroke-width="1" />
+        <text x="154" y="105.7" font-size="13" fill="#7c3aed" text-anchor="middle" font-weight="700">1</text>
+        <rect x="170" y="88" width="28" height="26" rx="4" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1" />
+        <text x="184" y="105.7" font-size="13" fill="#6b6b7e" text-anchor="middle">0</text>
+        <rect x="200" y="88" width="28" height="26" rx="4" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1" />
+        <text x="214" y="105.7" font-size="13" fill="#0a0a0f" text-anchor="middle">1</text>
+        <text x="236" y="105.7" font-size="13" fill="#0a0a0f" text-anchor="start">= 5</text>
+        <text x="100" y="137.3" font-size="12" fill="#0a0a0f" text-anchor="end">basis[1]</text>
+        <rect x="110" y="120" width="28" height="26" rx="4" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1" />
+        <text x="124" y="137.7" font-size="13" fill="#6b6b7e" text-anchor="middle">0</text>
+        <rect x="140" y="120" width="28" height="26" rx="4" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1" />
+        <text x="154" y="137.7" font-size="13" fill="#6b6b7e" text-anchor="middle">0</text>
+        <rect x="170" y="120" width="28" height="26" rx="4" fill="#ede9fe" stroke="#7c3aed" stroke-width="1" />
+        <text x="184" y="137.7" font-size="13" fill="#7c3aed" text-anchor="middle" font-weight="700">1</text>
+        <rect x="200" y="120" width="28" height="26" rx="4" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1" />
+        <text x="214" y="137.7" font-size="13" fill="#0a0a0f" text-anchor="middle">1</text>
+        <text x="236" y="137.7" font-size="13" fill="#0a0a0f" text-anchor="start">= 3</text>
+        <text x="100" y="169.3" font-size="12" fill="#0a0a0f" text-anchor="end">basis[0]</text>
+        <rect x="110" y="152" width="28" height="26" rx="4" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1" stroke-dasharray="3 3" />
+        <rect x="140" y="152" width="28" height="26" rx="4" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1" stroke-dasharray="3 3" />
+        <rect x="170" y="152" width="28" height="26" rx="4" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1" stroke-dasharray="3 3" />
+        <rect x="200" y="152" width="28" height="26" rx="4" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1" stroke-dasharray="3 3" />
+        <text x="236" y="169.7" font-size="13" fill="#6b6b7e" text-anchor="start">空</text>
+        <text x="20" y="206" font-size="11" fill="#6b6b7e" text-anchor="start">紫色格是各基底的最高位元，位置互不相同</text>
+        <text x="330" y="24" font-size="13" fill="#0a0a0f" text-anchor="start" font-weight="600">求最大值：由高位往低位貪心</text>
+        <text x="434" y="50.0" font-size="11" fill="#6b6b7e" text-anchor="middle">3</text>
+        <text x="464" y="50.0" font-size="11" fill="#6b6b7e" text-anchor="middle">2</text>
+        <text x="494" y="50.0" font-size="11" fill="#6b6b7e" text-anchor="middle">1</text>
+        <text x="524" y="50.0" font-size="11" fill="#6b6b7e" text-anchor="middle">0</text>
+        <text x="410" y="73.3" font-size="12" fill="#0a0a0f" text-anchor="end">開始</text>
+        <rect x="420" y="56" width="28" height="26" rx="4" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1" />
+        <text x="434" y="73.7" font-size="13" fill="#6b6b7e" text-anchor="middle">0</text>
+        <rect x="450" y="56" width="28" height="26" rx="4" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1" />
+        <text x="464" y="73.7" font-size="13" fill="#6b6b7e" text-anchor="middle">0</text>
+        <rect x="480" y="56" width="28" height="26" rx="4" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1" />
+        <text x="494" y="73.7" font-size="13" fill="#6b6b7e" text-anchor="middle">0</text>
+        <rect x="510" y="56" width="28" height="26" rx="4" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1" />
+        <text x="524" y="73.7" font-size="13" fill="#6b6b7e" text-anchor="middle">0</text>
+        <text x="548" y="73.7" font-size="13" fill="#0a0a0f" text-anchor="start">= 0</text>
+        <text x="410" y="105.3" font-size="12" fill="#0a0a0f" text-anchor="end">b = 3</text>
+        <rect x="420" y="88" width="28" height="26" rx="4" fill="#dcfce7" stroke="#15803d" stroke-width="1" />
+        <text x="434" y="105.7" font-size="13" fill="#15803d" text-anchor="middle" font-weight="700">1</text>
+        <rect x="450" y="88" width="28" height="26" rx="4" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1" />
+        <text x="464" y="105.7" font-size="13" fill="#6b6b7e" text-anchor="middle">0</text>
+        <rect x="480" y="88" width="28" height="26" rx="4" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1" />
+        <text x="494" y="105.7" font-size="13" fill="#6b6b7e" text-anchor="middle">0</text>
+        <rect x="510" y="88" width="28" height="26" rx="4" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1" />
+        <text x="524" y="105.7" font-size="13" fill="#0a0a0f" text-anchor="middle">1</text>
+        <text x="548" y="105.7" font-size="13" fill="#0a0a0f" text-anchor="start">= 9</text>
+        <text x="596" y="105.3" font-size="12" fill="#15803d" text-anchor="start">選 basis[3]</text>
+        <text x="410" y="137.3" font-size="12" fill="#0a0a0f" text-anchor="end">b = 2</text>
+        <rect x="420" y="120" width="28" height="26" rx="4" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1" />
+        <text x="434" y="137.7" font-size="13" fill="#0a0a0f" text-anchor="middle">1</text>
+        <rect x="450" y="120" width="28" height="26" rx="4" fill="#dcfce7" stroke="#15803d" stroke-width="1" />
+        <text x="464" y="137.7" font-size="13" fill="#15803d" text-anchor="middle" font-weight="700">1</text>
+        <rect x="480" y="120" width="28" height="26" rx="4" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1" />
+        <text x="494" y="137.7" font-size="13" fill="#6b6b7e" text-anchor="middle">0</text>
+        <rect x="510" y="120" width="28" height="26" rx="4" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1" />
+        <text x="524" y="137.7" font-size="13" fill="#6b6b7e" text-anchor="middle">0</text>
+        <text x="548" y="137.7" font-size="13" fill="#0a0a0f" text-anchor="start">= 12</text>
+        <text x="596" y="137.3" font-size="12" fill="#15803d" text-anchor="start">選 basis[2]</text>
+        <text x="410" y="169.3" font-size="12" fill="#0a0a0f" text-anchor="end">b = 1</text>
+        <rect x="420" y="152" width="28" height="26" rx="4" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1" />
+        <text x="434" y="169.7" font-size="13" fill="#0a0a0f" text-anchor="middle">1</text>
+        <rect x="450" y="152" width="28" height="26" rx="4" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1" />
+        <text x="464" y="169.7" font-size="13" fill="#0a0a0f" text-anchor="middle">1</text>
+        <rect x="480" y="152" width="28" height="26" rx="4" fill="#dcfce7" stroke="#15803d" stroke-width="1" />
+        <text x="494" y="169.7" font-size="13" fill="#15803d" text-anchor="middle" font-weight="700">1</text>
+        <rect x="510" y="152" width="28" height="26" rx="4" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1" />
+        <text x="524" y="169.7" font-size="13" fill="#0a0a0f" text-anchor="middle">1</text>
+        <text x="548" y="169.7" font-size="13" fill="#0a0a0f" text-anchor="start">= 15</text>
+        <text x="596" y="169.3" font-size="12" fill="#15803d" text-anchor="start">選 basis[1]</text>
+        <text x="410" y="201.3" font-size="12" fill="#0a0a0f" text-anchor="end">b = 0</text>
+        <rect x="420" y="184" width="28" height="26" rx="4" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1" />
+        <text x="434" y="201.7" font-size="13" fill="#0a0a0f" text-anchor="middle">1</text>
+        <rect x="450" y="184" width="28" height="26" rx="4" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1" />
+        <text x="464" y="201.7" font-size="13" fill="#0a0a0f" text-anchor="middle">1</text>
+        <rect x="480" y="184" width="28" height="26" rx="4" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1" />
+        <text x="494" y="201.7" font-size="13" fill="#0a0a0f" text-anchor="middle">1</text>
+        <rect x="510" y="184" width="28" height="26" rx="4" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1" />
+        <text x="524" y="201.7" font-size="13" fill="#0a0a0f" text-anchor="middle">1</text>
+        <text x="548" y="201.7" font-size="13" fill="#7c3aed" text-anchor="start" font-weight="700">= 15</text>
+        <text x="596" y="201.3" font-size="12" fill="#6b6b7e" text-anchor="start">basis[0] 為空</text>
+      </g>
+    </svg>
+    <div class="diagram-caption">圖：左側是插入完成的線性基，10 被消成 0 沒有放入。右側由第 3 位往下，XOR 上 <code>basis[b]</code> 後變大就選，綠色格是這一步由 0 變成 1 的位元，最大值為 15。</div>
+  </div>
+  <p>上例 <code>ans</code> 依序為 0、9、12、15，最大值是 15，對應原陣列的 9 XOR 6。</p>
+  <h4>複雜度</h4>
+  <p>每次插入最多處理 B 個位元，n 個數共 O(nB)，n = 2·10<sup>5</sup>、B = 30 時約 6·10<sup>6</sup> 次運算。求最大值 O(B)，空間只需 B 個整數。</p>
+  <h4>常見變形</h4>
+  <ul>
+    <li>判斷 v 能否湊出：對 v 做同樣的消去，最後變成 0 代表可以。</li>
+    <li>由小到大列出相異值、求第 k 小：先化成<a href="#c11-basis-reduced">最簡形式</a>。</li>
+    <li>數值到 10<sup>18</sup> 時，型別改為 <code>long long</code>，位元數改為 60。</li>
+  </ul>
+  <div class="callout callout-warn"><div class="callout-icon">!</div><div class="callout-body"><strong>空集合與 0</strong>0 不會被放進線性基，但空集合的 XOR 值 0 永遠能得到，2<sup>r</sup> 種值包含 0。題目只考慮非空子集合時，若 r &lt; n，代表有數字被消成 0，也就是某個非空子集合的 XOR 為 0，0 仍然能得到；若 r = n，只有空集合能得到 0。</div></div>
+  <p class="cses-related">本章相關題目：<a href="#p3191">Maximum Xor Subset</a>、<a href="#p3211">Number of Subset Xors</a>、<a href="#p3192">K Subset Xors</a>。</p>
+</div>
+
+<div class="cses-tech" id="c11-basis-reduced">
+  <h3>線性基的最簡形式</h3>
+  <p>線性基能回答「有哪些值」，但要由小到大列出子集合 XOR 值，例如求第 k 小時，基底的各種選法與結果的大小沒有直接的對應。把線性基化成最簡形式後，選法的編號與結果的大小順序會完全一致。</p>
+  <h4>化簡</h4>
+  <p>最簡形式要求每個基底的最高位元只在該基底中為 1，在其他基底中都是 0。做法是由低位往高位處理每個存在的 <code>basis[b]</code>，對每個更高位的 <code>basis[c]</code>，若它的第 b 位為 1，就讓它 XOR 上 <code>basis[b]</code>。</p>
+  <p>XOR 上較低位的基底不會改變 <code>basis[c]</code> 的最高位元，能湊出的值也不變。由低位往高位處理，輪到 <code>basis[b]</code> 時，它在更低的各個基底最高位元上已經是 0，因此 XOR 進 <code>basis[c]</code> 不會讓先前清掉的位元重新變成 1。</p>
+  <div class="diagram">
+    <svg viewBox="0 0 720 212" xmlns="http://www.w3.org/2000/svg" aria-label="線性基化簡示意圖：basis[3] = 1110 依序 XOR basis[1] = 0011 與 basis[2] = 0101 後變成 1000，每個最高位元只在自己的基底中為 1">
+      <defs>
+        <marker id="c11-mk-red" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#6b6b7e" /></marker>
+      </defs>
+      <g font-family="JetBrains Mono, monospace">
+        <text x="160" y="26.7" font-size="13" fill="#0a0a0f" text-anchor="middle" font-weight="600">化簡前</text>
+        <text x="114" y="46.0" font-size="11" fill="#6b6b7e" text-anchor="middle">3</text>
+        <text x="144" y="46.0" font-size="11" fill="#6b6b7e" text-anchor="middle">2</text>
+        <text x="174" y="46.0" font-size="11" fill="#6b6b7e" text-anchor="middle">1</text>
+        <text x="204" y="46.0" font-size="11" fill="#6b6b7e" text-anchor="middle">0</text>
+        <text x="92" y="69.3" font-size="12" fill="#0a0a0f" text-anchor="end">basis[3]</text>
+        <rect x="100" y="52" width="28" height="26" rx="4" fill="#ede9fe" stroke="#7c3aed" stroke-width="1" />
+        <text x="114" y="69.7" font-size="13" fill="#7c3aed" text-anchor="middle" font-weight="700">1</text>
+        <rect x="130" y="52" width="28" height="26" rx="4" fill="#fafaf8" stroke="#ff3d1f" stroke-width="1.5" />
+        <text x="144" y="69.7" font-size="13" fill="#ff3d1f" text-anchor="middle" font-weight="700">1</text>
+        <rect x="160" y="52" width="28" height="26" rx="4" fill="#fafaf8" stroke="#ff3d1f" stroke-width="1.5" />
+        <text x="174" y="69.7" font-size="13" fill="#ff3d1f" text-anchor="middle" font-weight="700">1</text>
+        <rect x="190" y="52" width="28" height="26" rx="4" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1" />
+        <text x="204" y="69.7" font-size="13" fill="#6b6b7e" text-anchor="middle">0</text>
+        <text x="228" y="69.7" font-size="13" fill="#0a0a0f" text-anchor="start">= 14</text>
+        <text x="92" y="101.3" font-size="12" fill="#0a0a0f" text-anchor="end">basis[2]</text>
+        <rect x="100" y="84" width="28" height="26" rx="4" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1" />
+        <text x="114" y="101.7" font-size="13" fill="#6b6b7e" text-anchor="middle">0</text>
+        <rect x="130" y="84" width="28" height="26" rx="4" fill="#ede9fe" stroke="#7c3aed" stroke-width="1" />
+        <text x="144" y="101.7" font-size="13" fill="#7c3aed" text-anchor="middle" font-weight="700">1</text>
+        <rect x="160" y="84" width="28" height="26" rx="4" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1" />
+        <text x="174" y="101.7" font-size="13" fill="#6b6b7e" text-anchor="middle">0</text>
+        <rect x="190" y="84" width="28" height="26" rx="4" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1" />
+        <text x="204" y="101.7" font-size="13" fill="#0a0a0f" text-anchor="middle">1</text>
+        <text x="228" y="101.7" font-size="13" fill="#0a0a0f" text-anchor="start">= 5</text>
+        <text x="92" y="133.3" font-size="12" fill="#0a0a0f" text-anchor="end">basis[1]</text>
+        <rect x="100" y="116" width="28" height="26" rx="4" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1" />
+        <text x="114" y="133.7" font-size="13" fill="#6b6b7e" text-anchor="middle">0</text>
+        <rect x="130" y="116" width="28" height="26" rx="4" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1" />
+        <text x="144" y="133.7" font-size="13" fill="#6b6b7e" text-anchor="middle">0</text>
+        <rect x="160" y="116" width="28" height="26" rx="4" fill="#ede9fe" stroke="#7c3aed" stroke-width="1" />
+        <text x="174" y="133.7" font-size="13" fill="#7c3aed" text-anchor="middle" font-weight="700">1</text>
+        <rect x="190" y="116" width="28" height="26" rx="4" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1" />
+        <text x="204" y="133.7" font-size="13" fill="#0a0a0f" text-anchor="middle">1</text>
+        <text x="228" y="133.7" font-size="13" fill="#0a0a0f" text-anchor="start">= 3</text>
+        <text x="540" y="26.7" font-size="13" fill="#0a0a0f" text-anchor="middle" font-weight="600">化簡後</text>
+        <text x="494" y="46.0" font-size="11" fill="#6b6b7e" text-anchor="middle">3</text>
+        <text x="524" y="46.0" font-size="11" fill="#6b6b7e" text-anchor="middle">2</text>
+        <text x="554" y="46.0" font-size="11" fill="#6b6b7e" text-anchor="middle">1</text>
+        <text x="584" y="46.0" font-size="11" fill="#6b6b7e" text-anchor="middle">0</text>
+        <text x="472" y="69.3" font-size="12" fill="#0a0a0f" text-anchor="end">basis[3]</text>
+        <rect x="480" y="52" width="28" height="26" rx="4" fill="#ede9fe" stroke="#7c3aed" stroke-width="1" />
+        <text x="494" y="69.7" font-size="13" fill="#7c3aed" text-anchor="middle" font-weight="700">1</text>
+        <rect x="510" y="52" width="28" height="26" rx="4" fill="#dcfce7" stroke="#15803d" stroke-width="1" />
+        <text x="524" y="69.7" font-size="13" fill="#15803d" text-anchor="middle" font-weight="700">0</text>
+        <rect x="540" y="52" width="28" height="26" rx="4" fill="#dcfce7" stroke="#15803d" stroke-width="1" />
+        <text x="554" y="69.7" font-size="13" fill="#15803d" text-anchor="middle" font-weight="700">0</text>
+        <rect x="570" y="52" width="28" height="26" rx="4" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1" />
+        <text x="584" y="69.7" font-size="13" fill="#6b6b7e" text-anchor="middle">0</text>
+        <text x="608" y="69.7" font-size="13" fill="#0a0a0f" text-anchor="start">= 8</text>
+        <text x="472" y="101.3" font-size="12" fill="#0a0a0f" text-anchor="end">basis[2]</text>
+        <rect x="480" y="84" width="28" height="26" rx="4" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1" />
+        <text x="494" y="101.7" font-size="13" fill="#6b6b7e" text-anchor="middle">0</text>
+        <rect x="510" y="84" width="28" height="26" rx="4" fill="#ede9fe" stroke="#7c3aed" stroke-width="1" />
+        <text x="524" y="101.7" font-size="13" fill="#7c3aed" text-anchor="middle" font-weight="700">1</text>
+        <rect x="540" y="84" width="28" height="26" rx="4" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1" />
+        <text x="554" y="101.7" font-size="13" fill="#6b6b7e" text-anchor="middle">0</text>
+        <rect x="570" y="84" width="28" height="26" rx="4" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1" />
+        <text x="584" y="101.7" font-size="13" fill="#0a0a0f" text-anchor="middle">1</text>
+        <text x="608" y="101.7" font-size="13" fill="#0a0a0f" text-anchor="start">= 5</text>
+        <text x="472" y="133.3" font-size="12" fill="#0a0a0f" text-anchor="end">basis[1]</text>
+        <rect x="480" y="116" width="28" height="26" rx="4" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1" />
+        <text x="494" y="133.7" font-size="13" fill="#6b6b7e" text-anchor="middle">0</text>
+        <rect x="510" y="116" width="28" height="26" rx="4" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1" />
+        <text x="524" y="133.7" font-size="13" fill="#6b6b7e" text-anchor="middle">0</text>
+        <rect x="540" y="116" width="28" height="26" rx="4" fill="#ede9fe" stroke="#7c3aed" stroke-width="1" />
+        <text x="554" y="133.7" font-size="13" fill="#7c3aed" text-anchor="middle" font-weight="700">1</text>
+        <rect x="570" y="116" width="28" height="26" rx="4" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1" />
+        <text x="584" y="133.7" font-size="13" fill="#0a0a0f" text-anchor="middle">1</text>
+        <text x="608" y="133.7" font-size="13" fill="#0a0a0f" text-anchor="start">= 3</text>
+        <line x1="300" y1="97" x2="386" y2="97" stroke="#6b6b7e" stroke-width="1.5" marker-end="url(#c11-mk-red)" />
+        <text x="343" y="88.3" font-size="12" fill="#6b6b7e" text-anchor="middle">化簡</text>
+        <text x="20" y="172" font-size="12" fill="#0a0a0f" text-anchor="start">處理 basis[1]：basis[3] 的第 1 位為 1，1110 XOR 0011 = 1101</text>
+        <text x="20" y="196" font-size="12" fill="#0a0a0f" text-anchor="start">處理 basis[2]：basis[3] 的第 2 位為 1，1101 XOR 0101 = 1000</text>
+      </g>
+    </svg>
+    <div class="diagram-caption">圖：紫色格是各基底的最高位元。化簡前 <code>basis[3]</code> 在第 2、1 位（橙色）與其他基底的最高位元重疊，由低位往高位消去後變成綠色的 0。</div>
+  </div>
+  <p>例：依序插入 3、5、14、8 得到 <code>basis[1]</code> = 0011、<code>basis[2]</code> = 0101、<code>basis[3]</code> = 1110，8 被消成 0。化簡時 <code>basis[3]</code> 的第 1 位為 1，XOR 0011 得 1101；第 2 位也為 1，再 XOR 0101 得 1000。最後的基底為 0011、0101、1000。</p>
+  <h4>依大小列舉</h4>
+  <p>化簡後依最高位元由小到大存成 v<sub>0</sub>, v<sub>1</sub>, …, v<sub>r-1</sub>。任選一些基底做 XOR，結果在 v<sub>i</sub> 的最高位元上為 1，若且唯若選了 v<sub>i</sub>，因為只有 v<sub>i</sub> 在這個位元上是 1。</p>
+  <p>把選法寫成整數 j，j 的第 i 位為 1 代表選取 v<sub>i</sub>。比較兩種選法時，找出兩者選擇不同、編號最大的基底 v<sub>i</sub>。比 v<sub>i</sub> 的最高位元更高的位元，只受編號比 i 大的基底影響，兩種選法對這些基底的選擇相同，所以這些位元都相同。在 v<sub>i</sub> 的最高位元上，選了 v<sub>i</sub> 的一方為 1，另一方為 0。因此 j 越大 XOR 值越大，j = 0, 1, 2, … 依序得到由小到大的相異值。</p>
+  <table>
+    <thead><tr><th>j</th><th>二進位</th><th>選取的基底</th><th>XOR 值</th></tr></thead>
+    <tbody>
+      <tr><td>0</td><td>000</td><td>無</td><td>0</td></tr>
+      <tr><td>1</td><td>001</td><td>v<sub>0</sub> = 0011</td><td>3</td></tr>
+      <tr><td>2</td><td>010</td><td>v<sub>1</sub> = 0101</td><td>5</td></tr>
+      <tr><td>3</td><td>011</td><td>v<sub>0</sub>、v<sub>1</sub></td><td>6</td></tr>
+      <tr><td>4</td><td>100</td><td>v<sub>2</sub> = 1000</td><td>8</td></tr>
+      <tr><td>5</td><td>101</td><td>v<sub>0</sub>、v<sub>2</sub></td><td>11</td></tr>
+      <tr><td>6</td><td>110</td><td>v<sub>1</sub>、v<sub>2</sub></td><td>13</td></tr>
+      <tr><td>7</td><td>111</td><td>全部</td><td>14</td></tr>
+    </tbody>
+  </table>
+  <h4>每個值出現的次數</h4>
+  <p>n 個數、r 個基底時，每個相異值恰好由 2<sup>n-r</sup> 個子集合得到。上例 n = 4、r = 3，16 個子集合由小到大的 XOR 值為 0 0 3 3 5 5 6 6 8 8 11 11 13 13 14 14。含重複時第 k 小（從 0 起算）的值，就是 j = k / 2<sup>n-r</sup> 取整數部分所對應的值。</p>
+  <details class="collapse">
+    <summary>為什麼每個值出現的次數相同 <span class="collapse-tag">證明</span></summary>
+    <div class="collapse-body"><p>兩個子集合 S 與 T 合併後移除同時屬於兩者的元素，新子集合的 XOR 值等於兩者 XOR 值的 XOR，因為共同元素被 XOR 兩次而抵消。固定一個 XOR 值為 v 的子集合 S，S 與每個 XOR 值為 0 的子集合 Z 依上述方式合併，都得到 XOR 值為 v 的子集合，而且不同的 Z 得到不同的結果。反過來，任一個 XOR 值為 v 的子集合 T 與 S 合併會得到 XOR 值為 0 的子集合，S 再與它合併正好還原成 T。因此 XOR 值為 v 的子集合與 XOR 值為 0 的子集合一樣多，全部 2<sup>n</sup> 個子集合平均分給 2<sup>r</sup> 個值，每個值 2<sup>n-r</sup> 個。</p></div>
+  </details>
+  <h4>複雜度</h4>
+  <p>化簡需要 O(B<sup>2</sup>)，算出第 j 小的相異值需要 O(r)，輸出前 k 個值約 O(k·r)。</p>
+  <div class="callout callout-warn"><div class="callout-icon">!</div><div class="callout-body"><strong>次數可能溢位</strong>n - r 可能高達 2·10<sup>5</sup>，2<sup>n-r</sup> 無法直接計算。只需要前 k 個值時，把次數從 1 開始倍增，到不小於 k 就停止。</div></div>
+  <p class="cses-related">本章相關題目：<a href="#p3192">K Subset Xors</a>。</p>
+</div>
+
+<div class="cses-tech" id="c11-binom-parity">
+  <h3>二項式係數的奇偶性</h3>
+  <p>XOR 金字塔中，每個數是它左下與右下兩個數的 XOR。給定底層 n 個數求頂端時，逐層模擬需要約 n<sup>2</sup> / 2 次 XOR，n = 2·10<sup>5</sup> 時約 2·10<sup>10</sup> 次，太慢。</p>
+  <p>把頂端一路往下展開，底層第 k 個數（從 0 起算）被 XOR 的次數，等於從頂端走到它的路徑數。路徑共 n - 1 步，每步往左下或右下，其中恰好 k 步往右下，所以次數是二項式係數 C(n - 1, k)，也就是從 n - 1 個物品中選出 k 個的方法數。依 XOR 的抵消性質，只有 C(n - 1, k) 為奇數的數會留在頂端。C(n - 1, k) 本身大到無法直接計算，問題變成如何判斷它的奇偶。</p>
+  <h4>結論</h4>
+  <p>C(m, k) 為奇數，若且唯若 k 的二進位中每個 1 都落在 m 為 1 的位元上，也就是 k 是 m 的子遮罩，寫成 <code>(k &amp; m) == k</code>。這是 Lucas 定理在模 2 時的特例：C(m, k) 除以 2 的餘數，等於 m 與 k 每個位元上的組合數相乘，而單一位元的組合數只有 C(0, 1) = 0，C(0, 0)、C(1, 0)、C(1, 1) 都是 1，所以乘積為 1 若且唯若沒有任何位元是 m 為 0 而 k 為 1。</p>
+  <div class="diagram">
+    <svg viewBox="0 0 720 292" xmlns="http://www.w3.org/2000/svg" aria-label="巴斯卡三角形第 0 到第 7 列，奇數的二項式係數以紫色標示，第 m 列中為奇數的位置 k 恰好是 m 的子遮罩">
+      <g font-family="JetBrains Mono, monospace">
+        <text x="24" y="30.3" font-size="12" fill="#0a0a0f" text-anchor="start">m = 0</text>
+        <text x="84" y="30.3" font-size="12" fill="#6b6b7e" text-anchor="start">000</text>
+        <circle cx="300" cy="26" r="14" fill="#7c3aed" stroke="#7c3aed" stroke-width="1" />
+        <text x="300" y="30.0" font-size="11" fill="#ffffff" text-anchor="middle" font-weight="700">1</text>
+        <text x="24" y="64.3" font-size="12" fill="#0a0a0f" text-anchor="start">m = 1</text>
+        <text x="84" y="64.3" font-size="12" fill="#6b6b7e" text-anchor="start">001</text>
+        <circle cx="282" cy="60" r="14" fill="#7c3aed" stroke="#7c3aed" stroke-width="1" />
+        <text x="282" y="64.0" font-size="11" fill="#ffffff" text-anchor="middle" font-weight="700">1</text>
+        <circle cx="318" cy="60" r="14" fill="#7c3aed" stroke="#7c3aed" stroke-width="1" />
+        <text x="318" y="64.0" font-size="11" fill="#ffffff" text-anchor="middle" font-weight="700">1</text>
+        <text x="24" y="98.3" font-size="12" fill="#0a0a0f" text-anchor="start">m = 2</text>
+        <text x="84" y="98.3" font-size="12" fill="#6b6b7e" text-anchor="start">010</text>
+        <circle cx="264" cy="94" r="14" fill="#7c3aed" stroke="#7c3aed" stroke-width="1" />
+        <text x="264" y="98.0" font-size="11" fill="#ffffff" text-anchor="middle" font-weight="700">1</text>
+        <circle cx="300" cy="94" r="14" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1" />
+        <text x="300" y="98.0" font-size="11" fill="#6b6b7e" text-anchor="middle">2</text>
+        <circle cx="336" cy="94" r="14" fill="#7c3aed" stroke="#7c3aed" stroke-width="1" />
+        <text x="336" y="98.0" font-size="11" fill="#ffffff" text-anchor="middle" font-weight="700">1</text>
+        <text x="24" y="132.3" font-size="12" fill="#0a0a0f" text-anchor="start">m = 3</text>
+        <text x="84" y="132.3" font-size="12" fill="#6b6b7e" text-anchor="start">011</text>
+        <circle cx="246" cy="128" r="14" fill="#7c3aed" stroke="#7c3aed" stroke-width="1" />
+        <text x="246" y="132.0" font-size="11" fill="#ffffff" text-anchor="middle" font-weight="700">1</text>
+        <circle cx="282" cy="128" r="14" fill="#7c3aed" stroke="#7c3aed" stroke-width="1" />
+        <text x="282" y="132.0" font-size="11" fill="#ffffff" text-anchor="middle" font-weight="700">3</text>
+        <circle cx="318" cy="128" r="14" fill="#7c3aed" stroke="#7c3aed" stroke-width="1" />
+        <text x="318" y="132.0" font-size="11" fill="#ffffff" text-anchor="middle" font-weight="700">3</text>
+        <circle cx="354" cy="128" r="14" fill="#7c3aed" stroke="#7c3aed" stroke-width="1" />
+        <text x="354" y="132.0" font-size="11" fill="#ffffff" text-anchor="middle" font-weight="700">1</text>
+        <text x="24" y="166.3" font-size="12" fill="#0a0a0f" text-anchor="start">m = 4</text>
+        <text x="84" y="166.3" font-size="12" fill="#6b6b7e" text-anchor="start">100</text>
+        <circle cx="228" cy="162" r="14" fill="#7c3aed" stroke="#7c3aed" stroke-width="1" />
+        <text x="228" y="166.0" font-size="11" fill="#ffffff" text-anchor="middle" font-weight="700">1</text>
+        <circle cx="264" cy="162" r="14" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1" />
+        <text x="264" y="166.0" font-size="11" fill="#6b6b7e" text-anchor="middle">4</text>
+        <circle cx="300" cy="162" r="14" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1" />
+        <text x="300" y="166.0" font-size="11" fill="#6b6b7e" text-anchor="middle">6</text>
+        <circle cx="336" cy="162" r="14" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1" />
+        <text x="336" y="166.0" font-size="11" fill="#6b6b7e" text-anchor="middle">4</text>
+        <circle cx="372" cy="162" r="14" fill="#7c3aed" stroke="#7c3aed" stroke-width="1" />
+        <text x="372" y="166.0" font-size="11" fill="#ffffff" text-anchor="middle" font-weight="700">1</text>
+        <text x="24" y="200.3" font-size="12" fill="#7c3aed" text-anchor="start" font-weight="600">m = 5</text>
+        <text x="84" y="200.3" font-size="12" fill="#7c3aed" text-anchor="start">101</text>
+        <rect x="188" y="179" width="224" height="34" rx="8" fill="none" stroke="#7c3aed" stroke-width="1" stroke-dasharray="4 3" />
+        <circle cx="210" cy="196" r="14" fill="#7c3aed" stroke="#7c3aed" stroke-width="1" />
+        <text x="210" y="200.0" font-size="11" fill="#ffffff" text-anchor="middle" font-weight="700">1</text>
+        <circle cx="246" cy="196" r="14" fill="#7c3aed" stroke="#7c3aed" stroke-width="1" />
+        <text x="246" y="200.0" font-size="11" fill="#ffffff" text-anchor="middle" font-weight="700">5</text>
+        <circle cx="282" cy="196" r="14" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1" />
+        <text x="282" y="200.0" font-size="11" fill="#6b6b7e" text-anchor="middle">10</text>
+        <circle cx="318" cy="196" r="14" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1" />
+        <text x="318" y="200.0" font-size="11" fill="#6b6b7e" text-anchor="middle">10</text>
+        <circle cx="354" cy="196" r="14" fill="#7c3aed" stroke="#7c3aed" stroke-width="1" />
+        <text x="354" y="200.0" font-size="11" fill="#ffffff" text-anchor="middle" font-weight="700">5</text>
+        <circle cx="390" cy="196" r="14" fill="#7c3aed" stroke="#7c3aed" stroke-width="1" />
+        <text x="390" y="200.0" font-size="11" fill="#ffffff" text-anchor="middle" font-weight="700">1</text>
+        <text x="24" y="234.3" font-size="12" fill="#0a0a0f" text-anchor="start">m = 6</text>
+        <text x="84" y="234.3" font-size="12" fill="#6b6b7e" text-anchor="start">110</text>
+        <circle cx="192" cy="230" r="14" fill="#7c3aed" stroke="#7c3aed" stroke-width="1" />
+        <text x="192" y="234.0" font-size="11" fill="#ffffff" text-anchor="middle" font-weight="700">1</text>
+        <circle cx="228" cy="230" r="14" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1" />
+        <text x="228" y="234.0" font-size="11" fill="#6b6b7e" text-anchor="middle">6</text>
+        <circle cx="264" cy="230" r="14" fill="#7c3aed" stroke="#7c3aed" stroke-width="1" />
+        <text x="264" y="234.0" font-size="11" fill="#ffffff" text-anchor="middle" font-weight="700">15</text>
+        <circle cx="300" cy="230" r="14" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1" />
+        <text x="300" y="234.0" font-size="11" fill="#6b6b7e" text-anchor="middle">20</text>
+        <circle cx="336" cy="230" r="14" fill="#7c3aed" stroke="#7c3aed" stroke-width="1" />
+        <text x="336" y="234.0" font-size="11" fill="#ffffff" text-anchor="middle" font-weight="700">15</text>
+        <circle cx="372" cy="230" r="14" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1" />
+        <text x="372" y="234.0" font-size="11" fill="#6b6b7e" text-anchor="middle">6</text>
+        <circle cx="408" cy="230" r="14" fill="#7c3aed" stroke="#7c3aed" stroke-width="1" />
+        <text x="408" y="234.0" font-size="11" fill="#ffffff" text-anchor="middle" font-weight="700">1</text>
+        <text x="24" y="268.3" font-size="12" fill="#0a0a0f" text-anchor="start">m = 7</text>
+        <text x="84" y="268.3" font-size="12" fill="#6b6b7e" text-anchor="start">111</text>
+        <circle cx="174" cy="264" r="14" fill="#7c3aed" stroke="#7c3aed" stroke-width="1" />
+        <text x="174" y="268.0" font-size="11" fill="#ffffff" text-anchor="middle" font-weight="700">1</text>
+        <circle cx="210" cy="264" r="14" fill="#7c3aed" stroke="#7c3aed" stroke-width="1" />
+        <text x="210" y="268.0" font-size="11" fill="#ffffff" text-anchor="middle" font-weight="700">7</text>
+        <circle cx="246" cy="264" r="14" fill="#7c3aed" stroke="#7c3aed" stroke-width="1" />
+        <text x="246" y="268.0" font-size="11" fill="#ffffff" text-anchor="middle" font-weight="700">21</text>
+        <circle cx="282" cy="264" r="14" fill="#7c3aed" stroke="#7c3aed" stroke-width="1" />
+        <text x="282" y="268.0" font-size="11" fill="#ffffff" text-anchor="middle" font-weight="700">35</text>
+        <circle cx="318" cy="264" r="14" fill="#7c3aed" stroke="#7c3aed" stroke-width="1" />
+        <text x="318" y="268.0" font-size="11" fill="#ffffff" text-anchor="middle" font-weight="700">35</text>
+        <circle cx="354" cy="264" r="14" fill="#7c3aed" stroke="#7c3aed" stroke-width="1" />
+        <text x="354" y="268.0" font-size="11" fill="#ffffff" text-anchor="middle" font-weight="700">21</text>
+        <circle cx="390" cy="264" r="14" fill="#7c3aed" stroke="#7c3aed" stroke-width="1" />
+        <text x="390" y="268.0" font-size="11" fill="#ffffff" text-anchor="middle" font-weight="700">7</text>
+        <circle cx="426" cy="264" r="14" fill="#7c3aed" stroke="#7c3aed" stroke-width="1" />
+        <text x="426" y="268.0" font-size="11" fill="#ffffff" text-anchor="middle" font-weight="700">1</text>
+        <text x="462" y="166.3" font-size="12" fill="#6b6b7e" text-anchor="start">奇數在 k = 0、4</text>
+        <text x="462" y="200.3" font-size="12" fill="#7c3aed" text-anchor="start" font-weight="700">奇數在 k = 0、1、4、5</text>
+        <text x="462" y="234.3" font-size="12" fill="#6b6b7e" text-anchor="start">奇數在 k = 0、2、4、6</text>
+        <text x="462" y="268.3" font-size="12" fill="#6b6b7e" text-anchor="start">k = 0 到 7 全為奇數</text>
+        <circle cx="468" cy="26" r="7" fill="#7c3aed" stroke="#7c3aed" stroke-width="1" />
+        <text x="482" y="30.3" font-size="12" fill="#0a0a0f" text-anchor="start">奇數</text>
+        <circle cx="540" cy="26" r="7" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1" />
+        <text x="554" y="30.3" font-size="12" fill="#0a0a0f" text-anchor="start">偶數</text>
+      </g>
+    </svg>
+    <div class="diagram-caption">圖：巴斯卡三角形第 m 列第 k 個數是 C(m, k)。m = 5 = 101 的子遮罩是 0、1、4、5，恰好是第 5 列中奇數的位置。奇數的位置形成一層套一層的三角形圖樣。</div>
+  </div>
+  <details class="collapse">
+    <summary>不依賴 Lucas 定理的推導 <span class="collapse-tag">證明</span></summary>
+    <div class="collapse-body">
+      <p>C(m, k) 是 (1 + x)<sup>m</sup> 展開後 x<sup>k</sup> 的係數。在模 2 之下 (1 + x)<sup>2</sup> = 1 + 2x + x<sup>2</sup> ≡ 1 + x<sup>2</sup>，反覆平方可得 (1 + x)<sup>4</sup> ≡ (1 + x<sup>2</sup>)<sup>2</sup> ≡ 1 + x<sup>4</sup>，一般而言 t 是 2 的冪次時 (1 + x)<sup>t</sup> ≡ 1 + x<sup>t</sup>。把 m 拆成相異的 2 的冪次相加，例如 m = 5 = 4 + 1：</p>
+      <p>(1 + x)<sup>5</sup> = (1 + x)<sup>4</sup>(1 + x) ≡ (1 + x<sup>4</sup>)(1 + x) = 1 + x + x<sup>4</sup> + x<sup>5</sup>。</p>
+      <p>展開時每個括號選 1 或選 x 的 2<sup>j</sup> 次方，得到的次方 k 是 m 某些位元的和，也就是 m 的子遮罩，而且二進位表示唯一，每個 k 只有一種選法。因此在模 2 之下 x<sup>k</sup> 的係數為 1，若且唯若 k 是 m 的子遮罩。C(5, k) 依序為 1、5、10、10、5、1，奇數恰好出現在 k = 0、1、4、5。</p>
+    </div>
+  </details>
+  <h4>應用到金字塔</h4>
+  <p>頂端等於所有滿足 <code>(k &amp; (n - 1)) == k</code> 的 a<sub>k</sub> 的 XOR，k 從 0 起算，一次掃描 O(n)。例如 n = 8 時 n - 1 = 7 = 111，0 到 7 都是子遮罩，頂端是全部 8 個數的 XOR；n = 6 時 n - 1 = 5 = 101，頂端是 a<sub>0</sub> XOR a<sub>1</sub> XOR a<sub>4</sub> XOR a<sub>5</sub>。</p>
+  <p>同樣的推導適用於金字塔的其他位置。從底層往上第 j 層最左邊的數，等於 j 所有子遮罩 k 的 a<sub>k</sub> 的 XOR。對每個 j 分別枚舉子遮罩共需 O(3<sup>L</sup>) 次，L 是位元數，改用 <a href="#c11-sos-dp">SOS DP</a> 的 XOR 版本可以一次算出全部 j。往上 2 的冪次層時，C(2<sup>t</sup>, i) 只在 i = 0 與 i = 2<sup>t</sup> 時為奇數，這是下一節<a href="#c11-xor-doubling">倍增</a>的基礎。</p>
+  <h4>複雜度</h4>
+  <p>判斷一個 C(m, k) 的奇偶只需一次 AND 與比較，O(1)，不需要計算階乘或取模。</p>
+  <div class="callout callout-info"><div class="callout-icon">i</div><div class="callout-body"><strong>一般的 Lucas 定理</strong>對質數 p，把 m 與 k 寫成 p 進位，m 的各位數字為 m<sub>t</sub>, …, m<sub>1</sub>, m<sub>0</sub>，k 的各位數字為 k<sub>t</sub>, …, k<sub>1</sub>, k<sub>0</sub>，則 C(m, k) 除以 p 的餘數，等於 C(m<sub>t</sub>, k<sub>t</sub>) × … × C(m<sub>0</sub>, k<sub>0</sub>) 除以 p 的餘數，其中 k<sub>i</sub> &gt; m<sub>i</sub> 時 C(m<sub>i</sub>, k<sub>i</sub>) = 0。p 較小而 m 很大時，可以用它計算組合數取模。</div></div>
+  <p class="cses-related">本章相關題目：<a href="#p2419">Xor Pyramid Peak</a>、<a href="#p3194">Xor Pyramid Diagonal</a>、<a href="#p3195">Xor Pyramid Row</a>。</p>
+</div>
+
+<div class="cses-tech" id="c11-xor-doubling">
+  <h3>倍增：一次往上 2<sup>t</sup> 層</h3>
+  <p>Xor Pyramid Row 要求金字塔中的某一整列，也就是從底層往上 d 層後的整列數值。逐層模擬需要約 n·d 次 XOR，d 接近 n 時約 2·10<sup>10</sup> 次，太慢。</p>
+  <h4>核心想法</h4>
+  <p>把某一列由左到右記為 b<sub>0</sub>, b<sub>1</sub>, b<sub>2</sub>, …。往上一層後第 j 個數是 b<sub>j</sub> XOR b<sub>j+1</sub>；往上兩層則是 (b<sub>j</sub> XOR b<sub>j+1</sub>) XOR (b<sub>j+1</sub> XOR b<sub>j+2</sub>)，b<sub>j+1</sub> 出現兩次而抵消，結果是 b<sub>j</sub> XOR b<sub>j+2</sub>。</p>
+  <p>往上 4 層等於往上 2 層做兩次：(b<sub>j</sub> XOR b<sub>j+2</sub>) XOR (b<sub>j+2</sub> XOR b<sub>j+4</sub>) = b<sub>j</sub> XOR b<sub>j+4</sub>。依此歸納，往上 2<sup>t</sup> 層後的第 j 個數，就是 b<sub>j</sub> 與右邊相距 2<sup>t</sup> 的數做 XOR，只需一輪 O(n) 的計算。這與二項式係數的奇偶一致：2<sup>t</sup> 只有一個位元為 1，子遮罩只有 0 與 2<sup>t</sup>，所以 C(2<sup>t</sup>, i) 只在 i = 0 與 i = 2<sup>t</sup> 時為奇數。</p>
+  <p>任何 d 都能拆成相異的 2 的冪次相加，例如 d = 3 = 1 + 2，往上 d 層就是依序往上 1 層、再往上 2 層。這種把步數拆成 2 的冪次、每段以一次大跨度完成的做法稱為倍增。</p>
+  <div class="diagram">
+    <svg viewBox="0 0 720 258" xmlns="http://www.w3.org/2000/svg" aria-label="XOR 金字塔倍增示意圖：左側顯示往上兩層時 b1 被 XOR 兩次而抵消，右側顯示 d = 3 拆成往上 1 層再往上 2 層，陣列原地更新">
+      <g font-family="JetBrains Mono, monospace">
+        <text x="20" y="24" font-size="13" fill="#0a0a0f" text-anchor="start" font-weight="600">往上兩層：b₁ 抵消</text>
+        <line x1="76" y1="160" x2="94" y2="131" stroke="#7c3aed" stroke-width="2" />
+        <line x1="112" y1="160" x2="94" y2="131" stroke="#ff3d1f" stroke-width="2" />
+        <line x1="112" y1="160" x2="130" y2="131" stroke="#ff3d1f" stroke-width="2" />
+        <line x1="148" y1="160" x2="130" y2="131" stroke="#7c3aed" stroke-width="2" />
+        <line x1="94" y1="105" x2="112" y2="76" stroke="#7c3aed" stroke-width="2" />
+        <line x1="130" y1="105" x2="112" y2="76" stroke="#7c3aed" stroke-width="2" />
+        <text x="50" y="177.0" font-size="11" fill="#6b6b7e" text-anchor="end">第 0 層</text>
+        <rect x="60" y="160" width="32" height="26" rx="4" fill="#ede9fe" stroke="#7c3aed" stroke-width="1" />
+        <text x="76" y="177.3" font-size="12" fill="#7c3aed" text-anchor="middle" font-weight="700">2</text>
+        <rect x="96" y="160" width="32" height="26" rx="4" fill="#fafaf8" stroke="#ff3d1f" stroke-width="1.5" />
+        <text x="112" y="177.3" font-size="12" fill="#ff3d1f" text-anchor="middle" font-weight="700">10</text>
+        <rect x="132" y="160" width="32" height="26" rx="4" fill="#ede9fe" stroke="#7c3aed" stroke-width="1" />
+        <text x="148" y="177.3" font-size="12" fill="#7c3aed" text-anchor="middle" font-weight="700">5</text>
+        <rect x="168" y="160" width="32" height="26" rx="4" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1" />
+        <text x="184" y="177.3" font-size="12" fill="#6b6b7e" text-anchor="middle">12</text>
+        <rect x="204" y="160" width="32" height="26" rx="4" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1" />
+        <text x="220" y="177.3" font-size="12" fill="#6b6b7e" text-anchor="middle">9</text>
+        <rect x="240" y="160" width="32" height="26" rx="4" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1" />
+        <text x="256" y="177.3" font-size="12" fill="#6b6b7e" text-anchor="middle">5</text>
+        <rect x="276" y="160" width="32" height="26" rx="4" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1" />
+        <text x="292" y="177.3" font-size="12" fill="#6b6b7e" text-anchor="middle">1</text>
+        <rect x="312" y="160" width="32" height="26" rx="4" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1" />
+        <text x="328" y="177.3" font-size="12" fill="#6b6b7e" text-anchor="middle">5</text>
+        <text x="50" y="122.0" font-size="11" fill="#6b6b7e" text-anchor="end">第 1 層</text>
+        <rect x="78" y="105" width="32" height="26" rx="4" fill="#fafaf8" stroke="#7c3aed" stroke-width="1" />
+        <text x="94" y="122.3" font-size="12" fill="#0a0a0f" text-anchor="middle">8</text>
+        <rect x="114" y="105" width="32" height="26" rx="4" fill="#fafaf8" stroke="#7c3aed" stroke-width="1" />
+        <text x="130" y="122.3" font-size="12" fill="#0a0a0f" text-anchor="middle">15</text>
+        <rect x="150" y="105" width="32" height="26" rx="4" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1" />
+        <text x="166" y="122.3" font-size="12" fill="#6b6b7e" text-anchor="middle">9</text>
+        <rect x="186" y="105" width="32" height="26" rx="4" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1" />
+        <text x="202" y="122.3" font-size="12" fill="#6b6b7e" text-anchor="middle">5</text>
+        <rect x="222" y="105" width="32" height="26" rx="4" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1" />
+        <text x="238" y="122.3" font-size="12" fill="#6b6b7e" text-anchor="middle">12</text>
+        <rect x="258" y="105" width="32" height="26" rx="4" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1" />
+        <text x="274" y="122.3" font-size="12" fill="#6b6b7e" text-anchor="middle">4</text>
+        <rect x="294" y="105" width="32" height="26" rx="4" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1" />
+        <text x="310" y="122.3" font-size="12" fill="#6b6b7e" text-anchor="middle">4</text>
+        <text x="50" y="67.0" font-size="11" fill="#6b6b7e" text-anchor="end">第 2 層</text>
+        <rect x="96" y="50" width="32" height="26" rx="4" fill="#dcfce7" stroke="#15803d" stroke-width="1" />
+        <text x="112" y="67.3" font-size="12" fill="#15803d" text-anchor="middle" font-weight="700">7</text>
+        <rect x="132" y="50" width="32" height="26" rx="4" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1" />
+        <text x="148" y="67.3" font-size="12" fill="#6b6b7e" text-anchor="middle">6</text>
+        <rect x="168" y="50" width="32" height="26" rx="4" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1" />
+        <text x="184" y="67.3" font-size="12" fill="#6b6b7e" text-anchor="middle">12</text>
+        <rect x="204" y="50" width="32" height="26" rx="4" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1" />
+        <text x="220" y="67.3" font-size="12" fill="#6b6b7e" text-anchor="middle">9</text>
+        <rect x="240" y="50" width="32" height="26" rx="4" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1" />
+        <text x="256" y="67.3" font-size="12" fill="#6b6b7e" text-anchor="middle">8</text>
+        <rect x="276" y="50" width="32" height="26" rx="4" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1" />
+        <text x="292" y="67.3" font-size="12" fill="#6b6b7e" text-anchor="middle">0</text>
+        <text x="76" y="204.0" font-size="11" fill="#6b6b7e" text-anchor="middle">b₀</text>
+        <text x="112" y="204.0" font-size="11" fill="#6b6b7e" text-anchor="middle">b₁</text>
+        <text x="148" y="204.0" font-size="11" fill="#6b6b7e" text-anchor="middle">b₂</text>
+        <text x="184" y="204.0" font-size="11" fill="#6b6b7e" text-anchor="middle">b₃</text>
+        <text x="220" y="204.0" font-size="11" fill="#6b6b7e" text-anchor="middle">b₄</text>
+        <text x="256" y="204.0" font-size="11" fill="#6b6b7e" text-anchor="middle">b₅</text>
+        <text x="292" y="204.0" font-size="11" fill="#6b6b7e" text-anchor="middle">b₆</text>
+        <text x="328" y="204.0" font-size="11" fill="#6b6b7e" text-anchor="middle">b₇</text>
+        <text x="20" y="228" font-size="12" fill="#ff3d1f" text-anchor="start">b₁ 經兩條路徑到達 7，被 XOR 兩次而抵消</text>
+        <text x="20" y="248" font-size="12" fill="#15803d" text-anchor="start" font-weight="600">7 = b₀ XOR b₂ = 2 XOR 5</text>
+        <text x="384" y="24" font-size="13" fill="#0a0a0f" text-anchor="start" font-weight="600">d = 3 = 1 + 2：陣列原地更新</text>
+        <line x1="416" y1="160" x2="416" y2="131" stroke="#0f766e" stroke-width="2" />
+        <line x1="452" y1="160" x2="416" y2="131" stroke="#0f766e" stroke-width="2" />
+        <line x1="416" y1="105" x2="416" y2="76" stroke="#7c3aed" stroke-width="2" />
+        <line x1="488" y1="105" x2="416" y2="76" stroke="#7c3aed" stroke-width="2" />
+        <text x="684" y="154" font-size="11" fill="#6b6b7e" text-anchor="end">底層</text>
+        <rect x="400" y="160" width="32" height="26" rx="4" fill="#ccfbf1" stroke="#0f766e" stroke-width="1" />
+        <text x="416" y="177.3" font-size="12" fill="#0f766e" text-anchor="middle" font-weight="700">2</text>
+        <rect x="436" y="160" width="32" height="26" rx="4" fill="#ccfbf1" stroke="#0f766e" stroke-width="1" />
+        <text x="452" y="177.3" font-size="12" fill="#0f766e" text-anchor="middle" font-weight="700">10</text>
+        <rect x="472" y="160" width="32" height="26" rx="4" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1" />
+        <text x="488" y="177.3" font-size="12" fill="#0a0a0f" text-anchor="middle">5</text>
+        <rect x="508" y="160" width="32" height="26" rx="4" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1" />
+        <text x="524" y="177.3" font-size="12" fill="#0a0a0f" text-anchor="middle">12</text>
+        <rect x="544" y="160" width="32" height="26" rx="4" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1" />
+        <text x="560" y="177.3" font-size="12" fill="#0a0a0f" text-anchor="middle">9</text>
+        <rect x="580" y="160" width="32" height="26" rx="4" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1" />
+        <text x="596" y="177.3" font-size="12" fill="#0a0a0f" text-anchor="middle">5</text>
+        <rect x="616" y="160" width="32" height="26" rx="4" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1" />
+        <text x="632" y="177.3" font-size="12" fill="#0a0a0f" text-anchor="middle">1</text>
+        <rect x="652" y="160" width="32" height="26" rx="4" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1" />
+        <text x="668" y="177.3" font-size="12" fill="#0a0a0f" text-anchor="middle">5</text>
+        <text x="648" y="99" font-size="11" fill="#6b6b7e" text-anchor="end">往上 1 層，s = 1</text>
+        <rect x="400" y="105" width="32" height="26" rx="4" fill="#ede9fe" stroke="#7c3aed" stroke-width="1" />
+        <text x="416" y="122.3" font-size="12" fill="#7c3aed" text-anchor="middle" font-weight="700">8</text>
+        <rect x="436" y="105" width="32" height="26" rx="4" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1" />
+        <text x="452" y="122.3" font-size="12" fill="#0a0a0f" text-anchor="middle">15</text>
+        <rect x="472" y="105" width="32" height="26" rx="4" fill="#ede9fe" stroke="#7c3aed" stroke-width="1" />
+        <text x="488" y="122.3" font-size="12" fill="#7c3aed" text-anchor="middle" font-weight="700">9</text>
+        <rect x="508" y="105" width="32" height="26" rx="4" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1" />
+        <text x="524" y="122.3" font-size="12" fill="#0a0a0f" text-anchor="middle">5</text>
+        <rect x="544" y="105" width="32" height="26" rx="4" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1" />
+        <text x="560" y="122.3" font-size="12" fill="#0a0a0f" text-anchor="middle">12</text>
+        <rect x="580" y="105" width="32" height="26" rx="4" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1" />
+        <text x="596" y="122.3" font-size="12" fill="#0a0a0f" text-anchor="middle">4</text>
+        <rect x="616" y="105" width="32" height="26" rx="4" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1" />
+        <text x="632" y="122.3" font-size="12" fill="#0a0a0f" text-anchor="middle">4</text>
+        <text x="576" y="44" font-size="11" fill="#6b6b7e" text-anchor="end">再往上 2 層，s = 2，共 3 層</text>
+        <rect x="400" y="50" width="32" height="26" rx="4" fill="#dcfce7" stroke="#15803d" stroke-width="1" />
+        <text x="416" y="67.3" font-size="12" fill="#15803d" text-anchor="middle" font-weight="700">1</text>
+        <rect x="436" y="50" width="32" height="26" rx="4" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1" />
+        <text x="452" y="67.3" font-size="12" fill="#0a0a0f" text-anchor="middle">10</text>
+        <rect x="472" y="50" width="32" height="26" rx="4" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1" />
+        <text x="488" y="67.3" font-size="12" fill="#0a0a0f" text-anchor="middle">5</text>
+        <rect x="508" y="50" width="32" height="26" rx="4" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1" />
+        <text x="524" y="67.3" font-size="12" fill="#0a0a0f" text-anchor="middle">1</text>
+        <rect x="544" y="50" width="32" height="26" rx="4" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1" />
+        <text x="560" y="67.3" font-size="12" fill="#0a0a0f" text-anchor="middle">8</text>
+        <text x="400" y="214" font-size="12" fill="#0a0a0f" text-anchor="start">a[j] ^= a[j + s]，j 由小到大</text>
+        <text x="400" y="234" font-size="12" fill="#15803d" text-anchor="start" font-weight="600">8 XOR 9 = 1，對應原本相距 1 + 2 = 3 層</text>
+      </g>
+    </svg>
+    <div class="diagram-caption">圖：左側是逐層展開的金字塔，往上兩層時中間的 b<sub>1</sub> 被 XOR 兩次而消失。右側把 d = 3 拆成 1 + 2，先每個數與相距 1 的數 XOR，再與相距 2 的數 XOR，列逐段變短。</div>
+  </div>
+  <p>以底層 2 10 5 12 9 5 1 5、d = 3 為例：</p>
+  <table>
+    <thead><tr><th>步驟</th><th>間距 s</th><th>這一列</th></tr></thead>
+    <tbody>
+      <tr><td>底層</td><td>—</td><td>2 10 5 12 9 5 1 5</td></tr>
+      <tr><td>往上 1 層</td><td>1</td><td>8 15 9 5 12 4 4</td></tr>
+      <tr><td>再往上 2 層</td><td>2</td><td>1 10 5 1 8</td></tr>
+    </tbody>
+  </table>
+  <p>第二步中每個數與相距 2 的數做 XOR：8 XOR 9 = 1、15 XOR 5 = 10、9 XOR 12 = 5、5 XOR 4 = 1、12 XOR 4 = 8，得到底層往上 3 層的列。</p>
+  <h4>原地更新</h4>
+  <p>程式直接在原陣列上執行 <code>a[j] ^= a[j + s]</code>，j 由小到大。更新 <code>a[j]</code> 時讀取的 <code>a[j + s]</code> 索引較大，還沒被更新，仍是上一段的值，因此不需要另開陣列。每段結束後這一列的長度減少 s。</p>
+  <h4>複雜度</h4>
+  <p>d 的每個為 1 的位元處理一段，每段 O(n)，總計 O(n log d)。n = 2·10<sup>5</sup> 時最多 18 段，約 3.6·10<sup>6</sup> 次 XOR。</p>
+  <h4>延伸</h4>
+  <p>同樣的思路適用於「重複套用同一個操作」的問題：先找出套用 2<sup>t</sup> 次的結果如何由套用 2<sup>t-1</sup> 次的結果求出，再依 d 的二進位組合。快速冪、矩陣快速冪、樹上求 LCA 的倍增都屬於這一類。</p>
+  <p class="cses-related">本章相關題目：<a href="#p3195">Xor Pyramid Row</a>。</p>
+</div>
+
+<div class="cses-tech" id="c11-sos-dp">
+  <h3>SOS DP</h3>
+  <p>給定長度 2<sup>B</sup> 的陣列 <code>f</code>，對每個遮罩 mask 求它所有子遮罩 s 的 <code>f[s]</code> 總和。對每個 mask 掃過全部 2<sup>B</sup> 個 s 需要 4<sup>B</sup> 次；只枚舉真正的子遮罩也還有 3<sup>B</sup> 次，B = 20 時約 3.5·10<sup>9</sup>，仍然太慢。SOS DP 是對每個遮罩累加其所有子遮罩上數值的 DP，能在 O(B · 2<sup>B</sup>) 內算出全部答案。</p>
+  <h4>核心想法</h4>
+  <p>不一次放寬全部位元，而是每輪只放寬一個位元的條件。處理完第 0 到第 b-1 個位元後，<code>f[mask]</code> 代表「在第 0 到第 b-1 位上是 mask 的子遮罩、在其餘位元上與 mask 完全相同」的那些 s 的總和。一開始條件是 s = mask，<code>f[mask]</code> 就是原值。處理第 b 個位元時：</p>
+  <ul>
+    <li>mask 的第 b 位為 1：s 在這一位可以是 1 或 0。為 1 的部分就是目前的 <code>f[mask]</code>，為 0 的部分正好是目前的 <code>f[mask ^ (1 &lt;&lt; b)]</code>，兩者相加。</li>
+    <li>mask 的第 b 位為 0：s 在這一位也必須是 0，條件不變，不需更新。</li>
+  </ul>
+  <p>處理完全部 B 個位元後，條件變成「每一位都是子遮罩」，<code>f[mask]</code> 就是所有子遮罩上原值的總和。</p>
+  <div class="code-block">
+    <div class="code-block-header"><span class="code-block-lang">cpp</span><button class="code-copy-btn" type="button">複製</button></div>
+<pre><code><span class="tk-kw">for</span> (<span class="tk-kw">int</span> b = <span class="tk-num">0</span>; b &lt; B; b++) {
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> mask = <span class="tk-num">0</span>; mask &lt; (<span class="tk-num">1</span> &lt;&lt; B); mask++) {
+        <span class="tk-kw">if</span> (mask &amp; (<span class="tk-num">1</span> &lt;&lt; b)) f[mask] += f[mask ^ (<span class="tk-num">1</span> &lt;&lt; b)];
+    }
+}</code></pre>
+  </div>
+  <div class="diagram">
+    <svg viewBox="0 0 720 250" xmlns="http://www.w3.org/2000/svg" aria-label="三個位元的遮罩立方體：沿第 0、1、2 個位元的邊分別以三種顏色表示，SOS DP 每一輪沿一種邊把位元為 0 那端的值加到為 1 那端，101 的子遮罩以紫色標示">
+      <defs>
+        <marker id="c11-mk-sos0" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#7c3aed" /></marker>
+        <marker id="c11-mk-sos1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#0f766e" /></marker>
+        <marker id="c11-mk-sos2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#ff3d1f" /></marker>
+      </defs>
+      <g font-family="JetBrains Mono, monospace">
+        <line x1="121" y1="214" x2="217" y2="214" stroke="#7c3aed" stroke-width="1.8" marker-end="url(#c11-mk-sos0)" />
+        <line x1="90" y1="197" x2="90" y2="123" stroke="#0f766e" stroke-width="1.8" marker-end="url(#c11-mk-sos1)" />
+        <line x1="116.7" y1="198.5" x2="171.6" y2="166.5" stroke="#ff3d1f" stroke-width="1.8" marker-end="url(#c11-mk-sos2)" />
+        <line x1="250" y1="197" x2="250" y2="123" stroke="#0f766e" stroke-width="1.8" marker-end="url(#c11-mk-sos1)" />
+        <line x1="276.7" y1="198.5" x2="331.6" y2="166.5" stroke="#ff3d1f" stroke-width="1.8" marker-end="url(#c11-mk-sos2)" />
+        <line x1="121" y1="104" x2="217" y2="104" stroke="#7c3aed" stroke-width="1.8" marker-end="url(#c11-mk-sos0)" />
+        <line x1="116.7" y1="88.5" x2="171.6" y2="56.5" stroke="#ff3d1f" stroke-width="1.8" marker-end="url(#c11-mk-sos2)" />
+        <line x1="276.7" y1="88.5" x2="331.6" y2="56.5" stroke="#ff3d1f" stroke-width="1.8" marker-end="url(#c11-mk-sos2)" />
+        <line x1="231" y1="150" x2="327" y2="150" stroke="#7c3aed" stroke-width="1.8" marker-end="url(#c11-mk-sos0)" />
+        <line x1="200" y1="133" x2="200" y2="59" stroke="#0f766e" stroke-width="1.8" marker-end="url(#c11-mk-sos1)" />
+        <line x1="360" y1="133" x2="360" y2="59" stroke="#0f766e" stroke-width="1.8" marker-end="url(#c11-mk-sos1)" />
+        <line x1="231" y1="40" x2="327" y2="40" stroke="#7c3aed" stroke-width="1.8" marker-end="url(#c11-mk-sos0)" />
+        <rect x="62" y="200" width="56" height="28" rx="4" fill="#ede9fe" stroke="#7c3aed" stroke-width="1" />
+        <text x="90" y="218.7" font-size="13" fill="#7c3aed" text-anchor="middle" font-weight="700">000</text>
+        <rect x="222" y="200" width="56" height="28" rx="4" fill="#ede9fe" stroke="#7c3aed" stroke-width="1" />
+        <text x="250" y="218.7" font-size="13" fill="#7c3aed" text-anchor="middle" font-weight="700">001</text>
+        <rect x="62" y="90" width="56" height="28" rx="4" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1" />
+        <text x="90" y="108.7" font-size="13" fill="#0a0a0f" text-anchor="middle">010</text>
+        <rect x="222" y="90" width="56" height="28" rx="4" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1" />
+        <text x="250" y="108.7" font-size="13" fill="#0a0a0f" text-anchor="middle">011</text>
+        <rect x="172" y="136" width="56" height="28" rx="4" fill="#ede9fe" stroke="#7c3aed" stroke-width="1" />
+        <text x="200" y="154.7" font-size="13" fill="#7c3aed" text-anchor="middle" font-weight="700">100</text>
+        <rect x="332" y="136" width="56" height="28" rx="4" fill="#ede9fe" stroke="#7c3aed" stroke-width="2" />
+        <text x="360" y="154.7" font-size="13" fill="#7c3aed" text-anchor="middle" font-weight="700">101</text>
+        <rect x="172" y="26" width="56" height="28" rx="4" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1" />
+        <text x="200" y="44.7" font-size="13" fill="#0a0a0f" text-anchor="middle">110</text>
+        <rect x="332" y="26" width="56" height="28" rx="4" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1" />
+        <text x="360" y="44.7" font-size="13" fill="#0a0a0f" text-anchor="middle">111</text>
+        <line x1="448" y1="44" x2="482" y2="44" stroke="#7c3aed" stroke-width="1.8" marker-end="url(#c11-mk-sos0)" />
+        <text x="492" y="48.3" font-size="12" fill="#0a0a0f" text-anchor="start">第 0 輪：沿第 0 位的邊</text>
+        <line x1="448" y1="72" x2="482" y2="72" stroke="#0f766e" stroke-width="1.8" marker-end="url(#c11-mk-sos1)" />
+        <text x="492" y="76.3" font-size="12" fill="#0a0a0f" text-anchor="start">第 1 輪：沿第 1 位的邊</text>
+        <line x1="448" y1="100" x2="482" y2="100" stroke="#ff3d1f" stroke-width="1.8" marker-end="url(#c11-mk-sos2)" />
+        <text x="492" y="104.3" font-size="12" fill="#0a0a0f" text-anchor="start">第 2 輪：沿第 2 位的邊</text>
+        <text x="448" y="144.3" font-size="12" fill="#6b6b7e" text-anchor="start">箭頭由該位元為 0 的一端指向為 1 的一端，</text>
+        <text x="448" y="164.3" font-size="12" fill="#6b6b7e" text-anchor="start">每一輪把值沿箭頭累加。</text>
+        <rect x="448" y="186" width="30" height="18" rx="4" fill="#ede9fe" stroke="#7c3aed" stroke-width="1" />
+        <text x="488" y="199.3" font-size="12" fill="#0a0a0f" text-anchor="start">101 的子遮罩</text>
+        <text x="448" y="230.3" font-size="12" fill="#7c3aed" text-anchor="start" font-weight="600">三輪後 f[101] 收集到這 4 個遮罩的值</text>
+      </g>
+    </svg>
+    <div class="diagram-caption">圖：8 個遮罩排成立方體，相鄰兩個遮罩只差一個位元。從一個子遮罩到 mask，依第 0、1、2 位的順序沿箭頭走只有一種走法，因此每個子遮罩的值只被加進 <code>f[mask]</code> 一次。</div>
+  </div>
+  <p>以 B = 3、原值依序為 1、0、2、1、0、3、1、2 為例：</p>
+  <table>
+    <thead><tr><th>遮罩</th><th>000</th><th>001</th><th>010</th><th>011</th><th>100</th><th>101</th><th>110</th><th>111</th></tr></thead>
+    <tbody>
+      <tr><td>原值</td><td>1</td><td>0</td><td>2</td><td>1</td><td>0</td><td>3</td><td>1</td><td>2</td></tr>
+      <tr><td>處理第 0 位後</td><td>1</td><td>1</td><td>2</td><td>3</td><td>0</td><td>3</td><td>1</td><td>3</td></tr>
+      <tr><td>處理第 1 位後</td><td>1</td><td>1</td><td>3</td><td>4</td><td>0</td><td>3</td><td>1</td><td>6</td></tr>
+      <tr><td>處理第 2 位後</td><td>1</td><td>1</td><td>3</td><td>4</td><td>1</td><td>4</td><td>4</td><td>10</td></tr>
+    </tbody>
+  </table>
+  <p>以 mask = 101 檢查：子遮罩是 000、001、100、101，原值總和 1 + 0 + 0 + 3 = 4，與最後一列相同。111 包含全部遮罩，總和是 10。</p>
+  <h4>為什麼可以原地更新</h4>
+  <p>同一輪只修改第 b 位為 1 的 <code>f[mask]</code>，讀取的 <code>f[mask ^ (1 &lt;&lt; b)]</code> 第 b 位為 0，這一輪不會被修改，所以讀到的一定是上一輪結束時的值。</p>
+  <h4>複雜度</h4>
+  <p>B 輪，每輪掃過 2<sup>B</sup> 個遮罩，時間 O(B · 2<sup>B</sup>)，空間 O(2<sup>B</sup>)。B = 20 時約 2.1·10<sup>7</sup> 次運算，比 3<sup>20</sup> ≈ 3.5·10<sup>9</sup> 少了兩個數量級。</p>
+  <h4>常見變形</h4>
+  <ul>
+    <li>超遮罩和：改成對第 b 位為 0 的 mask 加上 <code>f[mask | (1 &lt;&lt; b)]</code>。</li>
+    <li>其他運算：把加法換成 XOR、取最大值或最小值也成立，Xor Pyramid Diagonal 用的是 XOR 版本。</li>
+    <li>計數：<code>f[v]</code> 先存數值 v 在陣列中出現的次數。子遮罩和是滿足 x OR y = x 的元素 y 的個數，超遮罩和是滿足 x AND y = x 的元素個數，x AND y ≠ 0 的個數則是總數減去 x 的補數的子遮罩和。</li>
+    <li>逆運算：把加法換成減法、以相同的順序處理，可以由總和還原原值，見 <a href="#c11-sos-inverse">SOS DP 的逆運算</a>。</li>
+  </ul>
+  <div class="callout callout-warn"><div class="callout-icon">!</div><div class="callout-body"><strong>位元數與迴圈順序</strong>B 必須讓 2<sup>B</sup> 大於所有出現的數值與遮罩，數值上限 10<sup>6</sup> 時需要 B = 20、陣列長度 2<sup>20</sup>，求補數時 <code>FULL</code> 也必須是這 20 個位元全為 1。兩層迴圈的順序不能交換，位元必須在外層，否則同一個子遮罩會經由不同順序的路徑被重複加入。</div></div>
+  <p class="cses-related">本章相關題目：<a href="#p1654">SOS Bit Problem</a>、<a href="#p3194">Xor Pyramid Diagonal</a>、<a href="#p3141">And Subset Count</a>。</p>
+</div>
+
+<div class="cses-tech" id="c11-sos-inverse">
+  <h3>SOS DP 的逆運算與排容原理</h3>
+  <p>有些問題直接計算「恰好等於 mask」很困難，計算「是 mask 的超遮罩」卻很容易。And Subset Count 要求 AND 恰好等於 k 的非空子集合個數。AND 的某個位元為 1，若且唯若所有元素在該位元都是 1，所以一個子集合的 AND 是 mask 的超遮罩，若且唯若其中每個元素都是 mask 的超遮罩。若陣列中有 c 個元素是 mask 的超遮罩，這 c 個元素任選至少一個都符合條件，方法數是 2<sup>c</sup> - 1，而 c 可以用超遮罩方向的 SOS DP 求出。</p>
+  <p>這樣得到的 <code>g[mask]</code>，是「AND 恰好等於 S」的子集合數在 mask 所有超遮罩 S 上的總和，相當於對答案做了一次超遮罩和。要取回答案，需要把超遮罩和還原。</p>
+  <h4>核心想法</h4>
+  <p>還原的方法是把 SOS DP 的加法改成減法：同樣逐位元處理，處理第 b 個位元時，對第 b 位為 0 的 mask 執行 <code>g[mask] -= g[mask | (1 &lt;&lt; b)]</code>。</p>
+  <p>意義與 SOS DP 對稱。處理完第 0 到第 b-1 個位元後，<code>g[mask]</code> 代表 AND「在第 0 到第 b-1 位上與 mask 完全相同、在其餘位元上是 mask 的超遮罩」的子集合數。處理第 b 位時，若 mask 該位為 0，AND 該位為 1 的部分正好是 <code>g[mask | (1 &lt;&lt; b)]</code>，扣掉後只剩該位也為 0 的子集合；若 mask 該位為 1，條件已經與 mask 相同，不需更新。全部位元處理完，<code>g[mask]</code> 就是 AND 恰好等於 mask 的子集合數。以陣列 3 1 3 4、B = 3 為例：</p>
+  <table>
+    <thead><tr><th>遮罩</th><th>000</th><th>001</th><th>010</th><th>011</th><th>100</th><th>101</th><th>110</th><th>111</th></tr></thead>
+    <tbody>
+      <tr><td>超遮罩元素數 c</td><td>4</td><td>3</td><td>2</td><td>2</td><td>1</td><td>0</td><td>0</td><td>0</td></tr>
+      <tr><td>2<sup>c</sup> - 1</td><td>15</td><td>7</td><td>3</td><td>3</td><td>1</td><td>0</td><td>0</td><td>0</td></tr>
+      <tr><td>處理第 0 位後</td><td>8</td><td>7</td><td>0</td><td>3</td><td>1</td><td>0</td><td>0</td><td>0</td></tr>
+      <tr><td>處理第 1 位後</td><td>8</td><td>4</td><td>0</td><td>3</td><td>1</td><td>0</td><td>0</td><td>0</td></tr>
+      <tr><td>處理第 2 位後</td><td>7</td><td>4</td><td>0</td><td>3</td><td>1</td><td>0</td><td>0</td><td>0</td></tr>
+    </tbody>
+  </table>
+  <p>最後一列的前 5 項 7 4 0 3 1 正是 k = 0 到 4 的答案。例如 AND 恰好為 3 的子集合只能由兩個 3 組成，共 3 種選法。</p>
+  <h4>與排容原理的關係</h4>
+  <p>把所有步驟展開，AND 恰好等於 mask 的子集合數，等於 mask 每個超遮罩 S 的 <code>g[S]</code> 依 S 比 mask 多出的位元數加減：多出偶數個位元時加上，多出奇數個位元時扣掉。這就是排容原理，先算「至少包含 mask 這些位元」的數量，再交替加減，修正重複計算的部分。</p>
+  <div class="diagram">
+    <svg viewBox="0 0 720 218" xmlns="http://www.w3.org/2000/svg" aria-label="排容原理示意圖：001 的超遮罩 001、011、101、111，依多出的位元數交替加減，7 - 3 - 0 + 0 = 4">
+      <g font-family="JetBrains Mono, monospace">
+        <line x1="190" y1="164" x2="100" y2="132" stroke="#a8a8b8" stroke-width="1.5" />
+        <line x1="190" y1="164" x2="280" y2="132" stroke="#a8a8b8" stroke-width="1.5" />
+        <line x1="100" y1="92" x2="190" y2="60" stroke="#a8a8b8" stroke-width="1.5" />
+        <line x1="280" y1="92" x2="190" y2="60" stroke="#a8a8b8" stroke-width="1.5" />
+        <rect x="144" y="20" width="92" height="40" rx="6" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1" />
+        <text x="190" y="37.7" font-size="13" fill="#0a0a0f" text-anchor="middle" font-weight="700">111</text>
+        <text x="190" y="54.0" font-size="11" fill="#6b6b7e" text-anchor="middle">g = 0</text>
+        <circle cx="128" cy="40" r="11" fill="#dcfce7" stroke="#15803d" stroke-width="1.5" />
+        <text x="128" y="45.0" font-size="14" fill="#15803d" text-anchor="middle" font-weight="700">+</text>
+        <rect x="54" y="92" width="92" height="40" rx="6" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1" />
+        <text x="100" y="109.7" font-size="13" fill="#0a0a0f" text-anchor="middle" font-weight="700">011</text>
+        <text x="100" y="126.0" font-size="11" fill="#6b6b7e" text-anchor="middle">g = 3</text>
+        <circle cx="38" cy="112" r="11" fill="#fafaf8" stroke="#ff3d1f" stroke-width="1.5" />
+        <text x="38" y="117.0" font-size="14" fill="#ff3d1f" text-anchor="middle" font-weight="700">−</text>
+        <rect x="234" y="92" width="92" height="40" rx="6" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1" />
+        <text x="280" y="109.7" font-size="13" fill="#0a0a0f" text-anchor="middle" font-weight="700">101</text>
+        <text x="280" y="126.0" font-size="11" fill="#6b6b7e" text-anchor="middle">g = 0</text>
+        <circle cx="218" cy="112" r="11" fill="#fafaf8" stroke="#ff3d1f" stroke-width="1.5" />
+        <text x="218" y="117.0" font-size="14" fill="#ff3d1f" text-anchor="middle" font-weight="700">−</text>
+        <rect x="144" y="164" width="92" height="40" rx="6" fill="#ede9fe" stroke="#7c3aed" stroke-width="2" />
+        <text x="190" y="181.7" font-size="13" fill="#7c3aed" text-anchor="middle" font-weight="700">001</text>
+        <text x="190" y="198.0" font-size="11" fill="#6b6b7e" text-anchor="middle">g = 7</text>
+        <circle cx="128" cy="184" r="11" fill="#dcfce7" stroke="#15803d" stroke-width="1.5" />
+        <text x="128" y="189.0" font-size="14" fill="#15803d" text-anchor="middle" font-weight="700">+</text>
+        <text x="380" y="46" font-size="13" fill="#0a0a0f" text-anchor="start" font-weight="600">AND 恰好為 001 的子集合數</text>
+        <text x="380" y="80" font-size="13" fill="#0a0a0f" text-anchor="start">= g[001] − g[011] − g[101] + g[111]</text>
+        <text x="380" y="106" font-size="13" fill="#7c3aed" text-anchor="start" font-weight="700">= 7 − 3 − 0 + 0 = 4</text>
+        <text x="380" y="146" font-size="12" fill="#15803d" text-anchor="start">比 001 多 0 個位元：加</text>
+        <text x="380" y="168" font-size="12" fill="#ff3d1f" text-anchor="start">比 001 多 1 個位元：減</text>
+        <text x="380" y="190" font-size="12" fill="#15803d" text-anchor="start">比 001 多 2 個位元：加</text>
+      </g>
+    </svg>
+    <div class="diagram-caption">圖：001 的四個超遮罩，<code>g</code> 是「AND 為該遮罩的超遮罩」的子集合數。依比 001 多出的位元數奇偶交替加減，得到 AND 恰好為 001 的 4 個子集合。</div>
+  </div>
+  <p>以 mask = 001 為例，超遮罩有 001、011、101、111，子集合數 = g[001] - g[011] - g[101] + g[111] = 7 - 3 - 0 + 0 = 4。逐位元的做法把每個 mask 的排容整理成總共 B · 2<sup>B</sup> 次運算，不必對每個 mask 枚舉超遮罩。</p>
+  <h4>複雜度</h4>
+  <p>與 SOS DP 相同，時間 O(B · 2<sup>B</sup>)，空間 O(2<sup>B</sup>)。B = 18 時約 4.7·10<sup>6</sup> 次運算。</p>
+  <h4>常見變形</h4>
+  <ul>
+    <li>子遮罩方向的逆運算：對第 b 位為 1 的 mask 減去 <code>g[mask ^ (1 &lt;&lt; b)]</code>，由子遮罩和還原原值。</li>
+    <li>OR 恰好等於 mask 的子集合數：OR 是 mask 的子遮罩，若且唯若每個元素都是 mask 的子遮罩。先用子遮罩和求出個數 c，算出 2<sup>c</sup> - 1 後做子遮罩方向的逆運算。</li>
+    <li>2 的次方事先建表，<code>pw[i] = pw[i - 1] * 2 % MOD</code>。</li>
+  </ul>
+  <div class="callout callout-warn"><div class="callout-icon">!</div><div class="callout-body"><strong>相減後取模</strong>C++ 的 <code>%</code> 對負數會得到負的餘數，<code>(g[mask] - g[mask | (1 &lt;&lt; b)]) % MOD</code> 可能是負數，需寫成 <code>(g[mask] - g[mask | (1 &lt;&lt; b)] + MOD) % MOD</code>。計算 2<sup>c</sup> - 1 時也照同樣的方式處理。</div></div>
+  <p class="cses-related">本章相關題目：<a href="#p3141">And Subset Count</a>。</p>
+</div>
+
+<div class="cses-tech" id="c11-fwht">
+  <h3>FWHT 與 XOR 卷積</h3>
+  <p>All Subarray Xors 要列出所有子陣列 XOR 值。由前綴 XOR，答案是 P<sub>0</sub> 到 P<sub>n</sub> 中兩個不同位置的 XOR，逐對檢查需要約 n<sup>2</sup> / 2 = 2·10<sup>10</sup> 次。數值都小於 N = 2<sup>20</sup>，因此改從數值的角度計算：令 <code>f[v]</code> 在 v 出現過時為 1，否則為 0，所求為 g(v)，也就是所有滿足 a XOR b = v 的數對 (a, b) 的 <code>f[a] * f[b]</code> 總和。這種運算稱為 XOR 卷積，直接計算需要 N<sup>2</sup> 次運算，仍然太慢。</p>
+  <h4>核心想法</h4>
+  <p>FWHT，也就是快速沃爾什-哈達瑪轉換，把陣列 f 轉換成 F。F(k) 是所有 a 的 <code>f[a]</code> 乘上正負號後的總和，正負號是 (-1)<sup>t</sup>，t 是 a 與 k 同時為 1 的位元個數。</p>
+  <p>轉換的關鍵性質是 XOR 卷積在轉換後變成逐項相乘。在 k 為 1 的每個位元上，a XOR b 為 1 若且唯若 a、b 恰有一個為 1，所以 a XOR b 與 k 同時為 1 的位元數，和 a、b 各自與 k 同時為 1 的位元數之和奇偶相同，正負號滿足「a XOR b 的正負號 = a 的正負號 × b 的正負號」。代入 g 的轉換 G(k)，總和恰好拆成 F(k) × F(k)；兩個不同陣列做卷積時則是兩者轉換後的逐項乘積。</p>
+  <p>另一個性質是轉換做兩次會得到原陣列的 N 倍，所以逆轉換就是再轉換一次後除以 N。整體流程為：轉換、逐項相乘、再轉換、除以 N。</p>
+  <details class="collapse">
+    <summary>為什麼轉換兩次得到 N 倍 <span class="collapse-tag">證明</span></summary>
+    <div class="collapse-body"><p>轉換兩次後位置 y 的值，等於所有 a 的 <code>f[a]</code> 乘上 S(a XOR y) 的總和，其中 S(d) 是 d 對所有 k 的正負號總和。d = 0 時每個 k 都是正號，S(0) = N。d ≠ 0 時，選定 d 的某個 1 位元，翻轉 k 在這個位元上的值會改變正負號，所以恰好一半的 k 取負號，S(d) = 0。因此只剩 a = y 的項，結果是 N 乘上 <code>f[y]</code>。</p></div>
+  </details>
+  <h4>快速計算轉換</h4>
+  <p>正負號可以逐位元決定，因此轉換也逐位元進行。處理第 b 個位元時，把只差在第 b 位的兩格 u 與 w 換成 u + w 與 u - w，u 是該位為 0 的格子，w 是該位為 1 的格子。u + w 放在 k 該位為 0 的位置，兩項都取正號；u - w 放在 k 該位為 1 的位置，a 該位為 1 的項取負號。B 輪處理完，各位元的正負號相乘恰好是 (-1)<sup>t</sup>。</p>
+  <div class="code-block">
+    <div class="code-block-header"><span class="code-block-lang">cpp</span><button class="code-copy-btn" type="button">複製</button></div>
+<pre><code><span class="tk-kw">for</span> (<span class="tk-kw">int</span> len = <span class="tk-num">1</span>; len &lt; N; len *= <span class="tk-num">2</span>) {
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> i = <span class="tk-num">0</span>; i &lt; N; i += <span class="tk-num">2</span> * len) {
+        <span class="tk-kw">for</span> (<span class="tk-kw">int</span> j = i; j &lt; i + len; j++) {
+            <span class="tk-kw">llt</span> u = f[j], w = f[j + len];
+            f[j] = u + w;
+            f[j + len] = u - w;
+        }
+    }
+}</code></pre>
+  </div>
+  <div class="diagram">
+    <svg viewBox="0 0 720 284" xmlns="http://www.w3.org/2000/svg" aria-label="FWHT 蝴蝶圖：N = 4、f = [1, 1, 0, 1]，兩輪轉換得到 [3, -1, 1, 1]，平方後再轉換兩輪得到 [12, 8, 8, 8]，除以 4 得到 [3, 2, 2, 2]">
+      <g font-family="JetBrains Mono, monospace">
+        <text x="75" y="48.3" font-size="12" fill="#0a0a0f" text-anchor="middle" font-weight="600">f</text>
+        <text x="165" y="48.3" font-size="12" fill="#0a0a0f" text-anchor="middle" font-weight="600">len = 1</text>
+        <text x="255" y="48.3" font-size="12" fill="#0a0a0f" text-anchor="middle" font-weight="600">len = 2</text>
+        <text x="355" y="48.3" font-size="12" fill="#0a0a0f" text-anchor="middle" font-weight="600">平方</text>
+        <text x="445" y="48.3" font-size="12" fill="#0a0a0f" text-anchor="middle" font-weight="600">len = 1</text>
+        <text x="535" y="48.3" font-size="12" fill="#0a0a0f" text-anchor="middle" font-weight="600">len = 2</text>
+        <text x="635" y="48.3" font-size="12" fill="#0a0a0f" text-anchor="middle" font-weight="600">÷ 4</text>
+        <text x="22" y="80.3" font-size="12" fill="#6b6b7e" text-anchor="middle">00</text>
+        <text x="22" y="120.3" font-size="12" fill="#6b6b7e" text-anchor="middle">01</text>
+        <text x="22" y="160.3" font-size="12" fill="#6b6b7e" text-anchor="middle">10</text>
+        <text x="22" y="200.3" font-size="12" fill="#6b6b7e" text-anchor="middle">11</text>
+        <line x1="100" y1="76" x2="140" y2="76" stroke="#7c3aed" stroke-width="1.5" />
+        <line x1="100" y1="116" x2="140" y2="76" stroke="#7c3aed" stroke-width="1.5" />
+        <line x1="100" y1="76" x2="140" y2="116" stroke="#7c3aed" stroke-width="1.5" />
+        <line x1="100" y1="116" x2="140" y2="116" stroke="#ff3d1f" stroke-width="1.5" stroke-dasharray="4 3" />
+        <line x1="100" y1="156" x2="140" y2="156" stroke="#7c3aed" stroke-width="1.5" />
+        <line x1="100" y1="196" x2="140" y2="156" stroke="#7c3aed" stroke-width="1.5" />
+        <line x1="100" y1="156" x2="140" y2="196" stroke="#7c3aed" stroke-width="1.5" />
+        <line x1="100" y1="196" x2="140" y2="196" stroke="#ff3d1f" stroke-width="1.5" stroke-dasharray="4 3" />
+        <line x1="190" y1="76" x2="230" y2="76" stroke="#0f766e" stroke-width="1.5" />
+        <line x1="190" y1="156" x2="230" y2="76" stroke="#0f766e" stroke-width="1.5" />
+        <line x1="190" y1="76" x2="230" y2="156" stroke="#0f766e" stroke-width="1.5" />
+        <line x1="190" y1="156" x2="230" y2="156" stroke="#ff3d1f" stroke-width="1.5" stroke-dasharray="4 3" />
+        <line x1="190" y1="116" x2="230" y2="116" stroke="#0f766e" stroke-width="1.5" />
+        <line x1="190" y1="196" x2="230" y2="116" stroke="#0f766e" stroke-width="1.5" />
+        <line x1="190" y1="116" x2="230" y2="196" stroke="#0f766e" stroke-width="1.5" />
+        <line x1="190" y1="196" x2="230" y2="196" stroke="#ff3d1f" stroke-width="1.5" stroke-dasharray="4 3" />
+        <line x1="380" y1="76" x2="420" y2="76" stroke="#7c3aed" stroke-width="1.5" />
+        <line x1="380" y1="116" x2="420" y2="76" stroke="#7c3aed" stroke-width="1.5" />
+        <line x1="380" y1="76" x2="420" y2="116" stroke="#7c3aed" stroke-width="1.5" />
+        <line x1="380" y1="116" x2="420" y2="116" stroke="#ff3d1f" stroke-width="1.5" stroke-dasharray="4 3" />
+        <line x1="380" y1="156" x2="420" y2="156" stroke="#7c3aed" stroke-width="1.5" />
+        <line x1="380" y1="196" x2="420" y2="156" stroke="#7c3aed" stroke-width="1.5" />
+        <line x1="380" y1="156" x2="420" y2="196" stroke="#7c3aed" stroke-width="1.5" />
+        <line x1="380" y1="196" x2="420" y2="196" stroke="#ff3d1f" stroke-width="1.5" stroke-dasharray="4 3" />
+        <line x1="470" y1="76" x2="510" y2="76" stroke="#0f766e" stroke-width="1.5" />
+        <line x1="470" y1="156" x2="510" y2="76" stroke="#0f766e" stroke-width="1.5" />
+        <line x1="470" y1="76" x2="510" y2="156" stroke="#0f766e" stroke-width="1.5" />
+        <line x1="470" y1="156" x2="510" y2="156" stroke="#ff3d1f" stroke-width="1.5" stroke-dasharray="4 3" />
+        <line x1="470" y1="116" x2="510" y2="116" stroke="#0f766e" stroke-width="1.5" />
+        <line x1="470" y1="196" x2="510" y2="116" stroke="#0f766e" stroke-width="1.5" />
+        <line x1="470" y1="116" x2="510" y2="196" stroke="#0f766e" stroke-width="1.5" />
+        <line x1="470" y1="196" x2="510" y2="196" stroke="#ff3d1f" stroke-width="1.5" stroke-dasharray="4 3" />
+        <line x1="280" y1="76" x2="330" y2="76" stroke="#6b6b7e" stroke-width="1.2" />
+        <line x1="280" y1="116" x2="330" y2="116" stroke="#6b6b7e" stroke-width="1.2" />
+        <line x1="280" y1="156" x2="330" y2="156" stroke="#6b6b7e" stroke-width="1.2" />
+        <line x1="280" y1="196" x2="330" y2="196" stroke="#6b6b7e" stroke-width="1.2" />
+        <line x1="560" y1="76" x2="610" y2="76" stroke="#6b6b7e" stroke-width="1.2" />
+        <line x1="560" y1="116" x2="610" y2="116" stroke="#6b6b7e" stroke-width="1.2" />
+        <line x1="560" y1="156" x2="610" y2="156" stroke="#6b6b7e" stroke-width="1.2" />
+        <line x1="560" y1="196" x2="610" y2="196" stroke="#6b6b7e" stroke-width="1.2" />
+        <rect x="50" y="62" width="50" height="28" rx="4" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1" />
+        <text x="75" y="80.7" font-size="13" fill="#0a0a0f" text-anchor="middle">1</text>
+        <rect x="50" y="102" width="50" height="28" rx="4" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1" />
+        <text x="75" y="120.7" font-size="13" fill="#0a0a0f" text-anchor="middle">1</text>
+        <rect x="50" y="142" width="50" height="28" rx="4" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1" />
+        <text x="75" y="160.7" font-size="13" fill="#0a0a0f" text-anchor="middle">0</text>
+        <rect x="50" y="182" width="50" height="28" rx="4" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1" />
+        <text x="75" y="200.7" font-size="13" fill="#0a0a0f" text-anchor="middle">1</text>
+        <rect x="140" y="62" width="50" height="28" rx="4" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1" />
+        <text x="165" y="80.7" font-size="13" fill="#0a0a0f" text-anchor="middle">2</text>
+        <rect x="140" y="102" width="50" height="28" rx="4" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1" />
+        <text x="165" y="120.7" font-size="13" fill="#0a0a0f" text-anchor="middle">0</text>
+        <rect x="140" y="142" width="50" height="28" rx="4" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1" />
+        <text x="165" y="160.7" font-size="13" fill="#0a0a0f" text-anchor="middle">1</text>
+        <rect x="140" y="182" width="50" height="28" rx="4" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1" />
+        <text x="165" y="200.7" font-size="13" fill="#0a0a0f" text-anchor="middle">-1</text>
+        <rect x="230" y="62" width="50" height="28" rx="4" fill="#ede9fe" stroke="#7c3aed" stroke-width="1" />
+        <text x="255" y="80.7" font-size="13" fill="#7c3aed" text-anchor="middle" font-weight="700">3</text>
+        <rect x="230" y="102" width="50" height="28" rx="4" fill="#ede9fe" stroke="#7c3aed" stroke-width="1" />
+        <text x="255" y="120.7" font-size="13" fill="#7c3aed" text-anchor="middle" font-weight="700">-1</text>
+        <rect x="230" y="142" width="50" height="28" rx="4" fill="#ede9fe" stroke="#7c3aed" stroke-width="1" />
+        <text x="255" y="160.7" font-size="13" fill="#7c3aed" text-anchor="middle" font-weight="700">1</text>
+        <rect x="230" y="182" width="50" height="28" rx="4" fill="#ede9fe" stroke="#7c3aed" stroke-width="1" />
+        <text x="255" y="200.7" font-size="13" fill="#7c3aed" text-anchor="middle" font-weight="700">1</text>
+        <rect x="330" y="62" width="50" height="28" rx="4" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1" />
+        <text x="355" y="80.7" font-size="13" fill="#0a0a0f" text-anchor="middle">9</text>
+        <rect x="330" y="102" width="50" height="28" rx="4" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1" />
+        <text x="355" y="120.7" font-size="13" fill="#0a0a0f" text-anchor="middle">1</text>
+        <rect x="330" y="142" width="50" height="28" rx="4" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1" />
+        <text x="355" y="160.7" font-size="13" fill="#0a0a0f" text-anchor="middle">1</text>
+        <rect x="330" y="182" width="50" height="28" rx="4" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1" />
+        <text x="355" y="200.7" font-size="13" fill="#0a0a0f" text-anchor="middle">1</text>
+        <rect x="420" y="62" width="50" height="28" rx="4" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1" />
+        <text x="445" y="80.7" font-size="13" fill="#0a0a0f" text-anchor="middle">10</text>
+        <rect x="420" y="102" width="50" height="28" rx="4" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1" />
+        <text x="445" y="120.7" font-size="13" fill="#0a0a0f" text-anchor="middle">8</text>
+        <rect x="420" y="142" width="50" height="28" rx="4" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1" />
+        <text x="445" y="160.7" font-size="13" fill="#0a0a0f" text-anchor="middle">2</text>
+        <rect x="420" y="182" width="50" height="28" rx="4" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1" />
+        <text x="445" y="200.7" font-size="13" fill="#0a0a0f" text-anchor="middle">0</text>
+        <rect x="510" y="62" width="50" height="28" rx="4" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1" />
+        <text x="535" y="80.7" font-size="13" fill="#0a0a0f" text-anchor="middle">12</text>
+        <rect x="510" y="102" width="50" height="28" rx="4" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1" />
+        <text x="535" y="120.7" font-size="13" fill="#0a0a0f" text-anchor="middle">8</text>
+        <rect x="510" y="142" width="50" height="28" rx="4" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1" />
+        <text x="535" y="160.7" font-size="13" fill="#0a0a0f" text-anchor="middle">8</text>
+        <rect x="510" y="182" width="50" height="28" rx="4" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1" />
+        <text x="535" y="200.7" font-size="13" fill="#0a0a0f" text-anchor="middle">8</text>
+        <rect x="610" y="62" width="50" height="28" rx="4" fill="#dcfce7" stroke="#15803d" stroke-width="1" />
+        <text x="635" y="80.7" font-size="13" fill="#15803d" text-anchor="middle" font-weight="700">3</text>
+        <rect x="610" y="102" width="50" height="28" rx="4" fill="#dcfce7" stroke="#15803d" stroke-width="1" />
+        <text x="635" y="120.7" font-size="13" fill="#15803d" text-anchor="middle" font-weight="700">2</text>
+        <rect x="610" y="142" width="50" height="28" rx="4" fill="#dcfce7" stroke="#15803d" stroke-width="1" />
+        <text x="635" y="160.7" font-size="13" fill="#15803d" text-anchor="middle" font-weight="700">2</text>
+        <rect x="610" y="182" width="50" height="28" rx="4" fill="#dcfce7" stroke="#15803d" stroke-width="1" />
+        <text x="635" y="200.7" font-size="13" fill="#15803d" text-anchor="middle" font-weight="700">2</text>
+        <line x1="50" y1="226" x2="280" y2="226" stroke="#7c3aed" stroke-width="1" />
+        <text x="165" y="246.3" font-size="12" fill="#7c3aed" text-anchor="middle" font-weight="600">第一次轉換，得到 F</text>
+        <line x1="330" y1="226" x2="660" y2="226" stroke="#15803d" stroke-width="1" />
+        <text x="495" y="246.3" font-size="12" fill="#15803d" text-anchor="middle" font-weight="600">逐項平方，第二次轉換，再除以 N</text>
+        <line x1="200" y1="270" x2="236" y2="270" stroke="#7c3aed" stroke-width="1.5" />
+        <text x="244" y="274.3" font-size="12" fill="#0a0a0f" text-anchor="start">相加</text>
+        <line x1="320" y1="270" x2="356" y2="270" stroke="#ff3d1f" stroke-width="1.5" stroke-dasharray="4 3" />
+        <text x="364" y="274.3" font-size="12" fill="#0a0a0f" text-anchor="start">相減，也就是 u - w 中的 w</text>
+      </g>
+    </svg>
+    <div class="diagram-caption">圖：N = 4、f = [1, 1, 0, 1] 的 XOR 卷積。每一輪把只差一個位元的兩格 u、w 換成 u + w 與 u - w，紫色是第 0 位、青色是第 1 位。最後一行 g = [3, 2, 2, 2] 是 XOR 等於各值的有序數對個數。</div>
+  </div>
+  <p>例：出現過的數值為 0、1、3，N = 4，f = [1, 1, 0, 1]。轉換得到 F = [3, -1, 1, 1]，逐項平方得到 [9, 1, 1, 1]，再轉換得到 [12, 8, 8, 8]，除以 N = 4 得到 g = [3, 2, 2, 2]。g(1) = 2 對應 (0, 1) 與 (1, 0) 兩個有序數對，g(0) = 3 來自每個數與自己配對。</p>
+  <h4>複雜度</h4>
+  <p>每次轉換有 log<sub>2</sub> N 輪，每輪處理 N / 2 對，時間 O(N log N)。N = 2<sup>20</sup> 時每次約 10<sup>7</sup> 次運算，一次卷積需要三次轉換，兩個陣列相同時只需兩次。</p>
+  <h4>注意事項</h4>
+  <ul>
+    <li>g(0) 包含每個數與自己配對，代表同一個位置，不是子陣列。0 能成為答案若且唯若某個前綴 XOR 值出現至少兩次，需要另外判斷。</li>
+    <li>F(k) 的絕對值可達元素個數，平方後可能超過 <code>int</code>，需要 <code>long long</code>。中間值更大時改為取模，除以 N 改為乘上 N 的模反元素。</li>
+  </ul>
+  <div class="callout callout-info"><div class="callout-icon">i</div><div class="callout-body"><strong>AND 與 OR 卷積</strong>把 XOR 換成 OR 時，轉換改用子遮罩和，也就是 SOS DP，逐項相乘後再用子遮罩方向的逆運算還原；換成 AND 時改用超遮罩和與它的逆運算。三種卷積的流程相同，只有轉換不同。</div></div>
+  <p class="cses-related">本章相關題目：<a href="#p3233">All Subarray Xors</a>。</p>
+</div>
+    </section>
+    <section id="templates" class="cses-templates">
+      <span class="section-eyebrow">模板速查</span>
+      <h2>本章模板速查</h2>
+      <p>以下是本章反覆出現的實作，整理成可直接複製的核心片段。片段假設檔案開頭已有 <code>#include &lt;bits/stdc++.h&gt;</code>、<code>using namespace std;</code> 與 <code>typedef long long int llt;</code>。</p>
+      <div class="cses-tpl" id="c11-tpl-1">
+        <h3>逐位元計數</h3>
+        <p><code>countBit(n, b)</code> 回傳 0 到 n 之中第 b 個位元為 1 的整數個數，<code>countOnes(n)</code> 回傳 0 到 n 所有整數的二進位表示中 1 的總個數，時間複雜度 O(log n)。</p><p>第 b 個位元以 2<sup>b+1</sup> 個數為週期，先連續 2<sup>b</sup> 個 0 再連續 2<sup>b</sup> 個 1，完整週期各有 2<sup>b</sup> 個 1，最後不完整的週期只有超過前 2<sup>b</sup> 個的部分是 1。</p><p>區間 [l, r] 的答案是 <code>countOnes(r) - countOnes(l - 1)</code>，n ≤ 10<sup>17</sup> 時總數不會超過 <code>llt</code> 的範圍。</p>
+<div class="code-block">
+  <div class="code-block-header"><span class="code-block-lang">cpp</span><button class="code-copy-btn" type="button">複製</button></div>
+<pre><code><span class="tk-cm">// 0 到 n 之中第 b 個位元為 1 的整數個數</span>
+<span class="tk-kw">llt</span> <span class="tk-fn">countBit</span>(<span class="tk-kw">llt</span> n, <span class="tk-kw">int</span> b) {
+    <span class="tk-kw">llt</span> half = <span class="tk-num">1LL</span> &lt;&lt; b;  <span class="tk-cm">// 每個週期先 half 個 0，再 half 個 1</span>
+    <span class="tk-kw">llt</span> period = <span class="tk-num">2</span> * half;
+    <span class="tk-kw">llt</span> full = (n + <span class="tk-num">1</span>) / period;  <span class="tk-cm">// 0 到 n 共 n+1 個數，完整週期的個數</span>
+    <span class="tk-kw">llt</span> rest = (n + <span class="tk-num">1</span>) % period;  <span class="tk-cm">// 最後不完整週期的長度</span>
+    <span class="tk-kw">llt</span> res = full * half;
+    <span class="tk-kw">if</span> (rest &gt; half) res += rest - half;  <span class="tk-cm">// 不完整的週期只有超過前 half 個的部分是 1</span>
+    <span class="tk-kw">return</span> res;
+}
+
+<span class="tk-cm">// 0 到 n 所有整數的二進位表示中 1 的總個數，只需考慮 2^b ≤ n 的位元</span>
+<span class="tk-kw">llt</span> <span class="tk-fn">countOnes</span>(<span class="tk-kw">llt</span> n) {
+    <span class="tk-kw">llt</span> res = <span class="tk-num">0</span>;
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> b = <span class="tk-num">0</span>; (<span class="tk-num">1LL</span> &lt;&lt; b) &lt;= n; b++) res += <span class="tk-fn">countBit</span>(n, b);
+    <span class="tk-kw">return</span> res;
+}</code></pre>
+</div>
+      </div>
+      <div class="cses-tpl" id="c11-tpl-2">
+        <h3>二進位 Trie（最大 XOR）</h3>
+        <p>把數字由最高位元到最低位元存進 Trie，<code>queryMax(x)</code> 回傳 x 與已插入的數做 XOR 的最大值，插入與查詢都是 O(B)。</p><p><code>B</code> 是位元數，數值小於 2<sup>30</sup> 時取 30，插入 m 個數之前先以 <code>trie.assign(B * m + 1, array&lt;int, 2&gt;())</code> 配置節點並把 <code>nodes</code> 設為 1，查詢前至少要插入一個數。</p><p>求子陣列的最大 XOR 時先插入前綴 0，再對每個前綴 XOR 先查詢、後插入。</p>
+<div class="code-block">
+  <div class="code-block-header"><span class="code-block-lang">cpp</span><button class="code-copy-btn" type="button">複製</button></div>
+<pre><code><span class="tk-kw">const</span> <span class="tk-kw">int</span> B = <span class="tk-num">30</span>;  <span class="tk-cm">// 數值小於 2^30</span>
+
+vector&lt;array&lt;<span class="tk-kw">int</span>, <span class="tk-num">2</span>&gt;&gt; trie;  <span class="tk-cm">// trie[v][c] 是節點 v 往位元 c 走的子節點編號，0 代表不存在</span>
+<span class="tk-kw">int</span> nodes = <span class="tk-num">1</span>;  <span class="tk-cm">// 已使用的節點數，根節點的編號是 0</span>
+
+<span class="tk-cm">// 把 x 由最高位元到最低位元插入 Trie，子節點不存在就新增</span>
+<span class="tk-kw">void</span> <span class="tk-fn">insertNum</span>(<span class="tk-kw">int</span> x) {
+    <span class="tk-kw">int</span> v = <span class="tk-num">0</span>;
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> b = B - <span class="tk-num">1</span>; b &gt;= <span class="tk-num">0</span>; b--) {
+        <span class="tk-kw">int</span> c = (x &gt;&gt; b) &amp; <span class="tk-num">1</span>;
+        <span class="tk-kw">if</span> (trie[v][c] == <span class="tk-num">0</span>) trie[v][c] = nodes++;
+        v = trie[v][c];
+    }
+}
+
+<span class="tk-cm">// 回傳 x 與 Trie 中的數做 XOR 的最大值</span>
+<span class="tk-kw">int</span> <span class="tk-fn">queryMax</span>(<span class="tk-kw">int</span> x) {
+    <span class="tk-kw">int</span> v = <span class="tk-num">0</span>, res = <span class="tk-num">0</span>;
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> b = B - <span class="tk-num">1</span>; b &gt;= <span class="tk-num">0</span>; b--) {
+        <span class="tk-kw">int</span> c = (x &gt;&gt; b) &amp; <span class="tk-num">1</span>;
+        <span class="tk-cm">// 優先走與 x 的第 b 個位元相反的子節點，讓結果的第 b 個位元為 1</span>
+        <span class="tk-kw">if</span> (trie[v][c ^ <span class="tk-num">1</span>] != <span class="tk-num">0</span>) {
+            res |= <span class="tk-num">1</span> &lt;&lt; b;
+            v = trie[v][c ^ <span class="tk-num">1</span>];
+        } <span class="tk-kw">else</span> {
+            v = trie[v][c];
+        }
+    }
+    <span class="tk-kw">return</span> res;
+}</code></pre>
+</div>
+      </div>
+      <div class="cses-tpl" id="c11-tpl-3">
+        <h3>線性基</h3>
+        <p><code>insertBasis(basis, x)</code> 把 x 加入線性基，x 能由現有的基底 XOR 得到時不加入並回傳 <code>false</code>，時間複雜度 O(B)，B 是 <code>basis</code> 的長度。</p><p>以 <code>vector&lt;int&gt; basis(30, 0)</code> 宣告，<code>basis[b]</code> 是最高位元為 b 的基底，0 代表不存在，r 個基底恰好能湊出 2<sup>r</sup> 種相異的子集合 XOR 值。</p><p><code>maxXor(basis)</code> 由高位往低位貪心，回傳子集合 XOR 的最大值，數值到 10<sup>18</sup> 時把 <code>int</code> 改成 <code>llt</code> 並使用 60 個位元。</p>
+<div class="code-block">
+  <div class="code-block-header"><span class="code-block-lang">cpp</span><button class="code-copy-btn" type="button">複製</button></div>
+<pre><code><span class="tk-cm">// 把 x 加入線性基，x 能由現有的基底 XOR 得到時回傳 false</span>
+<span class="tk-kw">bool</span> <span class="tk-fn">insertBasis</span>(vector&lt;<span class="tk-kw">int</span>&gt;&amp; basis, <span class="tk-kw">int</span> x) {
+    <span class="tk-cm">// 由高位往低位消去 x 的位元，遇到空位就放進線性基</span>
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> b = (<span class="tk-kw">int</span>)basis.<span class="tk-fn">size</span>() - <span class="tk-num">1</span>; b &gt;= <span class="tk-num">0</span>; b--) {
+        <span class="tk-kw">if</span> (((x &gt;&gt; b) &amp; <span class="tk-num">1</span>) == <span class="tk-num">0</span>) <span class="tk-kw">continue</span>;
+        <span class="tk-kw">if</span> (basis[b] == <span class="tk-num">0</span>) {
+            basis[b] = x;
+            <span class="tk-kw">return</span> <span class="tk-kw">true</span>;
+        }
+        x ^= basis[b];  <span class="tk-cm">// 消去第 b 個位元，能得到的值不變</span>
+    }
+    <span class="tk-kw">return</span> <span class="tk-kw">false</span>;  <span class="tk-cm">// x 被消成 0</span>
+}
+
+<span class="tk-cm">// 子集合 XOR 的最大值，由高位往低位貪心，XOR 後變大就選這個基底</span>
+<span class="tk-kw">int</span> <span class="tk-fn">maxXor</span>(<span class="tk-kw">const</span> vector&lt;<span class="tk-kw">int</span>&gt;&amp; basis) {
+    <span class="tk-kw">int</span> res = <span class="tk-num">0</span>;
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> b = (<span class="tk-kw">int</span>)basis.<span class="tk-fn">size</span>() - <span class="tk-num">1</span>; b &gt;= <span class="tk-num">0</span>; b--) {
+        res = <span class="tk-fn">max</span>(res, res ^ basis[b]);
+    }
+    <span class="tk-kw">return</span> res;
+}</code></pre>
+</div>
+      </div>
+      <div class="cses-tpl" id="c11-tpl-4">
+        <h3>線性基最簡形式</h3>
+        <p><code>reduceBasis(basis)</code> 把線性基化成最簡形式，回傳依最高位元由小到大排列的基底 <code>v</code>，每個基底的最高位元在其他基底中都是 0，時間複雜度 O(B<sup>2</sup>)。</p><p><code>kthXor(v, j)</code> 回傳由小到大第 j 個相異的子集合 XOR 值，j 從 0 起算且小於 2<sup>r</sup>，j 的第 i 個位元為 1 代表選取 <code>v[i]</code>。</p><p>n 個數、r 個基底時，每個相異值恰好由 2<sup>n-r</sup> 個子集合得到。</p>
+<div class="code-block">
+  <div class="code-block-header"><span class="code-block-lang">cpp</span><button class="code-copy-btn" type="button">複製</button></div>
+<pre><code><span class="tk-cm">// 化成最簡形式，回傳依最高位元由小到大排列的基底</span>
+vector&lt;<span class="tk-kw">int</span>&gt; <span class="tk-fn">reduceBasis</span>(vector&lt;<span class="tk-kw">int</span>&gt; basis) {
+    <span class="tk-kw">int</span> L = basis.<span class="tk-fn">size</span>();
+    <span class="tk-cm">// 由低位往高位處理，讓每個基底的最高位元只在該基底中為 1</span>
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> b = <span class="tk-num">0</span>; b &lt; L; b++) {
+        <span class="tk-kw">if</span> (basis[b] == <span class="tk-num">0</span>) <span class="tk-kw">continue</span>;
+        <span class="tk-kw">for</span> (<span class="tk-kw">int</span> c = b + <span class="tk-num">1</span>; c &lt; L; c++) {
+            <span class="tk-kw">if</span> ((basis[c] &gt;&gt; b) &amp; <span class="tk-num">1</span>) basis[c] ^= basis[b];
+        }
+    }
+    vector&lt;<span class="tk-kw">int</span>&gt; v;
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> b = <span class="tk-num">0</span>; b &lt; L; b++) {
+        <span class="tk-kw">if</span> (basis[b] != <span class="tk-num">0</span>) v.<span class="tk-fn">push_back</span>(basis[b]);
+    }
+    <span class="tk-kw">return</span> v;
+}
+
+<span class="tk-cm">// 由小到大第 j 個相異的子集合 XOR 值，j 的第 i 個位元為 1 代表選取 v[i]</span>
+<span class="tk-kw">int</span> <span class="tk-fn">kthXor</span>(<span class="tk-kw">const</span> vector&lt;<span class="tk-kw">int</span>&gt;&amp; v, <span class="tk-kw">int</span> j) {
+    <span class="tk-kw">int</span> res = <span class="tk-num">0</span>;
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> i = <span class="tk-num">0</span>; i &lt; (<span class="tk-kw">int</span>)v.<span class="tk-fn">size</span>(); i++) {
+        <span class="tk-kw">if</span> ((j &gt;&gt; i) &amp; <span class="tk-num">1</span>) res ^= v[i];
+    }
+    <span class="tk-kw">return</span> res;
+}</code></pre>
+</div>
+      </div>
+      <div class="cses-tpl" id="c11-tpl-5">
+        <h3>XOR 金字塔往上 d 層</h3>
+        <p><code>pyramidUp(a, d)</code> 回傳底層 <code>a</code> 往上 d 層後的那一列，長度為 n-d，時間複雜度 O(n log d)。</p><p>令 s = 2<sup>t</sup>，往上 s 層後的第 j 個數是 <code>a[j]</code> 與 <code>a[j + s]</code> 的 XOR，因此把 d 拆成二進位逐段往上，d = n-1 時剩下的唯一一個數就是頂端。</p><p>只求頂端時可以改用二項式係數的奇偶，滿足 <code>(k &amp; (n - 1)) == k</code> 的位置 k 恰好是要 XOR 進答案的數。</p>
+<div class="code-block">
+  <div class="code-block-header"><span class="code-block-lang">cpp</span><button class="code-copy-btn" type="button">複製</button></div>
+<pre><code><span class="tk-cm">// 回傳底層 a 往上 d 層後的那一列，長度為 n-d</span>
+vector&lt;<span class="tk-kw">int</span>&gt; <span class="tk-fn">pyramidUp</span>(vector&lt;<span class="tk-kw">int</span>&gt; a, <span class="tk-kw">int</span> d) {
+    <span class="tk-kw">int</span> len = a.<span class="tk-fn">size</span>();  <span class="tk-cm">// 目前這一列的長度</span>
+    <span class="tk-cm">// 由低位往高位檢查 d 的每個位元，第 t 個位元為 1 就往上 2^t 層</span>
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> t = <span class="tk-num">0</span>; (<span class="tk-num">1</span> &lt;&lt; t) &lt;= d; t++) {
+        <span class="tk-kw">if</span> (((d &gt;&gt; t) &amp; <span class="tk-num">1</span>) == <span class="tk-num">0</span>) <span class="tk-kw">continue</span>;
+        <span class="tk-kw">int</span> s = <span class="tk-num">1</span> &lt;&lt; t;
+        <span class="tk-cm">// 往上 2^t 層後，第 j 個數是原本第 j 個與第 j + s 個數的 XOR</span>
+        <span class="tk-kw">for</span> (<span class="tk-kw">int</span> j = <span class="tk-num">0</span>; j + s &lt; len; j++) a[j] ^= a[j + s];  <span class="tk-cm">// a[j + s] 尚未更新，仍是上一段的值</span>
+        len -= s;
+    }
+    a.<span class="tk-fn">resize</span>(len);
+    <span class="tk-kw">return</span> a;
+}</code></pre>
+</div>
+      </div>
+      <div class="cses-tpl" id="c11-tpl-6">
+        <h3>SOS DP</h3>
+        <p><code>sosSubset(f, B)</code> 執行後 <code>f[mask]</code> 是 mask 所有子遮罩上原本數值的總和，<code>sosSuperset(f, B)</code> 則是所有超遮罩上的總和，<code>f</code> 的長度為 2<sup>B</sup>，時間複雜度 O(B · 2<sup>B</sup>)。</p><p>每一輪只處理一個位元，同一輪讀取的格子不會在這一輪被修改，因此可以原地更新。</p><p>把 <code>+=</code> 換成 <code>^=</code> 或取最大值，即可對子遮罩求 XOR 或最大值。</p>
+<div class="code-block">
+  <div class="code-block-header"><span class="code-block-lang">cpp</span><button class="code-copy-btn" type="button">複製</button></div>
+<pre><code><span class="tk-cm">// 子遮罩和，執行後 f[mask] 是 mask 所有子遮罩上原本數值的總和</span>
+<span class="tk-kw">void</span> <span class="tk-fn">sosSubset</span>(vector&lt;<span class="tk-kw">llt</span>&gt;&amp; f, <span class="tk-kw">int</span> B) {
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> b = <span class="tk-num">0</span>; b &lt; B; b++) {
+        <span class="tk-kw">for</span> (<span class="tk-kw">int</span> mask = <span class="tk-num">0</span>; mask &lt; (<span class="tk-num">1</span> &lt;&lt; B); mask++) {
+            <span class="tk-cm">// 第 b 個位元為 1 的遮罩，併入該位元為 0 的那一半子遮罩</span>
+            <span class="tk-kw">if</span> (mask &amp; (<span class="tk-num">1</span> &lt;&lt; b)) f[mask] += f[mask ^ (<span class="tk-num">1</span> &lt;&lt; b)];
+        }
+    }
+}
+
+<span class="tk-cm">// 超遮罩和，執行後 f[mask] 是 mask 所有超遮罩上原本數值的總和</span>
+<span class="tk-kw">void</span> <span class="tk-fn">sosSuperset</span>(vector&lt;<span class="tk-kw">llt</span>&gt;&amp; f, <span class="tk-kw">int</span> B) {
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> b = <span class="tk-num">0</span>; b &lt; B; b++) {
+        <span class="tk-kw">for</span> (<span class="tk-kw">int</span> mask = <span class="tk-num">0</span>; mask &lt; (<span class="tk-num">1</span> &lt;&lt; B); mask++) {
+            <span class="tk-cm">// 第 b 個位元為 0 的遮罩，併入該位元為 1 的那一半超遮罩</span>
+            <span class="tk-kw">if</span> ((mask &amp; (<span class="tk-num">1</span> &lt;&lt; b)) == <span class="tk-num">0</span>) f[mask] += f[mask | (<span class="tk-num">1</span> &lt;&lt; b)];
+        }
+    }
+}</code></pre>
+</div>
+      </div>
+      <div class="cses-tpl" id="c11-tpl-7">
+        <h3>SOS DP 的逆運算</h3>
+        <p><code>sosSupersetInverse(g, B)</code> 是 <code>sosSuperset</code> 的逆運算，<code>g[mask]</code> 原本是 mask 所有超遮罩上的總和，執行後還原成 mask 自己的值並對 <code>MOD</code> 取模，時間複雜度 O(B · 2<sup>B</sup>)。</p><p>典型用法是先算出 AND 為 mask 超遮罩的方法數，再逆運算得到 AND 恰好等於 mask 的方法數，這個過程等同於排容原理。</p><p><code>g</code> 的值需先介於 0 到 MOD-1 之間，子遮罩方向的逆運算改成對第 b 個位元為 1 的遮罩減去 <code>g[mask ^ (1 &lt;&lt; b)]</code>。</p>
+<div class="code-block">
+  <div class="code-block-header"><span class="code-block-lang">cpp</span><button class="code-copy-btn" type="button">複製</button></div>
+<pre><code><span class="tk-kw">const</span> <span class="tk-kw">int</span> MOD = <span class="tk-num">1e9</span> + <span class="tk-num">7</span>;
+
+<span class="tk-cm">// 超遮罩和的逆運算，執行後 g[mask] 是 mask 自己的值，對 MOD 取模</span>
+<span class="tk-kw">void</span> <span class="tk-fn">sosSupersetInverse</span>(vector&lt;<span class="tk-kw">llt</span>&gt;&amp; g, <span class="tk-kw">int</span> B) {
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> b = <span class="tk-num">0</span>; b &lt; B; b++) {
+        <span class="tk-kw">for</span> (<span class="tk-kw">int</span> mask = <span class="tk-num">0</span>; mask &lt; (<span class="tk-num">1</span> &lt;&lt; B); mask++) {
+            <span class="tk-cm">// 第 b 個位元為 0 的遮罩，扣掉該位元為 1 的那一半超遮罩，相減後加回 MOD 避免負數</span>
+            <span class="tk-kw">if</span> ((mask &amp; (<span class="tk-num">1</span> &lt;&lt; b)) == <span class="tk-num">0</span>) g[mask] = (g[mask] - g[mask | (<span class="tk-num">1</span> &lt;&lt; b)] + MOD) % MOD;
+        }
+    }
+}</code></pre>
+</div>
+      </div>
+      <div class="cses-tpl" id="c11-tpl-8">
+        <h3>FWHT（XOR 卷積）</h3>
+        <p><code>xorConvolution(a, b)</code> 回傳陣列 <code>c</code>，<code>c[k]</code> 是所有滿足 i XOR j = k 的 <code>a[i] * b[j]</code> 的總和，<code>a</code> 與 <code>b</code> 的長度必須是相同的 2 的冪次 N，時間複雜度 O(N log N)。</p><p><code>fwht(f)</code> 原地做一次轉換，轉換兩次會得到原陣列的 N 倍，因此逆轉換是再轉換一次後除以 N。</p><p>中間值可能超過 <code>llt</code> 時改為取模，除以 N 改成乘上 N 的模反元素。</p>
+<div class="code-block">
+  <div class="code-block-header"><span class="code-block-lang">cpp</span><button class="code-copy-btn" type="button">複製</button></div>
+<pre><code><span class="tk-cm">// FWHT，逐一處理每個位元，把只差在該位元的兩格 u、w 換成 u + w 與 u - w</span>
+<span class="tk-kw">void</span> <span class="tk-fn">fwht</span>(vector&lt;<span class="tk-kw">llt</span>&gt;&amp; f) {
+    <span class="tk-kw">int</span> n = f.<span class="tk-fn">size</span>();
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> len = <span class="tk-num">1</span>; len &lt; n; len *= <span class="tk-num">2</span>) {
+        <span class="tk-kw">for</span> (<span class="tk-kw">int</span> i = <span class="tk-num">0</span>; i &lt; n; i += <span class="tk-num">2</span> * len) {
+            <span class="tk-kw">for</span> (<span class="tk-kw">int</span> j = i; j &lt; i + len; j++) {
+                <span class="tk-kw">llt</span> u = f[j], w = f[j + len];
+                f[j] = u + w;
+                f[j + len] = u - w;
+            }
+        }
+    }
+}
+
+<span class="tk-cm">// XOR 卷積，c[k] 是所有滿足 i XOR j = k 的 a[i] * b[j] 的總和</span>
+vector&lt;<span class="tk-kw">llt</span>&gt; <span class="tk-fn">xorConvolution</span>(vector&lt;<span class="tk-kw">llt</span>&gt; a, vector&lt;<span class="tk-kw">llt</span>&gt; b) {
+    <span class="tk-kw">int</span> n = a.<span class="tk-fn">size</span>();
+    <span class="tk-cm">// 轉換後逐項相乘，再轉換一次並除以 n</span>
+    <span class="tk-fn">fwht</span>(a);
+    <span class="tk-fn">fwht</span>(b);
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> i = <span class="tk-num">0</span>; i &lt; n; i++) a[i] *= b[i];
+    <span class="tk-fn">fwht</span>(a);
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> i = <span class="tk-num">0</span>; i &lt; n; i++) a[i] /= n;
+    <span class="tk-kw">return</span> a;
+}</code></pre>
+</div>
+      </div>
+    </section>
 
     <section class="references">
       <h2>參考資料</h2>
       <ul class="ref-list">
         <li><div><a href="https://cses.fi/problemset/" target="_blank" rel="noopener">CSES Problem Set</a><span class=ref-meta>本系列全部題目的出處，題目原文與線上判題</span></div></li>
         <li><div><a href="https://cses.fi/book/book.pdf" target="_blank" rel="noopener">Competitive Programmer&#x27;s Handbook（Antti Laaksonen）</a><span class=ref-meta>CSES 官方配套教材</span></div></li>
+        <li><div><a href="https://cp-algorithms.com/algebra/bit-manipulation.html" target="_blank" rel="noopener">Bit manipulation（cp-algorithms）</a><span class=ref-meta>位元運算子與二補數、檢查與設定位元、判斷 2 的冪次，以及計算 1 的個數等 GCC 內建函式</span></div></li>
+        <li><div><a href="https://cp-algorithms.com/combinatorics/binomial-coefficients.html" target="_blank" rel="noopener">Binomial Coefficients（cp-algorithms）</a><span class=ref-meta>二項式係數的各種計算方法，包含 Lucas 定理</span></div></li>
+        <li><div><a href="https://usaco.guide/adv/xor-basis" target="_blank" rel="noopener">XOR Basis（USACO Guide）</a><span class=ref-meta>以線性獨立的角度說明線性基的建立、能湊出的值與最大 XOR</span></div></li>
+        <li><div><a href="https://usaco.guide/plat/dp-sos" target="_blank" rel="noopener">Sum over Subsets DP（USACO Guide）</a><span class=ref-meta>SOS DP 的逐位元轉移與複雜度分析，附 CSES 與 Codeforces 練習題</span></div></li>
+        <li><div><a href="https://oi-wiki.org/math/poly/fwt/" target="_blank" rel="noopener">快速沃尔什变换（OI Wiki）</a><span class=ref-meta>FWHT 的推導，涵蓋 OR、AND、XOR 三種卷積與逆轉換，簡體中文</span></div></li>
       </ul>
     </section>
 
@@ -802,6 +2527,9 @@ vector&lt;array&lt;<span class="tk-kw">int</span>, <span class="tk-num">2</span>
           <li><a href="#p3195"><span class="num">09</span><span>Xor Pyramid Row</span></a></li>
           <li><a href="#p1654"><span class="num">10</span><span>SOS Bit Problem</span></a></li>
           <li><a href="#p3141"><span class="num">11</span><span>And Subset Count</span></a></li>
+          <li class="cses-index-sep"></li>
+          <li><a href="#techniques"><span class="num">◆</span><span>技巧總覽</span></a></li>
+          <li><a href="#templates"><span class="num">◆</span><span>模板速查</span></a></li>
       </ul>
     </div>
     <div class="aside-card">

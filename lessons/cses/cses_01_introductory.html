@@ -21,7 +21,7 @@
     <p class="hero-desc">CSES 的第一章不需要進階資料結構，重點在把題意轉成正確的程式：模擬、數學推導、構造、遞迴與回溯、位元枚舉。<strong>本章同時建立整個系列的基本功：複雜度估算、溢位、取模與 I/O 加速。</strong></p>
     <div class="hero-badges">
       <span class="hero-badge"><span class="dot"></span>第 1 / 14 堂</span>
-      <span class="hero-badge"><span class="dot"></span>約 48 分鐘</span>
+      <span class="hero-badge"><span class="dot"></span>約 87 分鐘</span>
       <span class="hero-badge"><span class="dot"></span>24 題</span>
     </div>
   </div>
@@ -55,6 +55,8 @@
       <li><a class="toc-link" href="#p2431">22 Digit Queries</a></li>
       <li><a class="toc-link" href="#p1743">23 String Reorder</a></li>
       <li><a class="toc-link" href="#p1625">24 Grid Path Description</a></li>
+      <li><a class="toc-link" href="#techniques">技巧總覽</a></li>
+      <li><a class="toc-link" href="#templates">模板速查</a></li>
     </ul>
   </div>
 </nav>
@@ -62,7 +64,7 @@
 <main class="lesson-main">
   <article class="lesson-article">
 
-    <div class="callout callout-info"><div class="callout-icon">i</div><div class="callout-body"><strong>閱讀方式</strong>本堂收錄 CSES「Introductory Problems」全部 24 題，順序與 CSES 題目列表相同。每題的「解題思路」與「AC 程式」預設摺疊，可先自行思考再展開對照。</div></div>
+    <div class="callout callout-info"><div class="callout-icon">i</div><div class="callout-body"><strong>閱讀方式</strong>本堂收錄 CSES「Introductory Problems」全部 24 題，順序與 CSES 題目列表相同。每題的「解題思路」與「AC 程式」預設摺疊，可先自行思考再展開對照；本章用到的演算法與資料結構，整理在最後的「技巧總覽」與「模板速查」。</div></div>
 
     <section id="p1068" class="cses-problem">
       <span class="section-eyebrow">第 01 題 · 模擬</span>
@@ -1346,12 +1348,1810 @@ string dir = <span class="tk-st">"UDLR"</span>;
       </details>
     </section>
 
+    <section id="techniques" class="cses-techniques">
+      <span class="section-eyebrow">技巧總覽</span>
+      <h2>本章技巧總覽</h2>
+<p>本章的技巧總覽分成兩部分。前四節是整個系列共用的基本功，依序為<a href="#c01-complexity">時間複雜度估算</a>、<a href="#c01-io">輸入輸出加速與多筆測資</a>、<a href="#c01-overflow">整數溢位</a>、<a href="#c01-modulo">取模運算</a>，後續各章的題解都直接沿用這些慣例。其後九節是本章題目用到的解題技巧，由淺入深排列。每一節都可以獨立閱讀，結尾列出本章使用該技巧的題目。</p>
+
+<div class="cses-tech" id="c01-complexity">
+  <h3>時間複雜度估算</h3>
+  <p>CSES 的每一題都有時限，本章全部是 1 秒。程式寫完才發現最大測資超時，往往需要整個重寫，因此動手之前，應先從題目給的範圍判斷哪些做法來得及。判斷的工具是時間複雜度，它描述運算次數如何隨著輸入大小 n 成長。</p>
+  <h4>大 O 表示法</h4>
+  <p>時間複雜度以大 O 表示，只保留成長最快的項，並忽略常數倍數。兩層各跑 n 次的迴圈共執行 n<sup>2</sup> 次，記為 O(n<sup>2</sup>)。每次把 n 除以 5、直到 n 變成 0 的迴圈只執行約 log<sub>5</sub> n 次，記為 O(log n)。忽略常數的原因是 n 很大時，成長速度的差異遠比常數倍數重要：n = 10<sup>6</sup> 時，3n 只有 3·10<sup>6</sup>，n<sup>2</sup> 卻是 10<sup>12</sup>。</p>
+  <h4>每秒約 10<sup>8</sup> 次運算</h4>
+  <p>估算時採用一個經驗法則：C++ 每秒約可執行 10<sup>8</sup> 次簡單運算，例如加減、比較、陣列存取。把 n 的最大值代入複雜度，得到約略的運算次數，再與 10<sup>8</sup> 比較。遠小於 10<sup>8</sup> 即可放心，接近或超過就需要更快的做法。反過來，由 n 的範圍也能推出可接受的複雜度：</p>
+  <table>
+    <thead><tr><th>n 的範圍</th><th>可接受的複雜度</th><th>常見做法</th><th>本章例子</th></tr></thead>
+    <tbody>
+      <tr><td>n ≤ 10</td><td>O(n!)</td><td>列舉所有排列</td><td>Creating Strings，n ≤ 8</td></tr>
+      <tr><td>n ≤ 20</td><td>O(2<sup>n</sup> · n)</td><td>列舉所有子集</td><td>Apple Division，n ≤ 20</td></tr>
+      <tr><td>n ≤ 500</td><td>O(n<sup>3</sup>)</td><td>三層迴圈</td><td>Mex Grid Construction，n ≤ 100</td></tr>
+      <tr><td>n ≤ 5000</td><td>O(n<sup>2</sup>)</td><td>兩層迴圈、網格上每格做常數次處理</td><td>Knight Moves Grid，n ≤ 1000</td></tr>
+      <tr><td>n ≤ 10<sup>6</sup></td><td>O(n log n) 或 O(n)</td><td>排序、從頭到尾掃描一次</td><td>Repetitions、Increasing Array</td></tr>
+      <tr><td>n 達 10<sup>9</sup> 以上</td><td>O(log n) 或 O(1)</td><td>公式、每次把範圍縮小一個倍數</td><td>Number Spiral、Trailing Zeros、Digit Queries</td></tr>
+    </tbody>
+  </table>
+  <p>表中的界線是約略值，不是硬性規定。n = 500 時 n<sup>3</sup> = 1.25·10<sup>8</sup>，已接近上限，迴圈內只有簡單運算時仍可通過，若含有取模或 <code>map</code> 操作就可能超時。</p>
+  <h4>本章的估算實例</h4>
+  <p>下圖把本章幾種做法在最大測資下的運算次數，畫在同一把對數刻度的尺上。同一題的不同做法，運算次數可以相差好幾個數量級。Trailing Zeros 若逐一處理 1 到 n 的每個數，需要約 10<sup>9</sup> 次運算，改用公式後只需 13 次。Knight Moves Grid 若從每一格各做一次 BFS，需要約 8·10<sup>12</sup> 次，改成只從左上角做一次 BFS 後只需約 8·10<sup>6</sup> 次。</p>
+<div class="diagram">
+<svg viewBox="0 0 720 314" xmlns="http://www.w3.org/2000/svg" aria-label="本章幾種做法在最大測資下的約略運算次數，以對數刻度比較，10 的 8 次方約為一秒的上限">
+<text x="20" y="26" font-family="Syne, sans-serif" font-size="14" fill="#0a0a0f" text-anchor="start" font-weight="700">最大測資下的約略運算次數</text>
+<text x="20" y="46" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="start">橫軸為對數刻度，每一格刻度相差 100 倍</text>
+<rect x="540" y="60" width="162" height="216" rx="0" fill="#ff3d1f" stroke="none" stroke-width="1" fill-opacity="0.1"/>
+<line x1="540" y1="56" x2="540" y2="278" stroke="#ff3d1f" stroke-width="1.5" stroke-dasharray="5 4"/>
+<text x="534" y="52" font-family="JetBrains Mono, monospace" font-size="11" fill="#ff3d1f" text-anchor="end">10⁸ 次，約 1 秒</text>
+<text x="698" y="52" font-family="JetBrains Mono, monospace" font-size="11" fill="#ff3d1f" text-anchor="end">超時</text>
+<text x="20" y="83" font-family="JetBrains Mono, monospace" font-size="12" text-anchor="start"><tspan fill="#0a0a0f">Trailing Zeros</tspan><tspan fill="#6b6b7e" dx="8">公式</tspan></text>
+<rect x="300" y="70" width="33.4" height="18" rx="3" fill="#ede9fe" stroke="#7c3aed" stroke-width="1"/>
+<text x="339.4" y="83" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="start">13</text>
+<text x="20" y="113" font-family="JetBrains Mono, monospace" font-size="12" text-anchor="start"><tspan fill="#0a0a0f">Weird Algorithm</tspan><tspan fill="#6b6b7e" dx="8">逐步模擬</tspan></text>
+<rect x="300" y="100" width="81.6" height="18" rx="3" fill="#ede9fe" stroke="#7c3aed" stroke-width="1"/>
+<text x="387.6" y="113" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="start">525</text>
+<text x="20" y="143" font-family="JetBrains Mono, monospace" font-size="12" text-anchor="start"><tspan fill="#0a0a0f">Creating Strings</tspan><tspan fill="#6b6b7e" dx="8">列舉 8! 個排列</tspan></text>
+<rect x="300" y="130" width="165.2" height="18" rx="3" fill="#ede9fe" stroke="#7c3aed" stroke-width="1"/>
+<text x="471.2" y="143" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="start">3.2·10⁵</text>
+<text x="20" y="173" font-family="JetBrains Mono, monospace" font-size="12" text-anchor="start"><tspan fill="#0a0a0f">Knight Moves Grid</tspan><tspan fill="#6b6b7e" dx="8">一次 BFS</tspan></text>
+<rect x="300" y="160" width="207.1" height="18" rx="3" fill="#ede9fe" stroke="#7c3aed" stroke-width="1"/>
+<text x="501.1" y="173" font-family="JetBrains Mono, monospace" font-size="11" fill="#0a0a0f" text-anchor="end">8·10⁶</text>
+<text x="20" y="203" font-family="JetBrains Mono, monospace" font-size="12" text-anchor="start"><tspan fill="#0a0a0f">Apple Division</tspan><tspan fill="#6b6b7e" dx="8">位元枚舉</tspan></text>
+<rect x="300" y="190" width="219.7" height="18" rx="3" fill="#ede9fe" stroke="#7c3aed" stroke-width="1"/>
+<text x="513.7" y="203" font-family="JetBrains Mono, monospace" font-size="11" fill="#0a0a0f" text-anchor="end">2.1·10⁷</text>
+<text x="20" y="233" font-family="JetBrains Mono, monospace" font-size="12" text-anchor="start"><tspan fill="#0a0a0f">Trailing Zeros</tspan><tspan fill="#6b6b7e" dx="8">逐一處理 1 到 n</tspan></text>
+<rect x="300" y="220" width="270" height="18" rx="3" fill="#ff3d1f" stroke="#ff3d1f" stroke-width="1" fill-opacity="0.2"/>
+<text x="576" y="233" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="start">10⁹</text>
+<text x="20" y="263" font-family="JetBrains Mono, monospace" font-size="12" text-anchor="start"><tspan fill="#0a0a0f">Knight Moves Grid</tspan><tspan fill="#6b6b7e" dx="8">每格各做一次 BFS</tspan></text>
+<rect x="300" y="250" width="387.1" height="18" rx="3" fill="#ff3d1f" stroke="#ff3d1f" stroke-width="1" fill-opacity="0.2"/>
+<text x="681.1" y="263" font-family="JetBrains Mono, monospace" font-size="11" fill="#0a0a0f" text-anchor="end">8·10¹²</text>
+<line x1="300" y1="282" x2="690" y2="282" stroke="#d4d3cc" stroke-width="1"/>
+<line x1="300" y1="282" x2="300" y2="287" stroke="#d4d3cc" stroke-width="1"/>
+<text x="300" y="301" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">1</text>
+<line x1="360" y1="282" x2="360" y2="287" stroke="#d4d3cc" stroke-width="1"/>
+<text x="360" y="301" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">10²</text>
+<line x1="420" y1="282" x2="420" y2="287" stroke="#d4d3cc" stroke-width="1"/>
+<text x="420" y="301" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">10⁴</text>
+<line x1="480" y1="282" x2="480" y2="287" stroke="#d4d3cc" stroke-width="1"/>
+<text x="480" y="301" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">10⁶</text>
+<line x1="540" y1="282" x2="540" y2="287" stroke="#d4d3cc" stroke-width="1"/>
+<text x="540" y="301" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">10⁸</text>
+<line x1="600" y1="282" x2="600" y2="287" stroke="#d4d3cc" stroke-width="1"/>
+<text x="600" y="301" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">10¹⁰</text>
+<line x1="660" y1="282" x2="660" y2="287" stroke="#d4d3cc" stroke-width="1"/>
+<text x="660" y="301" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">10¹²</text>
+<text x="288" y="301" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="end">運算次數</text>
+</svg>
+<div class="diagram-caption">圖：本章幾種做法在最大測資下的約略運算次數。虛線右側超過約一秒可執行的運算量，同一題的不同做法可能相差好幾個數量級。</div>
+</div>
+  <h4>估算時容易忽略的地方</h4>
+  <ul>
+    <li>多筆測資要估算全部測資的總量。Number Spiral 有 10<sup>5</sup> 筆測資，每筆只能花常數時間或 O(log n)。</li>
+    <li>常數因素仍有影響。取模與除法比加減慢上數倍，<code>map</code> 與 <code>set</code> 的每次操作則需要 O(log n) 時間且常數較大；大量輸出時 <code>endl</code> 的 flush 也有成本，詳見下一節。</li>
+    <li>複製字串或 <code>vector</code> 的時間與長度成正比。range-based for 迴圈與函式參數加上 <code>&amp;</code> 改用參考，可以避免不必要的複製。</li>
+    <li>搜尋類的做法很難事先算出精確的運算次數，需要以最壞情況實測。Grid Path Description 在描述全部為 <code>?</code> 時最慢，加上三種剪枝後仍需呼叫遞迴函式約 1400 萬次。</li>
+  </ul>
+  <div class="callout callout-tip"><div class="callout-icon">i</div><div class="callout-body"><strong>先看範圍，再想做法</strong>讀完題目後，先看 n 的上限，依對照表推出可接受的複雜度，再尋找符合這個複雜度的做法。範圍本身就是提示：n ≤ 20 幾乎都指向 2<sup>n</sup> 的列舉，n 達 10<sup>9</sup> 以上則代表需要公式或規律。</div></div>
+  <p class="cses-related">本章相關題目：<a href="#p1068">Weird Algorithm</a>、<a href="#p1069">Repetitions</a>、<a href="#p1094">Increasing Array</a>、<a href="#p1071">Number Spiral</a>、<a href="#p1618">Trailing Zeros</a>、<a href="#p1622">Creating Strings</a>、<a href="#p1623">Apple Division</a>、<a href="#p3419">Mex Grid Construction</a>、<a href="#p3217">Knight Moves Grid</a>、<a href="#p2431">Digit Queries</a>、<a href="#p1625">Grid Path Description</a>。</p>
+</div>
+
+<div class="cses-tech" id="c01-io">
+  <h3>輸入輸出加速與多筆測資</h3>
+  <p>不少題目的輸入或輸出多達 10<sup>5</sup> 到 10<sup>6</sup> 個數字。<code>cin</code>、<code>cout</code> 的預設設定是為了與 C 語言的 <code>scanf</code>、<code>printf</code> 相容，每次讀寫都有額外的成本，資料量大時，光是讀取輸入就可能佔去可觀的時間。本節說明加速讀寫的兩行設定、<code>endl</code> 與 <code>"\n"</code> 的差別，以及多筆測資的標準寫法。</p>
+  <h4>關閉同步</h4>
+  <p>輸入或輸出量大的題目，在 <code>main</code> 的最前面加上兩行：</p>
+  <div class="code-block">
+  <div class="code-block-header"><span class="code-block-lang">cpp</span><button class="code-copy-btn" type="button">複製</button></div>
+<pre><code><span class="tk-kw">int</span> <span class="tk-fn">main</span>() {
+    ios::<span class="tk-fn">sync_with_stdio</span>(<span class="tk-kw">false</span>);
+    cin.<span class="tk-fn">tie</span>(<span class="tk-kw">nullptr</span>);
+    <span class="tk-cm">// 讀取輸入、計算、輸出</span>
+}</code></pre>
+  </div>
+  <ul>
+    <li><code>ios::sync_with_stdio(false);</code> 取消 C++ 串流與 C 標準輸入輸出的同步。預設情況下，<code>cin</code>、<code>cout</code> 的每次讀寫都轉交給 C 的輸入輸出函式處理，以確保與 <code>scanf</code>、<code>printf</code> 交錯使用時順序正確。取消同步後，<code>cin</code>、<code>cout</code> 改用自己的緩衝區，速度明顯提升，代價是之後不能再混用兩套函式，本系列一律使用 <code>cin</code>、<code>cout</code>。</li>
+    <li><code>cin.tie(nullptr);</code> 解除 <code>cin</code> 與 <code>cout</code> 的綁定。預設情況下，每次從 <code>cin</code> 讀取之前，都會先清空 <code>cout</code> 的輸出緩衝區，把裡面的內容送出，確保互動式程式的提示文字先出現在螢幕上。競程的輸入來自檔案，不需要這個行為，解除綁定可以省下大量不必要的清空動作。</li>
+  </ul>
+  <h4><code>endl</code> 與 <code>"\n"</code></h4>
+  <p>程式輸出的內容不會立刻寫進檔案，而是先放進記憶體中的輸出緩衝區，累積到一定的量或程式結束時，才一次交給作業系統寫出並清空緩衝區，這個動作稱為 flush。每次 flush 都是一次系統呼叫，成本遠高於把字元放進緩衝區。<code>"\n"</code> 只把換行字元放進緩衝區，<code>endl</code> 放入換行字元之後還會立刻 flush，因此輸出 10<sup>5</sup> 行時，每行都用 <code>endl</code> 就會 flush 10<sup>5</sup> 次。</p>
+<div class="diagram">
+<svg viewBox="0 0 720 240" xmlns="http://www.w3.org/2000/svg" aria-label="輸出緩衝區示意圖，endl 每一行都 flush，換行字元則累積在緩衝區後一次送出">
+<defs><marker id="c01-io-arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M 0 0 L 10 5 L 0 10 z" fill="#6b6b7e"/></marker><marker id="c01-io-arr-o" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M 0 0 L 10 5 L 0 10 z" fill="#ff3d1f"/></marker><marker id="c01-io-arr-g" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M 0 0 L 10 5 L 0 10 z" fill="#15803d"/></marker></defs>
+<text x="20" y="26" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" text-anchor="start" font-weight="700">endl：放入換行字元後立刻 flush</text>
+<rect x="20" y="42" width="120" height="50" rx="4" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<text x="80" y="63" font-family="JetBrains Mono, monospace" font-size="12" fill="#0a0a0f" text-anchor="middle">程式</text>
+<text x="80" y="80" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">cout &lt;&lt; x</text>
+<line x1="142" y1="67" x2="176" y2="67" stroke="#6b6b7e" stroke-width="1.5" marker-end="url(#c01-io-arr)"/>
+<rect x="180" y="42" width="260" height="50" rx="4" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<rect x="189" y="53" width="37" height="28" rx="3" fill="#ede9fe" stroke="#7c3aed" stroke-width="1"/>
+<text x="207.5" y="71" font-family="JetBrains Mono, monospace" font-size="11" fill="#7c3aed" text-anchor="middle">8\n</text>
+<rect x="230" y="53" width="37" height="28" rx="3" fill="none" stroke="#d4d3cc" stroke-width="1" stroke-dasharray="3 3"/>
+<rect x="271" y="53" width="37" height="28" rx="3" fill="none" stroke="#d4d3cc" stroke-width="1" stroke-dasharray="3 3"/>
+<rect x="312" y="53" width="37" height="28" rx="3" fill="none" stroke="#d4d3cc" stroke-width="1" stroke-dasharray="3 3"/>
+<rect x="353" y="53" width="37" height="28" rx="3" fill="none" stroke="#d4d3cc" stroke-width="1" stroke-dasharray="3 3"/>
+<rect x="394" y="53" width="37" height="28" rx="3" fill="none" stroke="#d4d3cc" stroke-width="1" stroke-dasharray="3 3"/>
+<text x="310" y="108" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">輸出緩衝區</text>
+<rect x="580" y="42" width="120" height="50" rx="4" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<text x="640" y="63" font-family="JetBrains Mono, monospace" font-size="12" fill="#0a0a0f" text-anchor="middle">作業系統</text>
+<text x="640" y="80" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">寫入輸出檔</text>
+<line x1="446" y1="52" x2="574" y2="52" stroke="#ff3d1f" stroke-width="1.2" marker-end="url(#c01-io-arr-o)"/>
+<line x1="446" y1="62" x2="574" y2="62" stroke="#ff3d1f" stroke-width="1.2" marker-end="url(#c01-io-arr-o)"/>
+<line x1="446" y1="72" x2="574" y2="72" stroke="#ff3d1f" stroke-width="1.2" marker-end="url(#c01-io-arr-o)"/>
+<line x1="446" y1="82" x2="574" y2="82" stroke="#ff3d1f" stroke-width="1.2" marker-end="url(#c01-io-arr-o)"/>
+<text x="510" y="108" font-family="JetBrains Mono, monospace" font-size="11" fill="#ff3d1f" text-anchor="middle">每行 flush 一次</text>
+<text x="20" y="140" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" text-anchor="start" font-weight="700">"\n"：只放入換行字元，累積後一次 flush</text>
+<rect x="20" y="156" width="120" height="50" rx="4" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<text x="80" y="177" font-family="JetBrains Mono, monospace" font-size="12" fill="#0a0a0f" text-anchor="middle">程式</text>
+<text x="80" y="194" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">cout &lt;&lt; x</text>
+<line x1="142" y1="181" x2="176" y2="181" stroke="#6b6b7e" stroke-width="1.5" marker-end="url(#c01-io-arr)"/>
+<rect x="180" y="156" width="260" height="50" rx="4" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<rect x="189" y="167" width="37" height="28" rx="3" fill="#ede9fe" stroke="#7c3aed" stroke-width="1"/>
+<text x="207.5" y="185" font-family="JetBrains Mono, monospace" font-size="11" fill="#7c3aed" text-anchor="middle">8\n</text>
+<rect x="230" y="167" width="37" height="28" rx="3" fill="#ede9fe" stroke="#7c3aed" stroke-width="1"/>
+<text x="248.5" y="185" font-family="JetBrains Mono, monospace" font-size="11" fill="#7c3aed" text-anchor="middle">1\n</text>
+<rect x="271" y="167" width="37" height="28" rx="3" fill="#ede9fe" stroke="#7c3aed" stroke-width="1"/>
+<text x="289.5" y="185" font-family="JetBrains Mono, monospace" font-size="11" fill="#7c3aed" text-anchor="middle">15\n</text>
+<rect x="312" y="167" width="37" height="28" rx="3" fill="#ede9fe" stroke="#7c3aed" stroke-width="1"/>
+<text x="330.5" y="185" font-family="JetBrains Mono, monospace" font-size="11" fill="#7c3aed" text-anchor="middle">7\n</text>
+<rect x="353" y="167" width="37" height="28" rx="3" fill="#ede9fe" stroke="#7c3aed" stroke-width="1"/>
+<text x="371.5" y="185" font-family="JetBrains Mono, monospace" font-size="11" fill="#7c3aed" text-anchor="middle">3\n</text>
+<rect x="394" y="167" width="37" height="28" rx="3" fill="#ede9fe" stroke="#7c3aed" stroke-width="1"/>
+<text x="412.5" y="185" font-family="JetBrains Mono, monospace" font-size="11" fill="#7c3aed" text-anchor="middle">…</text>
+<text x="310" y="222" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">輸出緩衝區</text>
+<rect x="580" y="156" width="120" height="50" rx="4" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<text x="640" y="177" font-family="JetBrains Mono, monospace" font-size="12" fill="#0a0a0f" text-anchor="middle">作業系統</text>
+<text x="640" y="194" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">寫入輸出檔</text>
+<line x1="446" y1="181" x2="574" y2="181" stroke="#15803d" stroke-width="2.5" marker-end="url(#c01-io-arr-g)"/>
+<text x="510" y="222" font-family="JetBrains Mono, monospace" font-size="11" fill="#15803d" text-anchor="middle">滿了或結束時 flush</text>
+</svg>
+<div class="diagram-caption">圖：輸出先寫進緩衝區，flush 時才交給作業系統寫出。endl 每一行都 flush 一次，"\n" 則累積到緩衝區滿或程式結束時才送出。</div>
+</div>
+  <p>本系列的程式換行一律寫 <code>endl</code>。只有輸出約 10<sup>5</sup> 行以上，而且實測 flush 明顯拖慢時間時，才把大量輸出的那幾行改成 <code>"\n"</code>，並在解題思路中說明原因。本章輸出行數最多的 Number Spiral 與 Coin Piles 各輸出 10<sup>5</sup> 行，全部使用 <code>endl</code>，在 CSES 上的執行時間約 0.2 秒，仍在時限內。</p>
+  <h4>多筆測資與 <code>while (t--)</code></h4>
+  <p>許多題目在第一行給出測資筆數 t，接著是 t 筆互相獨立的測資。標準寫法是 <code>while (t--)</code>：後置遞減 <code>t--</code> 先取出 t 目前的值作為條件，再把 t 減一，值為 0 時條件不成立，因此迴圈恰好執行 t 次。以 t = 3 為例：</p>
+  <table>
+    <thead><tr><th>第幾次判斷</th><th>判斷時 t 的值</th><th>條件</th><th>判斷後 t 的值</th><th>結果</th></tr></thead>
+    <tbody>
+      <tr><td>1</td><td>3</td><td>成立</td><td>2</td><td>處理第 1 筆測資</td></tr>
+      <tr><td>2</td><td>2</td><td>成立</td><td>1</td><td>處理第 2 筆測資</td></tr>
+      <tr><td>3</td><td>1</td><td>成立</td><td>0</td><td>處理第 3 筆測資</td></tr>
+      <tr><td>4</td><td>0</td><td>不成立</td><td>-1</td><td>結束迴圈</td></tr>
+    </tbody>
+  </table>
+  <div class="code-block">
+  <div class="code-block-header"><span class="code-block-lang">cpp</span><button class="code-copy-btn" type="button">複製</button></div>
+<pre><code><span class="tk-kw">int</span> t;
+cin &gt;&gt; t;
+<span class="tk-kw">while</span> (t--) {
+    <span class="tk-kw">int</span> n, a, b;
+    cin &gt;&gt; n &gt;&gt; a &gt;&gt; b;  <span class="tk-cm">// 先讀完這筆測資的全部輸入</span>
+    <span class="tk-kw">int</span> k = a + b;  <span class="tk-cm">// 分出勝負的回合數</span>
+    <span class="tk-kw">if</span> (k &gt; n || (a == <span class="tk-num">0</span> &amp;&amp; b &gt; <span class="tk-num">0</span>) || (a &gt; <span class="tk-num">0</span> &amp;&amp; b == <span class="tk-num">0</span>)) {
+        cout &lt;&lt; <span class="tk-st">"NO"</span> &lt;&lt; endl;
+        <span class="tk-kw">continue</span>;  <span class="tk-cm">// 直接處理下一筆測資</span>
+    }
+    <span class="tk-cm">// 有解時的構造與輸出</span>
+}</code></pre>
+  </div>
+  <p>某筆測資提前得出答案時，以 <code>continue</code> 直接進入下一筆，如上面節錄自 Raab Game I 的寫法。只有一筆測資的程式，則可以在判斷無解並輸出後立即 <code>return 0;</code> 結束，例如 Permutations、Two Sets、Palindrome Reorder 與 String Reorder。</p>
+  <div class="callout callout-warn"><div class="callout-icon">!</div><div class="callout-body"><strong>跳過一筆測資之前先讀完輸入</strong>以 <code>continue</code> 跳過一筆測資之前，這筆測資的輸入必須已經全部讀完，否則剩下的數字會被當成下一筆測資的開頭，之後的答案全部錯位。另外，宣告在迴圈內的變數每筆測資都會重新建立，全域陣列則需要在每筆測資開始前清空。</div></div>
+  <p class="cses-related">本章相關題目：<a href="#p1083">Missing Number</a>、<a href="#p1094">Increasing Array</a>、<a href="#p1070">Permutations</a>、<a href="#p1071">Number Spiral</a>、<a href="#p1092">Two Sets</a>、<a href="#p1754">Coin Piles</a>、<a href="#p3399">Raab Game I</a>、<a href="#p3217">Knight Moves Grid</a>、<a href="#p2431">Digit Queries</a>。</p>
+</div>
+
+<div class="cses-tech" id="c01-overflow">
+  <h3>整數溢位與 <code>long long</code></h3>
+  <p>整數型別的位元數固定，能表示的範圍有限，運算結果超出範圍稱為溢位。有號整數溢位在 C++ 中屬於未定義行為，實際上通常會繞回成一個錯誤的數值，而且編譯與執行時都不會出現任何錯誤訊息。溢位是競程中最常見的答案錯誤原因之一，撰寫時需要估算每個變數與中間結果的最大值。</p>
+  <h4>各型別的範圍</h4>
+  <table>
+    <thead><tr><th>型別</th><th>位元數</th><th>範圍</th><th>約略值</th></tr></thead>
+    <tbody>
+      <tr><td><code>int</code></td><td>32</td><td>-2<sup>31</sup> 到 2<sup>31</sup>-1</td><td>約 ±2.1·10<sup>9</sup></td></tr>
+      <tr><td><code>long long</code>，本系列寫成 <code>llt</code></td><td>64</td><td>-2<sup>63</sup> 到 2<sup>63</sup>-1</td><td>約 ±9.2·10<sup>18</sup></td></tr>
+      <tr><td><code>unsigned long long</code></td><td>64</td><td>0 到 2<sup>64</sup>-1</td><td>約 1.8·10<sup>19</sup></td></tr>
+      <tr><td><code>__int128</code></td><td>128</td><td>-2<sup>127</sup> 到 2<sup>127</sup>-1</td><td>約 ±1.7·10<sup>38</sup></td></tr>
+    </tbody>
+  </table>
+  <p>本系列的程式以 <code>typedef long long int llt;</code> 為 <code>long long</code> 取一個較短的別名 <code>llt</code>。<code>__int128</code> 是 GCC 提供的擴充型別，不能直接以 <code>cin</code>、<code>cout</code> 讀寫，只在 <code>long long</code> 也不夠時才使用。</p>
+  <p>判斷是否需要 <code>long long</code> 的經驗法則：10<sup>9</sup> 等級的數相加或乘 2 就可能超過 <code>int</code>；兩個都大於 46340 的數相乘必定超過，因為 46341<sup>2</sup> 已大於 2<sup>31</sup>-1；計數與總和類的答案也經常超出。</p>
+  <h4>運算的型別由運算元決定</h4>
+  <p>最常見的錯誤，是以為把結果存進 <code>long long</code> 變數就不會溢位。運算的型別只由參與運算的值決定：兩個 <code>int</code> 相乘，結果仍是 <code>int</code>，溢位在乘法時就已經發生，之後才轉成 <code>long long</code> 存入變數，為時已晚。以 z = 100000 為例，z × z = 10<sup>10</sup> 超過 <code>int</code> 的範圍：</p>
+<div class="diagram">
+<svg viewBox="0 0 720 278" xmlns="http://www.w3.org/2000/svg" aria-label="三種寫法的運算順序，只有 1LL 放在最前面時乘法以 long long 計算而不溢位">
+<defs><marker id="c01-of-arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M 0 0 L 10 5 L 0 10 z" fill="#6b6b7e"/></marker></defs>
+<text x="20" y="24" font-family="JetBrains Mono, monospace" font-size="12" text-anchor="start"><tspan fill="#0a0a0f">z = 100000，</tspan><tspan fill="#6b6b7e">z × z = 10¹⁰ 超過 int 的上限 2147483647</tspan></text>
+<text x="20" y="73" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" text-anchor="start" font-weight="700">llt x = z * z;</text>
+<rect x="210" y="44" width="150" height="48" rx="4" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<text x="285" y="64" font-family="JetBrains Mono, monospace" font-size="12" fill="#0a0a0f" text-anchor="middle">z * z</text>
+<text x="285" y="81" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">int × int → int</text>
+<line x1="362" y1="68" x2="376" y2="68" stroke="#6b6b7e" stroke-width="1.5" marker-end="url(#c01-of-arr)"/>
+<rect x="380" y="44" width="150" height="48" rx="4" fill="#ff3d1f" stroke="#ff3d1f" stroke-width="1" fill-opacity="0.1"/>
+<text x="455" y="64" font-family="JetBrains Mono, monospace" font-size="12" fill="#0a0a0f" text-anchor="middle">10¹⁰ 超出 int</text>
+<text x="455" y="81" font-family="JetBrains Mono, monospace" font-size="11" fill="#ff3d1f" text-anchor="middle">繞回成 1410065408</text>
+<line x1="532" y1="68" x2="546" y2="68" stroke="#6b6b7e" stroke-width="1.5" marker-end="url(#c01-of-arr)"/>
+<rect x="550" y="44" width="150" height="48" rx="4" fill="#ff3d1f" stroke="#ff3d1f" stroke-width="1" fill-opacity="0.1"/>
+<text x="625" y="64" font-family="JetBrains Mono, monospace" font-size="12" fill="#0a0a0f" text-anchor="middle">存入 x，錯誤</text>
+<text x="625" y="81" font-family="JetBrains Mono, monospace" font-size="11" fill="#ff3d1f" text-anchor="middle">x = 1410065408</text>
+<text x="20" y="149" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" text-anchor="start" font-weight="700">llt x = 1LL * z * z;</text>
+<rect x="210" y="120" width="150" height="48" rx="4" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<text x="285" y="140" font-family="JetBrains Mono, monospace" font-size="12" fill="#0a0a0f" text-anchor="middle">1LL * z</text>
+<text x="285" y="157" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">llt × int → llt</text>
+<line x1="362" y1="144" x2="376" y2="144" stroke="#6b6b7e" stroke-width="1.5" marker-end="url(#c01-of-arr)"/>
+<rect x="380" y="120" width="150" height="48" rx="4" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<text x="455" y="140" font-family="JetBrains Mono, monospace" font-size="12" fill="#0a0a0f" text-anchor="middle">(1LL * z) * z</text>
+<text x="455" y="157" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">llt × int → llt</text>
+<line x1="532" y1="144" x2="546" y2="144" stroke="#6b6b7e" stroke-width="1.5" marker-end="url(#c01-of-arr)"/>
+<rect x="550" y="120" width="150" height="48" rx="4" fill="#dcfce7" stroke="#15803d" stroke-width="1"/>
+<text x="625" y="140" font-family="JetBrains Mono, monospace" font-size="12" fill="#0a0a0f" text-anchor="middle">存入 x，正確</text>
+<text x="625" y="157" font-family="JetBrains Mono, monospace" font-size="11" fill="#15803d" text-anchor="middle">x = 10000000000</text>
+<text x="20" y="225" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" text-anchor="start" font-weight="700">llt x = z * z * 1LL;</text>
+<rect x="210" y="196" width="150" height="48" rx="4" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<text x="285" y="216" font-family="JetBrains Mono, monospace" font-size="12" fill="#0a0a0f" text-anchor="middle">z * z</text>
+<text x="285" y="233" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">int × int → int</text>
+<line x1="362" y1="220" x2="376" y2="220" stroke="#6b6b7e" stroke-width="1.5" marker-end="url(#c01-of-arr)"/>
+<rect x="380" y="196" width="150" height="48" rx="4" fill="#ff3d1f" stroke="#ff3d1f" stroke-width="1" fill-opacity="0.1"/>
+<text x="455" y="216" font-family="JetBrains Mono, monospace" font-size="12" fill="#0a0a0f" text-anchor="middle">10¹⁰ 超出 int</text>
+<text x="455" y="233" font-family="JetBrains Mono, monospace" font-size="11" fill="#ff3d1f" text-anchor="middle">繞回成 1410065408</text>
+<line x1="532" y1="220" x2="546" y2="220" stroke="#6b6b7e" stroke-width="1.5" marker-end="url(#c01-of-arr)"/>
+<rect x="550" y="196" width="150" height="48" rx="4" fill="#ff3d1f" stroke="#ff3d1f" stroke-width="1" fill-opacity="0.1"/>
+<text x="625" y="216" font-family="JetBrains Mono, monospace" font-size="12" fill="#0a0a0f" text-anchor="middle">再乘 1LL 為時已晚</text>
+<text x="625" y="233" font-family="JetBrains Mono, monospace" font-size="11" fill="#ff3d1f" text-anchor="middle">x = 1410065408</text>
+</svg>
+<div class="diagram-caption">圖：z = 100000 時三種寫法的計算過程。乘法由左往右計算，運算的型別由運算元決定，只有 1LL 放在最前面時，第一次乘法就以 long long 進行。</div>
+</div>
+  <p>修正方式是在乘法的最前面乘上 <code>1LL</code>，也就是 <code>long long</code> 型別的 1。乘法由左往右計算，<code>1LL * z</code> 的結果是 <code>long long</code>，再乘以 z 時也以 <code>long long</code> 計算。<code>1LL</code> 必須放在最前面，寫成 <code>z * z * 1LL</code> 時，<code>z * z</code> 仍先以 <code>int</code> 計算而溢位。另一種做法是直接把變數宣告為 <code>llt</code>，例如 Two Knights 的迴圈變數 k 與 Coin Piles 的 a、b。</p>
+  <h4>本章需要 <code>long long</code> 的地方</h4>
+  <table>
+    <thead><tr><th>題目</th><th>可能的最大值</th><th>處理方式</th></tr></thead>
+    <tbody>
+      <tr><td>Weird Algorithm</td><td>過程中的數約 5.7·10<sup>10</sup></td><td>n 宣告為 <code>llt</code></td></tr>
+      <tr><td>Increasing Array</td><td>答案約 2·10<sup>5</sup> × 10<sup>9</sup></td><td>答案宣告為 <code>llt</code></td></tr>
+      <tr><td>Number Spiral</td><td>z<sup>2</sup> 達 10<sup>18</sup></td><td><code>1LL * z * z</code></td></tr>
+      <tr><td>Two Knights</td><td>k<sup>4</sup> 約 10<sup>16</sup></td><td>k 宣告為 <code>llt</code></td></tr>
+      <tr><td>Two Sets</td><td>總和約 5·10<sup>11</sup></td><td><code>1LL * n * (n + 1) / 2</code></td></tr>
+      <tr><td>Coin Piles</td><td>a+b 與 2a 達 2·10<sup>9</sup></td><td>a、b 宣告為 <code>llt</code></td></tr>
+      <tr><td>Apple Division</td><td>總重達 2·10<sup>10</sup></td><td>總重宣告為 <code>llt</code></td></tr>
+      <tr><td>Digit Queries</td><td>k 達 10<sup>18</sup></td><td>k 與每組的數量宣告為 <code>llt</code></td></tr>
+    </tbody>
+  </table>
+  <p>Missing Number 則示範了避開溢位的另一個方向：以 1 到 n 的總和減去輸入的總和也能求出答案，但總和可達約 2·10<sup>10</sup>；改用 XOR 不會產生進位，結果始終在 <code>int</code> 的範圍內。</p>
+  <h4>其他相關的陷阱</h4>
+  <ul>
+    <li><code>pow</code> 回傳浮點數，轉成整數時可能產生誤差。計算 10 或 2 的次方時，應以整數連乘或位元左移代替，例如 Digit Queries 每換一組就把 <code>start</code> 乘以 10。</li>
+    <li><code>1 &lt;&lt; n</code> 的結果是 <code>int</code>，n ≥ 31 時會溢位，需要寫成 <code>1LL &lt;&lt; n</code>。</li>
+    <li><code>size()</code> 回傳無號整數，空字串的 <code>s.size() - 1</code> 會變成一個極大的正數。先存成 <code>int n = s.size();</code> 再運算較安全，也能避免有號與無號比較的編譯警告。</li>
+    <li>求最小值時，初始值設為該型別的最大值，例如 Apple Division 的 <code>LLONG_MAX</code>。</li>
+  </ul>
+  <div class="callout callout-warn"><div class="callout-icon">!</div><div class="callout-body"><strong>溢位不會產生錯誤訊息</strong>溢位後程式照常執行，只是輸出錯誤的數字，範例測資通常也測不出來。寫完程式後，以最大範圍代入每一個乘法與累加，確認中間結果都在型別的範圍內。</div></div>
+  <p class="cses-related">本章相關題目：<a href="#p1068">Weird Algorithm</a>、<a href="#p1083">Missing Number</a>、<a href="#p1094">Increasing Array</a>、<a href="#p1071">Number Spiral</a>、<a href="#p1072">Two Knights</a>、<a href="#p1092">Two Sets</a>、<a href="#p1754">Coin Piles</a>、<a href="#p1623">Apple Division</a>、<a href="#p2431">Digit Queries</a>。</p>
+</div>
+
+<div class="cses-tech" id="c01-modulo">
+  <h3>取模運算</h3>
+  <p>計數問題的答案常常大到任何整數型別都存不下。Bit Strings 的答案是 2<sup>n</sup>，n = 10<sup>6</sup> 時約有 30 萬位數。這類題目會要求輸出答案除以某個數 m 的餘數，最常見的是 m = 10<sup>9</sup>+7。完整的答案存不下，因此不能等到最後才取模，必須在計算過程中隨時取模，讓每個中間結果都保持在 0 到 m-1 之間。</p>
+  <h4>運算規則</h4>
+  <p>加法、減法、乘法都可以先取模再運算，最後的餘數不變：</p>
+  <ul>
+    <li>(a + b) mod m = ((a mod m) + (b mod m)) mod m</li>
+    <li>(a - b) mod m = ((a mod m) - (b mod m) + m) mod m</li>
+    <li>(a × b) mod m = ((a mod m) × (b mod m)) mod m</li>
+  </ul>
+  <p>以乘法為例說明理由。把 a 寫成 q<sub>1</sub>m + r<sub>1</sub>、b 寫成 q<sub>2</sub>m + r<sub>2</sub>，其中 r<sub>1</sub>、r<sub>2</sub> 是餘數。展開 a × b 之後，除了 r<sub>1</sub>r<sub>2</sub> 以外的每一項都含有因數 m，不影響除以 m 的餘數，因此 a × b 與 r<sub>1</sub>r<sub>2</sub> 除以 m 的餘數相同，加法與減法同理。除法沒有這個性質，需要用到模反元素，留待第 07 章介紹。</p>
+  <h4>逐步推演：2<sup>n</sup> 除以 10<sup>9</sup>+7 的餘數</h4>
+  <p>Bit Strings 從 1 開始連乘 n 次 2，每乘一次就取一次模，時間複雜度 O(n)。2<sup>29</sup> 以前的值都小於 10<sup>9</sup>+7，取模不改變數值。乘到 2<sup>30</sup> = 1073741824 時第一次超過，取模後變成 73741817，之後都以這個餘數繼續計算：</p>
+  <table>
+    <thead><tr><th>k</th><th>上一步的值乘以 2</th><th>取模後的值</th></tr></thead>
+    <tbody>
+      <tr><td>28</td><td>268435456</td><td>268435456</td></tr>
+      <tr><td>29</td><td>536870912</td><td>536870912</td></tr>
+      <tr><td>30</td><td>1073741824</td><td>73741817</td></tr>
+      <tr><td>31</td><td>147483634</td><td>147483634</td></tr>
+      <tr><td>32</td><td>294967268</td><td>294967268</td></tr>
+    </tbody>
+  </table>
+  <h4>為什麼選 10<sup>9</sup>+7</h4>
+  <ul>
+    <li>它是質數，之後需要模反元素時，才能保證模反元素存在。</li>
+    <li>兩個餘數相加小於 2.1·10<sup>9</sup>，仍在 <code>int</code> 的範圍內。</li>
+    <li>兩個餘數相乘約為 10<sup>18</sup>，超過 <code>int</code>，但在 <code>long long</code> 的範圍內。</li>
+  </ul>
+  <p>由最後一點可知，相乘時必須以 <code>long long</code> 計算，而且相乘後要立刻取模，再乘下一個數，連乘三個數才取模仍會溢位。實作上習慣把模數宣告為全域常數，答案宣告為 <code>llt</code>：</p>
+  <div class="code-block">
+  <div class="code-block-header"><span class="code-block-lang">cpp</span><button class="code-copy-btn" type="button">複製</button></div>
+<pre><code><span class="tk-kw">const</span> <span class="tk-kw">int</span> MOD = <span class="tk-num">1e9</span> + <span class="tk-num">7</span>;
+
+<span class="tk-cm">// a、b 都已在 0 到 MOD-1 之間，以 llt 儲存</span>
+<span class="tk-kw">llt</span> add = (a + b) % MOD;
+<span class="tk-kw">llt</span> sub = (a - b + MOD) % MOD;  <span class="tk-cm">// 先加 MOD，避免得到負數</span>
+<span class="tk-kw">llt</span> mul = a * b % MOD;  <span class="tk-cm">// 乘積最大約 10^18，在 llt 的範圍內</span></code></pre>
+  </div>
+  <p>取模之後，數值原本的大小關係也會消失，例如 10<sup>9</sup>+8 取模後是 1。題目同時要求比較大小時，比較必須在取模之前進行。</p>
+  <div class="callout callout-warn"><div class="callout-icon">!</div><div class="callout-body"><strong>負數取模</strong>C++ 的 <code>%</code> 結果與被除數同號，例如 <code>-3 % 5</code> 的結果是 -3，而不是 2。兩個餘數相減之後，需要先加上模數再取模，結果才會落在 0 到 m-1 之間。</div></div>
+  <p class="cses-related">本章相關題目：<a href="#p1617">Bit Strings</a>。</p>
+</div>
+
+<div class="cses-tech" id="c01-simulation">
+  <h3>模擬與線性掃描</h3>
+  <p>有些題目把規則或定義寫得很清楚，範圍又小到可以照著做，這時直接以程式重現整個過程即可，稱為模擬。模擬不需要特別的演算法，難處在於把規則正確地翻譯成程式：迴圈何時結束、邊界與特例如何處理、輸出格式是否正確。線性掃描是模擬的常見形式，由左往右看過每個元素一次，同時維護需要的資訊。</p>
+  <h4>照規則模擬：Weird Algorithm</h4>
+  <p>Weird Algorithm 的規則是 n 為偶數時除以 2、為奇數時乘 3 再加 1，直到 n 變成 1，並輸出過程中的每個值。輸出要包含最後的 1，因此結束的判斷必須放在輸出之後。這種在迴圈中間判斷是否結束的結構，本系列寫成 <code>while (1)</code> 搭配 <code>if (...) break;</code>：</p>
+  <div class="code-block">
+  <div class="code-block-header"><span class="code-block-lang">cpp</span><button class="code-copy-btn" type="button">複製</button></div>
+<pre><code><span class="tk-kw">while</span> (<span class="tk-num">1</span>) {
+    cout &lt;&lt; n &lt;&lt; <span class="tk-st">" "</span>;
+    <span class="tk-kw">if</span> (n == <span class="tk-num">1</span>) <span class="tk-kw">break</span>;  <span class="tk-cm">// 先輸出再判斷，最後的 1 也會輸出</span>
+    <span class="tk-kw">if</span> (n % <span class="tk-num">2</span> == <span class="tk-num">0</span>) n /= <span class="tk-num">2</span>;
+    <span class="tk-kw">else</span> n = n * <span class="tk-num">3</span> + <span class="tk-num">1</span>;
+}</code></pre>
+  </div>
+  <p>若寫成 <code>while (n != 1)</code>，迴圈結束時最後的 1 尚未輸出，需要在迴圈之後另外補上。模擬的時間取決於模擬的步數，需要事先估算：n ≤ 10<sup>6</sup> 時這個數列最多只有 525 個數，逐步模擬不會超時。模擬過程中的數也可能遠大於輸入，本題的最大值約 5.7·10<sup>10</sup>，需要使用 <code>long long</code>。</p>
+  <h4>線性掃描：Repetitions</h4>
+  <p>Repetitions 要找最長的一段連續相同字元。由左往右掃描，以 <code>counter</code> 記錄目前這一段的長度，與前一個字元相同就加一，不同就從 1 重新開始，過程中出現過的最大值就是答案。以範例 <code>ATTCGGGA</code> 為例：</p>
+  <table>
+    <thead><tr><th>i</th><th>s[i]</th><th>與前一個字元相同</th><th>counter</th><th>ans</th></tr></thead>
+    <tbody>
+      <tr><td>0</td><td>A</td><td>—</td><td>1</td><td>1</td></tr>
+      <tr><td>1</td><td>T</td><td>否</td><td>1</td><td>1</td></tr>
+      <tr><td>2</td><td>T</td><td>是</td><td>2</td><td>2</td></tr>
+      <tr><td>3</td><td>C</td><td>否</td><td>1</td><td>2</td></tr>
+      <tr><td>4</td><td>G</td><td>否</td><td>1</td><td>2</td></tr>
+      <tr><td>5</td><td>G</td><td>是</td><td>2</td><td>2</td></tr>
+      <tr><td>6</td><td>G</td><td>是</td><td>3</td><td>3</td></tr>
+      <tr><td>7</td><td>A</td><td>否</td><td>1</td><td>3</td></tr>
+    </tbody>
+  </table>
+  <p>每個字元只看一次，時間複雜度 O(n)。這種掃描時維護狀態的寫法在本章反覆出現：Increasing Array 維護目前為止的最大值，Palindrome Reorder 與 String Reorder 以大小為 26 的 <code>vector&lt;int&gt; counter</code> 統計每個字母的出現次數，其中 <code>c - 'A'</code> 把字母 <code>A</code> 到 <code>Z</code> 對應到索引 0 到 25。</p>
+  <h4>依定義計算：Mex Grid Construction 與標記陣列</h4>
+  <p>mex 是一組數中沒有出現過的最小非負整數，例如 {0, 2, 3} 的 mex 是 1。Mex Grid Construction 要求每一格填入同一列左側與同一行上方的 mex，n ≤ 100，可以直接依定義逐格計算：以 <code>vector&lt;bool&gt; seen</code> 標記出現過的數，再從 0 往上找第一個沒有被標記的數。</p>
+<div class="diagram">
+<svg viewBox="0 0 720 300" xmlns="http://www.w3.org/2000/svg" aria-label="Mex Grid Construction 填入第 2 列第 3 行時，以標記陣列找出左側與上方沒有出現過的最小數字 1">
+<defs><marker id="c01-mex-arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M 0 0 L 10 5 L 0 10 z" fill="#7c3aed"/></marker></defs>
+<text x="20" y="26" font-family="Syne, sans-serif" font-size="14" fill="#0a0a0f" text-anchor="start" font-weight="700">Mex Grid Construction，n = 5</text>
+<text x="71" y="57" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">0</text>
+<text x="113" y="57" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">1</text>
+<text x="155" y="57" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">2</text>
+<text x="197" y="57" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">3</text>
+<text x="239" y="57" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">4</text>
+<text x="38" y="91" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">0</text>
+<text x="38" y="133" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">1</text>
+<text x="38" y="175" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">2</text>
+<text x="38" y="217" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">3</text>
+<text x="38" y="259" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">4</text>
+<rect x="50" y="66" width="42" height="42" rx="0" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<text x="71" y="92" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" text-anchor="middle">0</text>
+<rect x="92" y="66" width="42" height="42" rx="0" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<text x="113" y="92" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" text-anchor="middle">1</text>
+<rect x="134" y="66" width="42" height="42" rx="0" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<text x="155" y="92" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" text-anchor="middle">2</text>
+<rect x="176" y="66" width="42" height="42" rx="0" fill="#dcfce7" stroke="#d4d3cc" stroke-width="1"/>
+<text x="197" y="92" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" text-anchor="middle">3</text>
+<rect x="218" y="66" width="42" height="42" rx="0" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<text x="239" y="92" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" text-anchor="middle">4</text>
+<rect x="50" y="108" width="42" height="42" rx="0" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<text x="71" y="134" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" text-anchor="middle">1</text>
+<rect x="92" y="108" width="42" height="42" rx="0" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<text x="113" y="134" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" text-anchor="middle">0</text>
+<rect x="134" y="108" width="42" height="42" rx="0" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<text x="155" y="134" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" text-anchor="middle">3</text>
+<rect x="176" y="108" width="42" height="42" rx="0" fill="#dcfce7" stroke="#d4d3cc" stroke-width="1"/>
+<text x="197" y="134" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" text-anchor="middle">2</text>
+<rect x="218" y="108" width="42" height="42" rx="0" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<text x="239" y="134" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" text-anchor="middle">5</text>
+<rect x="50" y="150" width="42" height="42" rx="0" fill="#ccfbf1" stroke="#d4d3cc" stroke-width="1"/>
+<text x="71" y="176" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" text-anchor="middle">2</text>
+<rect x="92" y="150" width="42" height="42" rx="0" fill="#ccfbf1" stroke="#d4d3cc" stroke-width="1"/>
+<text x="113" y="176" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" text-anchor="middle">3</text>
+<rect x="134" y="150" width="42" height="42" rx="0" fill="#ccfbf1" stroke="#d4d3cc" stroke-width="1"/>
+<text x="155" y="176" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" text-anchor="middle">0</text>
+<rect x="176" y="150" width="42" height="42" rx="0" fill="#ede9fe" stroke="#7c3aed" stroke-width="2"/>
+<text x="197" y="176" font-family="JetBrains Mono, monospace" font-size="14" fill="#7c3aed" text-anchor="middle" font-weight="700">?</text>
+<rect x="218" y="150" width="42" height="42" rx="0" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<rect x="50" y="192" width="42" height="42" rx="0" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<rect x="92" y="192" width="42" height="42" rx="0" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<rect x="134" y="192" width="42" height="42" rx="0" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<rect x="176" y="192" width="42" height="42" rx="0" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<rect x="218" y="192" width="42" height="42" rx="0" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<rect x="50" y="234" width="42" height="42" rx="0" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<rect x="92" y="234" width="42" height="42" rx="0" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<rect x="134" y="234" width="42" height="42" rx="0" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<rect x="176" y="234" width="42" height="42" rx="0" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<rect x="218" y="234" width="42" height="42" rx="0" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<text x="320" y="84" font-family="JetBrains Mono, monospace" font-size="12" text-anchor="start"><tspan fill="#0f766e" font-weight="700">同一列左側：</tspan><tspan fill="#0a0a0f">2, 3, 0</tspan></text>
+<text x="320" y="110" font-family="JetBrains Mono, monospace" font-size="12" text-anchor="start"><tspan fill="#15803d" font-weight="700">同一行上方：</tspan><tspan fill="#0a0a0f">3, 2</tspan></text>
+<text x="320" y="146" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="start">seen[x]：x 是否出現過，共 2n = 10 格</text>
+<rect x="320" y="156" width="32" height="32" rx="3" fill="#eeede8" stroke="#c8c7be" stroke-width="1"/>
+<text x="336" y="177" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" text-anchor="middle">✓</text>
+<text x="336" y="204" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">0</text>
+<rect x="356" y="156" width="32" height="32" rx="3" fill="#ede9fe" stroke="#7c3aed" stroke-width="2"/>
+<text x="372" y="204" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">1</text>
+<rect x="392" y="156" width="32" height="32" rx="3" fill="#eeede8" stroke="#c8c7be" stroke-width="1"/>
+<text x="408" y="177" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" text-anchor="middle">✓</text>
+<text x="408" y="204" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">2</text>
+<rect x="428" y="156" width="32" height="32" rx="3" fill="#eeede8" stroke="#c8c7be" stroke-width="1"/>
+<text x="444" y="177" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" text-anchor="middle">✓</text>
+<text x="444" y="204" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">3</text>
+<rect x="464" y="156" width="32" height="32" rx="3" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<text x="480" y="204" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">4</text>
+<rect x="500" y="156" width="32" height="32" rx="3" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<text x="516" y="204" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">5</text>
+<rect x="536" y="156" width="32" height="32" rx="3" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<text x="552" y="204" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">6</text>
+<rect x="572" y="156" width="32" height="32" rx="3" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<text x="588" y="204" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">7</text>
+<rect x="608" y="156" width="32" height="32" rx="3" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<text x="624" y="204" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">8</text>
+<rect x="644" y="156" width="32" height="32" rx="3" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<text x="660" y="204" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">9</text>
+<line x1="372" y1="240" x2="372" y2="214" stroke="#7c3aed" stroke-width="1.5" marker-end="url(#c01-mex-arr)"/>
+<text x="372" y="256" font-family="JetBrains Mono, monospace" font-size="12" fill="#7c3aed" text-anchor="start" dx="-4">從 0 往上找，第一個沒有標記的是 1</text>
+<text x="320" y="284" font-family="JetBrains Mono, monospace" font-size="12" fill="#0a0a0f" text-anchor="start" font-weight="700">因此第 2 列第 3 行填入 1</text>
+</svg>
+<div class="diagram-caption">圖：依列優先順序逐格填入，列與行都從 0 開始編號。填第 2 列第 3 行時，左側與上方出現過 0、2、3，最小的未出現數字是 1。</div>
+</div>
+  <p>標記陣列的大小需要事先決定。k 個數最多只能佔據 0 到 k 這 k+1 個值之中的 k 個，因此 mex 一定不超過 k。本題左側與上方合計不到 2n 格，填入的數必定小於 2n，<code>seen</code> 開 2n 格即可。每格檢查不到 2n 個數，n<sup>2</sup> 格合計約 2·10<sup>6</sup> 次運算，時間複雜度 O(n<sup>3</sup>)。</p>
+  <div class="callout callout-info"><div class="callout-icon">i</div><div class="callout-body"><strong>模擬的輸出常藏著規律</strong>Mex Grid Construction 的結果中，列與行都從 0 開始編號時，第 i 列第 j 行恰好是 i XOR j。範圍大到無法逐步模擬的題目，可以先寫模擬程式印出小範圍的結果，再從中尋找公式，做法詳見下一節。</div></div>
+  <p class="cses-related">本章相關題目：<a href="#p1068">Weird Algorithm</a>、<a href="#p1069">Repetitions</a>、<a href="#p1094">Increasing Array</a>、<a href="#p1755">Palindrome Reorder</a>、<a href="#p3419">Mex Grid Construction</a>、<a href="#p1743">String Reorder</a>。</p>
+</div>
+
+<div class="cses-tech" id="c01-math">
+  <h3>數學推導與找規律</h3>
+  <p>範圍達到 10<sup>9</sup> 甚至 10<sup>18</sup> 時，無法逐一模擬或列舉，只能找出公式或規律，以 O(1) 或 O(log n) 直接算出答案。Number Spiral 的座標可達 10<sup>9</sup>，不可能把整個螺旋填出來；Digit Queries 的位置可達 10<sup>18</sup>，也不可能把字串真的接出來。</p>
+  <h4>找規律的步驟</h4>
+  <ol>
+    <li>手算或寫一個暴力程式，列出小範圍的答案。</li>
+    <li>觀察結構：答案能否分組、是否對稱、相鄰兩項如何變化。</li>
+    <li>寫成公式，並說明公式為什麼成立。</li>
+    <li>以暴力程式在小範圍對拍，確認公式在每個邊界都正確。</li>
+  </ol>
+  <h4>分組定位：Number Spiral</h4>
+  <p>把螺旋依層分組，第 y 列第 x 行位於第 z 層，z = max(y, x)。前 z-1 層恰好填滿左上角 (z-1)×(z-1) 的正方形，因此第 z 層的數字是 (z-1)<sup>2</sup>+1 到 z<sup>2</sup>。觀察下圖可以發現，偶數層先往下、再往左填，奇數層先往右、再往上填，於是只要判斷格子位在這一層的哪一段，就能從這一層的第一個數往後數，或從最後一個數往前數，算出它的值。</p>
+<div class="diagram">
+<svg viewBox="0 0 720 324" xmlns="http://www.w3.org/2000/svg" aria-label="數字螺旋的前五層，奇數層與偶數層的填寫方向，以及 y 等於 2、x 等於 3 的例子">
+<defs><marker id="c01-sp-arr-t" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M 0 0 L 10 5 L 0 10 z" fill="#0f766e"/></marker><marker id="c01-sp-arr-p" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M 0 0 L 10 5 L 0 10 z" fill="#7c3aed"/></marker></defs>
+<text x="20" y="26" font-family="Syne, sans-serif" font-size="14" fill="#0a0a0f" text-anchor="start" font-weight="700">數字螺旋的前五層</text>
+<text x="85" y="56" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">1</text>
+<text x="131" y="56" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">2</text>
+<text x="177" y="56" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">3</text>
+<text x="223" y="56" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">4</text>
+<text x="269" y="56" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">5</text>
+<text x="48" y="93" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">1</text>
+<text x="48" y="139" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">2</text>
+<text x="48" y="185" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">3</text>
+<text x="48" y="231" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">4</text>
+<text x="48" y="277" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">5</text>
+<text x="298" y="56" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="start">x</text>
+<text x="48" y="312" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">y</text>
+<rect x="62" y="66" width="46" height="46" rx="0" fill="#ede9fe" stroke="#d4d3cc" stroke-width="1"/>
+<rect x="108" y="66" width="46" height="46" rx="0" fill="#ccfbf1" stroke="#d4d3cc" stroke-width="1"/>
+<rect x="154" y="66" width="46" height="46" rx="0" fill="#ede9fe" stroke="#d4d3cc" stroke-width="1"/>
+<rect x="200" y="66" width="46" height="46" rx="0" fill="#ccfbf1" stroke="#d4d3cc" stroke-width="1"/>
+<rect x="246" y="66" width="46" height="46" rx="0" fill="#ede9fe" stroke="#d4d3cc" stroke-width="1"/>
+<rect x="62" y="112" width="46" height="46" rx="0" fill="#ccfbf1" stroke="#d4d3cc" stroke-width="1"/>
+<rect x="108" y="112" width="46" height="46" rx="0" fill="#ccfbf1" stroke="#d4d3cc" stroke-width="1"/>
+<rect x="154" y="112" width="46" height="46" rx="0" fill="#ede9fe" stroke="#d4d3cc" stroke-width="1"/>
+<rect x="200" y="112" width="46" height="46" rx="0" fill="#ccfbf1" stroke="#d4d3cc" stroke-width="1"/>
+<rect x="246" y="112" width="46" height="46" rx="0" fill="#ede9fe" stroke="#d4d3cc" stroke-width="1"/>
+<rect x="62" y="158" width="46" height="46" rx="0" fill="#ede9fe" stroke="#d4d3cc" stroke-width="1"/>
+<rect x="108" y="158" width="46" height="46" rx="0" fill="#ede9fe" stroke="#d4d3cc" stroke-width="1"/>
+<rect x="154" y="158" width="46" height="46" rx="0" fill="#ede9fe" stroke="#d4d3cc" stroke-width="1"/>
+<rect x="200" y="158" width="46" height="46" rx="0" fill="#ccfbf1" stroke="#d4d3cc" stroke-width="1"/>
+<rect x="246" y="158" width="46" height="46" rx="0" fill="#ede9fe" stroke="#d4d3cc" stroke-width="1"/>
+<rect x="62" y="204" width="46" height="46" rx="0" fill="#ccfbf1" stroke="#d4d3cc" stroke-width="1"/>
+<rect x="108" y="204" width="46" height="46" rx="0" fill="#ccfbf1" stroke="#d4d3cc" stroke-width="1"/>
+<rect x="154" y="204" width="46" height="46" rx="0" fill="#ccfbf1" stroke="#d4d3cc" stroke-width="1"/>
+<rect x="200" y="204" width="46" height="46" rx="0" fill="#ccfbf1" stroke="#d4d3cc" stroke-width="1"/>
+<rect x="246" y="204" width="46" height="46" rx="0" fill="#ede9fe" stroke="#d4d3cc" stroke-width="1"/>
+<rect x="62" y="250" width="46" height="46" rx="0" fill="#ede9fe" stroke="#d4d3cc" stroke-width="1"/>
+<rect x="108" y="250" width="46" height="46" rx="0" fill="#ede9fe" stroke="#d4d3cc" stroke-width="1"/>
+<rect x="154" y="250" width="46" height="46" rx="0" fill="#ede9fe" stroke="#d4d3cc" stroke-width="1"/>
+<rect x="200" y="250" width="46" height="46" rx="0" fill="#ede9fe" stroke="#d4d3cc" stroke-width="1"/>
+<rect x="246" y="250" width="46" height="46" rx="0" fill="#ede9fe" stroke="#d4d3cc" stroke-width="1"/>
+<path d="M 223 89 L 223 227 L 99 227" fill="none" stroke="#0f766e" stroke-width="2" marker-end="url(#c01-sp-arr-t)" stroke-opacity="0.8"/>
+<path d="M 85 273 L 269 273 L 269 103" fill="none" stroke="#7c3aed" stroke-width="2" marker-end="url(#c01-sp-arr-p)" stroke-opacity="0.8"/>
+<text x="85" y="94" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" text-anchor="middle" font-weight="600" stroke="#ede9fe" stroke-width="5" paint-order="stroke">1</text>
+<text x="131" y="94" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" text-anchor="middle" font-weight="600" stroke="#ccfbf1" stroke-width="5" paint-order="stroke">2</text>
+<text x="177" y="94" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" text-anchor="middle" font-weight="600" stroke="#ede9fe" stroke-width="5" paint-order="stroke">9</text>
+<text x="223" y="94" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" text-anchor="middle" font-weight="600" stroke="#ccfbf1" stroke-width="5" paint-order="stroke">10</text>
+<text x="269" y="94" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" text-anchor="middle" font-weight="600" stroke="#ede9fe" stroke-width="5" paint-order="stroke">25</text>
+<text x="85" y="140" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" text-anchor="middle" font-weight="600" stroke="#ccfbf1" stroke-width="5" paint-order="stroke">4</text>
+<text x="131" y="140" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" text-anchor="middle" font-weight="600" stroke="#ccfbf1" stroke-width="5" paint-order="stroke">3</text>
+<text x="177" y="140" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" text-anchor="middle" font-weight="600" stroke="#ede9fe" stroke-width="5" paint-order="stroke">8</text>
+<text x="223" y="140" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" text-anchor="middle" font-weight="600" stroke="#ccfbf1" stroke-width="5" paint-order="stroke">11</text>
+<text x="269" y="140" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" text-anchor="middle" font-weight="600" stroke="#ede9fe" stroke-width="5" paint-order="stroke">24</text>
+<text x="85" y="186" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" text-anchor="middle" font-weight="600" stroke="#ede9fe" stroke-width="5" paint-order="stroke">5</text>
+<text x="131" y="186" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" text-anchor="middle" font-weight="600" stroke="#ede9fe" stroke-width="5" paint-order="stroke">6</text>
+<text x="177" y="186" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" text-anchor="middle" font-weight="600" stroke="#ede9fe" stroke-width="5" paint-order="stroke">7</text>
+<text x="223" y="186" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" text-anchor="middle" font-weight="600" stroke="#ccfbf1" stroke-width="5" paint-order="stroke">12</text>
+<text x="269" y="186" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" text-anchor="middle" font-weight="600" stroke="#ede9fe" stroke-width="5" paint-order="stroke">23</text>
+<text x="85" y="232" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" text-anchor="middle" font-weight="600" stroke="#ccfbf1" stroke-width="5" paint-order="stroke">16</text>
+<text x="131" y="232" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" text-anchor="middle" font-weight="600" stroke="#ccfbf1" stroke-width="5" paint-order="stroke">15</text>
+<text x="177" y="232" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" text-anchor="middle" font-weight="600" stroke="#ccfbf1" stroke-width="5" paint-order="stroke">14</text>
+<text x="223" y="232" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" text-anchor="middle" font-weight="600" stroke="#ccfbf1" stroke-width="5" paint-order="stroke">13</text>
+<text x="269" y="232" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" text-anchor="middle" font-weight="600" stroke="#ede9fe" stroke-width="5" paint-order="stroke">22</text>
+<text x="85" y="278" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" text-anchor="middle" font-weight="600" stroke="#ede9fe" stroke-width="5" paint-order="stroke">17</text>
+<text x="131" y="278" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" text-anchor="middle" font-weight="600" stroke="#ede9fe" stroke-width="5" paint-order="stroke">18</text>
+<text x="177" y="278" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" text-anchor="middle" font-weight="600" stroke="#ede9fe" stroke-width="5" paint-order="stroke">19</text>
+<text x="223" y="278" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" text-anchor="middle" font-weight="600" stroke="#ede9fe" stroke-width="5" paint-order="stroke">20</text>
+<text x="269" y="278" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" text-anchor="middle" font-weight="600" stroke="#ede9fe" stroke-width="5" paint-order="stroke">21</text>
+<rect x="156" y="114" width="42" height="42" rx="2" fill="none" stroke="#ff3d1f" stroke-width="2.5"/>
+<text x="350" y="74" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" text-anchor="start" font-weight="700">第 z 層：z = max(y, x)</text>
+<text x="350" y="96" font-family="JetBrains Mono, monospace" font-size="12" fill="#6b6b7e" text-anchor="start">數字從 (z-1)² + 1 到 z²</text>
+<rect x="350" y="120" width="16" height="16" rx="2" fill="#ccfbf1" stroke="#0f766e" stroke-width="1"/>
+<text x="374" y="133" font-family="JetBrains Mono, monospace" font-size="12" fill="#0f766e" text-anchor="start">偶數層：先往下，再往左</text>
+<rect x="350" y="146" width="16" height="16" rx="2" fill="#ede9fe" stroke="#7c3aed" stroke-width="1"/>
+<text x="374" y="159" font-family="JetBrains Mono, monospace" font-size="12" fill="#7c3aed" text-anchor="start">奇數層：先往右，再往上</text>
+<rect x="350" y="192" width="16" height="16" rx="2" fill="none" stroke="#ff3d1f" stroke-width="2.5"/>
+<text x="374" y="205" font-family="JetBrains Mono, monospace" font-size="12" fill="#ff3d1f" text-anchor="start" font-weight="700">例：y = 2、x = 3</text>
+<text x="374" y="229" font-family="JetBrains Mono, monospace" font-size="12" fill="#0a0a0f" text-anchor="start">z = 3 是奇數層，數字 5 到 9</text>
+<text x="374" y="251" font-family="JetBrains Mono, monospace" font-size="12" fill="#0a0a0f" text-anchor="start">y ≠ z，位於第 3 行往上的一段</text>
+<text x="374" y="273" font-family="JetBrains Mono, monospace" font-size="12" fill="#0a0a0f" text-anchor="start">答案 = 9 - (y - 1) = 8</text>
+</svg>
+<div class="diagram-caption">圖：數字螺旋依 z = max(y, x) 分層，第 z 層的數字是 (z-1)² + 1 到 z²。偶數層先往下再往左，奇數層先往右再往上。</div>
+</div>
+  <p>以 y = 2、x = 3 為例，z = 3 是奇數層，數字從 5 到 9。這一格不在第 3 列，而在第 3 行往上的那一段，是這一層的倒數第 y 個數，答案為 9 - (2 - 1) = 8。每筆測資只需常數時間。</p>
+  <h4>分組跳過：Digit Queries</h4>
+  <p>Digit Queries 把正整數依位數分組：1 位數共 9 個字元，2 位數共 180 個，3 位數共 2700 個，d 位數共 d × 9·10<sup>d-1</sup> 個。k 大於某一組的字元數時，把整組扣掉並換下一組，k ≤ 10<sup>18</sup> 時最多扣到 17 位數那組就會停下，每筆詢問只需 O(log k) 時間。停下之後，答案位於 d 位數那組的第 k 個字元，所在的數是 10<sup>d-1</sup> + (k-1)/d，這裡的除法捨去小數，要找的是這個數從左邊數來的第 (k-1) mod d 位，最左邊算第 0 位。</p>
+  <h4>補集計數：Two Knights</h4>
+  <p>直接數不會互相攻擊的放法並不容易，改為數出全部放法再扣掉互相攻擊的放法，則容易得多。k×k 的棋盤放兩個騎士共有 k<sup>2</sup>(k<sup>2</sup>-1)/2 種放法。兩個騎士互相攻擊時，恰好位於某個 2×3 或 3×2 長方形的兩個對角，每個長方形貢獻 2 種，兩種長方形各有 (k-1)(k-2) 個，因此答案為 k<sup>2</sup>(k<sup>2</sup>-1)/2 - 4(k-1)(k-2)，每個 k 只需常數時間計算。下表與範例的前五個答案相符，k = 1、2 時扣除的部分恰好為 0：</p>
+  <table>
+    <thead><tr><th>k</th><th>全部放法</th><th>互相攻擊的放法</th><th>答案</th></tr></thead>
+    <tbody>
+      <tr><td>1</td><td>0</td><td>0</td><td>0</td></tr>
+      <tr><td>2</td><td>6</td><td>0</td><td>6</td></tr>
+      <tr><td>3</td><td>36</td><td>8</td><td>28</td></tr>
+      <tr><td>4</td><td>120</td><td>24</td><td>96</td></tr>
+      <tr><td>5</td><td>300</td><td>48</td><td>252</td></tr>
+    </tbody>
+  </table>
+  <h4>計算因數個數：Trailing Zeros</h4>
+  <p>n! 尾端 0 的個數，等於 n! 能被 10 整除的次數。每個 10 需要一個因數 2 與一個因數 5，而 n! 中因數 2 的個數不少於因數 5，因此答案就是 n! 中因數 5 的個數。1 到 n 中 5 的倍數各貢獻一個因數 5，25 的倍數再多貢獻一個，125 的倍數再多一個，答案為 n/5 + n/25 + n/125 + …，這裡的除法都捨去小數。以 n = 100 為例，100/5 = 20，100/25 = 4，100/125 = 0，答案為 24。程式中反覆把 n 除以 5 並累加，n = 10<sup>9</sup> 時只需 13 次，時間複雜度 O(log n)。</p>
+  <h4>不變量與必要條件：Coin Piles</h4>
+  <p>Coin Piles 的每一步都恰好拿走 3 枚硬幣，因此硬幣總數除以 3 的餘數始終不變。這種每一步之後都保持不變的性質稱為不變量，拿光時總數為 0，由此得出 a+b 必須是 3 的倍數。每一步從其中一堆拿走的數量，最多是另一堆的兩倍，又得出 a ≤ 2b 與 b ≤ 2a。必要條件找齊之後，還需要證明它們也足夠：設兩種操作各做 x 次與 y 次，解聯立方程式得 x = (2b-a)/3、y = (2a-b)/3，三個條件恰好保證 x 與 y 都是非負整數，因此每筆測資只需常數時間判斷。</p>
+  <p>先找必要條件、再證明條件足夠，是判斷能不能做到這類題目的標準流程。Two Sets 以 1 到 n 的總和 n(n+1)/2 必須是偶數作為必要條件，再以貪心證明條件足夠，下一節的構造題也大量使用這個流程。</p>
+  <div class="callout callout-success"><div class="callout-icon">✓</div><div class="callout-body"><strong>以暴力解驗證公式</strong>由觀察得到的公式，可能只在前幾項成立。寫一個直接模擬或列舉的暴力程式，在小範圍內與公式逐一比對，是確認推導正確最可靠的方式。</div></div>
+  <p class="cses-related">本章相關題目：<a href="#p1071">Number Spiral</a>、<a href="#p1072">Two Knights</a>、<a href="#p1092">Two Sets</a>、<a href="#p1618">Trailing Zeros</a>、<a href="#p1754">Coin Piles</a>、<a href="#p2431">Digit Queries</a>。</p>
+</div>
+
+<div class="cses-tech" id="c01-construction">
+  <h3>構造題的思考方式</h3>
+  <p>構造題要求輸出任意一個符合條件的解，例如一個排列、一個字串或一張方格表，或是判斷無解。這類題目沒有固定的演算法，關鍵在於找到一個容易證明正確的規律。本章有六題屬於這一類。</p>
+  <h4>四個步驟</h4>
+  <ol>
+    <li><strong>找出無解的情況。</strong>以小例子實際嘗試，或從奇偶、總和、數量上限等角度推出必要條件。</li>
+    <li><strong>設計構造方式。</strong>從小例子觀察規律，或把問題拆成互不影響的部分，例如前後兩半、黑白兩色。</li>
+    <li><strong>證明構造合法。</strong>逐條檢查題目的每個條件，特別注意交界處與 n 最小的情況。</li>
+    <li><strong>以程式檢查。</strong>寫一個檢查輸出是否合法的程式，並以暴力解確認有解與無解的判斷一致。</li>
+  </ol>
+  <h4>本章的構造題</h4>
+  <p>下表整理各題無解的條件與構造方式，構造本身都只需要與輸出長度成正比的時間：</p>
+  <table>
+    <thead><tr><th>題目</th><th>無解的條件</th><th>構造方式</th></tr></thead>
+    <tbody>
+      <tr><td>Permutations</td><td>n = 2 或 3</td><td>先輸出所有偶數，再輸出所有奇數</td></tr>
+      <tr><td>Two Sets</td><td>1 到 n 的總和是奇數</td><td>從 n 往 1 貪心挑選，湊出總和的一半</td></tr>
+      <tr><td>Palindrome Reorder</td><td>出現奇數次的字母超過一種</td><td>左半邊、中間、左半邊反轉三段相接</td></tr>
+      <tr><td>Gray Code</td><td>一定有解</td><td>由長度 n-1 的格雷碼鏡射出長度 n 的格雷碼</td></tr>
+      <tr><td>Raab Game I</td><td>a+b &gt; n，或恰好一人得 0 分</td><td>第一位玩家依序出牌，第二位玩家的前 a+b 張錯開 a 位</td></tr>
+      <tr><td>Grid Coloring I</td><td>一定有解</td><td>依棋盤黑白分色，白格用 <code>A</code>、<code>B</code>，黑格用 <code>C</code>、<code>D</code></td></tr>
+    </tbody>
+  </table>
+  <p>無解的條件多半來自簡單的計數論證。Two Sets 的兩個集合總和相等，總和必須是偶數。迴文左右對稱，每種字母都必須成對出現，只有正中間可以落單。Raab Game I 的兩位玩家出牌總和相同，若只有一人得分，得分者每回合的牌都不小於對手，且至少一回合較大，出牌總和就會較大，產生矛盾。</p>
+  <h4>由小構造大：Gray Code 的鏡射</h4>
+  <p>格雷碼要求 2<sup>n</sup> 個長度為 n 的位元字串排成一列，相鄰兩個恰好差一個位元。長度 n 的格雷碼可以由長度 n-1 的格雷碼構造：前半段照原本的順序，在每個字串前面加 0；後半段把清單倒過來，在每個字串前面加 1。從長度 1 的 0、1 開始重複這個步驟，最後一輪產生 2<sup>n</sup> 個長度為 n 的字串，總時間複雜度 O(2<sup>n</sup> · n)。</p>
+<div class="diagram">
+<svg viewBox="0 0 720 324" xmlns="http://www.w3.org/2000/svg" aria-label="格雷碼由長度 1 鏡射出長度 2 與長度 3 的過程，上半段前面加 0，下半段倒過來前面加 1">
+<defs><marker id="c01-gc-arr-t" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M 0 0 L 10 5 L 0 10 z" fill="#0f766e"/></marker><marker id="c01-gc-arr-p" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M 0 0 L 10 5 L 0 10 z" fill="#7c3aed"/></marker></defs>
+<text x="98" y="52" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" text-anchor="middle" font-weight="700">n = 1</text>
+<rect x="70" y="70" width="56" height="26" rx="4" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<text x="98" y="88" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" text-anchor="middle">0</text>
+<rect x="70" y="100" width="56" height="26" rx="4" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<text x="98" y="118" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" text-anchor="middle">1</text>
+<text x="322" y="52" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" text-anchor="middle" font-weight="700">n = 2</text>
+<rect x="290" y="70" width="64" height="26" rx="4" fill="#ccfbf1" stroke="#0f766e" stroke-width="1"/>
+<text x="322" y="88" font-family="JetBrains Mono, monospace" font-size="13" text-anchor="middle"><tspan fill="#0f766e" font-weight="700">0</tspan><tspan fill="#0a0a0f">0</tspan></text>
+<rect x="290" y="100" width="64" height="26" rx="4" fill="#ccfbf1" stroke="#0f766e" stroke-width="1"/>
+<text x="322" y="118" font-family="JetBrains Mono, monospace" font-size="13" text-anchor="middle"><tspan fill="#0f766e" font-weight="700">0</tspan><tspan fill="#0a0a0f">1</tspan></text>
+<rect x="290" y="130" width="64" height="26" rx="4" fill="#ede9fe" stroke="#7c3aed" stroke-width="1"/>
+<text x="322" y="148" font-family="JetBrains Mono, monospace" font-size="13" text-anchor="middle"><tspan fill="#7c3aed" font-weight="700">1</tspan><tspan fill="#0a0a0f">1</tspan></text>
+<rect x="290" y="160" width="64" height="26" rx="4" fill="#ede9fe" stroke="#7c3aed" stroke-width="1"/>
+<text x="322" y="178" font-family="JetBrains Mono, monospace" font-size="13" text-anchor="middle"><tspan fill="#7c3aed" font-weight="700">1</tspan><tspan fill="#0a0a0f">0</tspan></text>
+<line x1="282" y1="128" x2="362" y2="128" stroke="#6b6b7e" stroke-width="1.2" stroke-dasharray="4 3"/>
+<text x="558" y="52" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" text-anchor="middle" font-weight="700">n = 3</text>
+<rect x="520" y="70" width="76" height="26" rx="4" fill="#ccfbf1" stroke="#0f766e" stroke-width="1"/>
+<text x="558" y="88" font-family="JetBrains Mono, monospace" font-size="13" text-anchor="middle"><tspan fill="#0f766e" font-weight="700">0</tspan><tspan fill="#0a0a0f">00</tspan></text>
+<rect x="520" y="100" width="76" height="26" rx="4" fill="#ccfbf1" stroke="#0f766e" stroke-width="1"/>
+<text x="558" y="118" font-family="JetBrains Mono, monospace" font-size="13" text-anchor="middle"><tspan fill="#0f766e" font-weight="700">0</tspan><tspan fill="#0a0a0f">01</tspan></text>
+<rect x="520" y="130" width="76" height="26" rx="4" fill="#ccfbf1" stroke="#0f766e" stroke-width="1"/>
+<text x="558" y="148" font-family="JetBrains Mono, monospace" font-size="13" text-anchor="middle"><tspan fill="#0f766e" font-weight="700">0</tspan><tspan fill="#0a0a0f">11</tspan></text>
+<rect x="520" y="160" width="76" height="26" rx="4" fill="#ccfbf1" stroke="#0f766e" stroke-width="1"/>
+<text x="558" y="178" font-family="JetBrains Mono, monospace" font-size="13" text-anchor="middle"><tspan fill="#0f766e" font-weight="700">0</tspan><tspan fill="#0a0a0f">10</tspan></text>
+<rect x="520" y="190" width="76" height="26" rx="4" fill="#ede9fe" stroke="#7c3aed" stroke-width="1"/>
+<text x="558" y="208" font-family="JetBrains Mono, monospace" font-size="13" text-anchor="middle"><tspan fill="#7c3aed" font-weight="700">1</tspan><tspan fill="#0a0a0f">10</tspan></text>
+<rect x="520" y="220" width="76" height="26" rx="4" fill="#ede9fe" stroke="#7c3aed" stroke-width="1"/>
+<text x="558" y="238" font-family="JetBrains Mono, monospace" font-size="13" text-anchor="middle"><tspan fill="#7c3aed" font-weight="700">1</tspan><tspan fill="#0a0a0f">11</tspan></text>
+<rect x="520" y="250" width="76" height="26" rx="4" fill="#ede9fe" stroke="#7c3aed" stroke-width="1"/>
+<text x="558" y="268" font-family="JetBrains Mono, monospace" font-size="13" text-anchor="middle"><tspan fill="#7c3aed" font-weight="700">1</tspan><tspan fill="#0a0a0f">01</tspan></text>
+<rect x="520" y="280" width="76" height="26" rx="4" fill="#ede9fe" stroke="#7c3aed" stroke-width="1"/>
+<text x="558" y="298" font-family="JetBrains Mono, monospace" font-size="13" text-anchor="middle"><tspan fill="#7c3aed" font-weight="700">1</tspan><tspan fill="#0a0a0f">00</tspan></text>
+<line x1="512" y1="188" x2="604" y2="188" stroke="#6b6b7e" stroke-width="1.2" stroke-dasharray="4 3"/>
+<line x1="132" y1="88" x2="282" y2="88" stroke="#0f766e" stroke-width="1.5" marker-end="url(#c01-gc-arr-t)"/>
+<text x="207" y="80" font-family="JetBrains Mono, monospace" font-size="12" fill="#0f766e" text-anchor="middle">前面加 0</text>
+<line x1="132" y1="100" x2="282" y2="150" stroke="#7c3aed" stroke-width="1.5" marker-end="url(#c01-gc-arr-p)"/>
+<text x="250" y="166" font-family="JetBrains Mono, monospace" font-size="12" fill="#7c3aed" text-anchor="end">倒過來，前面加 1</text>
+<line x1="360" y1="115" x2="512" y2="115" stroke="#0f766e" stroke-width="1.5" marker-end="url(#c01-gc-arr-t)"/>
+<text x="436" y="107" font-family="JetBrains Mono, monospace" font-size="12" fill="#0f766e" text-anchor="middle">前面加 0</text>
+<line x1="360" y1="140" x2="512" y2="238" stroke="#7c3aed" stroke-width="1.5" marker-end="url(#c01-gc-arr-p)"/>
+<text x="470" y="240" font-family="JetBrains Mono, monospace" font-size="12" fill="#7c3aed" text-anchor="end">倒過來，前面加 1</text>
+<path d="M 602 173 Q 616 188 602 203" fill="none" stroke="#ff3d1f" stroke-width="1.5"/>
+<text x="620" y="185" font-family="JetBrains Mono, monospace" font-size="11" fill="#ff3d1f" text-anchor="start">交界處只差</text>
+<text x="620" y="201" font-family="JetBrains Mono, monospace" font-size="11" fill="#ff3d1f" text-anchor="start">最前面一位</text>
+</svg>
+<div class="diagram-caption">圖：格雷碼的鏡射構造。上半段是舊清單前面加 0，下半段是舊清單倒過來前面加 1，虛線是鏡射的位置，交界處的兩個字串只差最前面的位元。</div>
+</div>
+  <p>正確性可以逐條檢查。前半段都以 0 開頭、後半段都以 1 開頭，2<sup>n</sup> 個字串各出現一次。同一半之內，相鄰的兩個字串來自舊清單中相鄰的兩個，原本就只差一個位元，前面加上相同的位元不會增加差異。兩半的交界處都來自舊清單的最後一個字串，只差最前面的 0 與 1。這種先假設較小的情況已經完成、再推出較大情況的思路，與後面介紹的<a href="#c01-recursion">遞迴</a>相同。</p>
+  <h4>錯位構造：Raab Game I</h4>
+  <p>Raab Game I 讓第一位玩家依 1、2、…、n 的順序出牌。第二位玩家前 b 回合出 a+1 到 a+b，每回合都比對手大 a，由第二位玩家獲勝；接下來 a 回合出 1 到 a，每回合都比對手小 b，由第一位玩家獲勝；其餘回合出相同的牌，全部平手。以 n = 5、a = 1、b = 2 為例：</p>
+  <table>
+    <thead><tr><th>回合</th><th>1</th><th>2</th><th>3</th><th>4</th><th>5</th></tr></thead>
+    <tbody>
+      <tr><td>第一位玩家</td><td>1</td><td>2</td><td>3</td><td>4</td><td>5</td></tr>
+      <tr><td>第二位玩家</td><td>2</td><td>3</td><td>1</td><td>4</td><td>5</td></tr>
+      <tr><td>勝者</td><td>第二位</td><td>第二位</td><td>第一位</td><td>平手</td><td>平手</td></tr>
+    </tbody>
+  </table>
+  <h4>分色構造：Grid Coloring I</h4>
+  <p>Grid Coloring I 把方格表像西洋棋盤一樣分成黑白兩色，相鄰兩格必定一黑一白。白格只用 <code>A</code>、<code>B</code>，黑格只用 <code>C</code>、<code>D</code>，相鄰兩格可用的字母完全不同，必定不會相同；每一格再從自己的兩個字母中挑一個與原本不同的即可。把限制分給互不影響的兩組格子之後，原本互相牽制的條件就各自獨立了。</p>
+  <div class="callout callout-success"><div class="callout-icon">✓</div><div class="callout-body"><strong>為構造題寫檢查程式</strong>構造題的正確輸出不只一種，無法直接與範例逐字比對。寫一個檢查輸出是否合法的程式，再以暴力解確認有解與無解的判斷一致，可以有效找出構造中的漏洞，特別是 n 很小的特例。</div></div>
+  <p class="cses-related">本章相關題目：<a href="#p1070">Permutations</a>、<a href="#p1092">Two Sets</a>、<a href="#p1755">Palindrome Reorder</a>、<a href="#p2205">Gray Code</a>、<a href="#p3399">Raab Game I</a>、<a href="#p3311">Grid Coloring I</a>。</p>
+</div>
+
+<div class="cses-tech" id="c01-greedy">
+  <h3>貪心</h3>
+  <p>貪心是每一步都做出目前看來最好的選擇，而且選了就不再更改。貪心通常只需掃描一次，時間複雜度 O(n) 或 O(n log n)，比列舉所有可能快得多。難處在於每一步都選最好的，未必能得到整體最好的結果，必須證明局部的選擇不會讓整體變差。</p>
+  <h4>補到恰好：Increasing Array</h4>
+  <p>Increasing Array 由左往右掃描，記錄目前為止的最大值 <code>Max</code>。元素小於 <code>Max</code> 時必須增加，貪心的選擇是增加到恰好等於 <code>Max</code>：增加得更多，只會讓後面的元素更難滿足條件，不可能讓總步數變少。每個元素只看一次，時間複雜度 O(n)。</p>
+<div class="diagram">
+<svg viewBox="0 0 720 282" xmlns="http://www.w3.org/2000/svg" aria-label="Increasing Array 範例的長條圖，小於目前最大值的元素補到與最大值相等，總共增加 5">
+<text x="20" y="26" font-family="Syne, sans-serif" font-size="14" fill="#0a0a0f" text-anchor="start" font-weight="700">Increasing Array：3 2 5 1 7</text>
+<rect x="20" y="48" width="16" height="16" rx="2" fill="#eeede8" stroke="#c8c7be" stroke-width="1"/>
+<text x="44" y="61" font-family="JetBrains Mono, monospace" font-size="12" fill="#0a0a0f" text-anchor="start">原本的值</text>
+<rect x="20" y="74" width="16" height="16" rx="2" fill="#ede9fe" stroke="#7c3aed" stroke-width="1"/>
+<text x="44" y="87" font-family="JetBrains Mono, monospace" font-size="12" fill="#0a0a0f" text-anchor="start">補到 Max 增加的量</text>
+<rect x="190" y="164" width="56" height="72" rx="0" fill="#eeede8" stroke="#c8c7be" stroke-width="1"/>
+<text x="218" y="156" font-family="JetBrains Mono, monospace" font-size="12" fill="#0a0a0f" text-anchor="middle" font-weight="700">3</text>
+<text x="218" y="254" font-family="JetBrains Mono, monospace" font-size="12" fill="#6b6b7e" text-anchor="middle">3</text>
+<text x="218" y="270" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">x₁</text>
+<rect x="286" y="188" width="56" height="48" rx="0" fill="#eeede8" stroke="#c8c7be" stroke-width="1"/>
+<rect x="286" y="164" width="56" height="24" rx="0" fill="#ede9fe" stroke="#7c3aed" stroke-width="1"/>
+<text x="314" y="181" font-family="JetBrains Mono, monospace" font-size="13" fill="#7c3aed" text-anchor="middle" font-weight="700">+1</text>
+<text x="314" y="156" font-family="JetBrains Mono, monospace" font-size="12" fill="#0a0a0f" text-anchor="middle" font-weight="700">3</text>
+<text x="314" y="254" font-family="JetBrains Mono, monospace" font-size="12" fill="#6b6b7e" text-anchor="middle">2</text>
+<text x="314" y="270" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">x₂</text>
+<rect x="382" y="116" width="56" height="120" rx="0" fill="#eeede8" stroke="#c8c7be" stroke-width="1"/>
+<text x="410" y="108" font-family="JetBrains Mono, monospace" font-size="12" fill="#0a0a0f" text-anchor="middle" font-weight="700">5</text>
+<text x="410" y="254" font-family="JetBrains Mono, monospace" font-size="12" fill="#6b6b7e" text-anchor="middle">5</text>
+<text x="410" y="270" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">x₃</text>
+<rect x="478" y="212" width="56" height="24" rx="0" fill="#eeede8" stroke="#c8c7be" stroke-width="1"/>
+<rect x="478" y="116" width="56" height="96" rx="0" fill="#ede9fe" stroke="#7c3aed" stroke-width="1"/>
+<text x="506" y="169" font-family="JetBrains Mono, monospace" font-size="13" fill="#7c3aed" text-anchor="middle" font-weight="700">+4</text>
+<text x="506" y="108" font-family="JetBrains Mono, monospace" font-size="12" fill="#0a0a0f" text-anchor="middle" font-weight="700">5</text>
+<text x="506" y="254" font-family="JetBrains Mono, monospace" font-size="12" fill="#6b6b7e" text-anchor="middle">1</text>
+<text x="506" y="270" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">x₄</text>
+<rect x="574" y="68" width="56" height="168" rx="0" fill="#eeede8" stroke="#c8c7be" stroke-width="1"/>
+<text x="602" y="60" font-family="JetBrains Mono, monospace" font-size="12" fill="#0a0a0f" text-anchor="middle" font-weight="700">7</text>
+<text x="602" y="254" font-family="JetBrains Mono, monospace" font-size="12" fill="#6b6b7e" text-anchor="middle">7</text>
+<text x="602" y="270" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">x₅</text>
+<line x1="170" y1="236" x2="680" y2="236" stroke="#d4d3cc" stroke-width="1"/>
+<text x="170" y="254" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="end">原值</text>
+<text x="20" y="130" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="start">調整後的值標在柱子上方</text>
+<text x="20" y="196" font-family="JetBrains Mono, monospace" font-size="13" fill="#7c3aed" text-anchor="start" font-weight="700">總共增加 1 + 4 = 5</text>
+</svg>
+<div class="diagram-caption">圖：Increasing Array 的範例。由左往右掃描，小於目前最大值 Max 的元素補到恰好等於 Max，總共增加 5。</div>
+</div>
+  <h4>由大到小湊數：Two Sets</h4>
+  <p>Two Sets 在總和為偶數時，需要從 1 到 n 挑出總和恰好是一半的數。貪心的做法是從 n 往 1 考慮每個數，不超過剩餘需求 <code>need</code> 就放進第一個集合。以 n = 7 為例，總和為 28，<code>need</code> 從 14 開始：</p>
+  <table>
+    <thead><tr><th>i</th><th>i ≤ need</th><th>放入</th><th>之後的 need</th></tr></thead>
+    <tbody>
+      <tr><td>7</td><td>是</td><td>第一個集合</td><td>7</td></tr>
+      <tr><td>6</td><td>是</td><td>第一個集合</td><td>1</td></tr>
+      <tr><td>5</td><td>否</td><td>第二個集合</td><td>1</td></tr>
+      <tr><td>4</td><td>否</td><td>第二個集合</td><td>1</td></tr>
+      <tr><td>3</td><td>否</td><td>第二個集合</td><td>1</td></tr>
+      <tr><td>2</td><td>否</td><td>第二個集合</td><td>1</td></tr>
+      <tr><td>1</td><td>是</td><td>第一個集合</td><td>0</td></tr>
+    </tbody>
+  </table>
+  <p>最後第一個集合為 {7, 6, 1}，第二個集合為 {5, 4, 3, 2}，總和都是 14。這個貪心一定成功：<code>need</code> 一開始只有總和的一半，不可能每個數都放進第一個集合，因此一定會遇到比 <code>need</code> 大的數。第一次遇到這樣的數 i 時，若 <code>need</code> 不為 0，<code>need</code> 比 i 小，本身就是之後才會考慮到的一個數。從 i 往下到 <code>need</code>+1 的數都比 <code>need</code> 大而放進第二個集合，輪到 <code>need</code> 這個數時放進第一個集合，<code>need</code> 便恰好歸零。每個數只考慮一次，時間複雜度 O(n)。</p>
+  <h4>逐格挑最小且可行：String Reorder</h4>
+  <p>String Reorder 要求在相鄰字元都不同的排法中，找出字典序最小的一個。出現最多的字母若超過 (n+1)/2 個，無論怎麼排都會相鄰，此時無解。字典序從第一個字元開始比較，因此每一格都應該放盡量小的字母，前提是剩下的字母仍然排得出來。假設包含目前這一格還剩 m 格，某個字母的個數若超過 m 的一半，它只能佔據剩下的第 1、3、5、… 格，這一格就必須放它；沒有這種字母時，才放與前一格不同的最小字母。以 <code>ABBBC</code> 為例：</p>
+  <table>
+    <thead><tr><th>剩餘格數 m</th><th>A</th><th>B</th><th>C</th><th>必須放的字母</th><th>放入</th><th>目前的結果</th></tr></thead>
+    <tbody>
+      <tr><td>5</td><td>1</td><td>3</td><td>1</td><td>B，因為 3 × 2 &gt; 5</td><td>B</td><td>B</td></tr>
+      <tr><td>4</td><td>1</td><td>2</td><td>1</td><td>無</td><td>A</td><td>BA</td></tr>
+      <tr><td>3</td><td>0</td><td>2</td><td>1</td><td>B，因為 2 × 2 &gt; 3</td><td>B</td><td>BAB</td></tr>
+      <tr><td>2</td><td>0</td><td>1</td><td>1</td><td>無</td><td>C</td><td>BABC</td></tr>
+      <tr><td>1</td><td>0</td><td>1</td><td>0</td><td>B，因為 1 × 2 &gt; 1</td><td>B</td><td>BABCB</td></tr>
+    </tbody>
+  </table>
+  <p>若省略必須放的字母這項檢查，只放與前一格不同的最小字母，會依序放 A、B、C、B，最後剩下的 B 與前一格相同而無法放置。判斷個數是否超過一半時寫成 <code>counter[c] * 2 &gt; m</code>，以乘法取代除法，不必處理整數除法的捨去。每一格最多掃描兩次 26 個字母，n = 10<sup>6</sup> 時約 5·10<sup>7</sup> 次運算。</p>
+  <h4>確認貪心正確的方法</h4>
+  <ul>
+    <li>交換論證：假設某個最佳解在某一步與貪心的選擇不同，證明把那一步改成貪心的選擇不會變差。Increasing Array 的補到恰好等於 <code>Max</code> 即屬此類。</li>
+    <li>不變量：證明貪心過程中某個性質始終成立，最後推出結果正確。String Reorder 每放一格之後，每個字母的個數仍不超過剩餘格數所能容納的上限，因此一定能填完。</li>
+    <li>對拍：寫一個列舉所有可能的暴力解，在小範圍內與貪心的結果比對。</li>
+  </ul>
+  <div class="callout callout-warn"><div class="callout-icon">!</div><div class="callout-body"><strong>看似正確的貪心不一定正確</strong>許多貪心策略在簡單的例子上都能得到正確答案，卻在少數情況下失敗。上面 String Reorder 省略檢查的做法，遇到某個字母特別多的輸入就無法填完。沒有證明的貪心，至少需要經過暴力解的對拍。</div></div>
+  <p class="cses-related">本章相關題目：<a href="#p1094">Increasing Array</a>、<a href="#p1092">Two Sets</a>、<a href="#p1743">String Reorder</a>。</p>
+</div>
+
+<div class="cses-tech" id="c01-bits">
+  <h3>位元運算與位元枚舉</h3>
+  <p>整數在電腦中以二進位儲存，直接操作位元的運算子只需一個指令，而且一個 n 位元的整數恰好可以表示 n 個元素的一個子集。本章用到三種位元技巧：以 XOR 消去成對的數、以 <code>1 &lt;&lt; n</code> 計算 2<sup>n</sup>、以位元枚舉列出所有子集。</p>
+  <h4>位元運算子</h4>
+  <p>以 6 與 3 為例，兩者的二進位分別是 110 與 011，最右邊為第 0 個位元：</p>
+  <table>
+    <thead><tr><th>運算子</th><th>名稱</th><th>每個位元的規則</th><th>範例</th></tr></thead>
+    <tbody>
+      <tr><td><code>&amp;</code></td><td>AND</td><td>兩個位元都是 1 才是 1</td><td>110 &amp; 011 = 010，即 2</td></tr>
+      <tr><td><code>|</code></td><td>OR</td><td>至少一個位元是 1 就是 1</td><td>110 | 011 = 111，即 7</td></tr>
+      <tr><td><code>^</code></td><td>XOR</td><td>兩個位元不同才是 1</td><td>110 ^ 011 = 101，即 5</td></tr>
+      <tr><td><code>&lt;&lt;</code></td><td>左移</td><td>全部往左移，右邊補 0，相當於乘以 2 的次方</td><td>110 &lt;&lt; 1 = 1100，即 12</td></tr>
+      <tr><td><code>&gt;&gt;</code></td><td>右移</td><td>全部往右移，最右邊的位元捨去，相當於除以 2 的次方</td><td>110 &gt;&gt; 1 = 11，即 3</td></tr>
+    </tbody>
+  </table>
+  <p><code>1 &lt;&lt; n</code> 是把 1 往左移 n 個位元，結果為 2<sup>n</sup>，Tower of Hanoi 以 <code>(1 &lt;&lt; n) - 1</code> 計算最少步數 2<sup>n</sup>-1。檢查整數 x 的第 i 個位元是否為 1，寫成 <code>x &amp; (1 &lt;&lt; i)</code>，結果不為 0 代表該位元為 1。</p>
+  <h4>XOR 消去成對的數：Missing Number</h4>
+  <p>XOR 有三個關鍵性質：任何數 XOR 自己是 0，任何數 XOR 0 是自己，而且滿足交換律與結合律。因此一串數 XOR 起來的順序不影響結果，出現兩次的數會互相抵消。Missing Number 把輸入的 n-1 個數與 1 到 n 全部 XOR 起來，缺少的數只出現一次，其餘每個數都出現兩次而抵消，留下的就是答案，時間複雜度 O(n)。以範例 n = 5、輸入 2 3 1 5 為例，2 ^ 3 ^ 1 ^ 5 ^ 1 ^ 2 ^ 3 ^ 4 ^ 5 重新排列後是 (1 ^ 1) ^ (2 ^ 2) ^ (3 ^ 3) ^ (5 ^ 5) ^ 4 = 4。</p>
+  <h4>位元枚舉：Apple Division</h4>
+  <p>n 個元素的每一個子集，都可以用一個 n 位元的整數 <code>mask</code> 表示，第 i 個位元為 1 代表選了第 i 個元素。n 個位元的每一種 0 與 1 的組合，恰好對應 0 到 2<sup>n</sup>-1 之間的一個整數，因此 <code>mask</code> 從 0 跑到 2<sup>n</sup>-1，就能不重複、不遺漏地列出全部 2<sup>n</sup> 個子集。n = 3 時的對應如下：</p>
+  <table>
+    <thead><tr><th>mask</th><th>二進位</th><th>選到的元素</th></tr></thead>
+    <tbody>
+      <tr><td>0</td><td>000</td><td>無</td></tr>
+      <tr><td>1</td><td>001</td><td>第 0 個</td></tr>
+      <tr><td>2</td><td>010</td><td>第 1 個</td></tr>
+      <tr><td>3</td><td>011</td><td>第 0、1 個</td></tr>
+      <tr><td>4</td><td>100</td><td>第 2 個</td></tr>
+      <tr><td>5</td><td>101</td><td>第 0、2 個</td></tr>
+      <tr><td>6</td><td>110</td><td>第 1、2 個</td></tr>
+      <tr><td>7</td><td>111</td><td>第 0、1、2 個</td></tr>
+    </tbody>
+  </table>
+  <p>Apple Division 要把蘋果分成兩組，每顆蘋果不是放第一組就是放第二組，恰好是選或不選的子集問題：</p>
+  <div class="code-block">
+  <div class="code-block-header"><span class="code-block-lang">cpp</span><button class="code-copy-btn" type="button">複製</button></div>
+<pre><code><span class="tk-kw">for</span> (<span class="tk-kw">int</span> mask = <span class="tk-num">0</span>; mask &lt; (<span class="tk-num">1</span> &lt;&lt; n); mask++) {
+    <span class="tk-kw">llt</span> sum = <span class="tk-num">0</span>;  <span class="tk-cm">// 第一組的總重</span>
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> i = <span class="tk-num">0</span>; i &lt; n; i++) {
+        <span class="tk-kw">if</span> (mask &amp; (<span class="tk-num">1</span> &lt;&lt; i)) sum += p[i];  <span class="tk-cm">// 第 i 個位元是 1，第 i 顆在第一組</span>
+    }
+    ans = <span class="tk-fn">min</span>(ans, <span class="tk-fn">abs</span>(total - <span class="tk-num">2</span> * sum));  <span class="tk-cm">// 兩組差距為 total - 2 * sum 的絕對值</span>
+}</code></pre>
+  </div>
+<div class="diagram">
+<svg viewBox="0 0 720 274" xmlns="http://www.w3.org/2000/svg" aria-label="Apple Division 範例中 mask 等於 11 的分法，二進位 01011 的第 0、1、3 個位元為 1，對應的蘋果放在第一組">
+<text x="20" y="30" font-family="Syne, sans-serif" font-size="14" fill="#0a0a0f" text-anchor="start" font-weight="700">mask = 11</text>
+<text x="20" y="50" font-family="JetBrains Mono, monospace" font-size="12" fill="#6b6b7e" text-anchor="start">二進位 01011</text>
+<text x="20" y="96" font-family="JetBrains Mono, monospace" font-size="12" fill="#6b6b7e" text-anchor="start">位元</text>
+<text x="20" y="180" font-family="JetBrains Mono, monospace" font-size="12" fill="#6b6b7e" text-anchor="start">蘋果重量</text>
+<text x="146" y="70" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">位元 4</text>
+<rect x="120" y="78" width="52" height="40" rx="4" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<text x="146" y="104" font-family="JetBrains Mono, monospace" font-size="16" fill="#6b6b7e" text-anchor="middle" font-weight="700">0</text>
+<line x1="146" y1="120" x2="146" y2="150" stroke="#d4d3cc" stroke-width="1.2" stroke-dasharray="3 3"/>
+<circle cx="146" cy="176" r="24" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<text x="146" y="181" font-family="JetBrains Mono, monospace" font-size="14" fill="#0a0a0f" text-anchor="middle" font-weight="700">1</text>
+<text x="146" y="218" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">p[4]</text>
+<text x="222" y="70" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">位元 3</text>
+<rect x="196" y="78" width="52" height="40" rx="4" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.5"/>
+<text x="222" y="104" font-family="JetBrains Mono, monospace" font-size="16" fill="#7c3aed" text-anchor="middle" font-weight="700">1</text>
+<line x1="222" y1="120" x2="222" y2="150" stroke="#7c3aed" stroke-width="1.5"/>
+<circle cx="222" cy="176" r="24" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.5"/>
+<text x="222" y="181" font-family="JetBrains Mono, monospace" font-size="14" fill="#7c3aed" text-anchor="middle" font-weight="700">4</text>
+<text x="222" y="218" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">p[3]</text>
+<text x="298" y="70" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">位元 2</text>
+<rect x="272" y="78" width="52" height="40" rx="4" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<text x="298" y="104" font-family="JetBrains Mono, monospace" font-size="16" fill="#6b6b7e" text-anchor="middle" font-weight="700">0</text>
+<line x1="298" y1="120" x2="298" y2="150" stroke="#d4d3cc" stroke-width="1.2" stroke-dasharray="3 3"/>
+<circle cx="298" cy="176" r="24" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<text x="298" y="181" font-family="JetBrains Mono, monospace" font-size="14" fill="#0a0a0f" text-anchor="middle" font-weight="700">7</text>
+<text x="298" y="218" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">p[2]</text>
+<text x="374" y="70" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">位元 1</text>
+<rect x="348" y="78" width="52" height="40" rx="4" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.5"/>
+<text x="374" y="104" font-family="JetBrains Mono, monospace" font-size="16" fill="#7c3aed" text-anchor="middle" font-weight="700">1</text>
+<line x1="374" y1="120" x2="374" y2="150" stroke="#7c3aed" stroke-width="1.5"/>
+<circle cx="374" cy="176" r="24" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.5"/>
+<text x="374" y="181" font-family="JetBrains Mono, monospace" font-size="14" fill="#7c3aed" text-anchor="middle" font-weight="700">2</text>
+<text x="374" y="218" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">p[1]</text>
+<text x="450" y="70" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">位元 0</text>
+<rect x="424" y="78" width="52" height="40" rx="4" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.5"/>
+<text x="450" y="104" font-family="JetBrains Mono, monospace" font-size="16" fill="#7c3aed" text-anchor="middle" font-weight="700">1</text>
+<line x1="450" y1="120" x2="450" y2="150" stroke="#7c3aed" stroke-width="1.5"/>
+<circle cx="450" cy="176" r="24" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.5"/>
+<text x="450" y="181" font-family="JetBrains Mono, monospace" font-size="14" fill="#7c3aed" text-anchor="middle" font-weight="700">3</text>
+<text x="450" y="218" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">p[0]</text>
+<text x="520" y="92" font-family="JetBrains Mono, monospace" font-size="12" fill="#7c3aed" text-anchor="start" font-weight="700">第一組：位元為 1</text>
+<text x="520" y="112" font-family="JetBrains Mono, monospace" font-size="12" fill="#0a0a0f" text-anchor="start">4 + 2 + 3 = 9</text>
+<text x="520" y="148" font-family="JetBrains Mono, monospace" font-size="12" fill="#6b6b7e" text-anchor="start" font-weight="700">第二組：位元為 0</text>
+<text x="520" y="168" font-family="JetBrains Mono, monospace" font-size="12" fill="#0a0a0f" text-anchor="start">1 + 7 = 8</text>
+<text x="520" y="204" font-family="JetBrains Mono, monospace" font-size="12" fill="#0a0a0f" text-anchor="start" font-weight="700">差距 |17 - 2 × 9| = 1</text>
+<text x="20" y="256" font-family="JetBrains Mono, monospace" font-size="12" text-anchor="start"><tspan fill="#6b6b7e">檢查位元 3：</tspan><tspan fill="#0a0a0f">mask &amp; (1 &lt;&lt; 3) = 01011 &amp; 01000 = 01000</tspan><tspan fill="#6b6b7e">，不為 0，p[3] 在第一組</tspan></text>
+</svg>
+<div class="diagram-caption">圖：Apple Division 範例中 mask = 11 代表的分法。二進位 01011 的第 0、1、3 個位元為 1，對應的蘋果放在第一組，兩組差距為 1。</div>
+</div>
+  <p>每個 <code>mask</code> 需要檢查 n 個位元，時間複雜度 O(2<sup>n</sup> · n)。n = 20 時約 2·10<sup>7</sup> 次運算，n = 25 時已增加到約 8·10<sup>8</sup> 次，因此 n ≤ 20 左右是位元枚舉的典型範圍。位元運算還有許多用途，例如 Gray Code 的第 i 個字串恰好是 <code>i ^ (i &gt;&gt; 1)</code> 的二進位表示，第 11 章會有更完整的介紹。</p>
+  <div class="callout callout-warn"><div class="callout-icon">!</div><div class="callout-body"><strong>位元運算的優先順序</strong>位元運算子的優先順序低於比較運算子，<code>x &amp; 1 &lt;&lt; i == 0</code> 會被解讀成 <code>x &amp; ((1 &lt;&lt; i) == 0)</code>。位元運算一律加上括號，寫成 <code>(x &amp; (1 &lt;&lt; i)) == 0</code>。另外，<code>1 &lt;&lt; i</code> 是 <code>int</code>，i ≥ 31 時需要改用 <code>1LL &lt;&lt; i</code>。</div></div>
+  <p class="cses-related">本章相關題目：<a href="#p1083">Missing Number</a>、<a href="#p2165">Tower of Hanoi</a>、<a href="#p1623">Apple Division</a>。</p>
+</div>
+
+<div class="cses-tech" id="c01-next-permutation">
+  <h3><code>next_permutation</code> 與排列枚舉</h3>
+  <p>需要檢查所有排列的題目，n 通常不超過 8 到 10，因為 8! = 40320，10! 已約為 3.6·10<sup>6</sup>。自行以遞迴產生排列容易出錯，遇到重複的元素還需要另外去除重複。C++ 的 <code>next_permutation</code> 會把一段序列改成字典序的下一個排列，從字典序最小的排列開始反覆呼叫，就能依序走過所有排列。字典序是查字典時的排列順序，從第一個字元開始比較，第一個不同的字元較小者排在前面。</p>
+  <h4>使用方式</h4>
+  <div class="code-block">
+  <div class="code-block-header"><span class="code-block-lang">cpp</span><button class="code-copy-btn" type="button">複製</button></div>
+<pre><code><span class="tk-fn">sort</span>(s.<span class="tk-fn">begin</span>(), s.<span class="tk-fn">end</span>());  <span class="tk-cm">// 先排成字典序最小的排列</span>
+<span class="tk-kw">while</span> (<span class="tk-num">1</span>) {
+    <span class="tk-cm">// 處理目前的排列 s</span>
+    <span class="tk-kw">if</span> (!<span class="tk-fn">next_permutation</span>(s.<span class="tk-fn">begin</span>(), s.<span class="tk-fn">end</span>())) <span class="tk-kw">break</span>;  <span class="tk-cm">// 已經是最後一個排列</span>
+}</code></pre>
+  </div>
+  <p><code>next_permutation</code> 在已經是最後一個排列時回傳 <code>false</code>，並把序列改回字典序最小的排列，否則回傳 <code>true</code>。迴圈先處理目前的排列再換下一個，因此排序後的第一個排列不會遺漏。</p>
+  <h4>運作方式</h4>
+  <p>下一個排列必須比目前大，而且是所有比目前大的排列中最小的一個。為了讓增加的幅度最小，改動的位置要盡量靠右：</p>
+  <ol>
+    <li>由右往左找第一個位置 i，使 a[i] &lt; a[i+1]。i 右邊的部分是非遞增的，已經是這些數所能排出的最大排列，只改動右邊無法變大，因此必須改動 a[i]。找不到這樣的 i，代表整個序列已經是最大的排列。</li>
+    <li>在 i 右邊找最右邊一個大於 a[i] 的數 a[j]，與 a[i] 交換。a[i] 換成比它大的數之中最小的一個，增加的幅度最小。</li>
+    <li>把 i 右邊的部分反轉。交換之後右邊仍是非遞增，反轉成遞增後，就是這些數所能排出的最小排列。</li>
+  </ol>
+<div class="diagram">
+<svg viewBox="0 0 720 298" xmlns="http://www.w3.org/2000/svg" aria-label="next_permutation 由 1 3 4 2 產生下一個排列 1 4 2 3 的三個步驟">
+<defs><marker id="c01-np-arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M 0 0 L 10 5 L 0 10 z" fill="#6b6b7e"/></marker><marker id="c01-np-sw" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M 0 0 L 10 5 L 0 10 z" fill="#ff3d1f"/></marker><marker id="c01-np-sw-s" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M 10 0 L 0 5 L 10 10 z" fill="#ff3d1f"/></marker></defs>
+<text x="465" y="32" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">0</text>
+<text x="523" y="32" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">1</text>
+<text x="581" y="32" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">2</text>
+<text x="639" y="32" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">3</text>
+<text x="20" y="58" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" text-anchor="start" font-weight="700">步驟 1：由右往左找第一個 a[i] &lt; a[i+1]</text>
+<text x="20" y="78" font-family="JetBrains Mono, monospace" font-size="12" fill="#6b6b7e" text-anchor="start">i = 1，右邊的 4 2 已是非遞增</text>
+<rect x="440" y="40" width="50" height="42" rx="4" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<text x="465" y="67" font-family="JetBrains Mono, monospace" font-size="16" fill="#0a0a0f" text-anchor="middle" font-weight="700">1</text>
+<rect x="498" y="40" width="50" height="42" rx="4" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.5"/>
+<text x="523" y="67" font-family="JetBrains Mono, monospace" font-size="16" fill="#0a0a0f" text-anchor="middle" font-weight="700">3</text>
+<rect x="556" y="40" width="50" height="42" rx="4" fill="#ccfbf1" stroke="#0f766e" stroke-width="1.5"/>
+<text x="581" y="67" font-family="JetBrains Mono, monospace" font-size="16" fill="#0a0a0f" text-anchor="middle" font-weight="700">4</text>
+<rect x="614" y="40" width="50" height="42" rx="4" fill="#ccfbf1" stroke="#0f766e" stroke-width="1.5"/>
+<text x="639" y="67" font-family="JetBrains Mono, monospace" font-size="16" fill="#0a0a0f" text-anchor="middle" font-weight="700">2</text>
+<text x="20" y="158" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" text-anchor="start" font-weight="700">步驟 2：右邊最右一個大於 a[1] 的是 4</text>
+<text x="20" y="178" font-family="JetBrains Mono, monospace" font-size="12" fill="#6b6b7e" text-anchor="start">交換 a[1] 與 a[2]，右邊仍是非遞增</text>
+<rect x="440" y="140" width="50" height="42" rx="4" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<text x="465" y="167" font-family="JetBrains Mono, monospace" font-size="16" fill="#0a0a0f" text-anchor="middle" font-weight="700">1</text>
+<rect x="498" y="140" width="50" height="42" rx="4" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.5"/>
+<text x="523" y="167" font-family="JetBrains Mono, monospace" font-size="16" fill="#0a0a0f" text-anchor="middle" font-weight="700">4</text>
+<rect x="556" y="140" width="50" height="42" rx="4" fill="#ff3d1f" stroke="#ff3d1f" stroke-width="1.5" fill-opacity="0.1"/>
+<text x="581" y="167" font-family="JetBrains Mono, monospace" font-size="16" fill="#0a0a0f" text-anchor="middle" font-weight="700">3</text>
+<rect x="614" y="140" width="50" height="42" rx="4" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<text x="639" y="167" font-family="JetBrains Mono, monospace" font-size="16" fill="#0a0a0f" text-anchor="middle" font-weight="700">2</text>
+<text x="20" y="258" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" text-anchor="start" font-weight="700">步驟 3：把 i 右邊反轉成遞增</text>
+<text x="20" y="278" font-family="JetBrains Mono, monospace" font-size="12" fill="#6b6b7e" text-anchor="start">得到下一個排列 1 4 2 3</text>
+<rect x="440" y="240" width="50" height="42" rx="4" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<text x="465" y="267" font-family="JetBrains Mono, monospace" font-size="16" fill="#0a0a0f" text-anchor="middle" font-weight="700">1</text>
+<rect x="498" y="240" width="50" height="42" rx="4" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<text x="523" y="267" font-family="JetBrains Mono, monospace" font-size="16" fill="#0a0a0f" text-anchor="middle" font-weight="700">4</text>
+<rect x="556" y="240" width="50" height="42" rx="4" fill="#dcfce7" stroke="#15803d" stroke-width="1.5"/>
+<text x="581" y="267" font-family="JetBrains Mono, monospace" font-size="16" fill="#0a0a0f" text-anchor="middle" font-weight="700">2</text>
+<rect x="614" y="240" width="50" height="42" rx="4" fill="#dcfce7" stroke="#15803d" stroke-width="1.5"/>
+<text x="639" y="267" font-family="JetBrains Mono, monospace" font-size="16" fill="#0a0a0f" text-anchor="middle" font-weight="700">3</text>
+<path d="M 523 136 Q 552 112 581 136" fill="none" stroke="#ff3d1f" stroke-width="1.5" marker-start="url(#c01-np-sw-s)" marker-end="url(#c01-np-sw)"/>
+<line x1="552" y1="88" x2="552" y2="108" stroke="#6b6b7e" stroke-width="1.5" marker-end="url(#c01-np-arr)"/>
+<line x1="552" y1="188" x2="552" y2="232" stroke="#6b6b7e" stroke-width="1.5" marker-end="url(#c01-np-arr)"/>
+</svg>
+<div class="diagram-caption">圖：next_permutation 由 1 3 4 2 產生下一個排列 1 4 2 3 的三個步驟，索引從 0 開始。</div>
+</div>
+  <p>這個過程也說明了重複的元素為什麼不會產生重複的排列：每一步都換成嚴格比目前大的最小排列，相同的排列不會出現兩次，例如 <code>aab</code> 只會產生 <code>aab</code>、<code>aba</code>、<code>baa</code> 三個排列。Creating Strings 的範例 <code>aabac</code> 有 3 個 a，不同的排列共有 5! / 3! = 20 個，與範例的輸出相符。</p>
+  <h4>複雜度</h4>
+  <p>每次呼叫最多花 O(n) 時間，走完全部排列為 O(n! · n)。Creating Strings 的 n ≤ 8，總共不超過 8! × 8 ≈ 3.2·10<sup>5</sup> 步。</p>
+  <div class="callout callout-warn"><div class="callout-icon">!</div><div class="callout-body"><strong>先排序再列舉</strong><code>next_permutation</code> 只會往字典序較大的方向前進，沒有先排序時，比起始序列小的排列都會被跳過。</div></div>
+  <p class="cses-related">本章相關題目：<a href="#p1622">Creating Strings</a>。</p>
+</div>
+
+<div class="cses-tech" id="c01-recursion">
+  <h3>遞迴</h3>
+  <p>遞迴是函式呼叫自己，用來解決規模較小的同類問題。有些問題很難直接寫出每一步，卻能自然地拆成較小的同類問題，例如河內塔：移動 n 個圓盤的過程，包含兩次移動 n-1 個圓盤。遞迴函式由兩部分組成：</p>
+  <ul>
+    <li>終止條件：最小的問題直接處理，不再呼叫自己。</li>
+    <li>遞迴關係：說明大問題如何由較小的問題組合而成。</li>
+  </ul>
+  <p>撰寫時採用類似數學歸納法的思考方式：假設函式對較小的輸入已經正確，只需說明如何利用它完成目前的輸入，不需要追蹤每一層呼叫的細節。</p>
+  <h4>河內塔</h4>
+  <p>最大的圓盤要移到 3 號柱時，上面不能壓著其他圓盤，3 號柱也必須是空的，因此其餘 n-1 個圓盤此時必定全部疊在 2 號柱上。於是整個移動分成三個階段：</p>
+<div class="diagram">
+<svg viewBox="0 0 720 204" xmlns="http://www.w3.org/2000/svg" aria-label="河內塔三個圓盤的移動分成三個階段，先把上面兩個移到二號柱，再移最大的圓盤，最後把兩個移到三號柱">
+<defs><marker id="c01-hn-arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M 0 0 L 10 5 L 0 10 z" fill="#6b6b7e"/></marker></defs>
+<rect x="20" y="20" width="140" height="132" rx="8" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<text x="32" y="40" font-family="JetBrains Mono, monospace" font-size="12" fill="#6b6b7e" text-anchor="start" font-weight="700">1</text>
+<line x1="26" y1="132" x2="154" y2="132" stroke="#c8c7be" stroke-width="3"/>
+<line x1="44" y1="58" x2="44" y2="132" stroke="#c8c7be" stroke-width="3"/>
+<text x="44" y="147" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">1</text>
+<rect x="21" y="119" width="46" height="12" rx="3" fill="#ede9fe" stroke="#7c3aed" stroke-width="1"/>
+<rect x="27" y="106" width="34" height="12" rx="3" fill="#dcfce7" stroke="#15803d" stroke-width="1"/>
+<rect x="33" y="93" width="22" height="12" rx="3" fill="#ccfbf1" stroke="#0f766e" stroke-width="1"/>
+<line x1="90" y1="58" x2="90" y2="132" stroke="#c8c7be" stroke-width="3"/>
+<text x="90" y="147" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">2</text>
+<line x1="136" y1="58" x2="136" y2="132" stroke="#c8c7be" stroke-width="3"/>
+<text x="136" y="147" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">3</text>
+<text x="90" y="172" font-family="JetBrains Mono, monospace" font-size="12" fill="#0a0a0f" text-anchor="middle" font-weight="700">開始</text>
+<text x="90" y="190" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">3 個都在 1 號柱</text>
+<line x1="166" y1="86" x2="194" y2="86" stroke="#6b6b7e" stroke-width="1.5" marker-end="url(#c01-hn-arr)"/>
+<rect x="200" y="20" width="140" height="132" rx="8" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<text x="212" y="40" font-family="JetBrains Mono, monospace" font-size="12" fill="#6b6b7e" text-anchor="start" font-weight="700">2</text>
+<line x1="206" y1="132" x2="334" y2="132" stroke="#c8c7be" stroke-width="3"/>
+<line x1="224" y1="58" x2="224" y2="132" stroke="#c8c7be" stroke-width="3"/>
+<text x="224" y="147" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">1</text>
+<rect x="201" y="119" width="46" height="12" rx="3" fill="#ede9fe" stroke="#7c3aed" stroke-width="1"/>
+<line x1="270" y1="58" x2="270" y2="132" stroke="#c8c7be" stroke-width="3"/>
+<text x="270" y="147" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">2</text>
+<rect x="253" y="119" width="34" height="12" rx="3" fill="#dcfce7" stroke="#15803d" stroke-width="1"/>
+<rect x="259" y="106" width="22" height="12" rx="3" fill="#ccfbf1" stroke="#0f766e" stroke-width="1"/>
+<line x1="316" y1="58" x2="316" y2="132" stroke="#c8c7be" stroke-width="3"/>
+<text x="316" y="147" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">3</text>
+<text x="270" y="172" font-family="JetBrains Mono, monospace" font-size="12" fill="#0a0a0f" text-anchor="middle" font-weight="700">上面 2 個 1 → 2</text>
+<text x="270" y="190" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">hanoi(2, 1, 2, 3)</text>
+<line x1="346" y1="86" x2="374" y2="86" stroke="#6b6b7e" stroke-width="1.5" marker-end="url(#c01-hn-arr)"/>
+<rect x="380" y="20" width="140" height="132" rx="8" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<text x="392" y="40" font-family="JetBrains Mono, monospace" font-size="12" fill="#6b6b7e" text-anchor="start" font-weight="700">3</text>
+<line x1="386" y1="132" x2="514" y2="132" stroke="#c8c7be" stroke-width="3"/>
+<line x1="404" y1="58" x2="404" y2="132" stroke="#c8c7be" stroke-width="3"/>
+<text x="404" y="147" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">1</text>
+<line x1="450" y1="58" x2="450" y2="132" stroke="#c8c7be" stroke-width="3"/>
+<text x="450" y="147" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">2</text>
+<rect x="433" y="119" width="34" height="12" rx="3" fill="#dcfce7" stroke="#15803d" stroke-width="1"/>
+<rect x="439" y="106" width="22" height="12" rx="3" fill="#ccfbf1" stroke="#0f766e" stroke-width="1"/>
+<line x1="496" y1="58" x2="496" y2="132" stroke="#c8c7be" stroke-width="3"/>
+<text x="496" y="147" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">3</text>
+<rect x="473" y="119" width="46" height="12" rx="3" fill="#ede9fe" stroke="#7c3aed" stroke-width="1"/>
+<text x="450" y="172" font-family="JetBrains Mono, monospace" font-size="12" fill="#0a0a0f" text-anchor="middle" font-weight="700">最大的 1 → 3</text>
+<text x="450" y="190" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">輸出 1 3</text>
+<line x1="526" y1="86" x2="554" y2="86" stroke="#6b6b7e" stroke-width="1.5" marker-end="url(#c01-hn-arr)"/>
+<rect x="560" y="20" width="140" height="132" rx="8" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<text x="572" y="40" font-family="JetBrains Mono, monospace" font-size="12" fill="#6b6b7e" text-anchor="start" font-weight="700">4</text>
+<line x1="566" y1="132" x2="694" y2="132" stroke="#c8c7be" stroke-width="3"/>
+<line x1="584" y1="58" x2="584" y2="132" stroke="#c8c7be" stroke-width="3"/>
+<text x="584" y="147" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">1</text>
+<line x1="630" y1="58" x2="630" y2="132" stroke="#c8c7be" stroke-width="3"/>
+<text x="630" y="147" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">2</text>
+<line x1="676" y1="58" x2="676" y2="132" stroke="#c8c7be" stroke-width="3"/>
+<text x="676" y="147" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">3</text>
+<rect x="653" y="119" width="46" height="12" rx="3" fill="#ede9fe" stroke="#7c3aed" stroke-width="1"/>
+<rect x="659" y="106" width="34" height="12" rx="3" fill="#dcfce7" stroke="#15803d" stroke-width="1"/>
+<rect x="665" y="93" width="22" height="12" rx="3" fill="#ccfbf1" stroke="#0f766e" stroke-width="1"/>
+<text x="630" y="172" font-family="JetBrains Mono, monospace" font-size="12" fill="#0a0a0f" text-anchor="middle" font-weight="700">2 個 2 → 3</text>
+<text x="630" y="190" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">hanoi(2, 2, 3, 1)</text>
+</svg>
+<div class="diagram-caption">圖：hanoi(3, 1, 3, 2) 的三個階段。最大的圓盤移動之前，上面 2 個圓盤必須全部位於 2 號柱。</div>
+</div>
+  <div class="code-block">
+  <div class="code-block-header"><span class="code-block-lang">cpp</span><button class="code-copy-btn" type="button">複製</button></div>
+<pre><code><span class="tk-kw">void</span> <span class="tk-fn">hanoi</span>(<span class="tk-kw">int</span> n, <span class="tk-kw">int</span> from, <span class="tk-kw">int</span> to, <span class="tk-kw">int</span> mid) {
+    <span class="tk-kw">if</span> (n == <span class="tk-num">0</span>) <span class="tk-kw">return</span>;  <span class="tk-cm">// 終止條件，沒有圓盤需要移動</span>
+    <span class="tk-fn">hanoi</span>(n - <span class="tk-num">1</span>, from, mid, to);  <span class="tk-cm">// 上面 n-1 個圓盤先移到 mid</span>
+    cout &lt;&lt; from &lt;&lt; <span class="tk-st">" "</span> &lt;&lt; to &lt;&lt; endl;  <span class="tk-cm">// 最大的圓盤移到 to</span>
+    <span class="tk-fn">hanoi</span>(n - <span class="tk-num">1</span>, mid, to, from);  <span class="tk-cm">// 那 n-1 個圓盤再移到 to</span>
+}</code></pre>
+  </div>
+  <p>呼叫 <code>hanoi(3, 1, 3, 2)</code> 依序輸出的 7 步如下，圓盤由小到大編號為 1、2、3：</p>
+  <table>
+    <thead><tr><th>步驟</th><th>1</th><th>2</th><th>3</th><th>4</th><th>5</th><th>6</th><th>7</th></tr></thead>
+    <tbody>
+      <tr><td>移動的圓盤</td><td>1</td><td>2</td><td>1</td><td>3</td><td>1</td><td>2</td><td>1</td></tr>
+      <tr><td>起點到終點</td><td>1 → 3</td><td>1 → 2</td><td>3 → 2</td><td>1 → 3</td><td>2 → 1</td><td>2 → 3</td><td>1 → 3</td></tr>
+    </tbody>
+  </table>
+  <p>前 3 步完成上面 2 個圓盤移到 2 號柱，第 4 步移動最大的圓盤，後 3 步完成 2 個圓盤移到 3 號柱，與三個階段一致。</p>
+  <h4>複雜度</h4>
+  <p>設移動 n 個圓盤需要 T(n) 步，則 T(0) = 0、T(n) = 2T(n-1) + 1，依序為 1、3、7、15、…，可得 T(n) = 2<sup>n</sup>-1。時間複雜度 O(2<sup>n</sup>)，n = 16 時共 65535 步。總步數雖多，遞迴深度卻只有 n 層，因為每一層呼叫都只會往下呼叫規模少 1 的問題，處理完就返回。</p>
+  <div class="callout callout-warn"><div class="callout-icon">!</div><div class="callout-body"><strong>遞迴深度與堆疊空間</strong>每一層遞迴呼叫都會佔用一些堆疊空間，遞迴深度達到 10<sup>5</sup> 以上時，在堆疊較小的環境可能發生堆疊溢位而執行錯誤。CSES 的堆疊空間足夠大，但遇到深度可能很大的遞迴，仍需以最壞情況實測。</div></div>
+  <p class="cses-related">本章相關題目：<a href="#p2165">Tower of Hanoi</a>、<a href="#p1624">Chessboard and Queens</a>、<a href="#p1625">Grid Path Description</a>。</p>
+</div>
+
+<div class="cses-tech" id="c01-backtracking">
+  <h3>回溯與剪枝</h3>
+  <p>需要列舉所有符合條件的組合時，可以把組合的建立拆成一連串的選擇：一次做一個選擇，再遞迴處理後面的選擇，後面的所有可能都嘗試完之後，撤回這個選擇，換下一個選擇。這種做選擇、遞迴、撤回的搜尋方法稱為回溯。回溯沿著一連串的選擇一直往下走，走不下去時再退回上一步嘗試其他選擇，這種搜尋順序稱為 DFS，也就是深度優先搜尋，因此回溯的遞迴函式常命名為 <code>dfs</code>。回溯的效率取決於能否盡早發現走不通的選擇並放棄，避免把時間花在不可能成功的分支上，這稱為剪枝。</p>
+  <h4>八皇后：Chessboard and Queens</h4>
+  <p>皇后可以攻擊同一列、同一行與同一條斜線上的格子，因此 8 個皇后必定分別位於 8 列，逐列放置即可：第 r 列嘗試 8 個位置，可以放就放下並處理第 r+1 列，處理完再移除這個皇后，換下一個位置。</p>
+  <p>判斷能否放置時，以三個 <code>vector&lt;bool&gt;</code> 記錄哪些行與斜線已有皇后。同一條往右下的斜線上 r-c 都相同，同一條往左下的斜線上 r+c 都相同，因此以 r-c+7 與 r+c 作為斜線的編號，加 7 是為了避免負數。兩種編號的範圍都是 0 到 14，各需要 15 格。</p>
+<div class="diagram">
+<svg viewBox="0 0 720 326" xmlns="http://www.w3.org/2000/svg" aria-label="八乘八棋盤上兩個方向的斜線編號，同一條斜線上的格子編號相同">
+<text x="164" y="28" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" text-anchor="middle" font-weight="700">r - c + 7：往右下的斜線</text>
+<text x="73" y="54" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">0</text>
+<text x="99" y="54" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">1</text>
+<text x="125" y="54" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">2</text>
+<text x="151" y="54" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">3</text>
+<text x="177" y="54" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">4</text>
+<text x="203" y="54" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">5</text>
+<text x="229" y="54" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">6</text>
+<text x="255" y="54" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">7</text>
+<text x="50" y="79" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">0</text>
+<text x="50" y="105" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">1</text>
+<text x="50" y="131" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">2</text>
+<text x="50" y="157" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">3</text>
+<text x="50" y="183" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">4</text>
+<text x="50" y="209" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">5</text>
+<text x="50" y="235" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">6</text>
+<text x="50" y="261" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">7</text>
+<rect x="60" y="62" width="26" height="26" rx="0" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<text x="73" y="79" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">7</text>
+<rect x="86" y="62" width="26" height="26" rx="0" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<text x="99" y="79" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">6</text>
+<rect x="112" y="62" width="26" height="26" rx="0" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<text x="125" y="79" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">5</text>
+<rect x="138" y="62" width="26" height="26" rx="0" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<text x="151" y="79" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">4</text>
+<rect x="164" y="62" width="26" height="26" rx="0" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<text x="177" y="79" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">3</text>
+<rect x="190" y="62" width="26" height="26" rx="0" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<text x="203" y="79" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">2</text>
+<rect x="216" y="62" width="26" height="26" rx="0" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<text x="229" y="79" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">1</text>
+<rect x="242" y="62" width="26" height="26" rx="0" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<text x="255" y="79" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">0</text>
+<rect x="60" y="88" width="26" height="26" rx="0" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<text x="73" y="105" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">8</text>
+<rect x="86" y="88" width="26" height="26" rx="0" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<text x="99" y="105" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">7</text>
+<rect x="112" y="88" width="26" height="26" rx="0" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<text x="125" y="105" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">6</text>
+<rect x="138" y="88" width="26" height="26" rx="0" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<text x="151" y="105" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">5</text>
+<rect x="164" y="88" width="26" height="26" rx="0" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<text x="177" y="105" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">4</text>
+<rect x="190" y="88" width="26" height="26" rx="0" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<text x="203" y="105" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">3</text>
+<rect x="216" y="88" width="26" height="26" rx="0" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<text x="229" y="105" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">2</text>
+<rect x="242" y="88" width="26" height="26" rx="0" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<text x="255" y="105" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">1</text>
+<rect x="60" y="114" width="26" height="26" rx="0" fill="#ede9fe" stroke="#d4d3cc" stroke-width="1"/>
+<text x="73" y="131" font-family="JetBrains Mono, monospace" font-size="11" fill="#7c3aed" text-anchor="middle" font-weight="700">9</text>
+<rect x="86" y="114" width="26" height="26" rx="0" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<text x="99" y="131" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">8</text>
+<rect x="112" y="114" width="26" height="26" rx="0" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<text x="125" y="131" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">7</text>
+<rect x="138" y="114" width="26" height="26" rx="0" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<text x="151" y="131" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">6</text>
+<rect x="164" y="114" width="26" height="26" rx="0" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<text x="177" y="131" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">5</text>
+<rect x="190" y="114" width="26" height="26" rx="0" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<text x="203" y="131" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">4</text>
+<rect x="216" y="114" width="26" height="26" rx="0" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<text x="229" y="131" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">3</text>
+<rect x="242" y="114" width="26" height="26" rx="0" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<text x="255" y="131" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">2</text>
+<rect x="60" y="140" width="26" height="26" rx="0" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<text x="73" y="157" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">10</text>
+<rect x="86" y="140" width="26" height="26" rx="0" fill="#ede9fe" stroke="#d4d3cc" stroke-width="1"/>
+<text x="99" y="157" font-family="JetBrains Mono, monospace" font-size="11" fill="#7c3aed" text-anchor="middle" font-weight="700">9</text>
+<rect x="112" y="140" width="26" height="26" rx="0" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<text x="125" y="157" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">8</text>
+<rect x="138" y="140" width="26" height="26" rx="0" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<text x="151" y="157" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">7</text>
+<rect x="164" y="140" width="26" height="26" rx="0" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<text x="177" y="157" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">6</text>
+<rect x="190" y="140" width="26" height="26" rx="0" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<text x="203" y="157" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">5</text>
+<rect x="216" y="140" width="26" height="26" rx="0" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<text x="229" y="157" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">4</text>
+<rect x="242" y="140" width="26" height="26" rx="0" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<text x="255" y="157" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">3</text>
+<rect x="60" y="166" width="26" height="26" rx="0" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<text x="73" y="183" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">11</text>
+<rect x="86" y="166" width="26" height="26" rx="0" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<text x="99" y="183" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">10</text>
+<rect x="112" y="166" width="26" height="26" rx="0" fill="#ede9fe" stroke="#d4d3cc" stroke-width="1"/>
+<text x="125" y="183" font-family="JetBrains Mono, monospace" font-size="11" fill="#7c3aed" text-anchor="middle" font-weight="700">9</text>
+<rect x="138" y="166" width="26" height="26" rx="0" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<text x="151" y="183" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">8</text>
+<rect x="164" y="166" width="26" height="26" rx="0" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<text x="177" y="183" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">7</text>
+<rect x="190" y="166" width="26" height="26" rx="0" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<text x="203" y="183" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">6</text>
+<rect x="216" y="166" width="26" height="26" rx="0" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<text x="229" y="183" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">5</text>
+<rect x="242" y="166" width="26" height="26" rx="0" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<text x="255" y="183" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">4</text>
+<rect x="60" y="192" width="26" height="26" rx="0" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<text x="73" y="209" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">12</text>
+<rect x="86" y="192" width="26" height="26" rx="0" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<text x="99" y="209" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">11</text>
+<rect x="112" y="192" width="26" height="26" rx="0" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<text x="125" y="209" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">10</text>
+<rect x="138" y="192" width="26" height="26" rx="0" fill="#ede9fe" stroke="#d4d3cc" stroke-width="1"/>
+<text x="151" y="209" font-family="JetBrains Mono, monospace" font-size="11" fill="#7c3aed" text-anchor="middle" font-weight="700">9</text>
+<rect x="164" y="192" width="26" height="26" rx="0" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<text x="177" y="209" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">8</text>
+<rect x="190" y="192" width="26" height="26" rx="0" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<text x="203" y="209" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">7</text>
+<rect x="216" y="192" width="26" height="26" rx="0" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<text x="229" y="209" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">6</text>
+<rect x="242" y="192" width="26" height="26" rx="0" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<text x="255" y="209" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">5</text>
+<rect x="60" y="218" width="26" height="26" rx="0" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<text x="73" y="235" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">13</text>
+<rect x="86" y="218" width="26" height="26" rx="0" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<text x="99" y="235" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">12</text>
+<rect x="112" y="218" width="26" height="26" rx="0" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<text x="125" y="235" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">11</text>
+<rect x="138" y="218" width="26" height="26" rx="0" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<text x="151" y="235" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">10</text>
+<rect x="164" y="218" width="26" height="26" rx="0" fill="#ede9fe" stroke="#d4d3cc" stroke-width="1"/>
+<text x="177" y="235" font-family="JetBrains Mono, monospace" font-size="11" fill="#7c3aed" text-anchor="middle" font-weight="700">9</text>
+<rect x="190" y="218" width="26" height="26" rx="0" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<text x="203" y="235" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">8</text>
+<rect x="216" y="218" width="26" height="26" rx="0" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<text x="229" y="235" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">7</text>
+<rect x="242" y="218" width="26" height="26" rx="0" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<text x="255" y="235" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">6</text>
+<rect x="60" y="244" width="26" height="26" rx="0" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<text x="73" y="261" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">14</text>
+<rect x="86" y="244" width="26" height="26" rx="0" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<text x="99" y="261" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">13</text>
+<rect x="112" y="244" width="26" height="26" rx="0" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<text x="125" y="261" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">12</text>
+<rect x="138" y="244" width="26" height="26" rx="0" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<text x="151" y="261" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">11</text>
+<rect x="164" y="244" width="26" height="26" rx="0" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<text x="177" y="261" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">10</text>
+<rect x="190" y="244" width="26" height="26" rx="0" fill="#ede9fe" stroke="#d4d3cc" stroke-width="1"/>
+<text x="203" y="261" font-family="JetBrains Mono, monospace" font-size="11" fill="#7c3aed" text-anchor="middle" font-weight="700">9</text>
+<rect x="216" y="244" width="26" height="26" rx="0" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<text x="229" y="261" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">8</text>
+<rect x="242" y="244" width="26" height="26" rx="0" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<text x="255" y="261" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">7</text>
+<rect x="113.5" y="167.5" width="23" height="23" rx="1" fill="none" stroke="#ff3d1f" stroke-width="2.5"/>
+<text x="534" y="28" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" text-anchor="middle" font-weight="700">r + c：往左下的斜線</text>
+<text x="443" y="54" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">0</text>
+<text x="469" y="54" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">1</text>
+<text x="495" y="54" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">2</text>
+<text x="521" y="54" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">3</text>
+<text x="547" y="54" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">4</text>
+<text x="573" y="54" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">5</text>
+<text x="599" y="54" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">6</text>
+<text x="625" y="54" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">7</text>
+<text x="420" y="79" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">0</text>
+<text x="420" y="105" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">1</text>
+<text x="420" y="131" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">2</text>
+<text x="420" y="157" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">3</text>
+<text x="420" y="183" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">4</text>
+<text x="420" y="209" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">5</text>
+<text x="420" y="235" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">6</text>
+<text x="420" y="261" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">7</text>
+<rect x="430" y="62" width="26" height="26" rx="0" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<text x="443" y="79" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">0</text>
+<rect x="456" y="62" width="26" height="26" rx="0" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<text x="469" y="79" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">1</text>
+<rect x="482" y="62" width="26" height="26" rx="0" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<text x="495" y="79" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">2</text>
+<rect x="508" y="62" width="26" height="26" rx="0" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<text x="521" y="79" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">3</text>
+<rect x="534" y="62" width="26" height="26" rx="0" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<text x="547" y="79" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">4</text>
+<rect x="560" y="62" width="26" height="26" rx="0" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<text x="573" y="79" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">5</text>
+<rect x="586" y="62" width="26" height="26" rx="0" fill="#ccfbf1" stroke="#d4d3cc" stroke-width="1"/>
+<text x="599" y="79" font-family="JetBrains Mono, monospace" font-size="11" fill="#0f766e" text-anchor="middle" font-weight="700">6</text>
+<rect x="612" y="62" width="26" height="26" rx="0" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<text x="625" y="79" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">7</text>
+<rect x="430" y="88" width="26" height="26" rx="0" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<text x="443" y="105" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">1</text>
+<rect x="456" y="88" width="26" height="26" rx="0" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<text x="469" y="105" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">2</text>
+<rect x="482" y="88" width="26" height="26" rx="0" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<text x="495" y="105" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">3</text>
+<rect x="508" y="88" width="26" height="26" rx="0" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<text x="521" y="105" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">4</text>
+<rect x="534" y="88" width="26" height="26" rx="0" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<text x="547" y="105" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">5</text>
+<rect x="560" y="88" width="26" height="26" rx="0" fill="#ccfbf1" stroke="#d4d3cc" stroke-width="1"/>
+<text x="573" y="105" font-family="JetBrains Mono, monospace" font-size="11" fill="#0f766e" text-anchor="middle" font-weight="700">6</text>
+<rect x="586" y="88" width="26" height="26" rx="0" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<text x="599" y="105" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">7</text>
+<rect x="612" y="88" width="26" height="26" rx="0" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<text x="625" y="105" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">8</text>
+<rect x="430" y="114" width="26" height="26" rx="0" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<text x="443" y="131" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">2</text>
+<rect x="456" y="114" width="26" height="26" rx="0" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<text x="469" y="131" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">3</text>
+<rect x="482" y="114" width="26" height="26" rx="0" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<text x="495" y="131" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">4</text>
+<rect x="508" y="114" width="26" height="26" rx="0" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<text x="521" y="131" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">5</text>
+<rect x="534" y="114" width="26" height="26" rx="0" fill="#ccfbf1" stroke="#d4d3cc" stroke-width="1"/>
+<text x="547" y="131" font-family="JetBrains Mono, monospace" font-size="11" fill="#0f766e" text-anchor="middle" font-weight="700">6</text>
+<rect x="560" y="114" width="26" height="26" rx="0" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<text x="573" y="131" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">7</text>
+<rect x="586" y="114" width="26" height="26" rx="0" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<text x="599" y="131" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">8</text>
+<rect x="612" y="114" width="26" height="26" rx="0" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<text x="625" y="131" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">9</text>
+<rect x="430" y="140" width="26" height="26" rx="0" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<text x="443" y="157" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">3</text>
+<rect x="456" y="140" width="26" height="26" rx="0" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<text x="469" y="157" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">4</text>
+<rect x="482" y="140" width="26" height="26" rx="0" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<text x="495" y="157" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">5</text>
+<rect x="508" y="140" width="26" height="26" rx="0" fill="#ccfbf1" stroke="#d4d3cc" stroke-width="1"/>
+<text x="521" y="157" font-family="JetBrains Mono, monospace" font-size="11" fill="#0f766e" text-anchor="middle" font-weight="700">6</text>
+<rect x="534" y="140" width="26" height="26" rx="0" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<text x="547" y="157" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">7</text>
+<rect x="560" y="140" width="26" height="26" rx="0" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<text x="573" y="157" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">8</text>
+<rect x="586" y="140" width="26" height="26" rx="0" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<text x="599" y="157" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">9</text>
+<rect x="612" y="140" width="26" height="26" rx="0" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<text x="625" y="157" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">10</text>
+<rect x="430" y="166" width="26" height="26" rx="0" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<text x="443" y="183" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">4</text>
+<rect x="456" y="166" width="26" height="26" rx="0" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<text x="469" y="183" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">5</text>
+<rect x="482" y="166" width="26" height="26" rx="0" fill="#ccfbf1" stroke="#d4d3cc" stroke-width="1"/>
+<text x="495" y="183" font-family="JetBrains Mono, monospace" font-size="11" fill="#0f766e" text-anchor="middle" font-weight="700">6</text>
+<rect x="508" y="166" width="26" height="26" rx="0" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<text x="521" y="183" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">7</text>
+<rect x="534" y="166" width="26" height="26" rx="0" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<text x="547" y="183" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">8</text>
+<rect x="560" y="166" width="26" height="26" rx="0" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<text x="573" y="183" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">9</text>
+<rect x="586" y="166" width="26" height="26" rx="0" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<text x="599" y="183" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">10</text>
+<rect x="612" y="166" width="26" height="26" rx="0" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<text x="625" y="183" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">11</text>
+<rect x="430" y="192" width="26" height="26" rx="0" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<text x="443" y="209" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">5</text>
+<rect x="456" y="192" width="26" height="26" rx="0" fill="#ccfbf1" stroke="#d4d3cc" stroke-width="1"/>
+<text x="469" y="209" font-family="JetBrains Mono, monospace" font-size="11" fill="#0f766e" text-anchor="middle" font-weight="700">6</text>
+<rect x="482" y="192" width="26" height="26" rx="0" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<text x="495" y="209" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">7</text>
+<rect x="508" y="192" width="26" height="26" rx="0" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<text x="521" y="209" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">8</text>
+<rect x="534" y="192" width="26" height="26" rx="0" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<text x="547" y="209" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">9</text>
+<rect x="560" y="192" width="26" height="26" rx="0" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<text x="573" y="209" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">10</text>
+<rect x="586" y="192" width="26" height="26" rx="0" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<text x="599" y="209" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">11</text>
+<rect x="612" y="192" width="26" height="26" rx="0" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<text x="625" y="209" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">12</text>
+<rect x="430" y="218" width="26" height="26" rx="0" fill="#ccfbf1" stroke="#d4d3cc" stroke-width="1"/>
+<text x="443" y="235" font-family="JetBrains Mono, monospace" font-size="11" fill="#0f766e" text-anchor="middle" font-weight="700">6</text>
+<rect x="456" y="218" width="26" height="26" rx="0" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<text x="469" y="235" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">7</text>
+<rect x="482" y="218" width="26" height="26" rx="0" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<text x="495" y="235" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">8</text>
+<rect x="508" y="218" width="26" height="26" rx="0" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<text x="521" y="235" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">9</text>
+<rect x="534" y="218" width="26" height="26" rx="0" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<text x="547" y="235" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">10</text>
+<rect x="560" y="218" width="26" height="26" rx="0" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<text x="573" y="235" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">11</text>
+<rect x="586" y="218" width="26" height="26" rx="0" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<text x="599" y="235" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">12</text>
+<rect x="612" y="218" width="26" height="26" rx="0" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<text x="625" y="235" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">13</text>
+<rect x="430" y="244" width="26" height="26" rx="0" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<text x="443" y="261" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">7</text>
+<rect x="456" y="244" width="26" height="26" rx="0" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<text x="469" y="261" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">8</text>
+<rect x="482" y="244" width="26" height="26" rx="0" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<text x="495" y="261" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">9</text>
+<rect x="508" y="244" width="26" height="26" rx="0" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<text x="521" y="261" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">10</text>
+<rect x="534" y="244" width="26" height="26" rx="0" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<text x="547" y="261" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">11</text>
+<rect x="560" y="244" width="26" height="26" rx="0" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<text x="573" y="261" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">12</text>
+<rect x="586" y="244" width="26" height="26" rx="0" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<text x="599" y="261" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">13</text>
+<rect x="612" y="244" width="26" height="26" rx="0" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<text x="625" y="261" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">14</text>
+<rect x="483.5" y="167.5" width="23" height="23" rx="1" fill="none" stroke="#ff3d1f" stroke-width="2.5"/>
+<text x="276" y="54" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="start">c</text>
+<text x="50" y="286" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">r</text>
+<text x="646" y="54" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="start">c</text>
+<text x="420" y="286" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">r</text>
+<text x="360" y="312" font-family="JetBrains Mono, monospace" font-size="12" fill="#0a0a0f" text-anchor="middle">橙色框是第 4 列第 2 行：d1 編號 4 - 2 + 7 = 9，d2 編號 4 + 2 = 6</text>
+</svg>
+<div class="diagram-caption">圖：8×8 棋盤上兩個方向的斜線編號，列 r 與行 c 都從 0 開始。同一條斜線上的格子編號都相同，第 4 列第 2 行的皇后佔用 d1[9] 與 d2[6]。</div>
+</div>
+  <div class="code-block">
+  <div class="code-block-header"><span class="code-block-lang">cpp</span><button class="code-copy-btn" type="button">複製</button></div>
+<pre><code><span class="tk-kw">void</span> <span class="tk-fn">dfs</span>(<span class="tk-kw">int</span> r) {
+    <span class="tk-kw">if</span> (r == <span class="tk-num">8</span>) {  <span class="tk-cm">// 8 列都放好，找到一種放法</span>
+        ans++;
+        <span class="tk-kw">return</span>;
+    }
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> c = <span class="tk-num">0</span>; c &lt; <span class="tk-num">8</span>; c++) {
+        <span class="tk-kw">if</span> (board[r][c] == <span class="tk-st">'*'</span>) <span class="tk-kw">continue</span>;  <span class="tk-cm">// 保留格不能放</span>
+        <span class="tk-kw">if</span> (col[c] || d1[r - c + <span class="tk-num">7</span>] || d2[r + c]) <span class="tk-kw">continue</span>;  <span class="tk-cm">// 同一行或同一條斜線已有皇后</span>
+        col[c] = d1[r - c + <span class="tk-num">7</span>] = d2[r + c] = <span class="tk-kw">true</span>;  <span class="tk-cm">// 做選擇</span>
+        <span class="tk-fn">dfs</span>(r + <span class="tk-num">1</span>);
+        col[c] = d1[r - c + <span class="tk-num">7</span>] = d2[r + c] = <span class="tk-kw">false</span>;  <span class="tk-cm">// 撤回選擇</span>
+    }
+}</code></pre>
+  </div>
+  <p>剪枝的效果可以從搜尋量看出。下表比較三種列舉 8×8 空棋盤的方式：</p>
+  <table>
+    <thead><tr><th>方式</th><th>搜尋量</th></tr></thead>
+    <tbody>
+      <tr><td>每列任選一格，全部放完才檢查</td><td>8<sup>8</sup> = 16777216 種放法</td></tr>
+      <tr><td>每行恰好一個，以 <code>next_permutation</code> 列舉後才檢查斜線</td><td>8! = 40320 種放法</td></tr>
+      <tr><td>回溯，每放一個皇后就檢查衝突</td><td>呼叫 <code>dfs</code> 共 2057 次</td></tr>
+    </tbody>
+  </table>
+  <p>一放下就檢查衝突，等於在搜尋樹的上層就剪掉整棵不可能成功的子樹，最後找到全部 92 種放法。</p>
+  <h4>剪枝：Grid Path Description</h4>
+  <p>Grid Path Description 要計算 7×7 方格表中，從左上角走到左下角、恰好經過每一格一次，而且符合描述的路徑數。描述全部為 <code>?</code> 時，每一步都可以往四個方向走，單純搜尋太慢，必須加上剪枝。走過的格子連同外圍的牆壁是連成一片的，以下統稱為牆。若目前的位置讓牆把剩下的空格切成兩塊，路徑進入其中一塊之後就無法回到另一塊，一定有格子走不到，可以立即返回。題解使用了三種剪枝：</p>
+  <ul>
+    <li>剪枝一：還沒走滿 48 步就到達左下角，代表還有格子沒走到。</li>
+    <li>剪枝二：上下兩格都是牆、左右兩格都是空格，或是左右是牆、上下是空格，剩下的空格被切成兩塊。</li>
+    <li>剪枝三：斜對角的那一格是牆，夾在中間的兩格都是空格，這兩格同樣會被分到不同的兩塊。</li>
+  </ul>
+<div class="diagram">
+<svg viewBox="0 0 720 280" xmlns="http://www.w3.org/2000/svg" aria-label="Grid Path Description 的剪枝二與剪枝三，目前位置讓剩下的空格被切成兩塊">
+<text x="161" y="30" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" text-anchor="middle" font-weight="700">剪枝二：上方走過、下方是牆</text>
+<rect x="65" y="53" width="192" height="192" rx="3" fill="#3a3a4a" stroke="none" stroke-width="1"/>
+<rect x="70" y="58" width="26" height="26" rx="0" fill="#ede9fe" stroke="#d4d3cc" stroke-width="1"/>
+<text x="83" y="75" font-family="JetBrains Mono, monospace" font-size="11" fill="#7c3aed" text-anchor="middle">0</text>
+<rect x="96" y="58" width="26" height="26" rx="0" fill="#ede9fe" stroke="#d4d3cc" stroke-width="1"/>
+<text x="109" y="75" font-family="JetBrains Mono, monospace" font-size="11" fill="#7c3aed" text-anchor="middle">1</text>
+<rect x="122" y="58" width="26" height="26" rx="0" fill="#ede9fe" stroke="#d4d3cc" stroke-width="1"/>
+<text x="135" y="75" font-family="JetBrains Mono, monospace" font-size="11" fill="#7c3aed" text-anchor="middle">2</text>
+<rect x="148" y="58" width="26" height="26" rx="0" fill="#ede9fe" stroke="#d4d3cc" stroke-width="1"/>
+<text x="161" y="75" font-family="JetBrains Mono, monospace" font-size="11" fill="#7c3aed" text-anchor="middle">3</text>
+<rect x="174" y="58" width="26" height="26" rx="0" fill="#dcfce7" stroke="#d4d3cc" stroke-width="1"/>
+<rect x="200" y="58" width="26" height="26" rx="0" fill="#dcfce7" stroke="#d4d3cc" stroke-width="1"/>
+<rect x="226" y="58" width="26" height="26" rx="0" fill="#dcfce7" stroke="#d4d3cc" stroke-width="1"/>
+<rect x="70" y="84" width="26" height="26" rx="0" fill="#ccfbf1" stroke="#d4d3cc" stroke-width="1"/>
+<rect x="96" y="84" width="26" height="26" rx="0" fill="#ccfbf1" stroke="#d4d3cc" stroke-width="1"/>
+<rect x="122" y="84" width="26" height="26" rx="0" fill="#ccfbf1" stroke="#d4d3cc" stroke-width="1"/>
+<rect x="148" y="84" width="26" height="26" rx="0" fill="#ede9fe" stroke="#d4d3cc" stroke-width="1"/>
+<text x="161" y="101" font-family="JetBrains Mono, monospace" font-size="11" fill="#7c3aed" text-anchor="middle">4</text>
+<rect x="174" y="84" width="26" height="26" rx="0" fill="#dcfce7" stroke="#d4d3cc" stroke-width="1"/>
+<rect x="200" y="84" width="26" height="26" rx="0" fill="#dcfce7" stroke="#d4d3cc" stroke-width="1"/>
+<rect x="226" y="84" width="26" height="26" rx="0" fill="#dcfce7" stroke="#d4d3cc" stroke-width="1"/>
+<rect x="70" y="110" width="26" height="26" rx="0" fill="#ccfbf1" stroke="#d4d3cc" stroke-width="1"/>
+<rect x="96" y="110" width="26" height="26" rx="0" fill="#ccfbf1" stroke="#d4d3cc" stroke-width="1"/>
+<rect x="122" y="110" width="26" height="26" rx="0" fill="#ccfbf1" stroke="#d4d3cc" stroke-width="1"/>
+<rect x="148" y="110" width="26" height="26" rx="0" fill="#ede9fe" stroke="#d4d3cc" stroke-width="1"/>
+<text x="161" y="127" font-family="JetBrains Mono, monospace" font-size="11" fill="#7c3aed" text-anchor="middle">5</text>
+<rect x="174" y="110" width="26" height="26" rx="0" fill="#dcfce7" stroke="#d4d3cc" stroke-width="1"/>
+<rect x="200" y="110" width="26" height="26" rx="0" fill="#dcfce7" stroke="#d4d3cc" stroke-width="1"/>
+<rect x="226" y="110" width="26" height="26" rx="0" fill="#dcfce7" stroke="#d4d3cc" stroke-width="1"/>
+<rect x="70" y="136" width="26" height="26" rx="0" fill="#ccfbf1" stroke="#d4d3cc" stroke-width="1"/>
+<rect x="96" y="136" width="26" height="26" rx="0" fill="#ccfbf1" stroke="#d4d3cc" stroke-width="1"/>
+<rect x="122" y="136" width="26" height="26" rx="0" fill="#ccfbf1" stroke="#d4d3cc" stroke-width="1"/>
+<rect x="148" y="136" width="26" height="26" rx="0" fill="#ede9fe" stroke="#d4d3cc" stroke-width="1"/>
+<text x="161" y="153" font-family="JetBrains Mono, monospace" font-size="11" fill="#7c3aed" text-anchor="middle">6</text>
+<rect x="174" y="136" width="26" height="26" rx="0" fill="#dcfce7" stroke="#d4d3cc" stroke-width="1"/>
+<rect x="200" y="136" width="26" height="26" rx="0" fill="#dcfce7" stroke="#d4d3cc" stroke-width="1"/>
+<rect x="226" y="136" width="26" height="26" rx="0" fill="#dcfce7" stroke="#d4d3cc" stroke-width="1"/>
+<rect x="70" y="162" width="26" height="26" rx="0" fill="#ccfbf1" stroke="#d4d3cc" stroke-width="1"/>
+<rect x="96" y="162" width="26" height="26" rx="0" fill="#ccfbf1" stroke="#d4d3cc" stroke-width="1"/>
+<rect x="122" y="162" width="26" height="26" rx="0" fill="#ccfbf1" stroke="#d4d3cc" stroke-width="1"/>
+<rect x="148" y="162" width="26" height="26" rx="0" fill="#ede9fe" stroke="#d4d3cc" stroke-width="1"/>
+<text x="161" y="179" font-family="JetBrains Mono, monospace" font-size="11" fill="#7c3aed" text-anchor="middle">7</text>
+<rect x="174" y="162" width="26" height="26" rx="0" fill="#dcfce7" stroke="#d4d3cc" stroke-width="1"/>
+<rect x="200" y="162" width="26" height="26" rx="0" fill="#dcfce7" stroke="#d4d3cc" stroke-width="1"/>
+<rect x="226" y="162" width="26" height="26" rx="0" fill="#dcfce7" stroke="#d4d3cc" stroke-width="1"/>
+<rect x="70" y="188" width="26" height="26" rx="0" fill="#ccfbf1" stroke="#d4d3cc" stroke-width="1"/>
+<rect x="96" y="188" width="26" height="26" rx="0" fill="#ccfbf1" stroke="#d4d3cc" stroke-width="1"/>
+<rect x="122" y="188" width="26" height="26" rx="0" fill="#ccfbf1" stroke="#d4d3cc" stroke-width="1"/>
+<rect x="148" y="188" width="26" height="26" rx="0" fill="#ede9fe" stroke="#d4d3cc" stroke-width="1"/>
+<text x="161" y="205" font-family="JetBrains Mono, monospace" font-size="11" fill="#7c3aed" text-anchor="middle">8</text>
+<rect x="174" y="188" width="26" height="26" rx="0" fill="#dcfce7" stroke="#d4d3cc" stroke-width="1"/>
+<rect x="200" y="188" width="26" height="26" rx="0" fill="#dcfce7" stroke="#d4d3cc" stroke-width="1"/>
+<rect x="226" y="188" width="26" height="26" rx="0" fill="#dcfce7" stroke="#d4d3cc" stroke-width="1"/>
+<rect x="70" y="214" width="26" height="26" rx="0" fill="#ccfbf1" stroke="#d4d3cc" stroke-width="1"/>
+<text x="83" y="231" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">終</text>
+<rect x="96" y="214" width="26" height="26" rx="0" fill="#ccfbf1" stroke="#d4d3cc" stroke-width="1"/>
+<rect x="122" y="214" width="26" height="26" rx="0" fill="#ccfbf1" stroke="#d4d3cc" stroke-width="1"/>
+<rect x="148" y="214" width="26" height="26" rx="0" fill="#7c3aed" stroke="#d4d3cc" stroke-width="1"/>
+<text x="161" y="231" font-family="JetBrains Mono, monospace" font-size="11" fill="#fafaf8" text-anchor="middle" font-weight="700">9</text>
+<rect x="174" y="214" width="26" height="26" rx="0" fill="#dcfce7" stroke="#d4d3cc" stroke-width="1"/>
+<rect x="200" y="214" width="26" height="26" rx="0" fill="#dcfce7" stroke="#d4d3cc" stroke-width="1"/>
+<rect x="226" y="214" width="26" height="26" rx="0" fill="#dcfce7" stroke="#d4d3cc" stroke-width="1"/>
+<rect x="124" y="216" width="22" height="22" rx="2" fill="none" stroke="#ff3d1f" stroke-width="1.8" stroke-dasharray="3 2"/>
+<rect x="176" y="216" width="22" height="22" rx="2" fill="none" stroke="#ff3d1f" stroke-width="1.8" stroke-dasharray="3 2"/>
+<text x="161" y="266" font-family="JetBrains Mono, monospace" font-size="12" fill="#6b6b7e" text-anchor="middle">左右兩塊無法都走到</text>
+<text x="521" y="30" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" text-anchor="middle" font-weight="700">剪枝三：斜對角已經走過</text>
+<rect x="425" y="53" width="192" height="192" rx="3" fill="#3a3a4a" stroke="none" stroke-width="1"/>
+<rect x="430" y="58" width="26" height="26" rx="0" fill="#ede9fe" stroke="#d4d3cc" stroke-width="1"/>
+<text x="443" y="75" font-family="JetBrains Mono, monospace" font-size="11" fill="#7c3aed" text-anchor="middle">0</text>
+<rect x="456" y="58" width="26" height="26" rx="0" fill="#ede9fe" stroke="#d4d3cc" stroke-width="1"/>
+<text x="469" y="75" font-family="JetBrains Mono, monospace" font-size="11" fill="#7c3aed" text-anchor="middle">1</text>
+<rect x="482" y="58" width="26" height="26" rx="0" fill="#ede9fe" stroke="#d4d3cc" stroke-width="1"/>
+<text x="495" y="75" font-family="JetBrains Mono, monospace" font-size="11" fill="#7c3aed" text-anchor="middle">2</text>
+<rect x="508" y="58" width="26" height="26" rx="0" fill="#dcfce7" stroke="#d4d3cc" stroke-width="1"/>
+<rect x="534" y="58" width="26" height="26" rx="0" fill="#dcfce7" stroke="#d4d3cc" stroke-width="1"/>
+<rect x="560" y="58" width="26" height="26" rx="0" fill="#dcfce7" stroke="#d4d3cc" stroke-width="1"/>
+<rect x="586" y="58" width="26" height="26" rx="0" fill="#dcfce7" stroke="#d4d3cc" stroke-width="1"/>
+<rect x="430" y="84" width="26" height="26" rx="0" fill="#dcfce7" stroke="#d4d3cc" stroke-width="1"/>
+<rect x="456" y="84" width="26" height="26" rx="0" fill="#ede9fe" stroke="#d4d3cc" stroke-width="1"/>
+<text x="469" y="101" font-family="JetBrains Mono, monospace" font-size="11" fill="#7c3aed" text-anchor="middle">4</text>
+<rect x="482" y="84" width="26" height="26" rx="0" fill="#ede9fe" stroke="#d4d3cc" stroke-width="1"/>
+<text x="495" y="101" font-family="JetBrains Mono, monospace" font-size="11" fill="#7c3aed" text-anchor="middle">3</text>
+<rect x="508" y="84" width="26" height="26" rx="0" fill="#dcfce7" stroke="#d4d3cc" stroke-width="1"/>
+<rect x="534" y="84" width="26" height="26" rx="0" fill="#dcfce7" stroke="#d4d3cc" stroke-width="1"/>
+<rect x="560" y="84" width="26" height="26" rx="0" fill="#dcfce7" stroke="#d4d3cc" stroke-width="1"/>
+<rect x="586" y="84" width="26" height="26" rx="0" fill="#dcfce7" stroke="#d4d3cc" stroke-width="1"/>
+<rect x="430" y="110" width="26" height="26" rx="0" fill="#dcfce7" stroke="#d4d3cc" stroke-width="1"/>
+<rect x="456" y="110" width="26" height="26" rx="0" fill="#ede9fe" stroke="#d4d3cc" stroke-width="1"/>
+<text x="469" y="127" font-family="JetBrains Mono, monospace" font-size="11" fill="#7c3aed" text-anchor="middle">5</text>
+<rect x="482" y="110" width="26" height="26" rx="0" fill="#ccfbf1" stroke="#d4d3cc" stroke-width="1"/>
+<rect x="508" y="110" width="26" height="26" rx="0" fill="#7c3aed" stroke="#d4d3cc" stroke-width="1"/>
+<text x="521" y="127" font-family="JetBrains Mono, monospace" font-size="11" fill="#fafaf8" text-anchor="middle" font-weight="700">9</text>
+<rect x="534" y="110" width="26" height="26" rx="0" fill="#dcfce7" stroke="#d4d3cc" stroke-width="1"/>
+<rect x="560" y="110" width="26" height="26" rx="0" fill="#dcfce7" stroke="#d4d3cc" stroke-width="1"/>
+<rect x="586" y="110" width="26" height="26" rx="0" fill="#dcfce7" stroke="#d4d3cc" stroke-width="1"/>
+<rect x="430" y="136" width="26" height="26" rx="0" fill="#dcfce7" stroke="#d4d3cc" stroke-width="1"/>
+<rect x="456" y="136" width="26" height="26" rx="0" fill="#ede9fe" stroke="#d4d3cc" stroke-width="1"/>
+<text x="469" y="153" font-family="JetBrains Mono, monospace" font-size="11" fill="#7c3aed" text-anchor="middle">6</text>
+<rect x="482" y="136" width="26" height="26" rx="0" fill="#ede9fe" stroke="#d4d3cc" stroke-width="1"/>
+<text x="495" y="153" font-family="JetBrains Mono, monospace" font-size="11" fill="#7c3aed" text-anchor="middle">7</text>
+<rect x="508" y="136" width="26" height="26" rx="0" fill="#ede9fe" stroke="#d4d3cc" stroke-width="1"/>
+<text x="521" y="153" font-family="JetBrains Mono, monospace" font-size="11" fill="#7c3aed" text-anchor="middle">8</text>
+<rect x="534" y="136" width="26" height="26" rx="0" fill="#dcfce7" stroke="#d4d3cc" stroke-width="1"/>
+<rect x="560" y="136" width="26" height="26" rx="0" fill="#dcfce7" stroke="#d4d3cc" stroke-width="1"/>
+<rect x="586" y="136" width="26" height="26" rx="0" fill="#dcfce7" stroke="#d4d3cc" stroke-width="1"/>
+<rect x="430" y="162" width="26" height="26" rx="0" fill="#dcfce7" stroke="#d4d3cc" stroke-width="1"/>
+<rect x="456" y="162" width="26" height="26" rx="0" fill="#dcfce7" stroke="#d4d3cc" stroke-width="1"/>
+<rect x="482" y="162" width="26" height="26" rx="0" fill="#dcfce7" stroke="#d4d3cc" stroke-width="1"/>
+<rect x="508" y="162" width="26" height="26" rx="0" fill="#dcfce7" stroke="#d4d3cc" stroke-width="1"/>
+<rect x="534" y="162" width="26" height="26" rx="0" fill="#dcfce7" stroke="#d4d3cc" stroke-width="1"/>
+<rect x="560" y="162" width="26" height="26" rx="0" fill="#dcfce7" stroke="#d4d3cc" stroke-width="1"/>
+<rect x="586" y="162" width="26" height="26" rx="0" fill="#dcfce7" stroke="#d4d3cc" stroke-width="1"/>
+<rect x="430" y="188" width="26" height="26" rx="0" fill="#dcfce7" stroke="#d4d3cc" stroke-width="1"/>
+<rect x="456" y="188" width="26" height="26" rx="0" fill="#dcfce7" stroke="#d4d3cc" stroke-width="1"/>
+<rect x="482" y="188" width="26" height="26" rx="0" fill="#dcfce7" stroke="#d4d3cc" stroke-width="1"/>
+<rect x="508" y="188" width="26" height="26" rx="0" fill="#dcfce7" stroke="#d4d3cc" stroke-width="1"/>
+<rect x="534" y="188" width="26" height="26" rx="0" fill="#dcfce7" stroke="#d4d3cc" stroke-width="1"/>
+<rect x="560" y="188" width="26" height="26" rx="0" fill="#dcfce7" stroke="#d4d3cc" stroke-width="1"/>
+<rect x="586" y="188" width="26" height="26" rx="0" fill="#dcfce7" stroke="#d4d3cc" stroke-width="1"/>
+<rect x="430" y="214" width="26" height="26" rx="0" fill="#dcfce7" stroke="#d4d3cc" stroke-width="1"/>
+<text x="443" y="231" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">終</text>
+<rect x="456" y="214" width="26" height="26" rx="0" fill="#dcfce7" stroke="#d4d3cc" stroke-width="1"/>
+<rect x="482" y="214" width="26" height="26" rx="0" fill="#dcfce7" stroke="#d4d3cc" stroke-width="1"/>
+<rect x="508" y="214" width="26" height="26" rx="0" fill="#dcfce7" stroke="#d4d3cc" stroke-width="1"/>
+<rect x="534" y="214" width="26" height="26" rx="0" fill="#dcfce7" stroke="#d4d3cc" stroke-width="1"/>
+<rect x="560" y="214" width="26" height="26" rx="0" fill="#dcfce7" stroke="#d4d3cc" stroke-width="1"/>
+<rect x="586" y="214" width="26" height="26" rx="0" fill="#dcfce7" stroke="#d4d3cc" stroke-width="1"/>
+<rect x="510" y="86" width="22" height="22" rx="2" fill="none" stroke="#ff3d1f" stroke-width="1.8" stroke-dasharray="3 2"/>
+<rect x="484" y="112" width="22" height="22" rx="2" fill="none" stroke="#ff3d1f" stroke-width="1.8" stroke-dasharray="3 2"/>
+<rect x="484" y="86" width="22" height="22" rx="2" fill="none" stroke="#ff3d1f" stroke-width="2.2"/>
+<text x="521" y="266" font-family="JetBrains Mono, monospace" font-size="12" fill="#6b6b7e" text-anchor="middle">第 3 列第 3 行被圍住</text>
+</svg>
+<div class="diagram-caption">圖：Grid Path Description 的兩種剪枝情況，數字是走到該格時的步數，深色外框是牆。兩圖的目前位置都讓剩下的空格分成兩塊，以不同顏色表示，虛線框是夾在兩側的空格。</div>
+</div>
+  <p>只使用剪枝一與剪枝二時，描述全部為 <code>?</code> 的輸入約需呼叫遞迴函式 4700 萬次，有超時的風險；加上剪枝三之後減少到約 1400 萬次。剪枝的判斷只看目前位置周圍的幾格，每次只花常數時間，卻能刪掉大量的分支。</p>
+  <h4>實作要點</h4>
+  <ul>
+    <li>標記與撤回必須成對：進入時設為 <code>true</code>，所有選擇都嘗試完之後設回 <code>false</code>，否則會影響其他分支。</li>
+    <li>剪枝條件必須確實正確，錯誤的剪枝會刪掉合法的解，而且不會產生任何錯誤訊息。</li>
+    <li>在方格外圍加一圈預先標記為走過的格子當作牆壁，稱為哨兵，移動時不需要檢查邊界，剪枝時牆壁也能與走過的格子一視同仁。</li>
+    <li>回溯的執行時間取決於搜尋樹的大小，很難事先估算，需要以最慢的輸入實測。</li>
+  </ul>
+  <div class="callout callout-success"><div class="callout-icon">✓</div><div class="callout-body"><strong>剪枝前後的答案必須一致</strong>加入新的剪枝之前，先保留沒有這項剪枝的版本，在較小或限制較多的輸入上比對兩者的答案。答案一致才代表剪枝只刪掉了不可能成功的分支。</div></div>
+  <p class="cses-related">本章相關題目：<a href="#p1624">Chessboard and Queens</a>、<a href="#p1625">Grid Path Description</a>。</p>
+</div>
+
+<div class="cses-tech" id="c01-bfs">
+  <h3>BFS 與方向陣列</h3>
+  <p>在網格上求最少需要幾步時，若每一步的代價都相同，就可以使用 BFS，也就是廣度優先搜尋。BFS 從起點出發，先找出 1 步能到的所有格子，再由它們找出 2 步能到的格子，像水波一樣一層一層往外擴散。每一格第一次被找到時所在的層數，就是它的最少步數。</p>
+  <h4>運作方式</h4>
+  <ol>
+    <li>每一格的步數 <code>dist</code> 設為 -1，代表還沒走過；起點設為 0，並放入佇列。</li>
+    <li>從佇列取出最前面的格子，嘗試每一種走法。</li>
+    <li>走到的格子若在範圍內且還沒走過，步數設為目前這格加 1，再放入佇列的尾端。</li>
+    <li>重複步驟 2 與 3，直到佇列為空。</li>
+  </ol>
+  <p>佇列是先放入的先取出的資料結構，C++ 寫成 <code>queue</code>。第 d 層的格子都在第 d+1 層的格子之前放入，取出的順序必定由近到遠，因此每一格第一次被設定的步數就是最少步數，之後不需要再更新。每一格最多放入佇列一次，n×n 的網格、每格 D 種走法時，時間複雜度為 O(n<sup>2</sup> · D)。</p>
+  <h4>方向陣列</h4>
+  <p>每一種走法對應列與行的一組變化量。把變化量存在 <code>dr</code>、<code>dc</code> 兩個陣列中，用一個迴圈就能嘗試所有走法，不需要寫多段幾乎相同的程式碼。上下左右四個方向是 <code>dr = {-1, 1, 0, 0}</code>、<code>dc = {0, 0, -1, 1}</code>，騎士的 8 種跳法則如下：</p>
+  <div class="code-block">
+  <div class="code-block-header"><span class="code-block-lang">cpp</span><button class="code-copy-btn" type="button">複製</button></div>
+<pre><code><span class="tk-cm">// 騎士的 8 種跳法，第 d 種是列加 dr[d]、行加 dc[d]</span>
+vector&lt;<span class="tk-kw">int</span>&gt; dr = {<span class="tk-num">1</span>, <span class="tk-num">2</span>, <span class="tk-num">2</span>, <span class="tk-num">1</span>, -<span class="tk-num">1</span>, -<span class="tk-num">2</span>, -<span class="tk-num">2</span>, -<span class="tk-num">1</span>};
+vector&lt;<span class="tk-kw">int</span>&gt; dc = {<span class="tk-num">2</span>, <span class="tk-num">1</span>, -<span class="tk-num">1</span>, -<span class="tk-num">2</span>, -<span class="tk-num">2</span>, -<span class="tk-num">1</span>, <span class="tk-num">1</span>, <span class="tk-num">2</span>};
+<span class="tk-kw">for</span> (<span class="tk-kw">int</span> d = <span class="tk-num">0</span>; d &lt; <span class="tk-num">8</span>; d++) {
+    <span class="tk-kw">int</span> nr = r + dr[d], nc = c + dc[d];
+    <span class="tk-kw">if</span> (nr &lt; <span class="tk-num">0</span> || nr &gt;= n || nc &lt; <span class="tk-num">0</span> || nc &gt;= n) <span class="tk-kw">continue</span>;  <span class="tk-cm">// 跳出棋盤</span>
+    <span class="tk-kw">if</span> (dist[nr][nc] != -<span class="tk-num">1</span>) <span class="tk-kw">continue</span>;  <span class="tk-cm">// 已經走過</span>
+    dist[nr][nc] = dist[r][c] + <span class="tk-num">1</span>;
+    q.<span class="tk-fn">push</span>({nr, nc});
+}</code></pre>
+  </div>
+  <h4>反向思考：Knight Moves Grid</h4>
+  <p>Knight Moves Grid 要求每一格到左上角的最少步數。若從每一格各做一次 BFS，n = 1000 時共 10<sup>6</sup> 次 BFS，每次約 8·10<sup>6</sup> 次運算，總量約 8·10<sup>12</sup>，遠遠超過時限。騎士的走法是對稱的，能從 A 一步跳到 B，就能從 B 一步跳回 A，因此每一格到左上角的最少步數，等於左上角到該格的最少步數，只需從左上角做一次 BFS。</p>
+<div class="diagram">
+<svg viewBox="0 0 720 292" xmlns="http://www.w3.org/2000/svg" aria-label="左圖是騎士從中央一步可到的八個格子，右圖是五乘五棋盤從左上角出發做 BFS 得到的步數，依層著色">
+<defs><marker id="c01-kn-arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M 0 0 L 10 5 L 0 10 z" fill="#7c3aed"/></marker></defs>
+<text x="160" y="32" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" text-anchor="middle" font-weight="700">騎士的 8 種跳法</text>
+<rect x="70" y="60" width="36" height="36" rx="0" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<rect x="106" y="60" width="36" height="36" rx="0" fill="#ede9fe" stroke="#d4d3cc" stroke-width="1"/>
+<rect x="142" y="60" width="36" height="36" rx="0" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<rect x="178" y="60" width="36" height="36" rx="0" fill="#ede9fe" stroke="#d4d3cc" stroke-width="1"/>
+<rect x="214" y="60" width="36" height="36" rx="0" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<rect x="70" y="96" width="36" height="36" rx="0" fill="#ede9fe" stroke="#d4d3cc" stroke-width="1"/>
+<rect x="106" y="96" width="36" height="36" rx="0" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<rect x="142" y="96" width="36" height="36" rx="0" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<rect x="178" y="96" width="36" height="36" rx="0" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<rect x="214" y="96" width="36" height="36" rx="0" fill="#ede9fe" stroke="#d4d3cc" stroke-width="1"/>
+<rect x="70" y="132" width="36" height="36" rx="0" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<rect x="106" y="132" width="36" height="36" rx="0" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<rect x="142" y="132" width="36" height="36" rx="0" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<rect x="178" y="132" width="36" height="36" rx="0" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<rect x="214" y="132" width="36" height="36" rx="0" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<rect x="70" y="168" width="36" height="36" rx="0" fill="#ede9fe" stroke="#d4d3cc" stroke-width="1"/>
+<rect x="106" y="168" width="36" height="36" rx="0" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<rect x="142" y="168" width="36" height="36" rx="0" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<rect x="178" y="168" width="36" height="36" rx="0" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<rect x="214" y="168" width="36" height="36" rx="0" fill="#ede9fe" stroke="#d4d3cc" stroke-width="1"/>
+<rect x="70" y="204" width="36" height="36" rx="0" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<rect x="106" y="204" width="36" height="36" rx="0" fill="#ede9fe" stroke="#d4d3cc" stroke-width="1"/>
+<rect x="142" y="204" width="36" height="36" rx="0" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<rect x="178" y="204" width="36" height="36" rx="0" fill="#ede9fe" stroke="#d4d3cc" stroke-width="1"/>
+<rect x="214" y="204" width="36" height="36" rx="0" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<line x1="172.5" y1="156.3" x2="224" y2="182" stroke="#7c3aed" stroke-width="1.4" marker-end="url(#c01-kn-arr)"/>
+<line x1="166.3" y1="162.5" x2="192" y2="214" stroke="#7c3aed" stroke-width="1.4" marker-end="url(#c01-kn-arr)"/>
+<line x1="153.7" y1="162.5" x2="128" y2="214" stroke="#7c3aed" stroke-width="1.4" marker-end="url(#c01-kn-arr)"/>
+<line x1="147.5" y1="156.3" x2="96" y2="182" stroke="#7c3aed" stroke-width="1.4" marker-end="url(#c01-kn-arr)"/>
+<line x1="147.5" y1="143.7" x2="96" y2="118" stroke="#7c3aed" stroke-width="1.4" marker-end="url(#c01-kn-arr)"/>
+<line x1="153.7" y1="137.5" x2="128" y2="86" stroke="#7c3aed" stroke-width="1.4" marker-end="url(#c01-kn-arr)"/>
+<line x1="166.3" y1="137.5" x2="192" y2="86" stroke="#7c3aed" stroke-width="1.4" marker-end="url(#c01-kn-arr)"/>
+<line x1="172.5" y1="143.7" x2="224" y2="118" stroke="#7c3aed" stroke-width="1.4" marker-end="url(#c01-kn-arr)"/>
+<circle cx="160" cy="150" r="12" fill="#7c3aed" stroke="#7c3aed" stroke-width="1"/>
+<text x="160" y="154" font-family="JetBrains Mono, monospace" font-size="11" fill="#fafaf8" text-anchor="middle" font-weight="700">騎</text>
+<text x="160" y="262" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">dr = {1, 2, 2, 1, -1, -2, -2, -1}</text>
+<text x="160" y="280" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">dc = {2, 1, -1, -2, -2, -1, 1, 2}</text>
+<text x="510" y="32" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" text-anchor="middle" font-weight="700">從左上角 BFS 得到的步數</text>
+<rect x="420" y="60" width="36" height="36" rx="0" fill="#7c3aed" stroke="#d4d3cc" stroke-width="1"/>
+<text x="438" y="83" font-family="JetBrains Mono, monospace" font-size="13" fill="#fafaf8" text-anchor="middle" font-weight="700">0</text>
+<rect x="456" y="60" width="36" height="36" rx="0" fill="#dcfce7" stroke="#d4d3cc" stroke-width="1"/>
+<text x="474" y="83" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" text-anchor="middle" font-weight="700">3</text>
+<rect x="492" y="60" width="36" height="36" rx="0" fill="#ccfbf1" stroke="#d4d3cc" stroke-width="1"/>
+<text x="510" y="83" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" text-anchor="middle" font-weight="700">2</text>
+<rect x="528" y="60" width="36" height="36" rx="0" fill="#dcfce7" stroke="#d4d3cc" stroke-width="1"/>
+<text x="546" y="83" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" text-anchor="middle" font-weight="700">3</text>
+<rect x="564" y="60" width="36" height="36" rx="0" fill="#ccfbf1" stroke="#d4d3cc" stroke-width="1"/>
+<text x="582" y="83" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" text-anchor="middle" font-weight="700">2</text>
+<rect x="420" y="96" width="36" height="36" rx="0" fill="#dcfce7" stroke="#d4d3cc" stroke-width="1"/>
+<text x="438" y="119" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" text-anchor="middle" font-weight="700">3</text>
+<rect x="456" y="96" width="36" height="36" rx="0" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<text x="474" y="119" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" text-anchor="middle" font-weight="700">4</text>
+<rect x="492" y="96" width="36" height="36" rx="0" fill="#ede9fe" stroke="#d4d3cc" stroke-width="1"/>
+<text x="510" y="119" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" text-anchor="middle" font-weight="700">1</text>
+<rect x="528" y="96" width="36" height="36" rx="0" fill="#ccfbf1" stroke="#d4d3cc" stroke-width="1"/>
+<text x="546" y="119" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" text-anchor="middle" font-weight="700">2</text>
+<rect x="564" y="96" width="36" height="36" rx="0" fill="#dcfce7" stroke="#d4d3cc" stroke-width="1"/>
+<text x="582" y="119" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" text-anchor="middle" font-weight="700">3</text>
+<rect x="420" y="132" width="36" height="36" rx="0" fill="#ccfbf1" stroke="#d4d3cc" stroke-width="1"/>
+<text x="438" y="155" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" text-anchor="middle" font-weight="700">2</text>
+<rect x="456" y="132" width="36" height="36" rx="0" fill="#ede9fe" stroke="#d4d3cc" stroke-width="1"/>
+<text x="474" y="155" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" text-anchor="middle" font-weight="700">1</text>
+<rect x="492" y="132" width="36" height="36" rx="0" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<text x="510" y="155" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" text-anchor="middle" font-weight="700">4</text>
+<rect x="528" y="132" width="36" height="36" rx="0" fill="#dcfce7" stroke="#d4d3cc" stroke-width="1"/>
+<text x="546" y="155" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" text-anchor="middle" font-weight="700">3</text>
+<rect x="564" y="132" width="36" height="36" rx="0" fill="#ccfbf1" stroke="#d4d3cc" stroke-width="1"/>
+<text x="582" y="155" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" text-anchor="middle" font-weight="700">2</text>
+<rect x="420" y="168" width="36" height="36" rx="0" fill="#dcfce7" stroke="#d4d3cc" stroke-width="1"/>
+<text x="438" y="191" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" text-anchor="middle" font-weight="700">3</text>
+<rect x="456" y="168" width="36" height="36" rx="0" fill="#ccfbf1" stroke="#d4d3cc" stroke-width="1"/>
+<text x="474" y="191" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" text-anchor="middle" font-weight="700">2</text>
+<rect x="492" y="168" width="36" height="36" rx="0" fill="#dcfce7" stroke="#d4d3cc" stroke-width="1"/>
+<text x="510" y="191" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" text-anchor="middle" font-weight="700">3</text>
+<rect x="528" y="168" width="36" height="36" rx="0" fill="#ccfbf1" stroke="#d4d3cc" stroke-width="1"/>
+<text x="546" y="191" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" text-anchor="middle" font-weight="700">2</text>
+<rect x="564" y="168" width="36" height="36" rx="0" fill="#dcfce7" stroke="#d4d3cc" stroke-width="1"/>
+<text x="582" y="191" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" text-anchor="middle" font-weight="700">3</text>
+<rect x="420" y="204" width="36" height="36" rx="0" fill="#ccfbf1" stroke="#d4d3cc" stroke-width="1"/>
+<text x="438" y="227" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" text-anchor="middle" font-weight="700">2</text>
+<rect x="456" y="204" width="36" height="36" rx="0" fill="#dcfce7" stroke="#d4d3cc" stroke-width="1"/>
+<text x="474" y="227" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" text-anchor="middle" font-weight="700">3</text>
+<rect x="492" y="204" width="36" height="36" rx="0" fill="#ccfbf1" stroke="#d4d3cc" stroke-width="1"/>
+<text x="510" y="227" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" text-anchor="middle" font-weight="700">2</text>
+<rect x="528" y="204" width="36" height="36" rx="0" fill="#dcfce7" stroke="#d4d3cc" stroke-width="1"/>
+<text x="546" y="227" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" text-anchor="middle" font-weight="700">3</text>
+<rect x="564" y="204" width="36" height="36" rx="0" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<text x="582" y="227" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" text-anchor="middle" font-weight="700">4</text>
+<text x="414" y="272" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="end">層</text>
+<rect x="420" y="260" width="30" height="18" rx="2" fill="#7c3aed" stroke="#d4d3cc" stroke-width="1"/>
+<text x="435" y="273" font-family="JetBrains Mono, monospace" font-size="11" fill="#fafaf8" text-anchor="middle" font-weight="700">0</text>
+<rect x="458" y="260" width="30" height="18" rx="2" fill="#ede9fe" stroke="#d4d3cc" stroke-width="1"/>
+<text x="473" y="273" font-family="JetBrains Mono, monospace" font-size="11" fill="#0a0a0f" text-anchor="middle" font-weight="700">1</text>
+<rect x="496" y="260" width="30" height="18" rx="2" fill="#ccfbf1" stroke="#d4d3cc" stroke-width="1"/>
+<text x="511" y="273" font-family="JetBrains Mono, monospace" font-size="11" fill="#0a0a0f" text-anchor="middle" font-weight="700">2</text>
+<rect x="534" y="260" width="30" height="18" rx="2" fill="#dcfce7" stroke="#d4d3cc" stroke-width="1"/>
+<text x="549" y="273" font-family="JetBrains Mono, monospace" font-size="11" fill="#0a0a0f" text-anchor="middle" font-weight="700">3</text>
+<rect x="572" y="260" width="30" height="18" rx="2" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<text x="587" y="273" font-family="JetBrains Mono, monospace" font-size="11" fill="#0a0a0f" text-anchor="middle" font-weight="700">4</text>
+</svg>
+<div class="diagram-caption">圖：左為騎士一步可到的 8 格，對應方向陣列 dr、dc 的 8 組位移；右為 5×5 棋盤從左上角出發的 BFS 結果，同色的格子屬於同一層。</div>
+</div>
+  <h4>邊界檢查與哨兵</h4>
+  <p>移動後的位置可能超出網格，常見的處理方式有兩種。一種是每次移動後檢查座標是否在範圍內，如 Knight Moves Grid；另一種是在網格外圍多開一圈預先標記為不可走的格子，如 Grid Path Description 的 9×9 陣列，走到外圍時自然被擋下。騎士一次會跳兩格，使用哨兵時外圍需要兩圈。</p>
+  <div class="callout callout-warn"><div class="callout-icon">!</div><div class="callout-body"><strong>放入佇列時就設定步數</strong>步數必須在格子放入佇列時就設定，而不是取出時才設定。若取出時才標記，同一格在被取出之前可能已被放入佇列許多次，佇列的大小與執行時間都會大幅增加。</div></div>
+  <p class="cses-related">本章相關題目：<a href="#p3217">Knight Moves Grid</a>、<a href="#p1625">Grid Path Description</a>。</p>
+</div>
+    </section>
+    <section id="templates" class="cses-templates">
+      <span class="section-eyebrow">模板速查</span>
+      <h2>本章模板速查</h2>
+      <p>以下是本章反覆出現的實作，整理成可直接複製的核心片段。片段假設檔案開頭已有 <code>#include &lt;bits/stdc++.h&gt;</code>、<code>using namespace std;</code> 與 <code>typedef long long int llt;</code>。</p>
+      <div class="cses-tpl" id="c01-tpl-1">
+        <h3>mex（標記陣列）</h3>
+        <p><code>mex(v)</code> 回傳 <code>v</code> 中沒有出現過的最小非負整數，時間複雜度 O(k)，k 是 <code>v</code> 的元素個數。</p><p>k 個數最多佔據 0 到 k 之中的 k 個值，因此答案不超過 k，標記陣列開 k+1 格即可，負數與大於 k 的數直接略過。</p>
+<div class="code-block">
+  <div class="code-block-header"><span class="code-block-lang">cpp</span><button class="code-copy-btn" type="button">複製</button></div>
+<pre><code><span class="tk-cm">// 回傳 v 中沒有出現過的最小非負整數</span>
+<span class="tk-kw">int</span> <span class="tk-fn">mex</span>(<span class="tk-kw">const</span> vector&lt;<span class="tk-kw">int</span>&gt;&amp; v) {
+    <span class="tk-kw">int</span> k = v.<span class="tk-fn">size</span>();
+    <span class="tk-cm">// 答案一定不超過 k，只需標記 0 到 k</span>
+    vector&lt;<span class="tk-kw">bool</span>&gt; <span class="tk-fn">seen</span>(k + <span class="tk-num">1</span>, <span class="tk-kw">false</span>);
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> x : v) {
+        <span class="tk-kw">if</span> (<span class="tk-num">0</span> &lt;= x &amp;&amp; x &lt;= k) seen[x] = <span class="tk-kw">true</span>;
+    }
+    <span class="tk-cm">// 從 0 開始往上找第一個沒有被標記的數字</span>
+    <span class="tk-kw">int</span> res = <span class="tk-num">0</span>;
+    <span class="tk-kw">while</span> (seen[res]) res++;
+    <span class="tk-kw">return</span> res;
+}</code></pre>
+</div>
+      </div>
+      <div class="cses-tpl" id="c01-tpl-2">
+        <h3>格雷碼（鏡射構造）</h3>
+        <p><code>grayCode(n)</code> 回傳長度 n 的格雷碼，共 2<sup>n</sup> 個字串，相鄰兩個字串恰好差一個位元，時間複雜度 O(2<sup>n</sup> · n)。</p><p>長度 k 的清單由長度 k-1 的清單構造，前半段照原本的順序在前面加 0，後半段把清單倒過來在前面加 1。</p><p>第 i 個字串恰好是整數 <code>i ^ (i &gt;&gt; 1)</code> 的 n 位二進位表示，需要單獨某一項時可以直接計算。</p>
+<div class="code-block">
+  <div class="code-block-header"><span class="code-block-lang">cpp</span><button class="code-copy-btn" type="button">複製</button></div>
+<pre><code><span class="tk-cm">// 回傳長度 n 的格雷碼，相鄰兩個字串恰好差一個位元</span>
+vector&lt;string&gt; <span class="tk-fn">grayCode</span>(<span class="tk-kw">int</span> n) {
+    vector&lt;string&gt; code = {<span class="tk-st">"0"</span>, <span class="tk-st">"1"</span>};  <span class="tk-cm">// 從長度 1 的 0、1 開始</span>
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> k = <span class="tk-num">2</span>; k &lt;= n; k++) {
+        <span class="tk-kw">int</span> m = code.<span class="tk-fn">size</span>();
+        vector&lt;string&gt; nxt;
+        <span class="tk-cm">// 前半段照原本的順序，每個字串前面加 0</span>
+        <span class="tk-kw">for</span> (<span class="tk-kw">int</span> i = <span class="tk-num">0</span>; i &lt; m; i++) nxt.<span class="tk-fn">push_back</span>(<span class="tk-st">"0"</span> + code[i]);
+        <span class="tk-cm">// 後半段把清單倒過來，每個字串前面加 1</span>
+        <span class="tk-kw">for</span> (<span class="tk-kw">int</span> i = m - <span class="tk-num">1</span>; i &gt;= <span class="tk-num">0</span>; i--) nxt.<span class="tk-fn">push_back</span>(<span class="tk-st">"1"</span> + code[i]);
+        code = nxt;
+    }
+    <span class="tk-kw">return</span> code;
+}</code></pre>
+</div>
+      </div>
+      <div class="cses-tpl" id="c01-tpl-3">
+        <h3>位元枚舉子集</h3>
+        <p><code>subsetSums(a)</code> 以位元枚舉列出 a 的所有子集，回傳的 <code>sum[mask]</code> 是 <code>mask</code> 選到的元素總和，時間複雜度 O(2<sup>n</sup> · n)。</p><p><code>mask</code> 的第 i 個位元為 1 代表選了 <code>a[i]</code>，<code>mask</code> 從 0 跑到 2<sup>n</sup>-1 即可涵蓋全部 2<sup>n</sup> 個子集。</p><p>n ≤ 20 時約 2·10<sup>7</sup> 次運算，總和可能超過 <code>int</code>，因此以 <code>llt</code> 儲存。</p>
+<div class="code-block">
+  <div class="code-block-header"><span class="code-block-lang">cpp</span><button class="code-copy-btn" type="button">複製</button></div>
+<pre><code><span class="tk-cm">// 位元枚舉，sum[mask] 是 mask 選到的元素總和</span>
+vector&lt;<span class="tk-kw">llt</span>&gt; <span class="tk-fn">subsetSums</span>(<span class="tk-kw">const</span> vector&lt;<span class="tk-kw">int</span>&gt;&amp; a) {
+    <span class="tk-kw">int</span> n = a.<span class="tk-fn">size</span>();
+    vector&lt;<span class="tk-kw">llt</span>&gt; <span class="tk-fn">sum</span>(<span class="tk-num">1</span> &lt;&lt; n, <span class="tk-num">0</span>);
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> mask = <span class="tk-num">0</span>; mask &lt; (<span class="tk-num">1</span> &lt;&lt; n); mask++) {
+        <span class="tk-kw">for</span> (<span class="tk-kw">int</span> i = <span class="tk-num">0</span>; i &lt; n; i++) {
+            <span class="tk-kw">if</span> (mask &amp; (<span class="tk-num">1</span> &lt;&lt; i)) sum[mask] += a[i];  <span class="tk-cm">// 第 i 個位元是 1 代表選了 a[i]</span>
+        }
+    }
+    <span class="tk-kw">return</span> sum;
+}</code></pre>
+</div>
+      </div>
+      <div class="cses-tpl" id="c01-tpl-4">
+        <h3>next_permutation 列出所有排列</h3>
+        <p><code>allPermutations(s)</code> 依字典序回傳 s 的所有不同排列，重複的字元不會產生重複的排列。</p><p>先排序成字典序最小的排列，再反覆呼叫 <code>next_permutation</code>，回傳 <code>false</code> 代表已經沒有下一個排列。</p><p>每次呼叫最多 O(n)，總時間複雜度 O(n! · n)，適用於 n 不超過 10 左右的情況。</p>
+<div class="code-block">
+  <div class="code-block-header"><span class="code-block-lang">cpp</span><button class="code-copy-btn" type="button">複製</button></div>
+<pre><code><span class="tk-cm">// 依字典序列出 s 的所有不同排列</span>
+vector&lt;string&gt; <span class="tk-fn">allPermutations</span>(string s) {
+    <span class="tk-fn">sort</span>(s.<span class="tk-fn">begin</span>(), s.<span class="tk-fn">end</span>());  <span class="tk-cm">// 先排成字典序最小的排列</span>
+    vector&lt;string&gt; res;
+    <span class="tk-cm">// 先存目前的排列，再換成字典序的下一個</span>
+    <span class="tk-kw">while</span> (<span class="tk-num">1</span>) {
+        res.<span class="tk-fn">push_back</span>(s);
+        <span class="tk-kw">if</span> (!<span class="tk-fn">next_permutation</span>(s.<span class="tk-fn">begin</span>(), s.<span class="tk-fn">end</span>())) <span class="tk-kw">break</span>;  <span class="tk-cm">// 沒有下一個排列時回傳 false</span>
+    }
+    <span class="tk-kw">return</span> res;
+}</code></pre>
+</div>
+      </div>
+      <div class="cses-tpl" id="c01-tpl-5">
+        <h3>遞迴：河內塔</h3>
+        <p><code>hanoi(n, 1, 3, 2, moves)</code> 把 n 個圓盤從 1 號柱移到 3 號柱，<code>moves</code> 依序存放每一步的起點柱與終點柱。</p><p>共 2<sup>n</sup>-1 步，時間複雜度 O(2<sup>n</sup>)，遞迴深度為 n。</p>
+<div class="code-block">
+  <div class="code-block-header"><span class="code-block-lang">cpp</span><button class="code-copy-btn" type="button">複製</button></div>
+<pre><code><span class="tk-cm">// 把 n 個圓盤從 from 移到 to，mid 是剩下的那根柱子</span>
+<span class="tk-kw">void</span> <span class="tk-fn">hanoi</span>(<span class="tk-kw">int</span> n, <span class="tk-kw">int</span> from, <span class="tk-kw">int</span> to, <span class="tk-kw">int</span> mid, vector&lt;pair&lt;<span class="tk-kw">int</span>, <span class="tk-kw">int</span>&gt;&gt;&amp; moves) {
+    <span class="tk-kw">if</span> (n == <span class="tk-num">0</span>) <span class="tk-kw">return</span>;  <span class="tk-cm">// 沒有圓盤需要移動</span>
+    <span class="tk-cm">// 上面 n-1 個圓盤先從 from 移到 mid</span>
+    <span class="tk-fn">hanoi</span>(n - <span class="tk-num">1</span>, from, mid, to, moves);
+    <span class="tk-cm">// 最大的圓盤從 from 移到 to</span>
+    moves.<span class="tk-fn">push_back</span>({from, to});
+    <span class="tk-cm">// 那 n-1 個圓盤再從 mid 移到 to</span>
+    <span class="tk-fn">hanoi</span>(n - <span class="tk-num">1</span>, mid, to, from, moves);
+}</code></pre>
+</div>
+      </div>
+      <div class="cses-tpl" id="c01-tpl-6">
+        <h3>回溯：N 皇后</h3>
+        <p>使用前設定 <code>n</code> 與 <code>board</code>，以 <code>col.assign(n, false)</code>、<code>d1.assign(2 * n - 1, false)</code>、<code>d2.assign(2 * n - 1, false)</code> 清空標記，<code>ans</code> 設為 0 後呼叫 <code>dfs(0)</code>。</p><p>往右下的斜線上 r-c 相同，加上 n-1 避免負數，往左下的斜線上 r+c 相同，兩個方向各有 2n-1 條斜線。</p><p><code>board[r][c]</code> 為 <code>'*'</code> 的格子不能放皇后，沒有限制時把 <code>board</code> 設為全部是 <code>.</code> 的棋盤。</p>
+<div class="code-block">
+  <div class="code-block-header"><span class="code-block-lang">cpp</span><button class="code-copy-btn" type="button">複製</button></div>
+<pre><code><span class="tk-kw">int</span> n;  <span class="tk-cm">// 棋盤大小</span>
+vector&lt;string&gt; board;  <span class="tk-cm">// board[r][c] 為 '*' 代表不能放皇后</span>
+vector&lt;<span class="tk-kw">bool</span>&gt; col, d1, d2;  <span class="tk-cm">// 每一行、兩個方向的每一條斜線是否已有皇后</span>
+<span class="tk-kw">int</span> ans = <span class="tk-num">0</span>;
+
+<span class="tk-cm">// 回溯，r 是現在要放皇后的列</span>
+<span class="tk-kw">void</span> <span class="tk-fn">dfs</span>(<span class="tk-kw">int</span> r) {
+    <span class="tk-cm">// n 列都放好就是一種放法</span>
+    <span class="tk-kw">if</span> (r == n) {
+        ans++;
+        <span class="tk-kw">return</span>;
+    }
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> c = <span class="tk-num">0</span>; c &lt; n; c++) {
+        <span class="tk-cm">// 不能放的格子，或同一行、同一條斜線上已有皇后，都跳過</span>
+        <span class="tk-kw">if</span> (board[r][c] == <span class="tk-st">'*'</span>) <span class="tk-kw">continue</span>;
+        <span class="tk-kw">if</span> (col[c] || d1[r - c + n - <span class="tk-num">1</span>] || d2[r + c]) <span class="tk-kw">continue</span>;
+        <span class="tk-cm">// 放下皇后，處理下一列</span>
+        col[c] = d1[r - c + n - <span class="tk-num">1</span>] = d2[r + c] = <span class="tk-kw">true</span>;
+        <span class="tk-fn">dfs</span>(r + <span class="tk-num">1</span>);
+        <span class="tk-cm">// 撤回皇后，換下一個位置</span>
+        col[c] = d1[r - c + n - <span class="tk-num">1</span>] = d2[r + c] = <span class="tk-kw">false</span>;
+    }
+}</code></pre>
+</div>
+      </div>
+      <div class="cses-tpl" id="c01-tpl-7">
+        <h3>網格 BFS 與方向陣列</h3>
+        <p><code>bfs(g, sr, sc)</code> 回傳從第 sr 列第 sc 行出發走到每一格的最少步數，走不到的格子為 -1，<code>g[r][c]</code> 為 <code>'#'</code> 代表牆，起點不可以是牆。</p><p>時間複雜度 O(nm · D)，D 是走法的種類數，也就是 <code>dr</code> 的長度。</p><p><code>dr</code>、<code>dc</code> 預設為上下左右四個方向，換成騎士的 8 種跳法即可處理 Knight Moves Grid。</p>
+<div class="code-block">
+  <div class="code-block-header"><span class="code-block-lang">cpp</span><button class="code-copy-btn" type="button">複製</button></div>
+<pre><code><span class="tk-cm">// 方向陣列，第 d 種走法是列加 dr[d]、行加 dc[d]</span>
+vector&lt;<span class="tk-kw">int</span>&gt; dr = {-<span class="tk-num">1</span>, <span class="tk-num">1</span>, <span class="tk-num">0</span>, <span class="tk-num">0</span>};
+vector&lt;<span class="tk-kw">int</span>&gt; dc = {<span class="tk-num">0</span>, <span class="tk-num">0</span>, -<span class="tk-num">1</span>, <span class="tk-num">1</span>};
+
+<span class="tk-cm">// 網格 BFS，回傳起點到每一格的最少步數，走不到為 -1</span>
+vector&lt;vector&lt;<span class="tk-kw">int</span>&gt;&gt; <span class="tk-fn">bfs</span>(<span class="tk-kw">const</span> vector&lt;string&gt;&amp; g, <span class="tk-kw">int</span> sr, <span class="tk-kw">int</span> sc) {
+    <span class="tk-kw">int</span> n = g.<span class="tk-fn">size</span>(), m = g[<span class="tk-num">0</span>].<span class="tk-fn">size</span>();
+    vector&lt;vector&lt;<span class="tk-kw">int</span>&gt;&gt; <span class="tk-fn">dist</span>(n, vector&lt;<span class="tk-kw">int</span>&gt;(m, -<span class="tk-num">1</span>));  <span class="tk-cm">// -1 代表還沒走過</span>
+    queue&lt;pair&lt;<span class="tk-kw">int</span>, <span class="tk-kw">int</span>&gt;&gt; q;
+    dist[sr][sc] = <span class="tk-num">0</span>;
+    q.<span class="tk-fn">push</span>({sr, sc});
+    <span class="tk-kw">while</span> (!q.<span class="tk-fn">empty</span>()) {
+        <span class="tk-kw">int</span> r = q.<span class="tk-fn">front</span>().first, c = q.<span class="tk-fn">front</span>().second;
+        q.<span class="tk-fn">pop</span>();
+        <span class="tk-cm">// 嘗試每一種走法，還沒走過的格子步數是目前這格加 1</span>
+        <span class="tk-kw">for</span> (<span class="tk-kw">int</span> d = <span class="tk-num">0</span>; d &lt; (<span class="tk-kw">int</span>)dr.<span class="tk-fn">size</span>(); d++) {
+            <span class="tk-kw">int</span> nr = r + dr[d], nc = c + dc[d];
+            <span class="tk-kw">if</span> (nr &lt; <span class="tk-num">0</span> || nr &gt;= n || nc &lt; <span class="tk-num">0</span> || nc &gt;= m) <span class="tk-kw">continue</span>;  <span class="tk-cm">// 超出邊界</span>
+            <span class="tk-kw">if</span> (g[nr][nc] == <span class="tk-st">'#'</span> || dist[nr][nc] != -<span class="tk-num">1</span>) <span class="tk-kw">continue</span>;  <span class="tk-cm">// 牆壁或已經走過</span>
+            dist[nr][nc] = dist[r][c] + <span class="tk-num">1</span>;
+            q.<span class="tk-fn">push</span>({nr, nc});
+        }
+    }
+    <span class="tk-kw">return</span> dist;
+}</code></pre>
+</div>
+      </div>
+    </section>
 
     <section class="references">
       <h2>參考資料</h2>
       <ul class="ref-list">
         <li><div><a href="https://cses.fi/problemset/" target="_blank" rel="noopener">CSES Problem Set</a><span class=ref-meta>本系列全部題目的出處，題目原文與線上判題</span></div></li>
         <li><div><a href="https://cses.fi/book/book.pdf" target="_blank" rel="noopener">Competitive Programmer&#x27;s Handbook（Antti Laaksonen）</a><span class=ref-meta>CSES 官方配套教材</span></div></li>
+        <li><div><a href="https://usaco.guide/bronze/time-comp" target="_blank" rel="noopener">Time Complexity（USACO Guide）</a><span class=ref-meta>大 O 表示法、常見演算法的複雜度，以及由輸入範圍推估可接受的複雜度</span></div></li>
+        <li><div><a href="https://usaco.guide/general/fast-io" target="_blank" rel="noopener">Fast Input &amp; Output（USACO Guide）</a><span class=ref-meta>關閉同步與 cin.tie 的作用，以及 endl 等輸出寫法的實測時間比較</span></div></li>
+        <li><div><a href="https://usaco.guide/bronze/complete-rec" target="_blank" rel="noopener">Complete Search with Recursion（USACO Guide）</a><span class=ref-meta>以遞迴與位元枚舉產生子集、以遞迴與 next_permutation 產生排列，以及回溯</span></div></li>
+        <li><div><a href="https://cp-algorithms.com/algebra/gray-code.html" target="_blank" rel="noopener">Gray code（cp-algorithms）</a><span class=ref-meta>格雷碼的 i ^ (i &gt;&gt; 1) 公式、由格雷碼反推原數與相關應用</span></div></li>
+        <li><div><a href="https://cp-algorithms.com/graph/breadth-first-search.html" target="_blank" rel="noopener">Breadth First Search（cp-algorithms）</a><span class=ref-meta>BFS 的原理、實作，以及求最短路徑等應用</span></div></li>
       </ul>
     </section>
 
@@ -1393,6 +3193,9 @@ string dir = <span class="tk-st">"UDLR"</span>;
           <li><a href="#p2431"><span class="num">22</span><span>Digit Queries</span></a></li>
           <li><a href="#p1743"><span class="num">23</span><span>String Reorder</span></a></li>
           <li><a href="#p1625"><span class="num">24</span><span>Grid Path Description</span></a></li>
+          <li class="cses-index-sep"></li>
+          <li><a href="#techniques"><span class="num">◆</span><span>技巧總覽</span></a></li>
+          <li><a href="#templates"><span class="num">◆</span><span>模板速查</span></a></li>
       </ul>
     </div>
     <div class="aside-card">
