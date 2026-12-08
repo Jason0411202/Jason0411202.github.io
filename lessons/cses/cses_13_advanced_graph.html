@@ -21,7 +21,7 @@
     <p class="hero-desc">Prüfer 序列、樹同構、橋與割點、MST 的邊性質、最短路徑 DAG、虛擬節點建圖等進階題型。<strong>多數題目需要把兩三個基本技巧組合起來使用。</strong></p>
     <div class="hero-badges">
       <span class="hero-badge"><span class="dot"></span>第 13 / 14 堂</span>
-      <span class="hero-badge"><span class="dot"></span>約 147 分鐘</span>
+      <span class="hero-badge"><span class="dot"></span>約 211 分鐘</span>
       <span class="hero-badge"><span class="dot"></span>28 題</span>
     </div>
   </div>
@@ -59,6 +59,8 @@
       <li><a class="toc-link" href="#p1705">26 Forbidden Cities</a></li>
       <li><a class="toc-link" href="#p1752">27 Creating Offices</a></li>
       <li><a class="toc-link" href="#p1685">28 New Flight Routes</a></li>
+      <li><a class="toc-link" href="#techniques">技巧總覽</a></li>
+      <li><a class="toc-link" href="#templates">模板速查</a></li>
     </ul>
   </div>
 </nav>
@@ -66,7 +68,7 @@
 <main class="lesson-main">
   <article class="lesson-article">
 
-    <div class="callout callout-info"><div class="callout-icon">i</div><div class="callout-body"><strong>閱讀方式</strong>本堂收錄 CSES「Advanced Graph Problems」全部 28 題，順序與 CSES 題目列表相同。每題的「解題思路」與「AC 程式」預設摺疊，可先自行思考再展開對照。</div></div>
+    <div class="callout callout-info"><div class="callout-icon">i</div><div class="callout-body"><strong>閱讀方式</strong>本堂收錄 CSES「Advanced Graph Problems」全部 28 題，順序與 CSES 題目列表相同。每題的「解題思路」與「AC 程式」預設摺疊，可先自行思考再展開對照；本章用到的演算法與資料結構，整理在最後的「技巧總覽」與「模板速查」。</div></div>
 
     <section id="p3303" class="cses-problem">
       <span class="section-eyebrow">第 01 題 · BFS · 最短路徑</span>
@@ -2800,12 +2802,1687 @@ vector&lt;<span class="tk-kw">bool</span>&gt; seen;  <span class="tk-cm">// 配�
       </details>
     </section>
 
+    <section id="techniques" class="cses-techniques">
+      <span class="section-eyebrow">技巧總覽</span>
+      <h2>本章技巧總覽</h2>
+<p>本章 28 題的解法可以歸納成以下 15 個技巧，依由淺入深的順序排列，每個區塊都能獨立閱讀。下表列出各技巧的適用訊號，也就是題目出現哪些特徵時，值得優先考慮該技巧。</p>
+<table>
+  <thead><tr><th>技巧</th><th>適用訊號</th></tr></thead>
+  <tbody>
+    <tr><td><a href="#c13-multi-source-bfs">多源 BFS</a></td><td>邊沒有權重，要求每個點到「最近的某一類點」的距離</td></tr>
+    <tr><td><a href="#c13-virtual-node">虛擬點建圖</a></td><td>一群點之間兩兩相連，邊數多到存不下</td></tr>
+    <tr><td><a href="#c13-per-source-bfs">每個起點各做一次 BFS：圍長與奇偶分層</a></td><td>n 只有數千，需要所有點對的距離資訊、最短環，或恰好走 x 步</td></tr>
+    <tr><td><a href="#c13-tree-sequence">樹的序列表示：Prüfer 序列與走訪順序</a></td><td>由一串數字還原一棵樹，或由走訪順序重建二元樹</td></tr>
+    <tr><td><a href="#c13-topo">拓撲排序的變形</a></td><td>有先後限制的排列、把邊定向成無環、沿著 DAG 的順序決定每個點</td></tr>
+    <tr><td><a href="#c13-dsu">並查集與離線倒序處理</a></td><td>動態合併連通塊、依序刪邊後問連通塊數、依邊權順序計算點對的貢獻</td></tr>
+    <tr><td><a href="#c13-mst">MST 的邊性質</a></td><td>判斷邊能否出現在 MST 中，或求強制包含某條邊的最小生成樹</td></tr>
+    <tr><td><a href="#c13-tree-path">樹上路徑查詢：倍增與輕重鏈剖分</a></td><td>大量詢問樹上兩點之間路徑的最大值、最小值、距離或 LCA</td></tr>
+    <tr><td><a href="#c13-steiner">最小連通子樹與繞路長度</a></td><td>樹上從 a 走到 b，途中必須經過某些點</td></tr>
+    <tr><td><a href="#c13-tree-iso">樹同構：AHU 編號與樹重心</a></td><td>判斷兩棵樹的形狀是否相同</td></tr>
+    <tr><td><a href="#c13-tree-greedy">樹上的貪心合併</a></td><td>在樹上選最多的點，選中的點之間有距離限制</td></tr>
+    <tr><td><a href="#c13-lowlink">DFS 樹與 low 值：橋、割點與定向</a></td><td>刪掉一條邊或一個點後的連通性、把無向邊定向成強連通</td></tr>
+    <tr><td><a href="#c13-must-pass">必經點：最短路徑 DAG 與跨越掃描</a></td><td>從起點到終點的每一條路線，或每一條最短路線，都會經過的點</td></tr>
+    <tr><td><a href="#c13-scc">SCC 縮點與補邊</a></td><td>有向圖要加最少的邊才能使任兩點互相抵達</td></tr>
+    <tr><td><a href="#c13-coloring">位元 DP：圖著色與子集枚舉</a></td><td>n 不超過 20 左右，需要在所有點集上求最佳的分組方式</td></tr>
+  </tbody>
+</table>
+
+<div class="cses-tech" id="c13-multi-source-bfs">
+  <h3>多源 BFS</h3>
+  <p>邊沒有權重時，BFS 從起點一層一層往外擴展，第一次走到某個點時經過的邊數就是最短距離。許多題目要求的不是到某個固定起點的距離，而是每個點到「最近的某一類點」的距離，例如 Nearest Shops 中最近的商店、Tree Coin Collecting I 中最近的金幣節點。</p>
+  <p>直接的做法是從每個特殊點各做一次 BFS，再對每個點取最小值。特殊點有 k 個時需要 O(k(n + m)) 時間，k 與 n 都可能達到 10<sup>5</sup>，運算量約 3·10<sup>10</sup>，遠超過時限。</p>
+  <h4>所有起點同時放進佇列</h4>
+  <p>多源 BFS 一開始就把所有特殊點放進佇列，距離設為 0，接著照一般的 BFS 擴展。佇列中各點的距離由小到大排列，性質與單一起點的 BFS 相同，所以每個點第一次被走到時的距離，就是它到最近特殊點的距離。每個點只入隊一次，時間複雜度是 O(n + m)。</p>
+<div class="code-block">
+  <div class="code-block-header"><span class="code-block-lang">cpp</span><button class="code-copy-btn" type="button">複製</button></div>
+<pre><code><span class="tk-cm">// 所有起點同時放進佇列，距離設為 0，dist 一開始全部為 -1</span>
+<span class="tk-kw">for</span> (<span class="tk-kw">int</span> s : sources) {
+    dist[s] = <span class="tk-num">0</span>;
+    q.<span class="tk-fn">push</span>(s);
+}
+<span class="tk-cm">// 之後與單一起點的 BFS 相同</span>
+<span class="tk-kw">while</span> (!q.<span class="tk-fn">empty</span>()) {
+    <span class="tk-kw">int</span> u = q.<span class="tk-fn">front</span>();
+    q.<span class="tk-fn">pop</span>();
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> v : adj[u]) {
+        <span class="tk-kw">if</span> (dist[v] != -<span class="tk-num">1</span>) <span class="tk-kw">continue</span>;  <span class="tk-cm">// 已經被不更遠的起點走到</span>
+        dist[v] = dist[u] + <span class="tk-num">1</span>;
+        q.<span class="tk-fn">push</span>(v);
+    }
+}</code></pre>
+</div>
+<div class="diagram">
+<svg viewBox="0 0 720 262" xmlns="http://www.w3.org/2000/svg" aria-label="多源 BFS 示意圖：九個點的圖，點 1 與點 7 是起點，第 1 層是點 2、3、6、9，第 2 層是點 4、5、8">
+<line x1="84.9" y1="111.9" x2="165.1" y2="68.1" stroke="#8f8fa0" stroke-width="1.5"/>
+<line x1="84.9" y1="128.1" x2="165.1" y2="171.9" stroke="#8f8fa0" stroke-width="1.5"/>
+<line x1="194.9" y1="68.1" x2="275.1" y2="111.9" stroke="#8f8fa0" stroke-width="1.5"/>
+<line x1="194.9" y1="171.9" x2="275.1" y2="128.1" stroke="#8f8fa0" stroke-width="1.5"/>
+<line x1="307" y1="120" x2="393" y2="120" stroke="#8f8fa0" stroke-width="1.5"/>
+<line x1="424.9" y1="111.9" x2="505.1" y2="68.1" stroke="#8f8fa0" stroke-width="1.5"/>
+<line x1="424.9" y1="128.1" x2="505.1" y2="171.9" stroke="#8f8fa0" stroke-width="1.5"/>
+<line x1="537" y1="60" x2="613" y2="60" stroke="#8f8fa0" stroke-width="1.5"/>
+<line x1="537" y1="180" x2="613" y2="180" stroke="#8f8fa0" stroke-width="1.5"/>
+<line x1="630" y1="77" x2="630" y2="163" stroke="#8f8fa0" stroke-width="1.5"/>
+<circle cx="70" cy="120" r="17" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.5"/>
+<text x="70" y="124.7" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" text-anchor="middle">1</text>
+<text x="70" y="153" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">d=0</text>
+<circle cx="180" cy="60" r="17" fill="#ccfbf1" stroke="#0f766e" stroke-width="1.5"/>
+<text x="180" y="64.7" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" text-anchor="middle">2</text>
+<text x="180" y="34" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">d=1</text>
+<circle cx="180" cy="180" r="17" fill="#ccfbf1" stroke="#0f766e" stroke-width="1.5"/>
+<text x="180" y="184.7" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" text-anchor="middle">3</text>
+<text x="180" y="213" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">d=1</text>
+<circle cx="290" cy="120" r="17" fill="#dcfce7" stroke="#15803d" stroke-width="1.5"/>
+<text x="290" y="124.7" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" text-anchor="middle">4</text>
+<text x="290" y="153" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">d=2</text>
+<circle cx="410" cy="120" r="17" fill="#dcfce7" stroke="#15803d" stroke-width="1.5"/>
+<text x="410" y="124.7" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" text-anchor="middle">5</text>
+<text x="410" y="153" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">d=2</text>
+<circle cx="520" cy="60" r="17" fill="#ccfbf1" stroke="#0f766e" stroke-width="1.5"/>
+<text x="520" y="64.7" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" text-anchor="middle">6</text>
+<text x="520" y="34" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">d=1</text>
+<circle cx="520" cy="180" r="17" fill="#dcfce7" stroke="#15803d" stroke-width="1.5"/>
+<text x="520" y="184.7" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" text-anchor="middle">8</text>
+<text x="520" y="213" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">d=2</text>
+<circle cx="630" cy="60" r="17" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.5"/>
+<text x="630" y="64.7" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" text-anchor="middle">7</text>
+<text x="630" y="34" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">d=0</text>
+<circle cx="630" cy="180" r="17" fill="#ccfbf1" stroke="#0f766e" stroke-width="1.5"/>
+<text x="630" y="184.7" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" text-anchor="middle">9</text>
+<text x="630" y="213" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">d=1</text>
+<circle cx="190" cy="240" r="8" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.5"/>
+<text x="190" y="244.7" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" text-anchor="middle"></text>
+<text x="204" y="244" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="start">第 0 層：起點</text>
+<circle cx="340" cy="240" r="8" fill="#ccfbf1" stroke="#0f766e" stroke-width="1.5"/>
+<text x="340" y="244.7" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" text-anchor="middle"></text>
+<text x="354" y="244" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="start">第 1 層</text>
+<circle cx="490" cy="240" r="8" fill="#dcfce7" stroke="#15803d" stroke-width="1.5"/>
+<text x="490" y="244.7" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" text-anchor="middle"></text>
+<text x="504" y="244" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="start">第 2 層</text>
+</svg>
+<div class="diagram-caption">圖：點 1 與點 7 同時當作起點放進佇列，同一層的點一起被擴展，節點旁的 d 是到最近起點的距離。</div>
+</div>
+  <p>上圖的起點是點 1 與點 7，第 1 層是點 2、3、6、9，第 2 層是點 4、5、8。點 4 從點 1 出發需要 2 步，從點 7 出發需要 3 步，BFS 先由點 1 這一側走到它，因此記錄的距離是 2。若在入隊時一併記錄是哪個起點先走到，還能得到每個點最近的起點。</p>
+  <p>多源 BFS 等同於新增一個虛擬起點，讓它連到每個特殊點，再從虛擬起點做單一起點的 BFS，所得的距離減 1 即為所求，這種改造圖的手法見下一個技巧「虛擬點建圖」。</p>
+  <h4>變形：記錄最近的兩個不同來源</h4>
+  <p>Nearest Shops 中，有商店的城市要找的是另一間最近的商店，自己那間不能算，因此每座城市需要記錄最近的兩間不同商店。佇列中的狀態改成「某間商店的搜尋擴展到某座城市」：從城市 u 取出商店 s 的狀態時，把 s 傳給 u 的每個鄰居 v，若 v 已經有兩筆紀錄，或 v 已經記錄過 s，就跳過 v，否則 v 記下 s 與距離，並把這個新狀態放入佇列。</p>
+  <p>跳過不會讓答案出錯。BFS 依距離由小到大處理狀態，若城市 v 沒有轉傳商店 s，代表 v 已記錄兩間距離不超過 s 的其他商店；任何從 s 經過 v 才能走到的城市，這兩間商店也都能經過 v 以不更長的距離抵達，所以被跳過的 s 一定有兩間距離不更遠的商店可以取代。每座城市最多入隊兩次，時間複雜度仍是 O(n + m)。</p>
+  <p>下表是路徑 1-2-3-4-5-6、商店位於城市 1 與 4 時，每座城市最後的紀錄。有商店的城市取第二筆，其餘城市取第一筆，紀錄數量不足時輸出 <code>-1</code>。</p>
+<table>
+  <thead><tr><th>城市</th><th>第一筆（商店，距離）</th><th>第二筆（商店，距離）</th><th>答案</th></tr></thead>
+  <tbody>
+    <tr><td>1，有商店</td><td>(1, 0)</td><td>(4, 3)</td><td>3</td></tr>
+    <tr><td>2</td><td>(1, 1)</td><td>(4, 2)</td><td>1</td></tr>
+    <tr><td>3</td><td>(4, 1)</td><td>(1, 2)</td><td>1</td></tr>
+    <tr><td>4，有商店</td><td>(4, 0)</td><td>(1, 3)</td><td>3</td></tr>
+    <tr><td>5</td><td>(4, 1)</td><td>(1, 4)</td><td>1</td></tr>
+    <tr><td>6</td><td>(4, 2)</td><td>(1, 5)</td><td>2</td></tr>
+  </tbody>
+</table>
+  <h4>注意事項</h4>
+  <ul>
+    <li>多源 BFS 只適用於每條邊長度相同的圖。邊有權重時，把所有起點以距離 0 放進 Dijkstra 的優先佇列，稱為多源 Dijkstra。</li>
+    <li>走不到任何起點的點，距離維持初始值 -1，輸出前需另外處理。</li>
+    <li>Tree Coin Collecting I 先用多源 BFS 求出每個節點到最近金幣的距離 <code>coinDist</code>，再把問題轉成樹上路徑的最小值查詢，見「最小連通子樹與繞路長度」。</li>
+  </ul>
+  <p class="cses-related">本章相關題目：<a href="#p3303">Nearest Shops</a>、<a href="#p3114">Tree Coin Collecting I</a>。</p>
+</div>
+
+<div class="cses-tech" id="c13-virtual-node">
+  <h3>虛擬點建圖</h3>
+  <p>有些圖的邊是成群出現的。Bus Companies 中，一家公司營運 k 座城市，買一張票就能在其中任意兩座城市之間移動。照字面建圖要在這 k 座城市之間兩兩連邊，共 k(k-1)/2 條，k 可達 10<sup>5</sup>，邊數約 5·10<sup>9</sup>，既存不下，也無法在時限內處理。</p>
+  <h4>替每一群邊新增一個點</h4>
+  <p>替公司 i 新增一個虛擬點 P<sub>i</sub>，代表「正在搭乘公司 i 的巴士」。對公司 i 營運的每座城市 a，加一條 a → P<sub>i</sub>、邊權為票價 c<sub>i</sub> 的邊，代表在城市 a 買票上車，再加一條 P<sub>i</sub> → a、邊權為 0 的邊，代表在城市 a 下車。</p>
+<div class="diagram">
+<svg viewBox="0 0 720 300" xmlns="http://www.w3.org/2000/svg" aria-label="虛擬點建圖示意圖：左邊六座城市兩兩相連共十五條邊，右邊改成每座城市與中央的虛擬點 P 之間各有一條上車邊與一條下車邊，共十二條">
+<defs><marker id="c13-mk-virt-p" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#7c3aed"/></marker><marker id="c13-mk-virt-t" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#0f766e"/></marker></defs>
+<text x="175" y="24" font-family="Syne, sans-serif" font-size="13" fill="#0a0a0f" text-anchor="middle" font-weight="700">兩兩相連</text>
+<text x="545" y="24" font-family="Syne, sans-serif" font-size="13" fill="#0a0a0f" text-anchor="middle" font-weight="700">加入虛擬點 P</text>
+<line x1="188" y1="59.5" x2="238.2" y2="88.5" stroke="#8f8fa0" stroke-width="1.2"/>
+<line x1="182.5" y1="65" x2="243.7" y2="171" stroke="#8f8fa0" stroke-width="1.2"/>
+<line x1="175" y1="67" x2="175" y2="213" stroke="#8f8fa0" stroke-width="1.2"/>
+<line x1="167.5" y1="65" x2="106.3" y2="171" stroke="#8f8fa0" stroke-width="1.2"/>
+<line x1="162" y1="59.5" x2="111.8" y2="88.5" stroke="#8f8fa0" stroke-width="1.2"/>
+<line x1="251.2" y1="111" x2="251.2" y2="169" stroke="#8f8fa0" stroke-width="1.2"/>
+<line x1="243.7" y1="109" x2="182.5" y2="215" stroke="#8f8fa0" stroke-width="1.2"/>
+<line x1="238.2" y1="103.5" x2="111.8" y2="176.5" stroke="#8f8fa0" stroke-width="1.2"/>
+<line x1="236.2" y1="96" x2="113.8" y2="96" stroke="#8f8fa0" stroke-width="1.2"/>
+<line x1="238.2" y1="191.5" x2="188" y2="220.5" stroke="#8f8fa0" stroke-width="1.2"/>
+<line x1="236.2" y1="184" x2="113.8" y2="184" stroke="#8f8fa0" stroke-width="1.2"/>
+<line x1="238.2" y1="176.5" x2="111.8" y2="103.5" stroke="#8f8fa0" stroke-width="1.2"/>
+<line x1="162" y1="220.5" x2="111.8" y2="191.5" stroke="#8f8fa0" stroke-width="1.2"/>
+<line x1="167.5" y1="215" x2="106.3" y2="109" stroke="#8f8fa0" stroke-width="1.2"/>
+<line x1="98.8" y1="169" x2="98.8" y2="111" stroke="#8f8fa0" stroke-width="1.2"/>
+<circle cx="175" cy="52" r="15" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.5"/>
+<text x="175" y="56.3" font-family="JetBrains Mono, monospace" font-size="12" fill="#0a0a0f" text-anchor="middle">1</text>
+<circle cx="251.2" cy="96" r="15" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.5"/>
+<text x="251.2" y="100.3" font-family="JetBrains Mono, monospace" font-size="12" fill="#0a0a0f" text-anchor="middle">2</text>
+<circle cx="251.2" cy="184" r="15" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.5"/>
+<text x="251.2" y="188.3" font-family="JetBrains Mono, monospace" font-size="12" fill="#0a0a0f" text-anchor="middle">3</text>
+<circle cx="175" cy="228" r="15" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.5"/>
+<text x="175" y="232.3" font-family="JetBrains Mono, monospace" font-size="12" fill="#0a0a0f" text-anchor="middle">4</text>
+<circle cx="98.8" cy="184" r="15" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.5"/>
+<text x="98.8" y="188.3" font-family="JetBrains Mono, monospace" font-size="12" fill="#0a0a0f" text-anchor="middle">5</text>
+<circle cx="98.8" cy="96" r="15" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.5"/>
+<text x="98.8" y="100.3" font-family="JetBrains Mono, monospace" font-size="12" fill="#0a0a0f" text-anchor="middle">6</text>
+<line x1="541" y1="60" x2="541" y2="119" stroke="#7c3aed" stroke-width="1.4" marker-end="url(#c13-mk-virt-p)"/>
+<line x1="549" y1="121" x2="549" y2="62" stroke="#0f766e" stroke-width="1.4" marker-end="url(#c13-mk-virt-t)"/>
+<line x1="612.3" y1="96.5" x2="561.2" y2="126" stroke="#7c3aed" stroke-width="1.4" marker-end="url(#c13-mk-virt-p)"/>
+<line x1="563.5" y1="134" x2="614.5" y2="104.5" stroke="#0f766e" stroke-width="1.4" marker-end="url(#c13-mk-virt-t)"/>
+<line x1="616.3" y1="176.5" x2="565.2" y2="147" stroke="#7c3aed" stroke-width="1.4" marker-end="url(#c13-mk-virt-p)"/>
+<line x1="559.5" y1="153" x2="610.5" y2="182.5" stroke="#0f766e" stroke-width="1.4" marker-end="url(#c13-mk-virt-t)"/>
+<line x1="549" y1="220" x2="549" y2="161" stroke="#7c3aed" stroke-width="1.4" marker-end="url(#c13-mk-virt-p)"/>
+<line x1="541" y1="159" x2="541" y2="218" stroke="#0f766e" stroke-width="1.4" marker-end="url(#c13-mk-virt-t)"/>
+<line x1="477.7" y1="183.5" x2="528.8" y2="154" stroke="#7c3aed" stroke-width="1.4" marker-end="url(#c13-mk-virt-p)"/>
+<line x1="526.5" y1="146" x2="475.5" y2="175.5" stroke="#0f766e" stroke-width="1.4" marker-end="url(#c13-mk-virt-t)"/>
+<line x1="473.7" y1="103.5" x2="524.8" y2="133" stroke="#7c3aed" stroke-width="1.4" marker-end="url(#c13-mk-virt-p)"/>
+<line x1="530.5" y1="127" x2="479.5" y2="97.5" stroke="#0f766e" stroke-width="1.4" marker-end="url(#c13-mk-virt-t)"/>
+<circle cx="545" cy="45" r="15" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.5"/>
+<text x="545" y="49.3" font-family="JetBrains Mono, monospace" font-size="12" fill="#0a0a0f" text-anchor="middle">1</text>
+<circle cx="627.3" cy="92.5" r="15" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.5"/>
+<text x="627.3" y="96.8" font-family="JetBrains Mono, monospace" font-size="12" fill="#0a0a0f" text-anchor="middle">2</text>
+<circle cx="627.3" cy="187.5" r="15" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.5"/>
+<text x="627.3" y="191.8" font-family="JetBrains Mono, monospace" font-size="12" fill="#0a0a0f" text-anchor="middle">3</text>
+<circle cx="545" cy="235" r="15" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.5"/>
+<text x="545" y="239.3" font-family="JetBrains Mono, monospace" font-size="12" fill="#0a0a0f" text-anchor="middle">4</text>
+<circle cx="462.7" cy="187.5" r="15" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.5"/>
+<text x="462.7" y="191.8" font-family="JetBrains Mono, monospace" font-size="12" fill="#0a0a0f" text-anchor="middle">5</text>
+<circle cx="462.7" cy="92.5" r="15" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.5"/>
+<text x="462.7" y="96.8" font-family="JetBrains Mono, monospace" font-size="12" fill="#0a0a0f" text-anchor="middle">6</text>
+<circle cx="545" cy="140" r="19" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.5"/>
+<text x="545" y="144.7" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" text-anchor="middle">P</text>
+<text x="175" y="262" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">k = 6，15 條邊，邊權都是 c</text>
+<line x1="400" y1="258" x2="430" y2="258" stroke="#7c3aed" stroke-width="1.6" marker-end="url(#c13-mk-virt-p)"/>
+<text x="438" y="262" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="start">上車：城市 → P，邊權 c</text>
+<line x1="400" y1="282" x2="430" y2="282" stroke="#0f766e" stroke-width="1.6" marker-end="url(#c13-mk-virt-t)"/>
+<text x="438" y="286" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="start">下車：P → 城市，邊權 0</text>
+</svg>
+<div class="diagram-caption">圖：一家公司營運 6 座城市。左：兩兩相連需要 15 條邊。右：加入虛擬點 P 後，每座城市各有一條上車邊（邊權 c）與一條下車邊（邊權 0），共 12 條。城市數為 k 時，邊數由 k(k-1)/2 降為 2k。</div>
+</div>
+  <p>從城市 a 搭公司 i 前往城市 b，在新圖中對應路徑 a → P<sub>i</sub> → b，長度恰好是 c<sub>i</sub>。反過來，新圖中任何一條由城市到城市的路徑，每經過一次虛擬點就恰好付一次該公司的票價，也對應原題的一種搭乘方式。兩張圖中城市之間的最短距離因此相同，一家公司的邊數則由 k(k-1)/2 降為 2k。票價只放在上車的邊、下車的邊權為 0，每次搭乘才會恰好付一次。</p>
+  <h4>以範例推演</h4>
+  <p>範例有 5 座城市與 3 家公司，票價依序為 4、3、2，公司 1 營運城市 1、4、3，公司 2 營運城市 5、1，公司 3 營運城市 2、3、4、5。在新圖上從城市 1 做 Dijkstra，也就是每次取出目前距離最小、尚未確定的點，確定它的距離後用它更新相鄰的點，過程如下。</p>
+<table>
+  <thead><tr><th>取出的點</th><th>確定的距離</th><th>更新的點</th></tr></thead>
+  <tbody>
+    <tr><td>城市 1</td><td>0</td><td>P<sub>1</sub> = 4、P<sub>2</sub> = 3</td></tr>
+    <tr><td>P<sub>2</sub></td><td>3</td><td>城市 5 = 3</td></tr>
+    <tr><td>城市 5</td><td>3</td><td>P<sub>3</sub> = 3 + 2 = 5</td></tr>
+    <tr><td>P<sub>1</sub></td><td>4</td><td>城市 3 = 4、城市 4 = 4</td></tr>
+    <tr><td>城市 3、城市 4</td><td>4</td><td>無</td></tr>
+    <tr><td>P<sub>3</sub></td><td>5</td><td>城市 2 = 5</td></tr>
+    <tr><td>城市 2</td><td>5</td><td>無</td></tr>
+  </tbody>
+</table>
+  <p>城市 1 到 5 的最低花費依序為 0、5、4、4、3。城市 2 的路線是先搭公司 2 到城市 5，再搭公司 3 到城市 2，花費 3 + 2 = 5。</p>
+  <p>邊權為 0 的下車邊不影響正確性，Dijkstra 只要求邊權不是負數。令 K 為所有 k 的總和，新圖有 n + m 個點與 2K 條邊，時間複雜度是 O(n + m + K log K)。虛擬點的距離不需要輸出，但陣列大小要開成城市數加上公司數。</p>
+  <h4>其他常見的虛擬點</h4>
+  <ul>
+    <li>多源 BFS 等同於新增一個虛擬起點連到所有起點，見「多源 BFS」。</li>
+    <li>連邊的對象是一整段區間時，可以把線段樹的每個節點當成虛擬點，一個點連到一段區間只需要 O(log n) 條邊，稱為線段樹優化建圖。</li>
+  </ul>
+  <p class="cses-related">本章相關題目：<a href="#p3158">Bus Companies</a>。</p>
+</div>
+
+<div class="cses-tech" id="c13-per-source-bfs">
+  <h3>每個起點各做一次 BFS：圍長與奇偶分層</h3>
+  <p>需要任兩點之間的距離資訊時，Floyd-Warshall 演算法，也就是以三層迴圈逐一嘗試每個中繼點來求出所有點對最短距離的方法，需要 O(n<sup>3</sup>) 時間，n = 2500 時約 1.6·10<sup>10</sup> 次運算。邊沒有權重時，從每個點各做一次 BFS 更快，每次 O(n + m)，合計 O(n(n + m))。Graph Girth 與 Fixed Length Walk Queries 都滿足 n ≤ 2500、m ≤ 5000，正適合這種做法。</p>
+  <h4>圍長：BFS 樹與非樹邊</h4>
+  <p>圍長是圖中最短環的長度，環的長度是環上的邊數。固定一個起點 s 做 BFS，<code>dist[v]</code> 是 s 到 v 的距離，<code>par[v]</code> 是 BFS 第一次走到 v 時所在的點，第一次走到每個點時經過的邊構成一棵 BFS 樹。樹沒有環，因此任何環都至少用到一條不在樹上的邊。</p>
+  <p>BFS 在點 u 檢查鄰居 v 時，若 v 已經走過而且 v 不是 <code>par[u]</code>，邊 (u, v) 就不在樹上。從 s 沿著樹走到 u，經過邊 (u, v)，再沿著樹走回 s，是一條長度為 <code>dist[u] + dist[v] + 1</code> 的封閉路線。兩段樹上路線可能共用開頭的一段，去掉共用的部分後剩下一個環，環長不超過這個值，所以這個值不會小於圍長。</p>
+  <p>反過來，以最短環上的一點當起點時，環上至少有一條邊 (u, v) 不在 BFS 樹上。沿著環從起點往兩個方向分別走到 u 與 v，兩段長度加起來是環長減 1，而最短距離不會比這兩段長，所以這條邊算出的值不超過環長。結論是每個點都當一次起點，所有算出的值取最小值，恰好就是圍長；沒有算出任何值時，圖中沒有環。</p>
+<div class="diagram">
+<svg viewBox="0 0 720 242" xmlns="http://www.w3.org/2000/svg" aria-label="以點 2 為起點的 BFS 樹：第 1 層是點 1、4、5，第 2 層是點 3，非樹邊 (4, 5) 形成長度 3 的環，非樹邊 (4, 3) 算出 4">
+<line x1="285.5" y1="53.9" x2="184.5" y2="116.1" stroke="#0a0a0f" stroke-width="1.6"/>
+<line x1="300" y1="62" x2="300" y2="108" stroke="#0a0a0f" stroke-width="1.6"/>
+<line x1="314.5" y1="53.9" x2="415.5" y2="116.1" stroke="#0a0a0f" stroke-width="1.6"/>
+<line x1="170" y1="142" x2="170" y2="188" stroke="#0a0a0f" stroke-width="1.6"/>
+<line x1="285.5" y1="133.9" x2="184.5" y2="196.1" stroke="#6b6b7e" stroke-width="1.5" stroke-dasharray="5 4"/>
+<line x1="317" y1="125" x2="413" y2="125" stroke="#ff3d1f" stroke-width="2" stroke-dasharray="5 4"/>
+<circle cx="300" cy="45" r="17" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.5"/>
+<text x="300" y="49.7" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" text-anchor="middle">2</text>
+<circle cx="170" cy="125" r="17" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.5"/>
+<text x="170" y="129.7" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" text-anchor="middle">1</text>
+<circle cx="300" cy="125" r="17" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.5"/>
+<text x="300" y="129.7" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" text-anchor="middle">4</text>
+<circle cx="430" cy="125" r="17" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.5"/>
+<text x="430" y="129.7" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" text-anchor="middle">5</text>
+<circle cx="170" cy="205" r="17" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.5"/>
+<text x="170" y="209.7" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" text-anchor="middle">3</text>
+<text x="326" y="49" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="start">d=0</text>
+<text x="144" y="129" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="end">d=1</text>
+<text x="300" y="162" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">d=1</text>
+<text x="456" y="129" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="start">d=1</text>
+<text x="144" y="209" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="end">d=2</text>
+<text x="30" y="49" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="start">第 0 層</text>
+<text x="30" y="129" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="start">第 1 層</text>
+<text x="30" y="209" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="start">第 2 層</text>
+<text x="500" y="190" font-family="JetBrains Mono, monospace" font-size="12" fill="#ff3d1f" text-anchor="start">非樹邊 (4, 5)：1 + 1 + 1 = 3</text>
+<text x="500" y="214" font-family="JetBrains Mono, monospace" font-size="12" fill="#6b6b7e" text-anchor="start">非樹邊 (4, 3)：1 + 2 + 1 = 4</text>
+</svg>
+<div class="diagram-caption">圖：範例以點 2 為起點的 BFS 樹，實線是樹邊，虛線是非樹邊。非樹邊 (4, 5) 算出 1 + 1 + 1 = 3，對應環 2-4-5。</div>
+</div>
+  <p>上圖是 Graph Girth 範例以點 2 為起點的 BFS 樹，邊為 1-2、1-3、2-4、2-5、3-4、4-5。點 4 檢查鄰居 3 時，3 已經走過而且不是 <code>par[4]</code>，得到 1 + 2 + 1 = 4，對應環 2-1-3-4；接著檢查鄰居 5，得到 1 + 1 + 1 = 3，對應環 2-4-5，圍長為 3。</p>
+  <h4>剪枝</h4>
+  <p>與 u 相鄰的點距離至少是 <code>dist[u] - 1</code>，否則先走到那個點再走一步到 u 會更短，所以從 u 算出的環長至少是 <code>2 * dist[u]</code>。BFS 依距離由小到大取出點，一旦取出的點滿足 <code>2 * dist[u] &gt;= ans</code>，這次 BFS 不可能再找到更短的環，可以直接結束。這種提早略過不可能更好的搜尋稱為剪枝，最壞情況的複雜度不變，但圖中有短環時，每次 BFS 只會走訪起點附近的少數點。範例在取出距離為 2 的點 3 時，2 × 2 = 4 已不小於目前的答案 3，這次 BFS 就此結束。</p>
+  <div class="callout callout-warn"><div class="callout-icon">!</div><div class="callout-body"><strong>以父節點排除樹邊的前提</strong>以 <code>v != par[u]</code> 排除樹邊的前提是任兩點之間最多一條邊。有重邊時，兩條平行的邊會形成長度 2 的環，卻會被當成樹邊而略過，此時需改為記錄走到每個點所用的邊的編號，以編號判斷是否為樹邊。</div></div>
+  <h4>奇偶分層：恰好走 x 步</h4>
+  <p>Fixed Length Walk Queries 問的是能否從 a 出發、恰好走 x 步停在 b，途中可以重複經過點與邊。若能用 k 步走到 b，就一定能用 k + 2 步走到，在最後沿著任一條相鄰的邊走出去再走回來即可。因此只需要知道最短的偶數步數 d<sub>0</sub> 與最短的奇數步數 d<sub>1</sub>，x 為偶數時可行若且唯若 x ≥ d<sub>0</sub>，x 為奇數時可行若且唯若 x ≥ d<sub>1</sub>。</p>
+  <p>求這兩個值的方法是拆點：把每個點 v 拆成兩個狀態 (v, 0) 與 (v, 1)，分別代表抵達 v 時已走的步數為偶數或奇數。原圖的每條邊 u-v 在狀態之間連出 (u, 0)-(v, 1) 與 (u, 1)-(v, 0)，代表每走一步奇偶性就翻轉一次。原圖中恰好走 k 步的走法，正好對應狀態圖中從 (a, 0) 出發走 k 步、停在 (b, k mod 2) 的路徑，因此在狀態圖上從 (a, 0) 做 BFS，抵達 (b, 0) 與 (b, 1) 的距離就是 d<sub>0</sub> 與 d<sub>1</sub>。</p>
+<div class="diagram">
+<svg viewBox="0 0 720 262" xmlns="http://www.w3.org/2000/svg" aria-label="拆點後的狀態圖：上排是偶數步的狀態 (v, 0)，下排是奇數步的狀態 (v, 1)，原圖的每條邊變成兩條跨排的邊，標示從 (1, 0) 出發的 BFS 距離">
+<line x1="242.5" y1="86.5" x2="347.5" y2="183.5" stroke="#8f8fa0" stroke-width="1.3"/>
+<line x1="242.5" y1="183.5" x2="347.5" y2="86.5" stroke="#8f8fa0" stroke-width="1.3"/>
+<line x1="372.5" y1="86.5" x2="477.5" y2="183.5" stroke="#8f8fa0" stroke-width="1.3"/>
+<line x1="372.5" y1="183.5" x2="477.5" y2="86.5" stroke="#8f8fa0" stroke-width="1.3"/>
+<line x1="245.4" y1="82.1" x2="474.6" y2="187.9" stroke="#8f8fa0" stroke-width="1.3"/>
+<line x1="245.4" y1="187.9" x2="474.6" y2="82.1" stroke="#8f8fa0" stroke-width="1.3"/>
+<line x1="375.4" y1="82.1" x2="604.6" y2="187.9" stroke="#8f8fa0" stroke-width="1.3"/>
+<line x1="375.4" y1="187.9" x2="604.6" y2="82.1" stroke="#8f8fa0" stroke-width="1.3"/>
+<line x1="502.5" y1="86.5" x2="607.5" y2="183.5" stroke="#8f8fa0" stroke-width="1.3"/>
+<line x1="502.5" y1="183.5" x2="607.5" y2="86.5" stroke="#8f8fa0" stroke-width="1.3"/>
+<circle cx="230" cy="75" r="17" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.5"/>
+<text x="230" y="79.7" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" text-anchor="middle">1</text>
+<circle cx="230" cy="195" r="17" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.5"/>
+<text x="230" y="199.7" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" text-anchor="middle">1</text>
+<text x="230" y="49" font-family="JetBrains Mono, monospace" font-size="12" fill="#7c3aed" text-anchor="middle">0</text>
+<text x="230" y="231" font-family="JetBrains Mono, monospace" font-size="12" fill="#7c3aed" text-anchor="middle">3</text>
+<circle cx="360" cy="75" r="17" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.5"/>
+<text x="360" y="79.7" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" text-anchor="middle">2</text>
+<circle cx="360" cy="195" r="17" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.5"/>
+<text x="360" y="199.7" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" text-anchor="middle">2</text>
+<text x="360" y="49" font-family="JetBrains Mono, monospace" font-size="12" fill="#7c3aed" text-anchor="middle">2</text>
+<text x="360" y="231" font-family="JetBrains Mono, monospace" font-size="12" fill="#7c3aed" text-anchor="middle">1</text>
+<circle cx="490" cy="75" r="17" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.5"/>
+<text x="490" y="79.7" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" text-anchor="middle">3</text>
+<circle cx="490" cy="195" r="17" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.5"/>
+<text x="490" y="199.7" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" text-anchor="middle">3</text>
+<text x="490" y="49" font-family="JetBrains Mono, monospace" font-size="12" fill="#7c3aed" text-anchor="middle">2</text>
+<text x="490" y="231" font-family="JetBrains Mono, monospace" font-size="12" fill="#7c3aed" text-anchor="middle">1</text>
+<circle cx="620" cy="75" r="17" fill="#ccfbf1" stroke="#0f766e" stroke-width="1.5"/>
+<text x="620" y="79.7" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" text-anchor="middle">4</text>
+<circle cx="620" cy="195" r="17" fill="#ccfbf1" stroke="#0f766e" stroke-width="1.5"/>
+<text x="620" y="199.7" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" text-anchor="middle">4</text>
+<text x="620" y="49" font-family="JetBrains Mono, monospace" font-size="12" fill="#7c3aed" text-anchor="middle">2</text>
+<text x="620" y="231" font-family="JetBrains Mono, monospace" font-size="12" fill="#7c3aed" text-anchor="middle">3</text>
+<text x="30" y="79" font-family="JetBrains Mono, monospace" font-size="12" fill="#0a0a0f" text-anchor="start">偶數步 (v, 0)</text>
+<text x="30" y="199" font-family="JetBrains Mono, monospace" font-size="12" fill="#0a0a0f" text-anchor="start">奇數步 (v, 1)</text>
+<text x="30" y="252" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="start">從 1 到 4：最短偶數步 d0 = 2，最短奇數步 d1 = 3</text>
+</svg>
+<div class="diagram-caption">圖：範例圖拆點後的狀態圖。上排是偶數步的狀態，下排是奇數步的狀態，原圖的每條邊變成兩條跨排的邊，節點旁的數字是從 (1, 0) 出發的 BFS 距離。</div>
+</div>
+  <p>範例圖的邊為 1-2、2-3、1-3、2-4、3-4。從 (1, 0) 出發，抵達 (4, 0) 的距離是 2，例如 1→2→4，抵達 (4, 1) 的距離是 3，例如 1→2→3→4，因此從 1 到 4 恰好走 1 步不可行，走 5 步可行。圖若是二分圖，也就是點能分成兩群、每條邊都連接不同群的點，從 a 到 b 的步數奇偶性固定，另一種奇偶性的狀態永遠無法抵達。</p>
+  <h4>詢問依起點離線分組</h4>
+  <p>詢問多達 10<sup>5</sup> 筆，但不同的起點最多只有 n 個。若先把每個起點的 BFS 結果存成 n × n × 2 的表格再逐筆查表，表格約 50 MB，而且每次 BFS 都寫入表格中不同的一塊記憶體，存取較慢。改用離線處理，也就是先讀入全部詢問再統一回答：把起點相同的詢問分在同一組，對起點 s 做完 BFS 後立刻回答這一組，所有起點重複使用同一份大小為 2n 的距離陣列。存放距離的記憶體由 O(n<sup>2</sup>) 降為 O(n)，加上詢問共 O(n + q)，沒有詢問的起點直接跳過。</p>
+  <p>BFS 可以分層進行：第 t 層的狀態步數都是 t，奇偶性都是 t mod 2，所以每層只需要存點的編號。每次 BFS 有 2n 個狀態，每個狀態把相鄰的邊各檢查一次，n 個起點合計約 2500 × 25000 ≈ 6·10<sup>7</sup> 步。題解另外把鄰接串列改存成一整塊連續陣列，並把內層迴圈的 if 改成 <code>min</code> 與加法，這兩項改動不改變演算法，只減少 CPU 等待記憶體與分支預測失敗的時間。</p>
+  <p>拆點的概念可以推廣：狀態中加入步數除以 k 的餘數、是否已使用某種機會等額外資訊，都能用同樣的方式拆成多層，再在狀態圖上做 BFS 或 Dijkstra。</p>
+  <p class="cses-related">本章相關題目：<a href="#p1707">Graph Girth</a>、<a href="#p3357">Fixed Length Walk Queries</a>。</p>
+</div>
+
+<div class="cses-tech" id="c13-tree-sequence">
+  <h3>樹的序列表示：Prüfer 序列與走訪順序</h3>
+  <p>樹可以用一串數字表示，也能從這串數字還原。本章出現兩種表示法：Prüfer 序列把節點編號為 1 到 n 的樹轉成長度 n-2 的序列；二元樹的前序與中序走訪合起來，則能唯一決定一棵節點編號互不相同的二元樹。</p>
+  <h4>Prüfer 序列的編碼</h4>
+  <p>編碼時重複 n-2 次：移除目前編號最小的葉節點，也就是度數為 1 的節點，並記下它唯一的鄰居。最後剩下兩個節點，它們之間的邊不記錄。</p>
+  <p>節點 v 每有一個鄰居比它先被移除，v 就被記錄一次。v 被移除時只剩一個鄰居，最後剩下的兩個節點也只剩彼此，所以 v 在序列中出現的次數恰好是它的度數減 1。換句話說，度數等於出現次數加 1，序列中沒有出現的節點正是原本的葉節點。</p>
+  <h4>還原</h4>
+  <p>還原時先由出現次數算出每個節點的度數。每一步都要取出編號最小的葉節點，若每次都逐一掃描所有節點，需要 O(n<sup>2</sup>) 時間，n = 2·10<sup>5</sup> 時約 4·10<sup>10</sup> 次運算，因此把度數為 1 的節點放進小根堆，也就是堆頂為最小值的 <code>priority_queue</code>。依序處理序列中的每個數字 x：取出堆中編號最小的葉節點 <code>leaf</code>，輸出邊 <code>leaf</code> 與 x，再把 x 的度數減 1。x 的度數變成 1 代表 x 在後面的序列中不再出現，此時 x 成為新的葉節點並放進堆中。處理完 n-2 個數字後，堆中恰好剩下兩個節點，它們之間還有最後一條邊。</p>
+  <p>以 Prüfer Code 的範例 n = 5、序列 2 2 4 為例，節點 1 到 5 的度數依序為 1、3、1、2、1，還原過程如下表。</p>
+<table>
+  <thead><tr><th>步驟</th><th>x</th><th>目前的葉節點</th><th>取出的葉節點</th><th>輸出的邊</th><th>度數變化</th></tr></thead>
+  <tbody>
+    <tr><td>1</td><td>2</td><td>1、3、5</td><td>1</td><td>1-2</td><td>點 2 的度數變成 2</td></tr>
+    <tr><td>2</td><td>2</td><td>3、5</td><td>3</td><td>3-2</td><td>點 2 的度數變成 1，成為葉節點</td></tr>
+    <tr><td>3</td><td>4</td><td>2、5</td><td>2</td><td>2-4</td><td>點 4 的度數變成 1，成為葉節點</td></tr>
+    <tr><td>結尾</td><td></td><td>4、5</td><td></td><td>4-5</td><td></td></tr>
+  </tbody>
+</table>
+<div class="diagram">
+<svg viewBox="0 0 720 178" xmlns="http://www.w3.org/2000/svg" aria-label="Prüfer 序列範例還原出的樹：邊為 1-2、3-2、2-4、4-5，節點 1、3、2 依序被移除">
+<line x1="166.2" y1="55.2" x2="273.8" y2="89.8" stroke="#0a0a0f" stroke-width="1.5"/>
+<line x1="166.2" y1="134.8" x2="273.8" y2="100.2" stroke="#0a0a0f" stroke-width="1.5"/>
+<line x1="307" y1="95" x2="413" y2="95" stroke="#0a0a0f" stroke-width="1.5"/>
+<line x1="447" y1="95" x2="553" y2="95" stroke="#0a0a0f" stroke-width="1.5"/>
+<circle cx="150" cy="50" r="17" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.5"/>
+<text x="150" y="54.7" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" text-anchor="middle">1</text>
+<circle cx="150" cy="140" r="17" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.5"/>
+<text x="150" y="144.7" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" text-anchor="middle">3</text>
+<circle cx="290" cy="95" r="17" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.5"/>
+<text x="290" y="99.7" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" text-anchor="middle">2</text>
+<circle cx="430" cy="95" r="17" fill="#ccfbf1" stroke="#0f766e" stroke-width="1.5"/>
+<text x="430" y="99.7" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" text-anchor="middle">4</text>
+<circle cx="570" cy="95" r="17" fill="#ccfbf1" stroke="#0f766e" stroke-width="1.5"/>
+<text x="570" y="99.7" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" text-anchor="middle">5</text>
+<text x="126" y="54" font-family="JetBrains Mono, monospace" font-size="11" fill="#7c3aed" text-anchor="end">第 1 個移除，記下 2</text>
+<text x="126" y="144" font-family="JetBrains Mono, monospace" font-size="11" fill="#7c3aed" text-anchor="end">第 2 個移除，記下 2</text>
+<text x="290" y="136" font-family="JetBrains Mono, monospace" font-size="11" fill="#7c3aed" text-anchor="middle">第 3 個移除，記下 4</text>
+<text x="500" y="136" font-family="JetBrains Mono, monospace" font-size="11" fill="#0f766e" text-anchor="middle">最後剩下 4 與 5</text>
+</svg>
+<div class="diagram-caption">圖：序列 2 2 4 還原出的樹。編碼時依序移除葉節點 1、3、2，分別記下 2、2、4，最後剩下節點 4 與 5。</div>
+</div>
+  <p>每個節點最多進出堆各一次，時間複雜度是 O(n log n)。任何長度為 n-2、數值介於 1 到 n 的序列都能這樣還原出一棵樹，而且不同的樹得到不同的序列，因此節點編號為 1 到 n 的樹與這些序列一一對應，共有 n<sup>n-2</sup> 棵，這個結果稱為 Cayley 公式。還原也有 O(n) 的做法：以一個指標由小到大尋找葉節點，新產生的葉節點若編號比指標小，就立刻把它當成下一個要處理的葉節點。</p>
+  <h4>由前序與中序重建二元樹</h4>
+  <p>前序走訪的順序是根、左子樹、右子樹，中序是左子樹、根、右子樹，後序是左子樹、右子樹、根。Tree Traversals 給定前序與中序，要求後序。</p>
+  <p>前序的第一個節點是整棵樹的根。在中序中找到根的位置 p，左邊的節點都屬於左子樹，右邊的都屬於右子樹，左子樹的節點數也因此確定，前序中緊接在根後面的這些節點就是左子樹的前序。兩邊各自又是同樣的問題，可以遞迴求解，先輸出左子樹的後序，再輸出右子樹的後序，最後輸出根。</p>
+<div class="diagram">
+<svg viewBox="0 0 720 236" xmlns="http://www.w3.org/2000/svg" aria-label="由前序 5 3 2 1 4 與中序 3 5 1 2 4 重建二元樹：根是 5，左子樹只有 3，右子樹由 1、2、4 組成">
+<text x="86" y="66" font-family="JetBrains Mono, monospace" font-size="12" fill="#0a0a0f" text-anchor="end">前序</text>
+<text x="86" y="156" font-family="JetBrains Mono, monospace" font-size="12" fill="#0a0a0f" text-anchor="end">中序</text>
+<rect x="100" y="44" width="46" height="34" rx="0" fill="#ede9fe" stroke="#7c3aed" stroke-width="1"/>
+<text x="123" y="65.7" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" text-anchor="middle">5</text>
+<rect x="146" y="44" width="46" height="34" rx="0" fill="#dcfce7" stroke="#15803d" stroke-width="1"/>
+<text x="169" y="65.7" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" text-anchor="middle">3</text>
+<rect x="192" y="44" width="46" height="34" rx="0" fill="#ccfbf1" stroke="#0f766e" stroke-width="1"/>
+<text x="215" y="65.7" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" text-anchor="middle">2</text>
+<rect x="238" y="44" width="46" height="34" rx="0" fill="#ccfbf1" stroke="#0f766e" stroke-width="1"/>
+<text x="261" y="65.7" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" text-anchor="middle">1</text>
+<rect x="284" y="44" width="46" height="34" rx="0" fill="#ccfbf1" stroke="#0f766e" stroke-width="1"/>
+<text x="307" y="65.7" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" text-anchor="middle">4</text>
+<rect x="100" y="134" width="46" height="34" rx="0" fill="#dcfce7" stroke="#15803d" stroke-width="1"/>
+<text x="123" y="155.7" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" text-anchor="middle">3</text>
+<rect x="146" y="134" width="46" height="34" rx="0" fill="#ede9fe" stroke="#7c3aed" stroke-width="1"/>
+<text x="169" y="155.7" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" text-anchor="middle">5</text>
+<rect x="192" y="134" width="46" height="34" rx="0" fill="#ccfbf1" stroke="#0f766e" stroke-width="1"/>
+<text x="215" y="155.7" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" text-anchor="middle">1</text>
+<rect x="238" y="134" width="46" height="34" rx="0" fill="#ccfbf1" stroke="#0f766e" stroke-width="1"/>
+<text x="261" y="155.7" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" text-anchor="middle">2</text>
+<rect x="284" y="134" width="46" height="34" rx="0" fill="#ccfbf1" stroke="#0f766e" stroke-width="1"/>
+<text x="307" y="155.7" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" text-anchor="middle">4</text>
+<text x="123" y="96" font-family="JetBrains Mono, monospace" font-size="11" fill="#7c3aed" text-anchor="middle">根</text>
+<text x="169" y="96" font-family="JetBrains Mono, monospace" font-size="11" fill="#15803d" text-anchor="middle">左</text>
+<text x="261" y="96" font-family="JetBrains Mono, monospace" font-size="11" fill="#0f766e" text-anchor="middle">右子樹</text>
+<text x="123" y="196" font-family="JetBrains Mono, monospace" font-size="11" fill="#15803d" text-anchor="middle">左</text>
+<text x="169" y="196" font-family="JetBrains Mono, monospace" font-size="11" fill="#7c3aed" text-anchor="middle">根</text>
+<text x="261" y="196" font-family="JetBrains Mono, monospace" font-size="11" fill="#0f766e" text-anchor="middle">右子樹</text>
+<line x1="547.2" y1="56.2" x2="492.8" y2="103.8" stroke="#0a0a0f" stroke-width="1.5"/>
+<line x1="572.8" y1="56.2" x2="627.2" y2="103.8" stroke="#0a0a0f" stroke-width="1.5"/>
+<line x1="632" y1="130" x2="608" y2="175" stroke="#0a0a0f" stroke-width="1.5"/>
+<line x1="648" y1="130" x2="672" y2="175" stroke="#0a0a0f" stroke-width="1.5"/>
+<circle cx="560" cy="45" r="17" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.5"/>
+<text x="560" y="49.7" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" text-anchor="middle">5</text>
+<circle cx="480" cy="115" r="17" fill="#dcfce7" stroke="#15803d" stroke-width="1.5"/>
+<text x="480" y="119.7" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" text-anchor="middle">3</text>
+<circle cx="640" cy="115" r="17" fill="#ccfbf1" stroke="#0f766e" stroke-width="1.5"/>
+<text x="640" y="119.7" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" text-anchor="middle">2</text>
+<circle cx="600" cy="190" r="17" fill="#ccfbf1" stroke="#0f766e" stroke-width="1.5"/>
+<text x="600" y="194.7" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" text-anchor="middle">1</text>
+<circle cx="680" cy="190" r="17" fill="#ccfbf1" stroke="#0f766e" stroke-width="1.5"/>
+<text x="680" y="194.7" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" text-anchor="middle">4</text>
+<text x="400" y="225" font-family="JetBrains Mono, monospace" font-size="12" fill="#0a0a0f" text-anchor="middle">後序：3 1 4 2 5</text>
+</svg>
+<div class="diagram-caption">圖：前序的第一個節點 5 是根，它在中序中的位置把其餘節點分成左子樹 {3} 與右子樹 {1, 2, 4}，兩邊各自遞迴，最後得到後序 3 1 4 2 5。</div>
+</div>
+  <p>每次都在中序中逐一尋找根的位置要花 O(n) 時間，樹是一條鏈時總共需要 O(n<sup>2</sup>)，因此先用陣列 <code>pos[v]</code> 記下每個節點在中序中的位置，每次查詢只要 O(1)。遞迴函式 <code>solve(l, r)</code> 負責中序位置 l 到 r 的子樹，處理順序是先取根、再遞迴左子樹、最後遞迴右子樹，恰好與前序相同，因此不必傳入前序的範圍，只要用一個全域索引依序取用前序的元素，每次進入一棵非空的子樹時取到的就是它的根。每個節點只當一次子樹的根，時間複雜度是 O(n)，樹是一條鏈時遞迴深度可達 n。</p>
+  <div class="callout callout-warn"><div class="callout-icon">!</div><div class="callout-body"><strong>前序加後序無法唯一決定二元樹</strong>前序與後序都把根放在一端，節點只有一個子節點時，無法分辨這個子節點在左邊還是右邊。例如根 1 只有一個子節點 2，不論 2 在左或在右，前序都是 1 2、後序都是 2 1。重建二元樹時需要中序。</div></div>
+  <p class="cses-related">本章相關題目：<a href="#p1134">Prüfer Code</a>、<a href="#p1702">Tree Traversals</a>。</p>
+</div>
+
+<div class="cses-tech" id="c13-topo">
+  <h3>拓撲排序的變形</h3>
+  <p>有向圖的拓撲排序是把所有點排成一列，使每條邊都由前面的點指向後面的點。拓撲排序存在若且唯若圖中沒有有向環，這種圖稱為 DAG，也就是有向無環圖。本章有四題以不同方式使用拓撲排序：判斷是否有環、把無向邊定向成無環、在順序上加入優先規則，以及沿著拓撲順序做 DP。</p>
+  <h4>Kahn 演算法與環的判斷</h4>
+  <p>Kahn 演算法不斷取出入度為 0 的點，也就是所有前置點都已排入的點，把它接在目前順序的最後，並把它指向的點入度減 1。環上的每個點都有一條來自環上前一個點的入邊，考慮環上第一個被取出的點，取出時它在環上的前一個點還沒被取出，入度至少為 1，產生矛盾，所以環上的點永遠不會被取出。反過來，沒被取出的點在剩下的點中仍有入邊，沿著入邊一直往回走，最後必定重複遇到某個點而形成環。</p>
+  <p>因此取出的點數少於 n 若且唯若圖中有環，時間複雜度是 O(n + m)。Flight Route Requests 用這個性質判斷每個連通塊是否含有環：有 s 座城市的連通塊，沒有環時 s − 1 條航線即可，有環時需要 s 條。</p>
+  <h4>依任意排列定向必定無環</h4>
+  <p>Acyclic Graph Edges 要把無向邊定向成沒有環。任取一種點的排列，把每條邊定成由排在前面的點指向排在後面的點，沿著任何一條有向路線，經過的點在排列中的位置都嚴格遞增，不可能回到出發點，因此一定沒有環。最簡單的排列是 1, 2, …, n，也就是每條邊都由編號小的點指向編號大的點，連圖都不需要建。</p>
+  <h4>優先規則：字典序最小與編號小的盡量前面</h4>
+  <p>Kahn 演算法的每一步可能有多個入度為 0 的點可選。把佇列換成小根堆，每次取出編號最小的點，得到的是字典序最小的拓撲排序。</p>
+  <p>Course Schedule II 的要求不同：先讓課程 1 的位置盡量前面，在此前提下再讓課程 2 盡量前面，依此類推。這與字典序最小並不相同，例如 n = 3 且只有一條邊 3 → 1 時，字典序最小的順序 2 3 1 把課程 1 排在第 3 位，但順序 3 1 2 把課程 1 排在第 2 位。由前往後挑選時看不到後面的需求，先挑 2 反而讓課程 1 的前置課程 3 被延後。</p>
+  <p>正確的做法是由後往前決定順序。最後一個位置只能放沒有後續點的點，也就是出度為 0 的點，在這些點中挑編號最大的 x 放在最後，再把 x 從圖中移除，重複同樣的步驟。這個選法的正確性可以用交換論證說明：</p>
+  <ol>
+    <li>假設某個最佳順序的最後一個點是 y 而不是 x。把 x 移到最後，因為 x 沒有後續點，新順序仍然合法，原本排在 x 後面的點都往前一格，其餘的點位置不變。</li>
+    <li>若原本排在 x 後面的點中有編號比 x 小的，其中編號最小的點往前了一格，比它更小的點位置都不變，新順序更好，產生矛盾。</li>
+    <li>所以排在 x 後面的點編號都比 x 大，其中包含 y。但 y 排在最後，同樣沒有後續點，這與 x 是沒有後續點的點中編號最大的互相矛盾。</li>
+  </ol>
+  <p>實作上把每條邊反向，以大根堆每次取出編號最大、出度為 0 的點，最後把得到的順序反轉，時間複雜度是 O(n log n + m)。下表比較兩種做法在 n = 3、邊 3 → 1 時的過程。</p>
+<table>
+  <thead><tr><th>做法</th><th>每一步可選的點</th><th>依序取出</th><th>結果</th><th>課程 1 的位置</th></tr></thead>
+  <tbody>
+    <tr><td>小根堆，由前往後</td><td>{2, 3}、{3}、{1}</td><td>2、3、1</td><td>2 3 1</td><td>第 3 位</td></tr>
+    <tr><td>反向圖與大根堆，由後往前</td><td>{1, 2}、{1}、{3}</td><td>2、1、3</td><td>反轉後為 3 1 2</td><td>第 2 位</td></tr>
+  </tbody>
+</table>
+  <h4>沿著拓撲順序做 DP</h4>
+  <p>Split into Two Paths 要把 DAG 的所有點分成兩條沿著邊前進的路徑，其中一條可以是空的。枚舉每個點屬於哪一條路徑需要 2<sup>n</sup> 種，必須利用 DAG 的結構。每條邊都由拓撲順序前面的點指向後面的點，所以任何一條路徑上的點在拓撲順序中都由前往後排列，可以依拓撲順序 t<sub>1</sub>, t<sub>2</sub>, …, t<sub>n</sub> 逐一決定每個點接在哪一條路徑後面。</p>
+  <p>處理完前 i 個點時，其中一條路徑一定以 t<sub>i</sub> 結尾，另一條以某個更早的點 t<sub>j</sub> 結尾，j = 0 代表另一條還是空的，因此狀態只需要記錄 j。令 S 為所有可能的 j，一開始 S = {0}。下一個點 t<sub>i+1</sub> 有兩種接法：</p>
+  <ul>
+    <li>接在 t<sub>i</sub> 後面，需要邊 t<sub>i</sub> → t<sub>i+1</sub>，另一條的結尾不變，S 中原有的狀態都保留；沒有這條邊時，原有的狀態全部作廢。</li>
+    <li>接在另一條的結尾 t<sub>j</sub> 後面，其中 j 屬於 S，需要 j = 0 或邊 t<sub>j</sub> → t<sub>i+1</sub>。接上之後 t<sub>i</sub> 成為另一條的結尾，因此加入新狀態 i。</li>
+  </ul>
+<div class="diagram">
+<svg viewBox="0 0 720 236" xmlns="http://www.w3.org/2000/svg" aria-label="依拓撲順序 3、1、4、5、2 排列的點，路徑 3 到 4 到 5 與路徑 1 到 2 把所有點分成兩條，邊 1 到 4 沒有使用">
+<defs><marker id="c13-mk-topo-p" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#7c3aed"/></marker><marker id="c13-mk-topo-g" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#15803d"/></marker><marker id="c13-mk-topo-m" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#6b6b7e"/></marker></defs>
+<path d="M 123.1 99.1 Q 230 10 335.4 97.8" fill="none" stroke="#7c3aed" stroke-width="2" marker-end="url(#c13-mk-topo-p)"/>
+<line x1="367" y1="110" x2="451" y2="110" stroke="#7c3aed" stroke-width="2" marker-end="url(#c13-mk-topo-p)"/>
+<path d="M 244.1 119.4 Q 410 230 574.2 120.5" fill="none" stroke="#15803d" stroke-width="2" marker-end="url(#c13-mk-topo-g)"/>
+<line x1="247" y1="110" x2="331" y2="110" stroke="#6b6b7e" stroke-width="1.4" stroke-dasharray="5 4" marker-end="url(#c13-mk-topo-m)"/>
+<circle cx="110" cy="110" r="17" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.5"/>
+<text x="110" y="114.7" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" text-anchor="middle">3</text>
+<text x="110" y="82" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">t1</text>
+<circle cx="230" cy="110" r="17" fill="#dcfce7" stroke="#15803d" stroke-width="1.5"/>
+<text x="230" y="114.7" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" text-anchor="middle">1</text>
+<text x="230" y="82" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">t2</text>
+<circle cx="350" cy="110" r="17" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.5"/>
+<text x="350" y="114.7" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" text-anchor="middle">4</text>
+<text x="350" y="82" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">t3</text>
+<circle cx="470" cy="110" r="17" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.5"/>
+<text x="470" y="114.7" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" text-anchor="middle">5</text>
+<text x="470" y="82" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">t4</text>
+<circle cx="590" cy="110" r="17" fill="#dcfce7" stroke="#15803d" stroke-width="1.5"/>
+<text x="590" y="114.7" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" text-anchor="middle">2</text>
+<text x="590" y="82" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">t5</text>
+<line x1="100" y1="214" x2="130" y2="214" stroke="#7c3aed" stroke-width="2"/>
+<text x="138" y="218" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="start">路徑 3 → 4 → 5</text>
+<line x1="300" y1="214" x2="330" y2="214" stroke="#15803d" stroke-width="2"/>
+<text x="338" y="218" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="start">路徑 1 → 2</text>
+<line x1="470" y1="214" x2="500" y2="214" stroke="#6b6b7e" stroke-width="1.4" stroke-dasharray="5 4"/>
+<text x="508" y="218" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="start">沒有使用的邊 1 → 4</text>
+</svg>
+<div class="diagram-caption">圖：Split into Two Paths 範例一的點依拓撲順序 t1 到 t5 排列，每條邊都由左指向右。兩條路徑 3 → 4 → 5（紫）與 1 → 2（綠）涵蓋所有點，邊 1 → 4（灰色虛線）沒有使用。</div>
+</div>
+  <p>範例一的邊為 1 → 2、1 → 4、3 → 4、4 → 5，求得的拓撲順序是 3、1、4、5、2，S 的變化如下表。</p>
+<table>
+  <thead><tr><th>加入的點</th><th>有邊 t<sub>i</sub> → t<sub>i+1</sub></th><th>能接上另一條結尾的狀態</th><th>處理後的 S</th></tr></thead>
+  <tbody>
+    <tr><td>t<sub>1</sub> = 3</td><td></td><td></td><td>{0}</td></tr>
+    <tr><td>t<sub>2</sub> = 1</td><td>否，沒有 3 → 1</td><td>0，點 1 成為另一條的開頭</td><td>{1}</td></tr>
+    <tr><td>t<sub>3</sub> = 4</td><td>是，1 → 4</td><td>1，即 3 → 4</td><td>{1, 2}</td></tr>
+    <tr><td>t<sub>4</sub> = 5</td><td>是，4 → 5</td><td>無</td><td>{1, 2}</td></tr>
+    <tr><td>t<sub>5</sub> = 2</td><td>否，沒有 5 → 2</td><td>2，即 1 → 2</td><td>{4}</td></tr>
+  </tbody>
+</table>
+  <p>最後 S 不是空的，往回推得到兩條路徑 1 → 2 與 3 → 4 → 5。過程中 S 變成空集合時無解。判斷第二種接法時，逐一查看 t<sub>i+1</sub> 的入邊，用陣列標記檢查起點的位置是否在 S 中；每個位置最多加入與移除各一次，查看入邊的總成本是 O(m)，整體為 O(n + m)。還原路徑時，記錄每次加入狀態 i 時 t<sub>i+1</sub> 接在哪個位置後面，最後從任一個剩下的狀態往回推。</p>
+  <p class="cses-related">本章相關題目：<a href="#p1757">Course Schedule II</a>、<a href="#p1756">Acyclic Graph Edges</a>、<a href="#p1699">Flight Route Requests</a>、<a href="#p3358">Split into Two Paths</a>。</p>
+</div>
+
+<div class="cses-tech" id="c13-dsu">
+  <h3>並查集與離線倒序處理</h3>
+  <p>並查集維護多個互不相交的集合，支援兩種操作：合併兩個集合，以及查詢某個元素屬於哪個集合。圖論中最常見的用途是動態維護連通塊：每加入一條邊就合併兩端所在的集合，兩點連通若且唯若它們在同一個集合。若每次加邊後都用 BFS 重新計算連通塊，m 次加邊需要 O(m(n + m)) 時間。</p>
+  <h4>結構與兩個優化</h4>
+  <p>每個集合是一棵樹，樹根是集合的代表元素。<code>parent[x]</code> 是 x 的父節點，樹根的父節點是自己，一開始用 <code>iota</code> 把 <code>parent</code> 依序填成 0, 1, 2, …，代表每個元素自成一個集合。<code>find(x)</code> 沿著 <code>parent</code> 往上找到樹根，兩個元素的樹根相同就代表在同一個集合；<code>unite(a, b)</code> 把其中一個樹根接到另一個樹根底下。</p>
+  <p>只靠這兩個操作，樹可能退化成一條長鏈，每次查詢需要 O(n)。實務上同時使用兩個優化。路徑壓縮在 <code>find</code> 回傳前把路過的點直接接到樹根上，之後查詢同一批點只需要一步；按大小合併以 <code>sz</code> 記錄每個集合的大小，合併時把小的集合接到大的底下，樹高不超過 log n。兩者一起使用時，每次操作的均攤時間是 O(α(n))，α 是反阿克曼函數，在任何實際的 n 都不超過 4，可以視為常數。</p>
+<div class="diagram">
+<svg viewBox="0 0 720 282" xmlns="http://www.w3.org/2000/svg" aria-label="路徑壓縮示意圖：左邊 find(4) 之前，4 的父節點是 3、3 的父節點是 2、2 的父節點是樹根 1；右邊壓縮之後 2、3、4 都直接接到樹根 1">
+<defs><marker id="c13-mk-dsu" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#6b6b7e"/></marker><marker id="c13-mk-dsu-p" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#7c3aed"/></marker></defs>
+<text x="150" y="24" font-family="Syne, sans-serif" font-size="13" fill="#0a0a0f" text-anchor="middle" font-weight="700">find(4) 之前</text>
+<text x="560" y="24" font-family="Syne, sans-serif" font-size="13" fill="#0a0a0f" text-anchor="middle" font-weight="700">find(4) 之後</text>
+<line x1="118.9" y1="110.5" x2="140" y2="76.2" stroke="#7c3aed" stroke-width="1.6" marker-end="url(#c13-mk-dsu-p)"/>
+<line x1="189.6" y1="111.5" x2="161.6" y2="75.1" stroke="#6b6b7e" stroke-width="1.6" marker-end="url(#c13-mk-dsu)"/>
+<line x1="110" y1="173" x2="110" y2="144" stroke="#7c3aed" stroke-width="1.6" marker-end="url(#c13-mk-dsu-p)"/>
+<line x1="110" y1="238" x2="110" y2="209" stroke="#7c3aed" stroke-width="1.6" marker-end="url(#c13-mk-dsu-p)"/>
+<circle cx="150" cy="60" r="17" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.5"/>
+<text x="150" y="64.7" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" text-anchor="middle">1</text>
+<circle cx="110" cy="125" r="17" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.5"/>
+<text x="110" y="129.7" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" text-anchor="middle">2</text>
+<circle cx="200" cy="125" r="17" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.5"/>
+<text x="200" y="129.7" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" text-anchor="middle">5</text>
+<circle cx="110" cy="190" r="17" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.5"/>
+<text x="110" y="194.7" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" text-anchor="middle">3</text>
+<circle cx="110" cy="255" r="17" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.5"/>
+<text x="110" y="259.7" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" text-anchor="middle">4</text>
+<line x1="452.8" y1="163.8" x2="545.7" y2="82.5" stroke="#7c3aed" stroke-width="1.6" marker-end="url(#c13-mk-dsu-p)"/>
+<line x1="526.1" y1="159.1" x2="553.2" y2="87.8" stroke="#7c3aed" stroke-width="1.6" marker-end="url(#c13-mk-dsu-p)"/>
+<line x1="593.9" y1="159.1" x2="566.8" y2="87.8" stroke="#7c3aed" stroke-width="1.6" marker-end="url(#c13-mk-dsu-p)"/>
+<line x1="667.2" y1="163.8" x2="574.3" y2="82.5" stroke="#6b6b7e" stroke-width="1.6" marker-end="url(#c13-mk-dsu)"/>
+<circle cx="560" cy="70" r="17" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.5"/>
+<text x="560" y="74.7" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" text-anchor="middle">1</text>
+<circle cx="440" cy="175" r="17" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.5"/>
+<text x="440" y="179.7" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" text-anchor="middle">2</text>
+<circle cx="520" cy="175" r="17" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.5"/>
+<text x="520" y="179.7" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" text-anchor="middle">3</text>
+<circle cx="600" cy="175" r="17" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.5"/>
+<text x="600" y="179.7" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" text-anchor="middle">4</text>
+<circle cx="680" cy="175" r="17" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.5"/>
+<text x="680" y="179.7" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" text-anchor="middle">5</text>
+<line x1="290" y1="150" x2="380" y2="150" stroke="#6b6b7e" stroke-width="1.6" marker-end="url(#c13-mk-dsu)"/>
+<text x="335" y="138" font-family="JetBrains Mono, monospace" font-size="12" fill="#6b6b7e" text-anchor="middle">路徑壓縮</text>
+<text x="560" y="235" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">樹高變小，之後的 find 更快</text>
+</svg>
+<div class="diagram-caption">圖：路徑壓縮。find(4) 沿著 4 → 3 → 2 → 1 找到樹根 1，回傳前把路過的點都直接接到樹根上，之後查詢這些點只需要一步。箭頭指向父節點。</div>
+</div>
+  <h4>倒序處理：刪邊改成加邊</h4>
+  <p>並查集只能合併，無法把一個集合拆開。Network Breakdown 依序刪除 k 條邊，要求每次刪除後的連通塊數量，無法直接模擬。這時把整個過程倒過來看：從全部刪除完成後的狀態往回走，每往回一步就是把一條邊加回去，正好是並查集擅長的操作。這需要先讀完全部操作再計算答案，這種做法稱為離線處理。</p>
+  <ol>
+    <li>先合併所有從未被刪除的邊，得到全部刪除完成後的狀態。<code>comps</code> 記錄目前的連通塊數，一開始為 n，每次成功合併兩個不同的集合就減 1。</li>
+    <li>i 由 k − 1 往 0 倒著處理，先記錄 <code>ans[i] = comps</code>，也就是第 i 次刪除後的數量，再把第 i 次刪除的邊加回去。</li>
+    <li>最後依原本的順序輸出 <code>ans</code>。</li>
+  </ol>
+  <p>範例有 5 台電腦與連線 1-2、1-3、2-3、3-4、4-5，依序刪除 3-4、2-3、4-5，倒序處理的過程如下表，輸出為 2 2 3。</p>
+<table>
+  <thead><tr><th>時間點</th><th>動作</th><th>連通塊</th><th>comps</th></tr></thead>
+  <tbody>
+    <tr><td>開始</td><td>合併從未刪除的 1-2、1-3</td><td>{1, 2, 3}、{4}、{5}</td><td>3</td></tr>
+    <tr><td>i = 2</td><td>記錄 ans[2] = 3，加回 4-5</td><td>{1, 2, 3}、{4, 5}</td><td>2</td></tr>
+    <tr><td>i = 1</td><td>記錄 ans[1] = 2，加回 2-3</td><td>不變</td><td>2</td></tr>
+    <tr><td>i = 0</td><td>記錄 ans[0] = 2，加回 3-4</td><td>{1, 2, 3, 4, 5}</td><td>1</td></tr>
+  </tbody>
+</table>
+  <div class="callout callout-tip"><div class="callout-icon">i</div><div class="callout-body"><strong>刪除難、加入易時，考慮倒序</strong>許多資料結構只擅長加入、不擅長刪除。所有操作事先已知時，倒著處理就能把刪除變成加入。遇到「依序刪除、每次刪除後回答」的題目，先檢查倒序之後是否變成單純的加入。</div></div>
+  <h4>依邊權順序合併：計算每條邊的貢獻</h4>
+  <p>Transfer Speeds Sum 要求樹上所有點對之間路徑最小邊權的總和。點對約有 n<sup>2</sup>/2 個，n = 2·10<sup>5</sup> 時約 2·10<sup>10</sup> 個，無法逐一計算，因此改從邊的角度思考：每條邊恰好決定了多少個點對的答案。</p>
+  <p>把邊依權重由大到小排序，從沒有邊的狀態開始依序加入並合併。加入權重為 x 的邊 a-b 時，若兩端所在的集合大小分別是 s<sub>a</sub> 與 s<sub>b</sub>，這兩個集合之間的 s<sub>a</sub> × s<sub>b</sub> 個點對在這一刻第一次連通。它們的路徑必定經過這條邊，路徑上其他的邊都更早加入、權重不小於 x，所以路徑的最小邊權恰好是 x。答案就是所有邊的 x × s<sub>a</sub> × s<sub>b</sub> 總和，範例中依序加入權重 5、2、1 的邊，貢獻分別是 5 × 1 × 1、2 × 2 × 1、1 × 3 × 1，總和為 12。</p>
+  <p>同樣的想法也出現在 MST：Kruskal 演算法依權重由小到大加邊，兩點第一次連通時加入的那條邊，就是兩點在 MST 上路徑的最大邊權，詳見下一個技巧。</p>
+  <h4>注意事項</h4>
+  <ul>
+    <li>s<sub>a</sub> × s<sub>b</sub> 可達 10<sup>10</sup>，乘上權重後更大，相乘前以 <code>1LL *</code> 先轉型，總和使用 <code>long long</code>。</li>
+    <li>同時需要兩個並查集時，把 <code>parent</code>、<code>sz</code> 與兩個函式包成 <code>struct</code>，MST Edge Set Check 即是如此。</li>
+    <li>樹根可以附帶整個集合的資訊。Flight Route Requests 以並查集求出忽略方向後的連通塊，再把「是否含有環」標記在每個連通塊的樹根上，答案是 n 減去連通塊數，再加上含有環的連通塊數。</li>
+  </ul>
+  <p class="cses-related">本章相關題目：<a href="#p3111">Transfer Speeds Sum</a>、<a href="#p3407">MST Edge Check</a>、<a href="#p3408">MST Edge Set Check</a>、<a href="#p3409">MST Edge Cost</a>、<a href="#p1677">Network Breakdown</a>、<a href="#p1699">Flight Route Requests</a>。</p>
+</div>
+
+<div class="cses-tech" id="c13-mst">
+  <h3>MST 的邊性質</h3>
+  <p>MST，也就是最小生成樹，是連通所有點且邊權總和最小的樹。Kruskal 演算法把邊依權重由小到大排序後依序檢查，兩端還不連通就選入，已經連通就跳過，選入的邊構成一棵 MST。同一張圖的 MST 可能不只一棵，本章三題分別問：一條邊能否出現在某棵 MST 中、一組邊能否同時出現在同一棵 MST 中，以及強制包含某條邊時生成樹的最小總權重。</p>
+  <h4>單一條邊：只看權重更小的邊</h4>
+  <p>逐條把邊強制選入再重新執行一次 Kruskal，需要 O(m · m log m) 時間，m = 2·10<sup>5</sup> 時遠超過時限，因此要找出不必重做的判斷條件。Kruskal 只在兩端已經連通時才跳過一條邊，跳過的邊不改變連通狀態。所以開始檢查權重 w 的邊之前，連通狀態恰好等於只使用權重小於 w 的所有邊時的狀態，與同權重的邊之間的檢查順序無關。</p>
+  <p>由此得到判斷方法：邊 e = (a, b, w) 能出現在某棵 MST 中，若且唯若 a 與 b 無法只靠權重小於 w 的邊連通。若無法連通，把 e 排在同權重的邊中最先檢查，Kruskal 就會選入它。若可以連通，任何包含 e 的生成樹拿掉 e 後會分成兩半，a 到 b 那條全由較小權重組成的路線上必有一條邊跨越兩半，換成那條邊會得到總權重更小的生成樹，所以包含 e 的生成樹都不是 MST。</p>
+  <p>實作時把邊依權重排序，每次取出權重相同的一整段，先用並查集判斷段內每條邊的兩端是否已經連通，判斷完整段之後才把整段合併。MST Edge Check 範例的處理過程如下表。</p>
+<table>
+  <thead><tr><th>權重</th><th>這一段的邊</th><th>判斷前的連通塊</th><th>結果</th></tr></thead>
+  <tbody>
+    <tr><td>1</td><td>3-4</td><td>每個點各自一塊</td><td>3-4：YES</td></tr>
+    <tr><td>2</td><td>1-3、2-4</td><td>{3, 4}、{1}、{2}、{5}</td><td>1-3：YES，2-4：YES</td></tr>
+    <tr><td>3</td><td>3-5、4-5</td><td>{1, 2, 3, 4}、{5}</td><td>3-5：YES，4-5：YES</td></tr>
+    <tr><td>4</td><td>1-2</td><td>{1, 2, 3, 4, 5}</td><td>1-2：NO</td></tr>
+  </tbody>
+</table>
+  <div class="callout callout-warn"><div class="callout-icon">!</div><div class="callout-body"><strong>同權重的邊要先判斷、後合併</strong>若判斷完一條就立刻合併，同一段中後面的邊會受到前面同權重邊的影響。上例中若先合併 3-5，4-5 的兩端已經連通而被誤判為 NO，但把 4-5 排在 3-5 之前檢查時，它同樣會被 Kruskal 選入。</div></div>
+  <h4>一組邊：縮點後不能形成環</h4>
+  <p>MST Edge Set Check 要判斷一組邊能否同時出現在同一棵 MST 中，逐條判斷並不足夠。把只用權重小於 w 的邊所形成的每個連通塊縮成一個點，稱為縮點，檢查權重 w 的邊就等同於在這些縮點之間挑選不形成環的邊。一組邊可以同時出現的條件是：對每一種權重 w，組內權重為 w 的邊在縮點之間不形成環，兩端落在同一個縮點的邊也算形成環。</p>
+  <p>條件成立時，讓 Kruskal 在每一種權重都先檢查組內的邊，這些邊在縮點之間不形成環，會全部被選入。條件不成立時，任何一棵 MST 中權重小於 w 的邊都已經把每個縮點的內部連通，組內這些邊放回原圖會與它們一起形成環，不可能同時出現。</p>
+  <p>實作分成兩個階段。第一階段照權重分段執行 Kruskal，合併每一段之前，記錄段內每條邊兩端點所在連通塊的樹根 <code>ra[e]</code> 與 <code>rb[e]</code>，也就是兩端點所在縮點的編號。第二階段處理每一組詢問：組內的邊依權重排序後逐段檢查，用另一個並查集合併每條邊的 <code>ra[e]</code> 與 <code>rb[e]</code>，兩者已經在同一個集合就代表形成環。每段檢查完只還原用過的縮點，而不重新初始化整個並查集，每組的花費才會與組的大小成正比。</p>
+  <p>範例的第四組詢問是邊 3-5 與 4-5，權重都是 3。權重小於 3 的邊把點 1、2、3、4 縮成一點，兩條邊都連接這個縮點與點 5，形成環，因此答案是 NO，雖然這兩條邊各自都能出現在某棵 MST 中。</p>
+  <h4>強制包含一條邊：換掉路徑上的最大邊</h4>
+  <p>MST Edge Cost 要求包含邊 e = (a, b, w) 的生成樹的最小總權重。先求出一棵 MST 與它的總權重 total。把 e 加進 MST 會形成一個環，由 e 與 MST 上 a 到 b 的路徑組成，要恢復成樹必須拿掉環上的一條邊。e 不能拿掉，因此拿掉路徑上權重最大的邊，答案是 total 減去路徑最大邊權再加上 w。e 本身就在 MST 中時，路徑就是 e 自己，公式的結果恰好是 total，兩種情況不必分開處理。</p>
+<div class="diagram">
+<svg viewBox="0 0 720 262" xmlns="http://www.w3.org/2000/svg" aria-label="MST Edge Cost 範例：MST 由邊 3-4、1-3、2-4、4-5 組成，總權重 8；強制加入邊 1-2 時形成環 1-3-4-2-1，拿掉路徑上權重 2 的邊，總權重 10">
+<line x1="305.6" y1="66.8" x2="434.4" y2="123.2" stroke="#6b6b7e" stroke-width="1.4" stroke-dasharray="5 4"/>
+<line x1="305.6" y1="193.2" x2="434.4" y2="136.8" stroke="#0a0a0f" stroke-width="2"/>
+<line x1="107" y1="60" x2="273" y2="60" stroke="#7c3aed" stroke-width="3"/>
+<line x1="290" y1="77" x2="290" y2="183" stroke="#7c3aed" stroke-width="3"/>
+<line x1="107" y1="200" x2="273" y2="200" stroke="#7c3aed" stroke-width="3"/>
+<line x1="90" y1="77" x2="90" y2="183" stroke="#ff3d1f" stroke-width="2" stroke-dasharray="6 4"/>
+<circle cx="90" cy="60" r="17" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.5"/>
+<text x="90" y="64.7" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" text-anchor="middle">1</text>
+<circle cx="290" cy="60" r="17" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.5"/>
+<text x="290" y="64.7" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" text-anchor="middle">3</text>
+<circle cx="90" cy="200" r="17" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.5"/>
+<text x="90" y="204.7" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" text-anchor="middle">2</text>
+<circle cx="290" cy="200" r="17" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.5"/>
+<text x="290" y="204.7" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" text-anchor="middle">4</text>
+<circle cx="450" cy="130" r="17" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.5"/>
+<text x="450" y="134.7" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" text-anchor="middle">5</text>
+<text x="70" y="134" font-family="JetBrains Mono, monospace" font-size="13" fill="#ff3d1f" text-anchor="middle">4</text>
+<text x="190" y="48" font-family="JetBrains Mono, monospace" font-size="13" fill="#7c3aed" text-anchor="middle">2</text>
+<text x="190" y="224" font-family="JetBrains Mono, monospace" font-size="13" fill="#7c3aed" text-anchor="middle">2</text>
+<text x="306" y="134" font-family="JetBrains Mono, monospace" font-size="13" fill="#7c3aed" text-anchor="middle">1</text>
+<text x="378" y="84" font-family="JetBrains Mono, monospace" font-size="13" fill="#6b6b7e" text-anchor="middle">4</text>
+<text x="378" y="186" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" text-anchor="middle">3</text>
+<text x="510" y="72" font-family="JetBrains Mono, monospace" font-size="12" fill="#0a0a0f" text-anchor="start">MST 總權重 total = 8</text>
+<text x="510" y="102" font-family="JetBrains Mono, monospace" font-size="12" fill="#ff3d1f" text-anchor="start">強制加入 1-2，權重 4</text>
+<text x="510" y="132" font-family="JetBrains Mono, monospace" font-size="12" fill="#6b6b7e" text-anchor="start">形成環 1-3-4-2-1</text>
+<text x="510" y="162" font-family="JetBrains Mono, monospace" font-size="12" fill="#7c3aed" text-anchor="start">路徑 1-3-4-2 的最大邊權為 2</text>
+<text x="510" y="192" font-family="JetBrains Mono, monospace" font-size="12" fill="#0a0a0f" text-anchor="start">答案 8 - 2 + 4 = 10</text>
+<text x="90" y="248" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="start">實線：MST　灰色虛線：不在 MST 中的邊</text>
+</svg>
+<div class="diagram-caption">圖：範例的 MST（實線，總權重 8）。強制加入邊 1-2（橙色虛線）會與 MST 路徑 1-3-4-2（紫色）形成環，拿掉路徑上權重最大的邊，總權重變成 8 − 2 + 4 = 10。</div>
+</div>
+  <p>這樣得到的確實是最小值。任取一棵包含 e 的生成樹，拿掉 e 後點分成 a 所在與 b 所在的兩群，MST 上 a 到 b 的路徑必有一條邊 f 跨越兩群，把 f 接上得到另一棵生成樹，它的總權重不小於 total，所以原本那棵的總權重至少是 total − w<sub>f</sub> + w，而 w<sub>f</sub> 不超過路徑的最大邊權。</p>
+  <p>剩下的問題是快速求出 MST 上兩點之間路徑的最大邊權，做法見下一個技巧「樹上路徑查詢」。Kruskal 排序時要保留邊的原始編號，常見做法是排序編號陣列 <code>order</code>，答案再依輸入順序輸出；MST 的總權重可達 10<sup>5</sup> × 10<sup>9</sup> = 10<sup>14</sup>，需使用 <code>long long</code>。</p>
+  <p class="cses-related">本章相關題目：<a href="#p3407">MST Edge Check</a>、<a href="#p3408">MST Edge Set Check</a>、<a href="#p3409">MST Edge Cost</a>。</p>
+</div>
+
+<div class="cses-tech" id="c13-tree-path">
+  <h3>樹上路徑查詢：倍增與輕重鏈剖分</h3>
+  <p>樹上任兩點之間只有一條簡單路徑。本章有三題要在大量詢問中處理這條路徑：MST Edge Cost 求路徑上的最大邊權，Tree Coin Collecting I 求路徑上節點值的最小值，Tree Coin Collecting II 求兩點的 LCA，也就是兩點的共同祖先中深度最大的節點。沿著路徑一步一步走，鏈狀的樹每次需要 O(n)，2·10<sup>5</sup> 筆詢問合計約 4·10<sup>10</sup> 步，會超時。</p>
+  <p>固定一個根之後，a 到 b 的路徑由 a 往上到 LCA、再由 LCA 往下到 b 組成，兩點的距離是 <code>depth[a] + depth[b] - 2 * depth[lca]</code>。以下兩種方法都能在 O(log n) 時間內處理一條路徑。</p>
+  <h4>倍增</h4>
+  <p>倍增預先算出每個點往上 2<sup>j</sup> 層的祖先 <code>up[j][v]</code>。往上 2<sup>j</sup> 層等於先往上 2<sup>j-1</sup> 層、再往上 2<sup>j-1</sup> 層，因此 <code>up[j][v] = up[j - 1][up[j - 1][v]]</code>，依 j 由小到大填表。路徑上需要的資訊也用同樣的方式合併，例如 <code>upMax[j][v]</code> 是往上走 2<sup>j</sup> 條邊途中的最大邊權，等於前後兩段的較大者。根的父節點記為 0，當作根上方的虛擬節點，往上超過根時停在 0，不會越界。</p>
+  <p>查詢 a 與 b 分成兩步：</p>
+  <ol>
+    <li>讓 a 是較深的點，把深度差寫成二進位，第 j 個位元為 1 就讓 a 往上跳 2<sup>j</sup> 層，例如深度差 13 的二進位是 1101，依序往上跳 1、4、8 層。跳完後兩點同層，若兩點相同，b 就是 LCA。</li>
+    <li>否則 j 由大到小嘗試，<code>up[j][a]</code> 與 <code>up[j][b]</code> 不同代表跳完仍在 LCA 下方，兩點一起往上跳。最後兩點停在 LCA 正下方，各走一條邊到達 LCA。</li>
+  </ol>
+  <p>每次往上跳時，都把跳過那一段的最大邊權併入答案。建表需要 O(n log n) 的時間與空間，每次查詢 O(log n)。</p>
+  <h4>輕重鏈剖分</h4>
+  <p>對每個點，把子樹最大的子節點稱為重兒子，連到重兒子的邊稱為重邊，其餘的邊稱為輕邊。沿著重邊相連的點組成一條重鏈，每個點恰好屬於一條重鏈，鏈上最上方的點稱為鏈頭 <code>head</code>。</p>
+  <p>關鍵性質：從點 u 經過輕邊往上到父節點 p 時，p 的重兒子的子樹不小於 u 的子樹，所以 p 的子樹大小超過 u 的兩倍。子樹大小每經過一條輕邊就至少加倍，從任一點往根走最多經過 log n 條輕邊，也就是最多跨越 O(log n) 條重鏈。</p>
+  <p>再依序替每條重鏈上的點分配連續的位置 <code>pos</code>，越上方的點位置越小，任一條重鏈上的一段就對應到陣列上的一個區間。</p>
+<div class="diagram">
+<svg viewBox="0 0 720 338" xmlns="http://www.w3.org/2000/svg" aria-label="輕重鏈剖分示意圖：十二個節點的樹，粗線是重邊，重鏈為 1-2-4-8-11、3-7-10、5-12、6、9，節點旁的數字是 pos">
+<line x1="345.4" y1="47.2" x2="454.6" y2="97.8" stroke="#8f8fa0" stroke-width="1.4"/>
+<line x1="235" y1="121.2" x2="245" y2="153.8" stroke="#8f8fa0" stroke-width="1.4"/>
+<line x1="244.6" y1="113.6" x2="325.4" y2="161.4" stroke="#8f8fa0" stroke-width="1.4"/>
+<line x1="138.9" y1="184.5" x2="161.1" y2="220.5" stroke="#8f8fa0" stroke-width="1.4"/>
+<line x1="315.7" y1="49.3" x2="244.3" y2="95.7" stroke="#7c3aed" stroke-width="4"/>
+<line x1="215.7" y1="114.3" x2="144.3" y2="160.7" stroke="#7c3aed" stroke-width="4"/>
+<line x1="119.6" y1="183.5" x2="90.4" y2="221.5" stroke="#7c3aed" stroke-width="4"/>
+<line x1="80" y1="252" x2="80" y2="283" stroke="#7c3aed" stroke-width="4"/>
+<line x1="470" y1="122" x2="470" y2="153" stroke="#7c3aed" stroke-width="4"/>
+<line x1="470" y1="187" x2="470" y2="218" stroke="#7c3aed" stroke-width="4"/>
+<line x1="250" y1="187" x2="250" y2="218" stroke="#7c3aed" stroke-width="4"/>
+<circle cx="330" cy="40" r="17" fill="#ccfbf1" stroke="#0f766e" stroke-width="1.5"/>
+<text x="330" y="44.3" font-family="JetBrains Mono, monospace" font-size="12" fill="#0a0a0f" text-anchor="middle">1</text>
+<text x="351" y="26" font-family="JetBrains Mono, monospace" font-size="11" fill="#7c3aed" text-anchor="start">0</text>
+<circle cx="230" cy="105" r="17" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.5"/>
+<text x="230" y="109.3" font-family="JetBrains Mono, monospace" font-size="12" fill="#0a0a0f" text-anchor="middle">2</text>
+<text x="209" y="91" font-family="JetBrains Mono, monospace" font-size="11" fill="#7c3aed" text-anchor="end">1</text>
+<circle cx="470" cy="105" r="17" fill="#ccfbf1" stroke="#0f766e" stroke-width="1.5"/>
+<text x="470" y="109.3" font-family="JetBrains Mono, monospace" font-size="12" fill="#0a0a0f" text-anchor="middle">3</text>
+<text x="491" y="91" font-family="JetBrains Mono, monospace" font-size="11" fill="#7c3aed" text-anchor="start">5</text>
+<circle cx="130" cy="170" r="17" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.5"/>
+<text x="130" y="174.3" font-family="JetBrains Mono, monospace" font-size="12" fill="#0a0a0f" text-anchor="middle">4</text>
+<text x="109" y="156" font-family="JetBrains Mono, monospace" font-size="11" fill="#7c3aed" text-anchor="end">2</text>
+<circle cx="250" cy="170" r="17" fill="#ccfbf1" stroke="#0f766e" stroke-width="1.5"/>
+<text x="250" y="174.3" font-family="JetBrains Mono, monospace" font-size="12" fill="#0a0a0f" text-anchor="middle">5</text>
+<text x="271" y="156" font-family="JetBrains Mono, monospace" font-size="11" fill="#7c3aed" text-anchor="start">8</text>
+<circle cx="340" cy="170" r="17" fill="#ccfbf1" stroke="#0f766e" stroke-width="1.5"/>
+<text x="340" y="174.3" font-family="JetBrains Mono, monospace" font-size="12" fill="#0a0a0f" text-anchor="middle">6</text>
+<text x="361" y="156" font-family="JetBrains Mono, monospace" font-size="11" fill="#7c3aed" text-anchor="start">10</text>
+<circle cx="470" cy="170" r="17" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.5"/>
+<text x="470" y="174.3" font-family="JetBrains Mono, monospace" font-size="12" fill="#0a0a0f" text-anchor="middle">7</text>
+<text x="491" y="156" font-family="JetBrains Mono, monospace" font-size="11" fill="#7c3aed" text-anchor="start">6</text>
+<circle cx="80" cy="235" r="17" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.5"/>
+<text x="80" y="239.3" font-family="JetBrains Mono, monospace" font-size="12" fill="#0a0a0f" text-anchor="middle">8</text>
+<text x="59" y="221" font-family="JetBrains Mono, monospace" font-size="11" fill="#7c3aed" text-anchor="end">3</text>
+<circle cx="170" cy="235" r="17" fill="#ccfbf1" stroke="#0f766e" stroke-width="1.5"/>
+<text x="170" y="239.3" font-family="JetBrains Mono, monospace" font-size="12" fill="#0a0a0f" text-anchor="middle">9</text>
+<text x="191" y="221" font-family="JetBrains Mono, monospace" font-size="11" fill="#7c3aed" text-anchor="start">11</text>
+<circle cx="250" cy="235" r="17" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.5"/>
+<text x="250" y="239.3" font-family="JetBrains Mono, monospace" font-size="12" fill="#0a0a0f" text-anchor="middle">12</text>
+<text x="271" y="221" font-family="JetBrains Mono, monospace" font-size="11" fill="#7c3aed" text-anchor="start">9</text>
+<circle cx="470" cy="235" r="17" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.5"/>
+<text x="470" y="239.3" font-family="JetBrains Mono, monospace" font-size="12" fill="#0a0a0f" text-anchor="middle">10</text>
+<text x="491" y="221" font-family="JetBrains Mono, monospace" font-size="11" fill="#7c3aed" text-anchor="start">7</text>
+<circle cx="80" cy="300" r="17" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.5"/>
+<text x="80" y="304.3" font-family="JetBrains Mono, monospace" font-size="12" fill="#0a0a0f" text-anchor="middle">11</text>
+<text x="101" y="286" font-family="JetBrains Mono, monospace" font-size="11" fill="#7c3aed" text-anchor="start">4</text>
+<text x="560" y="40" font-family="Syne, sans-serif" font-size="13" fill="#0a0a0f" text-anchor="start" font-weight="700">重鏈與 pos</text>
+<text x="560" y="70" font-family="JetBrains Mono, monospace" font-size="12" fill="#0a0a0f" text-anchor="start">1-2-4-8-11：0～4</text>
+<text x="560" y="94" font-family="JetBrains Mono, monospace" font-size="12" fill="#0a0a0f" text-anchor="start">3-7-10：5～7</text>
+<text x="560" y="118" font-family="JetBrains Mono, monospace" font-size="12" fill="#0a0a0f" text-anchor="start">5-12：8～9</text>
+<text x="560" y="142" font-family="JetBrains Mono, monospace" font-size="12" fill="#0a0a0f" text-anchor="start">6：10</text>
+<text x="560" y="166" font-family="JetBrains Mono, monospace" font-size="12" fill="#0a0a0f" text-anchor="start">9：11</text>
+<line x1="560" y1="210" x2="600" y2="210" stroke="#7c3aed" stroke-width="4"/>
+<text x="610" y="214" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="start">重邊</text>
+<line x1="560" y1="236" x2="600" y2="236" stroke="#8f8fa0" stroke-width="1.4"/>
+<text x="610" y="240" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="start">輕邊</text>
+<circle cx="580" cy="264" r="9" fill="#ccfbf1" stroke="#0f766e" stroke-width="1.5"/>
+<text x="580" y="268.7" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" text-anchor="middle"></text>
+<text x="610" y="268" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="start">鏈頭</text>
+</svg>
+<div class="diagram-caption">圖：輕重鏈剖分。紫色粗線是重邊，連到子樹最大的子節點；青色節點是鏈頭；節點旁的紫色數字是 pos，同一條重鏈的 pos 連續。</div>
+</div>
+  <p>查詢 a 到 b 時，若兩點不在同一條重鏈，讓鏈頭較深的點把「鏈頭到它自己」這一段併入答案，再移到鏈頭的父節點；重複直到兩點在同一條重鏈上，此時較淺的點就是 LCA，最後併入兩點之間那一段。以上圖查詢 12 到 9 的路徑 12-5-2-4-9 為例：</p>
+<table>
+  <thead><tr><th>步驟</th><th>目前的兩點</th><th>鏈頭較深的點</th><th>併入的區間</th><th>之後</th></tr></thead>
+  <tbody>
+    <tr><td>1</td><td>12、9</td><td>9，鏈頭 9 的深度為 3</td><td>[11, 11]</td><td>9 移到父節點 4</td></tr>
+    <tr><td>2</td><td>12、4</td><td>12，鏈頭 5 的深度為 2</td><td>[8, 9]</td><td>12 移到鏈頭 5 的父節點 2</td></tr>
+    <tr><td>3</td><td>2、4</td><td>同一條重鏈</td><td>[1, 2]</td><td>LCA 為較淺的 2</td></tr>
+  </tbody>
+</table>
+  <p>每一段都是一個連續區間，交給區間資料結構查詢。建構只需要兩次掃描 BFS 順序，時間 O(n)，每筆詢問最多 O(log n) 段。</p>
+  <h4>搭配稀疏表求區間最小值</h4>
+  <p>Tree Coin Collecting I 要求路徑上節點值的最小值，值不會修改，因此用稀疏表。<code>sp[k][i]</code> 記錄從位置 i 開始連續 2<sup>k</sup> 個位置的最小值，長度 2<sup>k</sup> 的區間由前後兩段長度 2<sup>k-1</sup> 的區間組成，依 k 由小到大填表。查詢區間 [l, r] 時取 k 為滿足 2<sup>k</sup> ≤ r − l + 1 的最大整數，[l, l + 2<sup>k</sup> − 1] 與 [r − 2<sup>k</sup> + 1, r] 兩段蓋住整個區間，重疊的部分不影響最小值，查詢只需 O(1)。路徑有 O(log n) 段，每筆詢問 O(log n)。</p>
+  <h4>兩種方法的比較</h4>
+<table>
+  <thead><tr><th></th><th>倍增</th><th>輕重鏈剖分</th></tr></thead>
+  <tbody>
+    <tr><td>前置處理</td><td>O(n log n) 時間與空間</td><td>O(n)，再加上區間資料結構</td></tr>
+    <tr><td>每筆詢問</td><td>O(log n) 次跳躍</td><td>O(log n) 段區間</td></tr>
+    <tr><td>路徑資訊</td><td>能由前後兩段合併的值，例如最大值、最小值、總和</td><td>交給線段樹時也能支援修改</td></tr>
+    <tr><td>本章使用</td><td>MST Edge Cost</td><td>Tree Coin Collecting I、II</td></tr>
+  </tbody>
+</table>
+  <p>兩者的複雜度相同，但倍增的表格大，每筆詢問的存取分散在記憶體各處；Tree Coin Collecting I 與 II 的題解實測，輕重鏈剖分明顯較快。兩種方法的前置處理都可以依 BFS 順序進行，避免鏈狀的樹讓遞迴過深。</p>
+  <div class="callout callout-info"><div class="callout-icon">i</div><div class="callout-body"><strong>邊權放在子節點上</strong>輕重鏈剖分處理的是節點的值。路徑資訊是邊權時，把每條邊的權重存在離根較遠的端點上，查詢時排除 LCA 本身的位置，因為 LCA 上存的是它連到父節點的邊，不在路徑上。</div></div>
+  <p class="cses-related">本章相關題目：<a href="#p3409">MST Edge Cost</a>、<a href="#p3114">Tree Coin Collecting I</a>、<a href="#p3149">Tree Coin Collecting II</a>。</p>
+</div>
+
+<div class="cses-tech" id="c13-steiner">
+  <h3>最小連通子樹與繞路長度</h3>
+  <p>樹上的走法允許重複經過點與邊。Tree Coin Collecting I 與 II 都問：從 a 走到 b，途中必須經過某些點，最短要走幾步。兩題都能化成「a 到 b 的路徑，加上必須繞出去的分支」。以下 dist(x, y) 代表樹上兩點之間路徑的邊數。</p>
+  <h4>經過至少一個指定點</h4>
+  <p>設途中經過的金幣節點是 c，最短的走法是 a → c → b，長度為 dist(a, c) + dist(c, b)。金幣節點可能多達 n 個，每筆詢問都逐一枚舉 c 需要 O(n)，2·10<sup>5</sup> 筆詢問合計約 4·10<sup>10</sup> 次運算，需要更直接的公式。令 v 為 a 到 b 的路徑上離 c 最近的點，從 a 到 c 必須先沿著 a-b 路徑走到 v 再轉向 c，從 c 到 b 也必須先回到 v，所以 dist(a, c) + dist(c, b) = dist(a, b) + 2·dist(v, c)。</p>
+<div class="diagram">
+<svg viewBox="0 0 720 262" xmlns="http://www.w3.org/2000/svg" aria-label="繞路示意圖：a 沿著路徑走到 v，轉進分支走到金幣節點 c 再走回 v，最後走到 b，總長為 dist(a, b) 加上兩倍的 dist(v, c)">
+<defs><marker id="c13-mk-det-p" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#7c3aed"/></marker><marker id="c13-mk-det-o" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#ff3d1f"/></marker></defs>
+<line x1="87" y1="90" x2="163" y2="90" stroke="#8f8fa0" stroke-width="1.5"/>
+<line x1="197" y1="90" x2="273" y2="90" stroke="#8f8fa0" stroke-width="1.5"/>
+<line x1="307" y1="90" x2="383" y2="90" stroke="#8f8fa0" stroke-width="1.5"/>
+<line x1="417" y1="90" x2="493" y2="90" stroke="#8f8fa0" stroke-width="1.5"/>
+<line x1="290" y1="107" x2="290" y2="143" stroke="#8f8fa0" stroke-width="1.5"/>
+<line x1="290" y1="177" x2="290" y2="213" stroke="#8f8fa0" stroke-width="1.5"/>
+<path d="M 84.7 78 Q 125 45 163.7 76.7" fill="none" stroke="#7c3aed" stroke-width="1.6" marker-end="url(#c13-mk-det-p)"/>
+<path d="M 194.7 78 Q 235 45 273.7 76.7" fill="none" stroke="#7c3aed" stroke-width="1.6" marker-end="url(#c13-mk-det-p)"/>
+<path d="M 304.7 78 Q 345 45 383.7 76.7" fill="none" stroke="#7c3aed" stroke-width="1.6" marker-end="url(#c13-mk-det-p)"/>
+<path d="M 414.7 78 Q 455 45 493.7 76.7" fill="none" stroke="#7c3aed" stroke-width="1.6" marker-end="url(#c13-mk-det-p)"/>
+<path d="M 278.1 104.8 Q 262 125 276.9 143.6" fill="none" stroke="#ff3d1f" stroke-width="1.6" marker-end="url(#c13-mk-det-o)"/>
+<path d="M 278.1 174.8 Q 262 195 276.9 213.6" fill="none" stroke="#ff3d1f" stroke-width="1.6" marker-end="url(#c13-mk-det-o)"/>
+<path d="M 301.9 215.2 Q 318 195 303.1 176.4" fill="none" stroke="#ff3d1f" stroke-width="1.6" marker-end="url(#c13-mk-det-o)"/>
+<path d="M 301.9 145.2 Q 318 125 303.1 106.4" fill="none" stroke="#ff3d1f" stroke-width="1.6" marker-end="url(#c13-mk-det-o)"/>
+<circle cx="70" cy="90" r="17" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.5"/>
+<text x="70" y="94.7" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" text-anchor="middle">a</text>
+<circle cx="180" cy="90" r="17" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.5"/>
+<text x="180" y="94.7" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" text-anchor="middle"></text>
+<circle cx="290" cy="90" r="17" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.5"/>
+<text x="290" y="94.7" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" text-anchor="middle">v</text>
+<circle cx="400" cy="90" r="17" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.5"/>
+<text x="400" y="94.7" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" text-anchor="middle"></text>
+<circle cx="510" cy="90" r="17" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.5"/>
+<text x="510" y="94.7" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" text-anchor="middle">b</text>
+<circle cx="290" cy="160" r="17" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.5"/>
+<text x="290" y="164.7" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" text-anchor="middle"></text>
+<circle cx="290" cy="230" r="17" fill="#fafaf8" stroke="#ff3d1f" stroke-width="1.5"/>
+<text x="290" y="234.7" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" text-anchor="middle">c</text>
+<text x="360" y="180" font-family="JetBrains Mono, monospace" font-size="12" fill="#0a0a0f" text-anchor="start">走法：a → v → c → v → b</text>
+<text x="360" y="206" font-family="JetBrains Mono, monospace" font-size="12" fill="#0a0a0f" text-anchor="start">長度 = dist(a, b) + 2·dist(v, c)</text>
+<text x="360" y="232" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="start">v 是路徑上離 c 最近的點</text>
+</svg>
+<div class="diagram-caption">圖：經過金幣節點 c 的最短走法：沿著 a 到 b 的路徑走，在離 c 最近的點 v 轉進分支，到 c 後原路返回，因此多走 2·dist(v, c)。</div>
+</div>
+  <p>令 <code>coinDist[v]</code> 為 v 到最近金幣節點的距離，可以用多源 BFS 求出。答案是 dist(a, b) 加上路徑上所有點 v 的 2·<code>coinDist[v]</code> 之中的最小值：在 v 離開路徑，到最近的金幣再回到 v。這個值可以達成，而任何經過金幣 c 的走法長度都是 dist(a, b) + 2·dist(v, c)，不會更短。問題因此變成樹上路徑的最小值查詢，見「樹上路徑查詢」。範例中金幣在節點 1 與 4，詢問 3 到 2 時路徑是 3-2，兩點的 <code>coinDist</code> 都是 1，答案為 1 + 2 × 1 = 3。</p>
+  <h4>經過所有指定點</h4>
+  <p>直接搜尋需要記錄已經過哪些金幣，狀態數隨金幣數呈指數成長，因此改從「哪些邊必須走、各走幾次」來分析。把所有金幣節點與 a、b 稱為必經點。用樹上的邊把所有必經點連起來所需的最少邊，構成一棵子樹 T，稱為最小連通子樹，邊數記為 |T|。T 的每條邊都至少要走一次，因為拿掉它之後 T 分成兩半，兩半都含有必經點。位於 a-b 路徑上的邊至少走一次；不在路徑上的邊，a 與 b 位於它的同一側，另一側有必經點，走過去之後必須走回來，至少兩次。因此答案至少是 dist(a, b) + 2·(|T| − dist(a, b)) = 2·|T| − dist(a, b)。</p>
+  <p>這個下界可以達成：沿著 a-b 路徑前進，每到一個點，先把掛在旁邊、屬於 T 的分支全部走完並返回，再往 b 前進一步。</p>
+  <h4>計算 |T|</h4>
+  <p>以任一個金幣節點 r 為根，令 S 為所有金幣節點的最小連通子樹。對 r 以外的點 v，v 與父節點之間的邊屬於 S，若且唯若 v 的子樹內有金幣，依 BFS 順序倒著掃描一次即可求出 S 的邊數 |S|。T 比 S 多出的部分，是從 a 往上走到第一個屬於 S 的點的那一段，以及 b 的同一段。令 <code>g[v]</code> 為從 v 往上走到 S 的邊數，兩段在 a 與 b 的 LCA l 以上會重疊 <code>g[l]</code> 條邊，所以 |T| = |S| + <code>g[a]</code> + <code>g[b]</code> − <code>g[l]</code>。</p>
+  <p>範例的樹有邊 2-4、2-3、1-3、3-5，金幣在節點 1 與 4，S 是路徑 1-3-2-4，|S| = 3。各詢問的計算如下表，其中 l 以節點 4 為根求出。</p>
+<table>
+  <thead><tr><th>詢問</th><th>dist(a, b)</th><th>g[a]</th><th>g[b]</th><th>g[l]</th><th>|T|</th><th>答案 2·|T| − dist(a, b)</th></tr></thead>
+  <tbody>
+    <tr><td>1 到 5</td><td>2</td><td>0</td><td>1</td><td>0</td><td>4</td><td>6</td></tr>
+    <tr><td>3 到 2</td><td>1</td><td>0</td><td>0</td><td>0</td><td>3</td><td>5</td></tr>
+    <tr><td>4 到 4</td><td>0</td><td>0</td><td>0</td><td>0</td><td>3</td><td>6</td></tr>
+    <tr><td>5 到 5</td><td>0</td><td>1</td><td>1</td><td>1</td><td>4</td><td>8</td></tr>
+  </tbody>
+</table>
+  <p>S 的邊數與 <code>g</code> 都是 O(n) 的前置處理，每筆詢問只需要一次 LCA，可用輕重鏈剖分在 O(log n) 時間求出。</p>
+  <div class="callout callout-info"><div class="callout-icon">i</div><div class="callout-body"><strong>任意點集的最小連通子樹</strong>必經點每次都不同時，常用另一個公式：把點集依 DFS 第一次拜訪的順序排成 v<sub>1</sub>, v<sub>2</sub>, …, v<sub>k</sub>，最小連通子樹的邊數等於 dist(v<sub>1</sub>, v<sub>2</sub>) + dist(v<sub>2</sub>, v<sub>3</sub>) + … + dist(v<sub>k</sub>, v<sub>1</sub>) 的一半，原因是依 DFS 順序繞一圈恰好把子樹的每條邊走兩次。</div></div>
+  <p class="cses-related">本章相關題目：<a href="#p3114">Tree Coin Collecting I</a>、<a href="#p3149">Tree Coin Collecting II</a>。</p>
+</div>
+
+<div class="cses-tech" id="c13-tree-iso">
+  <h3>樹同構：AHU 編號與樹重心</h3>
+  <p>兩棵樹同構，代表可以把其中一棵樹的點重新編號，使兩棵樹完全相同，也就是只比較形狀，不看編號。有根樹還要求根對應到根。枚舉所有重新編號的方式需要 n! 種，n = 10 時已超過 3·10<sup>6</sup> 種，n 達到 10<sup>5</sup> 時完全不可行。</p>
+  <h4>AHU 編號</h4>
+  <p>一棵有根樹的形狀，完全由根底下每一棵子樹的形狀決定，而且子樹之間沒有順序之分。因此可以由下往上替每一棵子樹的形狀編號：對點 u，先求出每個子節點的子樹編號，排序後得到一個串列，這個串列描述了以 u 為根的子樹形狀，排序是為了消除子樹順序的影響。用 <code>map&lt;vector&lt;int&gt;, int&gt;</code> 記錄每一種串列對應的編號，串列第一次出現時以當下 <code>map</code> 的大小當作新編號，已出現過就沿用。葉節點的串列是空的，所有葉節點都得到同一個編號。這個方法稱為 AHU 演算法，名稱取自 Aho、Hopcroft、Ullman 三位作者。</p>
+<div class="diagram">
+<svg viewBox="0 0 720 262" xmlns="http://www.w3.org/2000/svg" aria-label="三棵有根樹的 AHU 編號：A 與 B 子樹的順序不同但根的編號都是 2，C 的根編號是 4；右側是串列與編號的對照表">
+<line x1="100.1" y1="68.8" x2="69.9" y2="111.2" stroke="#0a0a0f" stroke-width="1.5"/>
+<line x1="119.9" y1="68.8" x2="150.1" y2="111.2" stroke="#0a0a0f" stroke-width="1.5"/>
+<line x1="53.3" y1="140.6" x2="36.7" y2="179.4" stroke="#0a0a0f" stroke-width="1.5"/>
+<line x1="66.7" y1="140.6" x2="83.3" y2="179.4" stroke="#0a0a0f" stroke-width="1.5"/>
+<circle cx="110" cy="55" r="17" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.5"/>
+<text x="110" y="59.7" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" text-anchor="middle">2</text>
+<circle cx="60" cy="125" r="17" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.5"/>
+<text x="60" y="129.7" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" text-anchor="middle">1</text>
+<circle cx="160" cy="125" r="17" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.5"/>
+<text x="160" y="129.7" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" text-anchor="middle">0</text>
+<circle cx="30" cy="195" r="17" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.5"/>
+<text x="30" y="199.7" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" text-anchor="middle">0</text>
+<circle cx="90" cy="195" r="17" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.5"/>
+<text x="90" y="199.7" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" text-anchor="middle">0</text>
+<text x="110" y="24" font-family="Syne, sans-serif" font-size="13" fill="#0a0a0f" text-anchor="middle" font-weight="700">A</text>
+<text x="110" y="245" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">根的編號 2</text>
+<line x1="299.9" y1="68.8" x2="330.1" y2="111.2" stroke="#0a0a0f" stroke-width="1.5"/>
+<line x1="280.1" y1="68.8" x2="249.9" y2="111.2" stroke="#0a0a0f" stroke-width="1.5"/>
+<line x1="333.3" y1="140.6" x2="316.7" y2="179.4" stroke="#0a0a0f" stroke-width="1.5"/>
+<line x1="346.7" y1="140.6" x2="363.3" y2="179.4" stroke="#0a0a0f" stroke-width="1.5"/>
+<circle cx="290" cy="55" r="17" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.5"/>
+<text x="290" y="59.7" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" text-anchor="middle">2</text>
+<circle cx="240" cy="125" r="17" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.5"/>
+<text x="240" y="129.7" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" text-anchor="middle">0</text>
+<circle cx="340" cy="125" r="17" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.5"/>
+<text x="340" y="129.7" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" text-anchor="middle">1</text>
+<circle cx="310" cy="195" r="17" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.5"/>
+<text x="310" y="199.7" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" text-anchor="middle">0</text>
+<circle cx="370" cy="195" r="17" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.5"/>
+<text x="370" y="199.7" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" text-anchor="middle">0</text>
+<text x="290" y="24" font-family="Syne, sans-serif" font-size="13" fill="#0a0a0f" text-anchor="middle" font-weight="700">B</text>
+<text x="290" y="245" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">根的編號 2</text>
+<line x1="479.9" y1="68.8" x2="510.1" y2="111.2" stroke="#0a0a0f" stroke-width="1.5"/>
+<line x1="460.1" y1="68.8" x2="429.9" y2="111.2" stroke="#0a0a0f" stroke-width="1.5"/>
+<line x1="520" y1="142" x2="520" y2="178" stroke="#0a0a0f" stroke-width="1.5"/>
+<circle cx="470" cy="55" r="17" fill="#fafaf8" stroke="#ff3d1f" stroke-width="1.5"/>
+<text x="470" y="59.7" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" text-anchor="middle">4</text>
+<circle cx="420" cy="125" r="17" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.5"/>
+<text x="420" y="129.7" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" text-anchor="middle">0</text>
+<circle cx="520" cy="125" r="17" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.5"/>
+<text x="520" y="129.7" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" text-anchor="middle">3</text>
+<circle cx="520" cy="195" r="17" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.5"/>
+<text x="520" y="199.7" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" text-anchor="middle">0</text>
+<text x="470" y="24" font-family="Syne, sans-serif" font-size="13" fill="#0a0a0f" text-anchor="middle" font-weight="700">C</text>
+<text x="470" y="245" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">根的編號 4</text>
+<text x="580" y="46" font-family="Syne, sans-serif" font-size="13" fill="#0a0a0f" text-anchor="start" font-weight="700">串列 → 編號</text>
+<text x="580" y="78" font-family="JetBrains Mono, monospace" font-size="12" fill="#0a0a0f" text-anchor="start">[ ] → 0</text>
+<text x="580" y="104" font-family="JetBrains Mono, monospace" font-size="12" fill="#0a0a0f" text-anchor="start">[0, 0] → 1</text>
+<text x="580" y="130" font-family="JetBrains Mono, monospace" font-size="12" fill="#0a0a0f" text-anchor="start">[0, 1] → 2</text>
+<text x="580" y="156" font-family="JetBrains Mono, monospace" font-size="12" fill="#0a0a0f" text-anchor="start">[0] → 3</text>
+<text x="580" y="182" font-family="JetBrains Mono, monospace" font-size="12" fill="#0a0a0f" text-anchor="start">[0, 3] → 4</text>
+</svg>
+<div class="diagram-caption">圖：三棵有根樹，節點中的數字是 AHU 編號，依 A、B、C 的順序計算。A 與 B 的子樹順序不同，排序後的串列相同，根的編號都是 2，因此同構；C 的根編號是 4，與兩者都不同構。</div>
+</div>
+  <p>正確性依子樹高度歸納：兩棵有根樹同構，若且唯若兩個根的子樹可以一一配對，而且每一對子樹都同構。假設高度較低的子樹都滿足「同構若且唯若編號相同」，這個條件就等價於兩個根排序後的串列完全相同，也就是根的編號相同。比較的兩棵樹必須共用同一個 <code>map</code>，最後比較兩個根的編號。</p>
+  <p>每個點的串列只排序一次，所有串列的長度總和是 n − 1，排序合計 O(n log n)；<code>map</code> 每次查詢比較 O(log n) 次，每次比較的時間不超過串列長度加一，查詢合計也是 O(n log n)。</p>
+  <h4>無根樹：以重心為根</h4>
+  <p>無根樹需要先決定根。樹重心是拿掉之後，剩下的每個連通塊都不超過 ⌊n/2⌋ 個點的點。這個定義只和形狀有關，同構的對應一定把重心對應到重心。一棵樹最多只有兩個重心，有兩個時兩者相鄰，拿掉中間的邊後兩側各有 n/2 個點。</p>
+  <ul>
+    <li>只有一個重心時，以它為根求出 AHU 編號，代表整棵樹的形狀。</li>
+    <li>有兩個重心時，切開兩者之間的邊，兩半各以自己的重心為根求出編號，排序後的一對編號代表整棵樹的形狀。另一種做法是分別以兩個重心為根各算一次，取較小的編號，但需要多算一次整棵樹。</li>
+  </ul>
+  <p>找重心時，以任一點為根求出每個點 u 的子樹大小，拿掉 u 之後的連通塊是每個子節點的子樹，以及 u 上方的部分，後者的大小是 n 減去 u 的子樹大小，最大的一塊不超過 ⌊n/2⌋ 時 u 就是重心。</p>
+  <div class="callout callout-warn"><div class="callout-icon">!</div><div class="callout-body"><strong>編號只在同一筆測資內有效</strong>編號只需要在同一筆測資的兩棵樹之間保持一致。每筆測資開始時清空 <code>map</code>，避免它隨著測資累積而變大；兩棵樹若各用一個 <code>map</code>，相同的形狀可能得到不同的編號。樹是一條鏈時遞迴深度可達 n，CSES 的堆疊空間足夠，本機測試時可能需要調大堆疊限制。</div></div>
+  <p>另一種常見做法是樹雜湊，把子樹編號換成由子節點雜湊值計算出的數字，不需要 <code>map</code>，速度較快，但不同的形狀可能得到相同的雜湊值。AHU 以 <code>map</code> 編號，不會發生這種情況。</p>
+  <p class="cses-related">本章相關題目：<a href="#p1700">Tree Isomorphism I</a>、<a href="#p1701">Tree Isomorphism II</a>。</p>
+</div>
+
+<div class="cses-tech" id="c13-tree-greedy">
+  <h3>樹上的貪心合併</h3>
+  <p>Creating Offices 要在樹上選出最多的點，使任兩個選中的點距離都至少為 d。枚舉所有點集需要 2<sup>n</sup> 種，不可行。樹 DP 的想法是由下往上處理子樹，用子節點的結果合併出父節點的結果，關鍵在於每棵子樹需要保留什麼資訊。</p>
+  <h4>子樹只需要保留一個數字</h4>
+  <p>子樹內的點與子樹外的點之間的路線，一定經過子樹的根，所以子樹內的選法對外面的影響，只取決於離根最近的那個選中點有多遠。每棵子樹只保留一種選法：在數量最多的前提下，讓最近的選中點離子樹的根越遠越好，這個距離記為 <code>nearest[u]</code>。</p>
+  <h4>逐一合併子節點</h4>
+  <p>處理點 u 時先暫時選中 u，已合併部分的最近距離 <code>cur</code> 為 0，接著逐一合併每個子節點 v。v 子樹最近的選中點到 u 的距離是 t = <code>nearest[v]</code> + 1，兩邊的選中點之間的路線都經過 u，距離等於各自到 u 的距離相加。</p>
+  <ul>
+    <li><code>cur</code> + t ≥ d 時兩邊沒有衝突，全部保留，合併後的最近距離是 <code>cur</code> 與 t 的較小值。</li>
+    <li><code>cur</code> + t &lt; d 時兩邊最近的兩個選中點衝突，移除離 u 較近的那一個，合併後的最近距離是 <code>cur</code> 與 t 的較大值；距離相同時移除任一個皆可。</li>
+  </ul>
+  <p>移除較近的那一個不會產生新的衝突。設被移除的點距 u 為 r，留下的距 u 為 s，則 r ≤ s 且 r + s &lt; d。被移除那一側的其他選中點與被移除的點相距至少 d，所以距 u 至少 d − r，大於 s；它們與另一側的點相距至少 d − r + s ≥ d，而且留下的那一個仍是離 u 最近的選中點。以交換論證可以進一步說明，這樣合併得到的數量最多，而且在數量最多的選法中最近距離最大，合併後兩個性質仍然成立，因此根的結果就是整棵樹的最佳解。</p>
+  <p>範例 n = 5、d = 3，道路為 1-2、2-3、3-4、3-5，以城市 1 為根由下往上處理，過程如下表。</p>
+<table>
+  <thead><tr><th>處理的點</th><th>合併的子節點</th><th>cur + t 與 d</th><th>結果</th><th>合併後的 cur</th></tr></thead>
+  <tbody>
+    <tr><td>4、5</td><td>無</td><td></td><td>葉節點選中自己</td><td>0</td></tr>
+    <tr><td>3</td><td>4</td><td>0 + 1 &lt; 3</td><td>衝突，移除較近的 3</td><td>1</td></tr>
+    <tr><td>3</td><td>5</td><td>1 + 1 &lt; 3</td><td>衝突，距離相同，移除 5</td><td>1</td></tr>
+    <tr><td>2</td><td>3</td><td>0 + 2 &lt; 3</td><td>衝突，移除較近的 2</td><td>2</td></tr>
+    <tr><td>1</td><td>2</td><td>0 + 3 ≥ 3</td><td>不衝突，全部保留</td><td>0</td></tr>
+  </tbody>
+</table>
+<div class="diagram">
+<svg viewBox="0 0 720 262" xmlns="http://www.w3.org/2000/svg" aria-label="Creating Offices 範例的樹：城市 1 到 2 到 3，城市 3 連到 4 與 5，d 為 3 時選中城市 1 與 4，兩者距離 3">
+<line x1="300" y1="57" x2="300" y2="83" stroke="#0a0a0f" stroke-width="1.5"/>
+<line x1="300" y1="117" x2="300" y2="143" stroke="#0a0a0f" stroke-width="1.5"/>
+<line x1="288" y1="172" x2="252" y2="208" stroke="#0a0a0f" stroke-width="1.5"/>
+<line x1="312" y1="172" x2="348" y2="208" stroke="#0a0a0f" stroke-width="1.5"/>
+<circle cx="300" cy="40" r="17" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.5"/>
+<text x="300" y="44.7" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" text-anchor="middle">1</text>
+<text x="324" y="44" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="start">nearest = 0</text>
+<circle cx="300" cy="100" r="17" fill="#f1f0ec" stroke="#d4d3cc" stroke-width="1.5"/>
+<text x="300" y="104.7" font-family="JetBrains Mono, monospace" font-size="13" fill="#6b6b7e" text-anchor="middle">2</text>
+<text x="324" y="104" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="start">nearest = 2</text>
+<circle cx="300" cy="160" r="17" fill="#f1f0ec" stroke="#d4d3cc" stroke-width="1.5"/>
+<text x="300" y="164.7" font-family="JetBrains Mono, monospace" font-size="13" fill="#6b6b7e" text-anchor="middle">3</text>
+<text x="324" y="164" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="start">nearest = 1</text>
+<circle cx="240" cy="220" r="17" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.5"/>
+<text x="240" y="224.7" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" text-anchor="middle">4</text>
+<text x="216" y="224" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="end">nearest = 0</text>
+<circle cx="360" cy="220" r="17" fill="#f1f0ec" stroke="#d4d3cc" stroke-width="1.5"/>
+<text x="360" y="224.7" font-family="JetBrains Mono, monospace" font-size="13" fill="#6b6b7e" text-anchor="middle">5</text>
+<text x="384" y="224" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="start">nearest = 0</text>
+<text x="470" y="90" font-family="JetBrains Mono, monospace" font-size="12" fill="#0a0a0f" text-anchor="start">d = 3</text>
+<text x="470" y="116" font-family="JetBrains Mono, monospace" font-size="12" fill="#7c3aed" text-anchor="start">選中城市 1 與 4</text>
+<text x="470" y="142" font-family="JetBrains Mono, monospace" font-size="12" fill="#0a0a0f" text-anchor="start">dist(1, 4) = 3 ≥ d</text>
+<text x="470" y="168" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="start">城市 2、3、5 在合併時被移除</text>
+</svg>
+<div class="diagram-caption">圖：範例 d = 3 的結果。紫色是最後選中的城市 1 與 4，灰色是合併時被移除的城市，節點旁是處理完該子樹後的 nearest 值。</div>
+</div>
+  <p>每個點只被合併一次，時間複雜度是 O(n)，遞迴深度可達 n。d = 1 時任兩個不同的點距離都至少為 1，不會發生衝突，所有點都會被選中。另一種常見的正確做法是依深度由深到淺貪心，每次選目前最深、而且與所有已選點距離都至少為 d 的點，距離的判斷可以用重心剖分加速，時間複雜度 O(n log n)。</p>
+  <p class="cses-related">本章相關題目：<a href="#p1752">Creating Offices</a>。</p>
+</div>
+
+<div class="cses-tech" id="c13-lowlink">
+  <h3>DFS 樹與 low 值：橋、割點與定向</h3>
+  <p>橋是刪除後會讓連通塊數量變多的邊，割點是刪除後會讓連通塊數量變多的點。逐一刪除每條邊或每個點再重新檢查連通性，需要 O(m(n + m)) 或 O(n(n + m)) 時間。一次 DFS 加上每個點的 <code>low</code> 值，就能在 O(n + m) 時間內找出所有橋與割點，本章有四題建立在 DFS 樹的性質上。</p>
+  <h4>無向圖的 DFS 樹</h4>
+  <p>DFS，也就是深度優先搜尋，第一次走到每個點時經過的邊稱為樹邊，樹邊構成 DFS 樹。無向圖的 DFS 有一個關鍵性質：不在樹上的邊一定連接一個點與它的祖先，稱為回邊，不會連接兩棵互不包含的子樹。原因是 DFS 先走到其中一端 x 時另一端 y 還沒走過，而 x 退回之前一定會檢查這條邊，y 若仍沒走過就會從 x 走過去，所以 y 必定在 x 退回之前被走到，成為 x 的子孫。</p>
+  <p><code>tin[v]</code> 是 v 第一次被走到的順序。<code>low[v]</code> 是 v 的子樹經過一條回邊最高能回到哪裡，也就是 <code>tin[v]</code> 與子樹中所有回邊另一端的 <code>tin</code> 之中的最小值。計算時，在點 u 遇到回邊 (u, w) 就用 <code>tin[w]</code> 更新 <code>low[u]</code>，從子節點 v 退回 u 時再用 <code>low[v]</code> 更新 <code>low[u]</code>。</p>
+<div class="diagram">
+<svg viewBox="0 0 720 322" xmlns="http://www.w3.org/2000/svg" aria-label="Forbidden Cities 範例圖的 DFS 樹：1-2-3-4-5 是一條鏈，回邊為 3-1 與 4-2，標示每個點的 tin 與 low，邊 4-5 是橋，點 4 是割點">
+<defs><marker id="c13-mk-low" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#7c3aed"/></marker></defs>
+<line x1="120" y1="57" x2="120" y2="83" stroke="#0a0a0f" stroke-width="1.6"/>
+<line x1="120" y1="117" x2="120" y2="143" stroke="#0a0a0f" stroke-width="1.6"/>
+<line x1="120" y1="177" x2="120" y2="203" stroke="#0a0a0f" stroke-width="1.6"/>
+<line x1="120" y1="237" x2="120" y2="263" stroke="#ff3d1f" stroke-width="3"/>
+<path d="M 106.4 149.8 Q 40 100 104.8 51.4" fill="none" stroke="#7c3aed" stroke-width="1.5" stroke-dasharray="5 4" marker-end="url(#c13-mk-low)"/>
+<path d="M 133.6 209.8 Q 200 160 135.2 111.4" fill="none" stroke="#7c3aed" stroke-width="1.5" stroke-dasharray="5 4" marker-end="url(#c13-mk-low)"/>
+<circle cx="120" cy="40" r="17" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.5"/>
+<text x="120" y="44.7" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" text-anchor="middle">1</text>
+<text x="230" y="44" font-family="JetBrains Mono, monospace" font-size="12" fill="#0a0a0f" text-anchor="start">tin = 1，low = 1</text>
+<circle cx="120" cy="100" r="17" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.5"/>
+<text x="120" y="104.7" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" text-anchor="middle">2</text>
+<text x="230" y="104" font-family="JetBrains Mono, monospace" font-size="12" fill="#0a0a0f" text-anchor="start">tin = 2，low = 1</text>
+<circle cx="120" cy="160" r="17" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.5"/>
+<text x="120" y="164.7" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" text-anchor="middle">3</text>
+<text x="230" y="164" font-family="JetBrains Mono, monospace" font-size="12" fill="#0a0a0f" text-anchor="start">tin = 3，low = 1</text>
+<circle cx="120" cy="220" r="17" fill="#fafaf8" stroke="#ff3d1f" stroke-width="1.5"/>
+<text x="120" y="224.7" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" text-anchor="middle">4</text>
+<text x="230" y="224" font-family="JetBrains Mono, monospace" font-size="12" fill="#0a0a0f" text-anchor="start">tin = 4，low = 2</text>
+<circle cx="120" cy="280" r="17" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.5"/>
+<text x="120" y="284.7" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" text-anchor="middle">5</text>
+<text x="230" y="284" font-family="JetBrains Mono, monospace" font-size="12" fill="#0a0a0f" text-anchor="start">tin = 5，low = 5</text>
+<text x="430" y="90" font-family="JetBrains Mono, monospace" font-size="12" fill="#ff3d1f" text-anchor="start">橋 4-5：low[5] = 5 &gt; tin[4] = 4</text>
+<text x="430" y="120" font-family="JetBrains Mono, monospace" font-size="12" fill="#ff3d1f" text-anchor="start">割點 4：low[5] = 5 ≥ tin[4] = 4</text>
+<text x="430" y="150" font-family="JetBrains Mono, monospace" font-size="12" fill="#6b6b7e" text-anchor="start">3-4 不是橋：low[4] = 2 ≤ tin[3] = 3</text>
+<text x="430" y="180" font-family="JetBrains Mono, monospace" font-size="12" fill="#6b6b7e" text-anchor="start">3 不是割點：low[4] = 2 &lt; tin[3] = 3</text>
+<text x="430" y="210" font-family="JetBrains Mono, monospace" font-size="12" fill="#6b6b7e" text-anchor="start">根 1 只有一個子節點，不是割點</text>
+</svg>
+<div class="diagram-caption">圖：範例圖的 DFS 樹。實線是樹邊，紫色虛線是回邊，節點旁標示 tin 與 low。low[5] = 5 > tin[4] = 4，所以 4-5 是橋、4 是割點。</div>
+</div>
+  <h4>橋與割點的判斷</h4>
+  <ul>
+    <li>父節點 u 與子節點 v 之間的樹邊是橋，若且唯若 v 的子樹沒有回邊連到 u 或 u 的祖先，也就是 <code>low[v] &gt; tin[u]</code>。回邊不可能是橋，因為它的兩端還由樹邊連通。</li>
+    <li>非根的點 u 是割點，若且唯若它有某個子節點 v 滿足 <code>low[v] &gt;= tin[u]</code>，也就是 v 的子樹回不到 u 的祖先，刪掉 u 後與上方斷開。</li>
+    <li>根沒有祖先，根是割點若且唯若它在 DFS 樹上有兩個以上的子節點。</li>
+  </ul>
+  <p>Forbidden Cities 範例圖的邊為 1-2、1-3、2-3、2-4、3-4、4-5，從點 1 開始的 DFS 樹是 1-2-3-4-5 一條鏈，回邊是 3-1 與 4-2，如上圖所示。</p>
+  <div class="callout callout-warn"><div class="callout-icon">!</div><div class="callout-body"><strong>以邊的編號排除走來的那條邊</strong>計算 <code>low</code> 時要排除「走來的那條樹邊」，否則每個點都能經由父邊回到父節點，橋永遠判斷不出來。若以父節點的編號排除，兩點之間有重邊時，另一條平行的邊也會被一併略過，橋就會誤判。把邊的編號存進鄰接串列，只略過走來的那一條邊，重邊就能正確處理。只判斷割點時，把父邊算進去也不影響 <code>low[v] &gt;= tin[u]</code> 的結果。</div></div>
+  <h4>定向成強連通：Robbins 定理</h4>
+  <p>Strongly Connected Edges 要把無向圖的每條邊定向，使任意兩點都能互相抵達。圖不連通或有橋時一定做不到，橋的兩側只靠這條邊相連，定向後只能單向通過。反過來，連通而且沒有橋的圖一定做得到，這個結論稱為 Robbins 定理。構造方法是把樹邊定成由父節點指向子節點、回邊定成由子孫指向祖先：從根沿著樹邊能抵達每個點；沒有橋時，每個非根的點 v 的子樹都有回邊連到比 v 更早走到的點，經由這條回邊可以回到更上方，重複這個過程最後回到根。每個點都能從根抵達，也都能回到根，因此任兩點都能經由根互相抵達。</p>
+  <h4>出度皆為偶數：由下往上修正奇偶</h4>
+  <p>Even Outdegree Edges 要求定向後每個點的出度都是偶數。每條邊恰好讓一個端點的出度加一，所以一個連通塊的出度總和等於它的邊數，邊數為奇數時無解。邊數為偶數時，回邊任意定向，再於 DFS 退回時處理樹邊：點 v 的子樹走完後，只剩 v 連到父節點的樹邊還沒定向，若 v 的出度是奇數就定成 v → 父節點，否則定成父節點 → v。除了根以外每個點的出度都被調成偶數，根的出度等於邊數減去其他點的出度總和，也是偶數。</p>
+  <h4>加最少的邊消除所有橋</h4>
+  <p>Network Renovation 給定一棵樹，要加最少的邊使圖中沒有橋，樹上的每條邊原本都是橋。每個葉子都必須是某條新邊的端點，否則刪掉它唯一的邊後它就斷開，所以設葉子有 L 個，答案至少是 ⌈L/2⌉。</p>
+  <p>構造方法：選一個不是葉子的點當根做 DFS，依拜訪順序把葉子排成一列，令 h = ⌊L/2⌋，把第 i 個葉子連到第 i + h 個葉子，i 從 0 到 L − h − 1，共 ⌈L/2⌉ 條。DFS 走完一棵子樹才離開，所以任一棵子樹的葉子在這一列中是連續的一段，而且不是全部的葉子；位置相差 h 的配對一定有一條從這一段連到段外，因此每條樹邊下方的子樹都與外面多了一條路，不再有橋。</p>
+<div class="diagram">
+<svg viewBox="0 0 720 338" xmlns="http://www.w3.org/2000/svg" aria-label="加最少的邊消除所有橋：六個葉子依 DFS 順序編號 0 到 5，位置相差 3 的葉子兩兩相連，每棵子樹的葉子都有新邊連到外面">
+<line x1="344.4" y1="46.7" x2="235.6" y2="93.3" stroke="#0a0a0f" stroke-width="1.5"/>
+<line x1="375.6" y1="46.7" x2="484.4" y2="93.3" stroke="#0a0a0f" stroke-width="1.5"/>
+<line x1="208.5" y1="112.5" x2="171.5" y2="152.5" stroke="#0a0a0f" stroke-width="1.5"/>
+<line x1="231.5" y1="112.5" x2="268.5" y2="152.5" stroke="#0a0a0f" stroke-width="1.5"/>
+<line x1="488.5" y1="112.5" x2="451.5" y2="152.5" stroke="#0a0a0f" stroke-width="1.5"/>
+<line x1="511.5" y1="112.5" x2="548.5" y2="152.5" stroke="#0a0a0f" stroke-width="1.5"/>
+<line x1="152.9" y1="180.4" x2="137.1" y2="214.6" stroke="#0a0a0f" stroke-width="1.5"/>
+<line x1="167.1" y1="180.4" x2="182.9" y2="214.6" stroke="#0a0a0f" stroke-width="1.5"/>
+<line x1="280" y1="182" x2="280" y2="213" stroke="#0a0a0f" stroke-width="1.5"/>
+<line x1="432.9" y1="180.4" x2="417.1" y2="214.6" stroke="#0a0a0f" stroke-width="1.5"/>
+<line x1="447.1" y1="180.4" x2="462.9" y2="214.6" stroke="#0a0a0f" stroke-width="1.5"/>
+<line x1="560" y1="182" x2="560" y2="213" stroke="#0a0a0f" stroke-width="1.5"/>
+<rect x="105" y="140" width="110" height="118" rx="8" fill="none" stroke="#6b6b7e" stroke-width="1.2"/>
+<circle cx="360" cy="40" r="13" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.5"/>
+<text x="360" y="44.7" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" text-anchor="middle"></text>
+<circle cx="220" cy="100" r="13" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.5"/>
+<text x="220" y="104.7" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" text-anchor="middle"></text>
+<circle cx="500" cy="100" r="13" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.5"/>
+<text x="500" y="104.7" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" text-anchor="middle"></text>
+<circle cx="160" cy="165" r="13" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.5"/>
+<text x="160" y="169.7" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" text-anchor="middle"></text>
+<circle cx="280" cy="165" r="13" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.5"/>
+<text x="280" y="169.7" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" text-anchor="middle"></text>
+<circle cx="440" cy="165" r="13" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.5"/>
+<text x="440" y="169.7" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" text-anchor="middle"></text>
+<circle cx="560" cy="165" r="13" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.5"/>
+<text x="560" y="169.7" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" text-anchor="middle"></text>
+<circle cx="130" cy="230" r="17" fill="#ccfbf1" stroke="#0f766e" stroke-width="1.5"/>
+<text x="130" y="234.7" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" text-anchor="middle">0</text>
+<circle cx="190" cy="230" r="17" fill="#ccfbf1" stroke="#0f766e" stroke-width="1.5"/>
+<text x="190" y="234.7" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" text-anchor="middle">1</text>
+<circle cx="280" cy="230" r="17" fill="#ccfbf1" stroke="#0f766e" stroke-width="1.5"/>
+<text x="280" y="234.7" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" text-anchor="middle">2</text>
+<circle cx="410" cy="230" r="17" fill="#ccfbf1" stroke="#0f766e" stroke-width="1.5"/>
+<text x="410" y="234.7" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" text-anchor="middle">3</text>
+<circle cx="470" cy="230" r="17" fill="#ccfbf1" stroke="#0f766e" stroke-width="1.5"/>
+<text x="470" y="234.7" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" text-anchor="middle">4</text>
+<circle cx="560" cy="230" r="17" fill="#ccfbf1" stroke="#0f766e" stroke-width="1.5"/>
+<text x="560" y="234.7" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" text-anchor="middle">5</text>
+<path d="M 143.8 239.9 Q 270 330 396.2 239.9" fill="none" stroke="#7c3aed" stroke-width="1.8" stroke-dasharray="5 4"/>
+<path d="M 203.8 239.9 Q 330 330 456.2 239.9" fill="none" stroke="#7c3aed" stroke-width="1.8" stroke-dasharray="5 4"/>
+<path d="M 293.8 239.9 Q 420 330 546.2 239.9" fill="none" stroke="#7c3aed" stroke-width="1.8" stroke-dasharray="5 4"/>
+<text x="600" y="60" font-family="JetBrains Mono, monospace" font-size="12" fill="#0a0a0f" text-anchor="start">L = 6，h = 3</text>
+<text x="600" y="86" font-family="JetBrains Mono, monospace" font-size="12" fill="#7c3aed" text-anchor="start">新邊 0-3、1-4、2-5</text>
+<text x="600" y="112" font-family="JetBrains Mono, monospace" font-size="12" fill="#0a0a0f" text-anchor="start">共 ⌈L/2⌉ = 3 條</text>
+</svg>
+<div class="diagram-caption">圖：依 DFS 順序把 6 個葉子編號為 0 到 5，h = 3，新邊為 0-3、1-4、2-5（紫色虛線）。任一棵子樹的葉子在這一列中連續，例如虛線框內的子樹含有葉子 0、1，新邊 0-3 與 1-4 都連到框外。</div>
+</div>
+  <h4>刪點後的連通性查詢</h4>
+  <p>Forbidden Cities 的每筆詢問是：刪掉點 c 之後，a 與 b 是否仍然連通。刪掉 c 後，c 子樹以外的點仍由樹邊連成一塊，稱為上方那一塊；c 的每個子節點 v 的子樹本身由樹邊連通，它連到子樹外的邊只可能通往 c 或 c 的祖先，因此 <code>low[v] &lt; tin[c]</code> 時 v 的子樹仍連在上方那一塊，否則自成一塊。</p>
+  <p>回答詢問時，先判斷 x 是否在 c 的子樹內：DFS 走完一棵子樹才離開，子樹內的 <code>tin</code> 是連續的一段，記 <code>tout[c]</code> 為這一段的結尾，x 在子樹內若且唯若 <code>tin[c] ≤ tin[x] ≤ tout[c]</code>。若在子樹內，c 的子節點依拜訪順序排列時 <code>tin</code> 遞增，用二分搜找出 <code>tin</code> 不超過 <code>tin[x]</code> 的最後一個子節點，就是包含 x 的那棵子樹。a 與 b 落在同一塊時答案是 YES，每筆詢問 O(log n)。範例刪掉點 4 後，點 5 所在的子樹滿足 <code>low[5] = 5 ≥ tin[4]</code>，自成一塊，因此詢問 3 5 4 的答案是 NO。</p>
+  <p>以上四題都以同一次 DFS 為基礎，遞迴深度可達 n，CSES 的堆疊空間足夠。更一般的刪點問題，常把點雙連通分量與割點的關係建成一棵樹，稱為圓方樹，再把詢問轉成樹上的路徑問題。</p>
+  <p class="cses-related">本章相關題目：<a href="#p2177">Strongly Connected Edges</a>、<a href="#p2179">Even Outdegree Edges</a>、<a href="#p1704">Network Renovation</a>、<a href="#p1705">Forbidden Cities</a>。</p>
+</div>
+
+<div class="cses-tech" id="c13-must-pass">
+  <h3>必經點：最短路徑 DAG 與跨越掃描</h3>
+  <p>Critical Cities 求從城市 1 到城市 n 的每一條路線都會經過的城市，Visiting Cities 求每一條總價格最低的路線都會經過的城市，以下稱為必經點。逐一刪除每個點再檢查需要 O(n(n + m)) 時間。兩題都能化成同一個問題：把候選的點排成一列，判斷有沒有邊「跨過」某個點。</p>
+  <h4>沿著一條路線掃描</h4>
+  <p>先用 BFS 找出任意一條從 1 到 n 的路線 P = p<sub>0</sub>, p<sub>1</sub>, …, p<sub>k-1</sub>，並以 <code>pos[v]</code> 記錄點 v 在 P 上的位置。必經點一定出現在 P 上，只需要判斷 P 上的點。</p>
+  <p>若某條路線避開了 p<sub>j</sub>，考慮它最後一次經過的、位置小於 j 的 P 上點 p<sub>i</sub>，之後經過的下一個 P 上點位置一定大於 j，中間只經過不在 P 上的點。反過來，若從某個 p<sub>i</sub> 出發、只經過不在 P 上的點就能抵達某個 p<sub>l</sub>，而且 i &lt; j &lt; l，沿著 P 走到 p<sub>i</sub>、繞到 p<sub>l</sub>、再沿著 P 走到 n，就是一條避開 p<sub>j</sub> 的路線。所以 p<sub>j</sub> 是必經點，若且唯若沒有這樣的繞路跨過位置 j。</p>
+  <p>依序處理 p<sub>0</sub>, p<sub>1</sub>, …，用 <code>far</code> 記錄從已處理的點出發、只經過不在 P 上的點所能抵達的最遠位置。處理 p<sub>i</sub> 之前若 <code>far</code> 恰好等於 i，代表前面沒有繞路能越過 p<sub>i</sub>，p<sub>i</sub> 就是必經點。處理 p<sub>i</sub> 時從它出發做 DFS，遇到 P 上的點只用它的位置更新 <code>far</code>，遇到不在 P 上、尚未走過的點才繼續往下走。不在 P 上的點在整個過程中只走一次，已被較早的點走過時，它能抵達的位置早已計入 <code>far</code>，時間複雜度是 O(n + m)。</p>
+<div class="diagram">
+<svg viewBox="0 0 720 242" xmlns="http://www.w3.org/2000/svg" aria-label="Critical Cities 範例：路線 P 為 1 到 2 到 3 到 5，城市 4 不在 P 上，繞路 2 到 4 到 5 跨過了城市 3，因此必經的城市是 1、2、5">
+<defs><marker id="c13-mk-must-p" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#7c3aed"/></marker><marker id="c13-mk-must-o" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#ff3d1f"/></marker></defs>
+<line x1="117" y1="90" x2="231" y2="90" stroke="#7c3aed" stroke-width="2" marker-end="url(#c13-mk-must-p)"/>
+<line x1="267" y1="90" x2="381" y2="90" stroke="#7c3aed" stroke-width="2" marker-end="url(#c13-mk-must-p)"/>
+<line x1="417" y1="90" x2="531" y2="90" stroke="#7c3aed" stroke-width="2" marker-end="url(#c13-mk-must-p)"/>
+<path d="M 261.3 102.7 Q 330 180 456 180" fill="none" stroke="#ff3d1f" stroke-width="1.8" stroke-dasharray="5 4" marker-end="url(#c13-mk-must-o)"/>
+<line x1="485.9" y1="166.9" x2="537.8" y2="104.6" stroke="#ff3d1f" stroke-width="1.8" stroke-dasharray="5 4" marker-end="url(#c13-mk-must-o)"/>
+<circle cx="100" cy="90" r="17" fill="#dcfce7" stroke="#15803d" stroke-width="1.5"/>
+<text x="100" y="94.7" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" text-anchor="middle">1</text>
+<circle cx="250" cy="90" r="17" fill="#dcfce7" stroke="#15803d" stroke-width="1.5"/>
+<text x="250" y="94.7" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" text-anchor="middle">2</text>
+<circle cx="400" cy="90" r="17" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.5"/>
+<text x="400" y="94.7" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" text-anchor="middle">3</text>
+<circle cx="550" cy="90" r="17" fill="#dcfce7" stroke="#15803d" stroke-width="1.5"/>
+<text x="550" y="94.7" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" text-anchor="middle">5</text>
+<circle cx="475" cy="180" r="17" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.5"/>
+<text x="475" y="184.7" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" text-anchor="middle">4</text>
+<text x="100" y="58" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">位置 0</text>
+<text x="250" y="58" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">位置 1</text>
+<text x="400" y="58" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">位置 2</text>
+<text x="550" y="58" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">位置 3</text>
+<text x="600" y="186" font-family="JetBrains Mono, monospace" font-size="12" fill="#ff3d1f" text-anchor="start">繞路跨過位置 2</text>
+</svg>
+<div class="diagram-caption">圖：Critical Cities 範例。紫色是 BFS 找到的路線 P，橙色虛線是只經過 P 以外城市的繞路 2 → 4 → 5，它跨過位置 2 的城市 3，所以 3 不是必經點；綠色是必經點 1、2、5。</div>
+</div>
+<table>
+  <thead><tr><th>處理的點</th><th>處理前的 far</th><th>是否必經</th><th>走到的 P 上位置</th><th>處理後的 far</th></tr></thead>
+  <tbody>
+    <tr><td>p<sub>0</sub> = 1</td><td>0</td><td>是</td><td>城市 2 的位置 1</td><td>1</td></tr>
+    <tr><td>p<sub>1</sub> = 2</td><td>1</td><td>是</td><td>城市 3 的位置 2，經過城市 4 抵達城市 5 的位置 3</td><td>3</td></tr>
+    <tr><td>p<sub>2</sub> = 3</td><td>3</td><td>否，far 大於 2</td><td>城市 5 的位置 3</td><td>3</td></tr>
+    <tr><td>p<sub>3</sub> = 5</td><td>3</td><td>是</td><td>無</td><td>3</td></tr>
+  </tbody>
+</table>
+  <h4>最短路徑 DAG</h4>
+  <p>Visiting Cities 只考慮總價格最低的路線。以 Dijkstra 演算法求出 d<sub>1</sub>[v]，也就是城市 1 到 v 的最短距離；再把每條邊反向，從城市 n 做一次 Dijkstra，得到 v 到 n 的最短距離 d<sub>2</sub>[v]。令 D = d<sub>1</sub>[n]，則：</p>
+  <ul>
+    <li>點 v 位在某條最短路線上，若且唯若 d<sub>1</sub>[v] + d<sub>2</sub>[v] = D。</li>
+    <li>價格為 c 的邊 u → w 能出現在某條最短路線上，若且唯若 d<sub>1</sub>[u] + c + d<sub>2</sub>[w] = D，以下稱為最短路徑邊。</li>
+  </ul>
+  <p>最短路徑邊組成一張 DAG，稱為最短路徑 DAG，從 1 到 n 的最短路線恰好是這張 DAG 上從 1 到 n 的路徑。這是處理「所有最短路線」這類題目的基本工具，例如計算最短路線的數量，也是在這張 DAG 上依 d<sub>1</sub> 的順序做 DP。</p>
+  <h4>以 d<sub>1</sub> 當座標做跨越掃描</h4>
+  <p>沿著任一條最短路線前進時，每個點的 d<sub>1</sub> 就是走到它的長度，價格都至少為 1，所以 d<sub>1</sub> 嚴格遞增。把 d<sub>1</sub> 當成座標，最短路線上的點 v 是必經點，若且唯若以下兩個條件同時成立：</p>
+  <ol>
+    <li>沒有其他最短路線上的點與 v 的 d<sub>1</sub> 相同，否則經過那個點的最短路線不會經過 v。</li>
+    <li>沒有最短路徑邊 u → w 滿足 d<sub>1</sub>[u] &lt; d<sub>1</sub>[v] &lt; d<sub>1</sub>[w]，否則使用這條邊的最短路線會跳過 v。</li>
+  </ol>
+  <p>兩個條件都成立時，任取一條最短路線，令 x 為路線上最後一個 d<sub>1</sub> 不超過 d<sub>1</sub>[v] 的點。若 d<sub>1</sub>[x] 小於 d<sub>1</sub>[v]，x 的下一條邊就會跨過 d<sub>1</sub>[v]，與條件 2 矛盾，所以 d<sub>1</sub>[x] = d<sub>1</sub>[v]，由條件 1 得到 x 就是 v。實作時把最短路線上的點依 d<sub>1</sub> 排序後掃描，維護 <code>reach</code>，也就是已掃過的點出發的最短路徑邊之中，終點 d<sub>1</sub> 的最大值，<code>reach</code> 大於 d<sub>1</sub>[v] 就代表有邊跨過 v。這種依座標排序後由小到大處理的手法稱為掃描線，與 Critical Cities 的 <code>far</code> 是同一個想法，只是座標由路線上的位置換成最短距離。</p>
+  <p>範例的航班為 1→2 價格 3、1→3 價格 4、2→3 價格 1、2→4 價格 5、3→4 價格 1、4→5 價格 8，D = 13，五座城市都在某條最短路線上，2→4 不是最短路徑邊。掃描過程如下表，必經點為 1、3、4、5。</p>
+<table>
+  <thead><tr><th>點 v</th><th>d<sub>1</sub>[v]</th><th>掃到 v 時的 reach</th><th>是否必經</th><th>更新後的 reach</th></tr></thead>
+  <tbody>
+    <tr><td>1</td><td>0</td><td>0</td><td>是</td><td>4，來自 1 → 3</td></tr>
+    <tr><td>2</td><td>3</td><td>4</td><td>否，1 → 3 跨過 2</td><td>4</td></tr>
+    <tr><td>3</td><td>4</td><td>4</td><td>是</td><td>5</td></tr>
+    <tr><td>4</td><td>5</td><td>5</td><td>是</td><td>13</td></tr>
+    <tr><td>5</td><td>13</td><td>13</td><td>是</td><td>13</td></tr>
+  </tbody>
+</table>
+  <div class="callout callout-warn"><div class="callout-icon">!</div><div class="callout-body"><strong>不要用取模後的路線數量判斷</strong>另一種常見做法是計算經過每個點的最短路線數量，再與總數比較。數量可能大到需要取模，而不同的數量取模後可能相同，造成誤判。跨越掃描只比較距離，沒有這個風險。</div></div>
+  <p>一般化的問題是求每個點從起點出發的所有必經點，稱為支配點，可以用支配樹一次求出。本章兩題只需要到終點的必經點，沿著一條路線或依最短距離掃描即可，Critical Cities 為 O(n + m)，Visiting Cities 由兩次 Dijkstra 主導，為 O(m log m)。</p>
+  <p class="cses-related">本章相關題目：<a href="#p1703">Critical Cities</a>、<a href="#p1203">Visiting Cities</a>。</p>
+</div>
+
+<div class="cses-tech" id="c13-scc">
+  <h3>SCC 縮點與補邊</h3>
+  <p>SCC，也就是強連通分量，是彼此都能互相抵達的點所形成的最大集合。把每個 SCC 縮成一個點，SCC 之間的邊變成縮點後的邊，得到的縮點圖一定沒有環，因為環上的 SCC 能互相抵達，應該屬於同一個 SCC。New Flight Routes 要加入最少的邊，使整張有向圖的任兩點都能互相抵達，也就是整張圖只剩一個 SCC。</p>
+  <h4>Kosaraju 演算法</h4>
+  <p>暴力做法是從每個點各做一次 DFS，求出它能抵達的點，兩點互相可達才屬於同一個 SCC，需要 O(n(n + m)) 時間。Kosaraju 演算法只做兩次 DFS。第一次在原圖上 DFS，記錄每個點的離開順序，也就是所有鄰居都處理完的時間；第二次依離開時間由晚到早，在反向圖上 DFS，每次從一個尚未分配的點出發，走到的尚未分配的點恰好構成一個 SCC。</p>
+  <p>原因是離開時間最晚的點，一定屬於縮點圖中沒有入邊的 SCC。在反向圖上，從這個 SCC 出發只能走到它自己，不會進入其他 SCC；把它標記完成後，剩下的點中離開時間最晚的點，同樣屬於剩下部分中沒有入邊的 SCC，依此類推。時間複雜度是 O(n + m)，而且依這個順序找出的 SCC 編號，恰好是縮點圖的一種拓撲順序。</p>
+  <h4>補邊的下界</h4>
+  <p>縮點圖只有一個點時，整張圖已經強連通，答案是 0。否則，縮點圖中沒有邊進入的點稱為源點，沒有邊出去的點稱為匯點，設源點有 s 個、匯點有 t 個，沒有任何邊的點同時算源點與匯點。每個源點都需要一條新邊進入，否則其他點到不了它；每個匯點都需要一條新邊出去，否則它到不了其他點。每條新邊只能讓一個點多一條入邊、一個點多一條出邊，所以至少要加 max(s, t) 條邊。</p>
+  <h4>構造：配對後串成一個大環</h4>
+  <p>下界可以達成，但隨意連接源點與匯點不一定成功。例如縮點圖是兩條互不相連的邊 A → X 與 B → Y，若加入 X → A 與 Y → B，會得到兩個各自獨立的環，整張圖仍然不是強連通。正確的構造分成三步：</p>
+  <ol>
+    <li>依序從每個源點在縮點圖上做 DFS，走過的標記在所有源點之間共用，找到一個還沒走過的匯點就立刻停止，把這個源點與匯點配成一組。設配成 p 組，第 i 組是源點 S<sub>i</sub> 與它走得到的匯點 T<sub>i</sub>。</li>
+    <li>加入 T<sub>i</sub> → S<sub>i+1</sub>，最後一組加入 T<sub>p-1</sub> → S<sub>0</sub>，所有配對串成一個大環，環上的點彼此都能互相抵達。</li>
+    <li>沒配對的匯點逐一連到沒配對的源點；其中一邊用完後，多出的匯點改連到 S<sub>0</sub>，多出的源點改由 T<sub>0</sub> 連入。</li>
+  </ol>
+<div class="diagram">
+<svg viewBox="0 0 720 292" xmlns="http://www.w3.org/2000/svg" aria-label="補邊示意圖：左邊的縮點圖有源點 A、B、C 與匯點 X、Y，配對為 A 與 X、B 與 Y；右邊新增 X 到 B、Y 到 A、X 到 C 三條邊後形成一個大環">
+<defs><marker id="c13-mk-scc" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#6b6b7e"/></marker><marker id="c13-mk-scc-p" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#7c3aed"/></marker></defs>
+<text x="170" y="24" font-family="Syne, sans-serif" font-size="13" fill="#0a0a0f" text-anchor="middle" font-weight="700">縮點圖與配對</text>
+<text x="545" y="24" font-family="Syne, sans-serif" font-size="13" fill="#0a0a0f" text-anchor="middle" font-weight="700">新增 3 條邊後</text>
+<line x1="67.6" y1="85.2" x2="91.5" y2="133" stroke="#6b6b7e" stroke-width="1.5" marker-end="url(#c13-mk-scc)"/>
+<line x1="163.4" y1="82.4" x2="113" y2="136.1" stroke="#6b6b7e" stroke-width="1.5" marker-end="url(#c13-mk-scc)"/>
+<line x1="92.4" y1="165.2" x2="68.5" y2="213" stroke="#6b6b7e" stroke-width="1.5" marker-end="url(#c13-mk-scc)"/>
+<line x1="180.7" y1="86" x2="225.6" y2="212.1" stroke="#6b6b7e" stroke-width="1.5" marker-end="url(#c13-mk-scc)"/>
+<line x1="284.2" y1="86" x2="238.5" y2="212.1" stroke="#6b6b7e" stroke-width="1.5" marker-end="url(#c13-mk-scc)"/>
+<circle cx="60" cy="70" r="17" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.5"/>
+<text x="60" y="74.7" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" text-anchor="middle">A</text>
+<circle cx="175" cy="70" r="17" fill="#dcfce7" stroke="#15803d" stroke-width="1.5"/>
+<text x="175" y="74.7" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" text-anchor="middle">B</text>
+<circle cx="290" cy="70" r="17" fill="#fafaf8" stroke="#ff3d1f" stroke-width="1.5"/>
+<text x="290" y="74.7" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" text-anchor="middle">C</text>
+<circle cx="100" cy="150" r="17" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.5"/>
+<text x="100" y="154.7" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" text-anchor="middle">M</text>
+<circle cx="60" cy="230" r="17" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.5"/>
+<text x="60" y="234.7" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" text-anchor="middle">X</text>
+<circle cx="232" cy="230" r="17" fill="#dcfce7" stroke="#15803d" stroke-width="1.5"/>
+<text x="232" y="234.7" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" text-anchor="middle">Y</text>
+<text x="175" y="270" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">源點：A、B、C　匯點：X、Y</text>
+<line x1="440" y1="97" x2="440" y2="201" stroke="#6b6b7e" stroke-width="1.5" marker-end="url(#c13-mk-scc)"/>
+<line x1="650" y1="203" x2="650" y2="99" stroke="#6b6b7e" stroke-width="1.5" marker-end="url(#c13-mk-scc)"/>
+<line x1="559.1" y1="140.6" x2="634.2" y2="90.5" stroke="#6b6b7e" stroke-width="1.5" marker-end="url(#c13-mk-scc)"/>
+<line x1="457" y1="220" x2="631" y2="220" stroke="#7c3aed" stroke-width="2" stroke-dasharray="6 4" marker-end="url(#c13-mk-scc-p)"/>
+<line x1="633" y1="80" x2="459" y2="80" stroke="#7c3aed" stroke-width="2" stroke-dasharray="6 4" marker-end="url(#c13-mk-scc-p)"/>
+<line x1="454.1" y1="210.6" x2="529.2" y2="160.5" stroke="#7c3aed" stroke-width="2" stroke-dasharray="6 4" marker-end="url(#c13-mk-scc-p)"/>
+<circle cx="440" cy="80" r="17" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.5"/>
+<text x="440" y="84.7" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" text-anchor="middle">A</text>
+<circle cx="650" cy="80" r="17" fill="#dcfce7" stroke="#15803d" stroke-width="1.5"/>
+<text x="650" y="84.7" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" text-anchor="middle">Y</text>
+<circle cx="440" cy="220" r="17" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.5"/>
+<text x="440" y="224.7" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" text-anchor="middle">X</text>
+<circle cx="650" cy="220" r="17" fill="#dcfce7" stroke="#15803d" stroke-width="1.5"/>
+<text x="650" y="224.7" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" text-anchor="middle">B</text>
+<circle cx="545" cy="150" r="17" fill="#fafaf8" stroke="#ff3d1f" stroke-width="1.5"/>
+<text x="545" y="154.7" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" text-anchor="middle">C</text>
+<text x="545" y="70" font-family="JetBrains Mono, monospace" font-size="11" fill="#7c3aed" text-anchor="middle">Y → A</text>
+<text x="545" y="240" font-family="JetBrains Mono, monospace" font-size="11" fill="#7c3aed" text-anchor="middle">X → B</text>
+<text x="470" y="178" font-family="JetBrains Mono, monospace" font-size="11" fill="#7c3aed" text-anchor="start">X → C</text>
+</svg>
+<div class="diagram-caption">圖：左：縮點圖有 3 個源點與 2 個匯點，依序配對得到 (A, X) 與 (B, Y)，C 沒有配對。右：新增 X → B、Y → A 串成大環，再新增 X → C，共 max(3, 2) = 3 條。灰色實線代表原本就能抵達。</div>
+</div>
+  <p>新增的邊數是 p 加上沒配對的源點數與沒配對的匯點數之中的較大值，恰好等於 max(s, t)。共用標記的 DFS 保證了兩個性質：每個沒配對的源點都走得到某個已配對的匯點，每個沒配對的匯點都能從某個已配對的源點走到。因此每個點都能走到大環，也都能從大環走到，任兩點都能經由大環互相抵達。</p>
+  <p>上圖中，從 A 出發經過 M 找到匯點 X，配成 (A, X)；從 B 出發時 M 已走過，改走 B → Y，配成 (B, Y)；從 C 出發只能走到已走過的 Y，C 沒有配對。新增 X → B 與 Y → A 串成大環 A ⇒ X → B ⇒ Y → A，多出的源點 C 由 T<sub>0</sub> = X 連入，C 再經由原本的邊走到 Y 回到大環。</p>
+  <p>輸出時，每個 SCC 以其中任一個點作為代表。Kosaraju 與配對過程都只處理每個點與每條邊常數次，整體為 O(n + m)，遞迴深度可達 n。無向圖的對應問題是 Robbins 定理，見「DFS 樹與 low 值」。</p>
+  <p class="cses-related">本章相關題目：<a href="#p1685">New Flight Routes</a>。</p>
+</div>
+
+<div class="cses-tech" id="c13-coloring">
+  <h3>位元 DP：圖著色與子集枚舉</h3>
+  <p>Graph Coloring 要用最少的顏色替點著色，相鄰的點顏色不同。同色的點之間沒有邊，形成一個獨立集，也就是內部任兩點之間都沒有邊的點集，所以問題等價於把點分成最少個獨立集，這個最少的數量稱為色數。直接枚舉每個點的顏色，k 種顏色就有 k<sup>n</sup> 種塗法，一般的圖也沒有已知的多項式時間做法。n ≤ 16 時可以用位元 DP：以整數的位元表示點集，對全部 2<sup>n</sup> 個點集做動態規劃。</p>
+  <h4>獨立集的判斷</h4>
+  <p>點的編號先改成從 0 開始，點集用整數 s 表示，s 的第 v 個位元為 1 代表點 v 在集合中；<code>adj[v]</code> 的第 u 個位元為 1 代表 u 與 v 相鄰。點集 s 是否為獨立集記為 <code>indep[s]</code>：取 s 中編號最小的點 v，s 是獨立集若且唯若去掉 v 之後的 <code>rest</code> 是獨立集，而且 <code>adj[v] &amp; rest</code> 為 0。<code>rest</code> 比 s 小，s 由小到大計算即可，全部點集合計 O(2<sup>n</sup>)。</p>
+  <h4>DP 轉移</h4>
+  <p><code>dp[s]</code> 是點集 s 最少能分成幾個獨立集，<code>dp[0]</code> 為 0。s 的最佳分法中，編號最小的點一定屬於某一組 g，拿掉 g 之後剩下的 <code>s ^ g</code> 也必須用最少的組數分完，所以 <code>dp[s]</code> 等於所有包含最小點的獨立子集 g 之中 <code>dp[s ^ g] + 1</code> 的最小值。只枚舉包含最小點的 g，同一種分法只會被計算一次，枚舉量也減半。</p>
+  <p>範例是 4 個點的環 1-2-3-4-1。包含點 1 的獨立集只有 {1} 與 {1, 3}，取 g = {1, 3} 時剩下的 {2, 4} 也是獨立集，<code>dp</code> 為 1，因此全部的點最少分成 2 組，點 1、3 一種顏色，點 2、4 另一種顏色。</p>
+  <h4>枚舉子集</h4>
+  <p>令 <code>low = s &amp; -s</code>，它只保留 s 最低位的 1，代表編號最小的點：在二補數表示法中，-s 等於把 s 的位元全部反轉後加 1，與 s 做 AND 之後只剩最低位的 1。令 <code>rest = s ^ low</code>，g 就是 <code>low</code> 加上 <code>rest</code> 的某個子集。枚舉 <code>rest</code> 的所有非空子集時，從 <code>sub = rest</code> 開始，每次改成 <code>(sub - 1) &amp; rest</code>，就能由大到小走過全部子集：減 1 會把 <code>sub</code> 最低位的 1 變成 0，並把它右邊的位元全部變成 1，再與 <code>rest</code> 做 AND 只保留 <code>rest</code> 有的位元，結果恰好是比 <code>sub</code> 小的下一個子集。下表是 <code>rest</code> 為二進位 1011 時的過程。</p>
+<table>
+  <thead><tr><th>步驟</th><th>sub</th><th>sub − 1</th><th>(sub − 1) &amp; rest</th></tr></thead>
+  <tbody>
+    <tr><td>1</td><td>1011</td><td>1010</td><td>1010</td></tr>
+    <tr><td>2</td><td>1010</td><td>1001</td><td>1001</td></tr>
+    <tr><td>3</td><td>1001</td><td>1000</td><td>1000</td></tr>
+    <tr><td>4</td><td>1000</td><td>0111</td><td>0011</td></tr>
+    <tr><td>5</td><td>0011</td><td>0010</td><td>0010</td></tr>
+    <tr><td>6</td><td>0010</td><td>0001</td><td>0001</td></tr>
+    <tr><td>7</td><td>0001</td><td>0000</td><td>0000，結束</td></tr>
+  </tbody>
+</table>
+<div class="code-block">
+  <div class="code-block-header"><span class="code-block-lang">cpp</span><button class="code-copy-btn" type="button">複製</button></div>
+<pre><code><span class="tk-cm">// 最小點自己一組</span>
+dp[s] = dp[rest] + <span class="tk-num">1</span>;
+<span class="tk-cm">// 最小點與 rest 的非空子集 sub 同一組</span>
+<span class="tk-kw">for</span> (<span class="tk-kw">int</span> sub = rest; sub &gt; <span class="tk-num">0</span>; sub = (sub - <span class="tk-num">1</span>) &amp; rest) {
+    <span class="tk-kw">int</span> g = sub | low;
+    <span class="tk-kw">if</span> (indep[g] &amp;&amp; dp[s ^ g] + <span class="tk-num">1</span> &lt; dp[s]) dp[s] = dp[s ^ g] + <span class="tk-num">1</span>;
+}</code></pre>
+</div>
+  <p>每個點相對於 s 與 g 只有三種狀態：不在 s、在 s 但不在 g、在 g 中，所以所有 (s, g) 的組合共 3<sup>n</sup> 種，固定最小點後再減半，n = 16 時約 2.2·10<sup>7</sup> 次。還原著色方案時，用 <code>pick[s]</code> 記錄最佳分法中最小點所在的組，從全部的點開始，每次把 <code>pick[s]</code> 中的點塗上新的顏色，再令 s 為 <code>s ^ pick[s]</code>，直到 s 變成 0。</p>
+  <p>n 更大時有更快的做法：令 i(S) 為點集 S 的獨立子集個數，含空集合，用 k 個獨立集覆蓋全部點的方法數等於所有點集 S 的 (−1)<sup>n−|S|</sup>·i(S)<sup>k</sup> 總和，這是排容原理的應用。k 由小到大檢查，第一個使總和大於 0 的 k 就是色數，時間 O(2<sup>n</sup> n)，實作時通常對大質數取模，有極小的誤判機率。</p>
+  <p class="cses-related">本章相關題目：<a href="#p3308">Graph Coloring</a>。</p>
+</div>
+    </section>
+    <section id="templates" class="cses-templates">
+      <span class="section-eyebrow">模板速查</span>
+      <h2>本章模板速查</h2>
+      <p>以下是本章反覆出現的實作，整理成可直接複製的核心片段。片段假設檔案開頭已有 <code>#include &lt;bits/stdc++.h&gt;</code>、<code>using namespace std;</code> 與 <code>typedef long long int llt;</code>。</p>
+      <div class="cses-tpl" id="c13-tpl-1">
+        <h3>並查集</h3>
+        <p>維護多個不相交的集合，支援合併兩個集合與判斷兩點是否在同一個集合，搭配路徑壓縮與按大小合併後，每次操作的均攤時間接近常數，用於 Transfer Speeds Sum、MST Edge Check、MST Edge Set Check、MST Edge Cost、Network Breakdown 與 Flight Route Requests。</p><p>先呼叫 <code>init(n)</code> 讓 0 到 n 各自成為一個集合，<code>find(x)</code> 回傳 x 所在集合的樹根，<code>unite(a, b)</code> 在兩點原本不連通時合併並回傳 <code>true</code>，<code>sz[find(x)]</code> 是 x 所在集合的大小。</p><p>同時需要兩個並查集時，把這些變數與函式包進 <code>struct</code>，如 MST Edge Set Check。</p>
+<div class="code-block">
+  <div class="code-block-header"><span class="code-block-lang">cpp</span><button class="code-copy-btn" type="button">複製</button></div>
+<pre><code>vector&lt;<span class="tk-kw">int</span>&gt; parent, sz;  <span class="tk-cm">// sz[r] 是以 r 為樹根的集合大小</span>
+
+<span class="tk-cm">// 0 到 n 每個點各自成為一個集合</span>
+<span class="tk-kw">void</span> <span class="tk-fn">init</span>(<span class="tk-kw">int</span> n) {
+    parent.<span class="tk-fn">resize</span>(n + <span class="tk-num">1</span>);
+    <span class="tk-fn">iota</span>(parent.<span class="tk-fn">begin</span>(), parent.<span class="tk-fn">end</span>(), <span class="tk-num">0</span>);
+    sz.<span class="tk-fn">assign</span>(n + <span class="tk-num">1</span>, <span class="tk-num">1</span>);
+}
+
+<span class="tk-cm">// 找出 x 所在集合的樹根，回傳前把路過的點直接接到樹根上</span>
+<span class="tk-kw">int</span> <span class="tk-fn">find</span>(<span class="tk-kw">int</span> x) {
+    <span class="tk-kw">if</span> (parent[x] == x) <span class="tk-kw">return</span> x;
+    <span class="tk-kw">return</span> parent[x] = <span class="tk-fn">find</span>(parent[x]);
+}
+
+<span class="tk-cm">// 合併 a 與 b 所在的集合，原本就在同一個集合時回傳 false</span>
+<span class="tk-kw">bool</span> <span class="tk-fn">unite</span>(<span class="tk-kw">int</span> a, <span class="tk-kw">int</span> b) {
+    a = <span class="tk-fn">find</span>(a);
+    b = <span class="tk-fn">find</span>(b);
+    <span class="tk-kw">if</span> (a == b) <span class="tk-kw">return</span> <span class="tk-kw">false</span>;
+    <span class="tk-kw">if</span> (sz[a] &lt; sz[b]) <span class="tk-fn">swap</span>(a, b);  <span class="tk-cm">// 小的集合接到大的集合底下</span>
+    parent[b] = a;
+    sz[a] += sz[b];
+    <span class="tk-kw">return</span> <span class="tk-kw">true</span>;
+}</code></pre>
+</div>
+      </div>
+      <div class="cses-tpl" id="c13-tpl-2">
+        <h3>Dijkstra</h3>
+        <p>求單一起點到每個點的最短距離，邊權必須是非負整數，時間複雜度 O(m log m)，用於 Visiting Cities 與 Bus Companies。</p><p><code>g[u]</code> 存放 <code>{v, w}</code>，代表 u 到 v 有一條邊權為 w 的邊，回傳的 <code>dist[v]</code> 等於 <code>INF</code> 代表無法抵達。</p><p>求每個點到終點的距離時，把每條邊反向存成另一張圖，再從終點呼叫一次。</p>
+<div class="code-block">
+  <div class="code-block-header"><span class="code-block-lang">cpp</span><button class="code-copy-btn" type="button">複製</button></div>
+<pre><code><span class="tk-kw">const</span> <span class="tk-kw">llt</span> INF = <span class="tk-num">1e18</span>;  <span class="tk-cm">// 代表無法抵達，兩個相加仍不會溢位</span>
+
+<span class="tk-cm">// 從 s 出發的 Dijkstra，回傳 s 到每個點的最短距離</span>
+vector&lt;<span class="tk-kw">llt</span>&gt; <span class="tk-fn">dijkstra</span>(<span class="tk-kw">const</span> vector&lt;vector&lt;pair&lt;<span class="tk-kw">int</span>, <span class="tk-kw">int</span>&gt;&gt;&gt;&amp; g, <span class="tk-kw">int</span> s) {
+    vector&lt;<span class="tk-kw">llt</span>&gt; <span class="tk-fn">dist</span>(g.<span class="tk-fn">size</span>(), INF);
+    <span class="tk-cm">// greater 讓距離小的先出，first 是距離、second 是點</span>
+    priority_queue&lt;pair&lt;<span class="tk-kw">llt</span>, <span class="tk-kw">int</span>&gt;, vector&lt;pair&lt;<span class="tk-kw">llt</span>, <span class="tk-kw">int</span>&gt;&gt;, greater&lt;pair&lt;<span class="tk-kw">llt</span>, <span class="tk-kw">int</span>&gt;&gt;&gt; pq;
+    dist[s] = <span class="tk-num">0</span>;
+    pq.<span class="tk-fn">push</span>({<span class="tk-num">0</span>, s});
+    <span class="tk-kw">while</span> (!pq.<span class="tk-fn">empty</span>()) {
+        <span class="tk-kw">llt</span> d = pq.<span class="tk-fn">top</span>().first;
+        <span class="tk-kw">int</span> u = pq.<span class="tk-fn">top</span>().second;
+        pq.<span class="tk-fn">pop</span>();
+        <span class="tk-kw">if</span> (d &gt; dist[u]) <span class="tk-kw">continue</span>;  <span class="tk-cm">// 過期的資料，u 已經用更短的距離處理過</span>
+        <span class="tk-cm">// 用 u 的距離更新相鄰的點</span>
+        <span class="tk-kw">for</span> (<span class="tk-kw">auto</span>&amp; e : g[u]) {
+            <span class="tk-kw">int</span> v = e.first, w = e.second;
+            <span class="tk-kw">if</span> (d + w &lt; dist[v]) {
+                dist[v] = d + w;
+                pq.<span class="tk-fn">push</span>({dist[v], v});
+            }
+        }
+    }
+    <span class="tk-kw">return</span> dist;
+}</code></pre>
+</div>
+      </div>
+      <div class="cses-tpl" id="c13-tpl-3">
+        <h3>拓撲排序與 Kahn 演算法</h3>
+        <p><code>topoSort</code> 不斷取出入度為 0 的點，回傳一種拓撲排序，長度小於 n 代表圖中有環，時間複雜度 O(n + m)，用於 Flight Route Requests 與 Split into Two Paths。</p><p>把 <code>queue</code> 換成 <code>priority_queue&lt;int, vector&lt;int&gt;, greater&lt;int&gt;&gt;</code> 會得到字典序最小的拓撲排序。</p><p><code>smallFirst</code> 讓點 1 盡量排前面，其次是點 2，依此類推，做法是在反向圖上每次取出編號最大、沒有後續點的點排在最後，時間複雜度 O(n log n + m)，用於 Course Schedule II。</p>
+<div class="code-block">
+  <div class="code-block-header"><span class="code-block-lang">cpp</span><button class="code-copy-btn" type="button">複製</button></div>
+<pre><code><span class="tk-cm">// Kahn 演算法，點的編號為 1 到 n，回傳的順序長度小於 n 代表圖中有環</span>
+vector&lt;<span class="tk-kw">int</span>&gt; <span class="tk-fn">topoSort</span>(<span class="tk-kw">const</span> vector&lt;vector&lt;<span class="tk-kw">int</span>&gt;&gt;&amp; adj, <span class="tk-kw">int</span> n) {
+    vector&lt;<span class="tk-kw">int</span>&gt; <span class="tk-fn">indeg</span>(n + <span class="tk-num">1</span>, <span class="tk-num">0</span>);
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> u = <span class="tk-num">1</span>; u &lt;= n; u++) {
+        <span class="tk-kw">for</span> (<span class="tk-kw">int</span> v : adj[u]) indeg[v]++;
+    }
+    <span class="tk-cm">// 入度為 0 的點沒有尚未排入的前置點，可以排在目前的最前面</span>
+    queue&lt;<span class="tk-kw">int</span>&gt; q;
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> v = <span class="tk-num">1</span>; v &lt;= n; v++) {
+        <span class="tk-kw">if</span> (indeg[v] == <span class="tk-num">0</span>) q.<span class="tk-fn">push</span>(v);
+    }
+    vector&lt;<span class="tk-kw">int</span>&gt; order;
+    <span class="tk-kw">while</span> (!q.<span class="tk-fn">empty</span>()) {
+        <span class="tk-kw">int</span> u = q.<span class="tk-fn">front</span>();
+        q.<span class="tk-fn">pop</span>();
+        order.<span class="tk-fn">push_back</span>(u);
+        <span class="tk-cm">// 排入 u 之後，它指向的點入度減 1</span>
+        <span class="tk-kw">for</span> (<span class="tk-kw">int</span> v : adj[u]) {
+            indeg[v]--;
+            <span class="tk-kw">if</span> (indeg[v] == <span class="tk-num">0</span>) q.<span class="tk-fn">push</span>(v);
+        }
+    }
+    <span class="tk-kw">return</span> order;
+}
+
+<span class="tk-cm">// 編號小的點盡量排前面，由後往前每次放入編號最大、沒有尚未排入的後續點的點</span>
+vector&lt;<span class="tk-kw">int</span>&gt; <span class="tk-fn">smallFirst</span>(<span class="tk-kw">const</span> vector&lt;vector&lt;<span class="tk-kw">int</span>&gt;&gt;&amp; adj, <span class="tk-kw">int</span> n) {
+    vector&lt;vector&lt;<span class="tk-kw">int</span>&gt;&gt; <span class="tk-fn">radj</span>(n + <span class="tk-num">1</span>);  <span class="tk-cm">// 反向邊，radj[v] 存指向 v 的點</span>
+    vector&lt;<span class="tk-kw">int</span>&gt; <span class="tk-fn">outdeg</span>(n + <span class="tk-num">1</span>, <span class="tk-num">0</span>);
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> u = <span class="tk-num">1</span>; u &lt;= n; u++) {
+        <span class="tk-kw">for</span> (<span class="tk-kw">int</span> v : adj[u]) {
+            radj[v].<span class="tk-fn">push_back</span>(u);
+            outdeg[u]++;
+        }
+    }
+    priority_queue&lt;<span class="tk-kw">int</span>&gt; pq;  <span class="tk-cm">// 大根堆，每次取出編號最大的點</span>
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> v = <span class="tk-num">1</span>; v &lt;= n; v++) {
+        <span class="tk-kw">if</span> (outdeg[v] == <span class="tk-num">0</span>) pq.<span class="tk-fn">push</span>(v);
+    }
+    vector&lt;<span class="tk-kw">int</span>&gt; order;  <span class="tk-cm">// 由後往前的順序</span>
+    <span class="tk-kw">while</span> (!pq.<span class="tk-fn">empty</span>()) {
+        <span class="tk-kw">int</span> x = pq.<span class="tk-fn">top</span>();
+        pq.<span class="tk-fn">pop</span>();
+        order.<span class="tk-fn">push_back</span>(x);
+        <span class="tk-cm">// x 排入後，指向 x 的點都少了一個尚未排入的後續點</span>
+        <span class="tk-kw">for</span> (<span class="tk-kw">int</span> p : radj[x]) {
+            outdeg[p]--;
+            <span class="tk-kw">if</span> (outdeg[p] == <span class="tk-num">0</span>) pq.<span class="tk-fn">push</span>(p);
+        }
+    }
+    <span class="tk-cm">// 反轉後才是由前往後的順序</span>
+    <span class="tk-fn">reverse</span>(order.<span class="tk-fn">begin</span>(), order.<span class="tk-fn">end</span>());
+    <span class="tk-kw">return</span> order;
+}</code></pre>
+</div>
+      </div>
+      <div class="cses-tpl" id="c13-tpl-4">
+        <h3>Prüfer 序列的編碼與還原</h3>
+        <p><code>pruferEncode</code> 每次移除編號最小的葉節點並記下它的鄰居，把 n 個節點的樹轉成長度 n-2 的序列，<code>pruferDecode</code> 依序把編號最小的葉節點連到序列中的下一個數字，還原出樹，兩者都是 O(n log n)，用於 Prüfer Code。</p><p>節點編號為 1 到 n，需滿足 n ≥ 2，<code>adj</code> 是樹的鄰接串列，還原時每個節點的度數等於它在序列中出現的次數加 1。</p>
+<div class="code-block">
+  <div class="code-block-header"><span class="code-block-lang">cpp</span><button class="code-copy-btn" type="button">複製</button></div>
+<pre><code><span class="tk-cm">// 由樹求 Prüfer 序列，每次移除編號最小的葉節點並記下它唯一的鄰居</span>
+vector&lt;<span class="tk-kw">int</span>&gt; <span class="tk-fn">pruferEncode</span>(<span class="tk-kw">const</span> vector&lt;vector&lt;<span class="tk-kw">int</span>&gt;&gt;&amp; adj, <span class="tk-kw">int</span> n) {
+    vector&lt;<span class="tk-kw">int</span>&gt; <span class="tk-fn">deg</span>(n + <span class="tk-num">1</span>, <span class="tk-num">0</span>);
+    priority_queue&lt;<span class="tk-kw">int</span>, vector&lt;<span class="tk-kw">int</span>&gt;, greater&lt;<span class="tk-kw">int</span>&gt;&gt; leaves;  <span class="tk-cm">// 小根堆，堆頂是編號最小的葉節點</span>
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> v = <span class="tk-num">1</span>; v &lt;= n; v++) {
+        deg[v] = adj[v].<span class="tk-fn">size</span>();
+        <span class="tk-kw">if</span> (deg[v] == <span class="tk-num">1</span>) leaves.<span class="tk-fn">push</span>(v);
+    }
+    vector&lt;<span class="tk-kw">bool</span>&gt; <span class="tk-fn">removed</span>(n + <span class="tk-num">1</span>, <span class="tk-kw">false</span>);
+    vector&lt;<span class="tk-kw">int</span>&gt; code;
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> i = <span class="tk-num">0</span>; i &lt; n - <span class="tk-num">2</span>; i++) {
+        <span class="tk-kw">int</span> leaf = leaves.<span class="tk-fn">top</span>();
+        leaves.<span class="tk-fn">pop</span>();
+        removed[leaf] = <span class="tk-kw">true</span>;
+        <span class="tk-cm">// 葉節點只剩一個還沒移除的鄰居，記下它並把它的度數減 1</span>
+        <span class="tk-kw">for</span> (<span class="tk-kw">int</span> x : adj[leaf]) {
+            <span class="tk-kw">if</span> (removed[x]) <span class="tk-kw">continue</span>;
+            code.<span class="tk-fn">push_back</span>(x);
+            deg[x]--;
+            <span class="tk-kw">if</span> (deg[x] == <span class="tk-num">1</span>) leaves.<span class="tk-fn">push</span>(x);
+        }
+    }
+    <span class="tk-kw">return</span> code;
+}
+
+<span class="tk-cm">// 由長度 n-2 的 Prüfer 序列還原樹，回傳 n-1 條邊</span>
+vector&lt;pair&lt;<span class="tk-kw">int</span>, <span class="tk-kw">int</span>&gt;&gt; <span class="tk-fn">pruferDecode</span>(<span class="tk-kw">const</span> vector&lt;<span class="tk-kw">int</span>&gt;&amp; code, <span class="tk-kw">int</span> n) {
+    <span class="tk-cm">// 節點的度數等於它在序列中出現的次數加 1</span>
+    vector&lt;<span class="tk-kw">int</span>&gt; <span class="tk-fn">deg</span>(n + <span class="tk-num">1</span>, <span class="tk-num">1</span>);
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> x : code) deg[x]++;
+    priority_queue&lt;<span class="tk-kw">int</span>, vector&lt;<span class="tk-kw">int</span>&gt;, greater&lt;<span class="tk-kw">int</span>&gt;&gt; leaves;
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> v = <span class="tk-num">1</span>; v &lt;= n; v++) {
+        <span class="tk-kw">if</span> (deg[v] == <span class="tk-num">1</span>) leaves.<span class="tk-fn">push</span>(v);
+    }
+    vector&lt;pair&lt;<span class="tk-kw">int</span>, <span class="tk-kw">int</span>&gt;&gt; edges;
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> x : code) {
+        <span class="tk-cm">// 編號最小的葉節點連到序列中的下一個數字</span>
+        <span class="tk-kw">int</span> leaf = leaves.<span class="tk-fn">top</span>();
+        leaves.<span class="tk-fn">pop</span>();
+        edges.<span class="tk-fn">push_back</span>({leaf, x});
+        deg[x]--;
+        <span class="tk-kw">if</span> (deg[x] == <span class="tk-num">1</span>) leaves.<span class="tk-fn">push</span>(x);
+    }
+    <span class="tk-cm">// 最後剩下的兩個節點之間有一條邊</span>
+    <span class="tk-kw">int</span> a = leaves.<span class="tk-fn">top</span>();
+    leaves.<span class="tk-fn">pop</span>();
+    edges.<span class="tk-fn">push_back</span>({a, leaves.<span class="tk-fn">top</span>()});
+    <span class="tk-kw">return</span> edges;
+}</code></pre>
+</div>
+      </div>
+      <div class="cses-tpl" id="c13-tpl-5">
+        <h3>橋與割點</h3>
+        <p>一次 DFS 求出每個點的 <code>tin</code> 與 <code>low</code>，同時標記所有橋與割點，時間複雜度 O(n + m)，用於 Strongly Connected Edges 與 Forbidden Cities。</p><p><code>adj[u]</code> 存放 <code>{v, 邊的編號}</code>，以邊的編號判斷是否走回父節點，因此重邊也能正確處理。</p><p>使用前把 <code>tin</code> 與 <code>low</code> 開成 n+1 格並設為 0，<code>isBridge</code> 開 m 格，<code>isCut</code> 開 n+1 格，再對每個 <code>tin</code> 為 0 的點呼叫 <code>dfs(v, -1)</code>。</p>
+<div class="code-block">
+  <div class="code-block-header"><span class="code-block-lang">cpp</span><button class="code-copy-btn" type="button">複製</button></div>
+<pre><code>vector&lt;vector&lt;pair&lt;<span class="tk-kw">int</span>, <span class="tk-kw">int</span>&gt;&gt;&gt; adj;  <span class="tk-cm">// adj[u] 存放 u 的鄰居與該邊的編號</span>
+vector&lt;<span class="tk-kw">int</span>&gt; tin, low;  <span class="tk-cm">// tin 是拜訪順序，low 是子樹經過一條非樹邊能回到的最小 tin</span>
+vector&lt;<span class="tk-kw">bool</span>&gt; isBridge, isCut;
+<span class="tk-kw">int</span> timer = <span class="tk-num">0</span>;
+
+<span class="tk-cm">// 從 u 做 DFS，pe 是走到 u 的樹邊編號，根節點傳入 -1</span>
+<span class="tk-kw">void</span> <span class="tk-fn">dfs</span>(<span class="tk-kw">int</span> u, <span class="tk-kw">int</span> pe) {
+    tin[u] = low[u] = ++timer;
+    <span class="tk-kw">int</span> children = <span class="tk-num">0</span>;  <span class="tk-cm">// DFS 樹上的子節點數</span>
+    <span class="tk-kw">for</span> (<span class="tk-kw">auto</span> e : adj[u]) {
+        <span class="tk-kw">int</span> v = e.first, id = e.second;
+        <span class="tk-kw">if</span> (id == pe) <span class="tk-kw">continue</span>;  <span class="tk-cm">// 只跳過走來的那一條邊，重邊仍會被考慮</span>
+        <span class="tk-kw">if</span> (tin[v] == <span class="tk-num">0</span>) {
+            <span class="tk-cm">// 樹邊，走完 v 的子樹後用 low[v] 更新 low[u]</span>
+            children++;
+            <span class="tk-fn">dfs</span>(v, id);
+            low[u] = <span class="tk-fn">min</span>(low[u], low[v]);
+            <span class="tk-kw">if</span> (low[v] &gt; tin[u]) isBridge[id] = <span class="tk-kw">true</span>;  <span class="tk-cm">// v 的子樹回不到 u 或 u 的祖先</span>
+            <span class="tk-kw">if</span> (pe != -<span class="tk-num">1</span> &amp;&amp; low[v] &gt;= tin[u]) isCut[u] = <span class="tk-kw">true</span>;  <span class="tk-cm">// v 的子樹回不到 u 的祖先</span>
+        } <span class="tk-kw">else</span> {
+            <span class="tk-cm">// 非樹邊一定連到祖先或子孫，連到祖先時 tin[v] 較小</span>
+            low[u] = <span class="tk-fn">min</span>(low[u], tin[v]);
+        }
+    }
+    <span class="tk-cm">// 根節點有兩個以上的子節點時，刪掉根會把這些子樹分開</span>
+    <span class="tk-kw">if</span> (pe == -<span class="tk-num">1</span> &amp;&amp; children &gt;= <span class="tk-num">2</span>) isCut[u] = <span class="tk-kw">true</span>;
+}</code></pre>
+</div>
+      </div>
+      <div class="cses-tpl" id="c13-tpl-6">
+        <h3>SCC 與 Kosaraju 演算法</h3>
+        <p>第一次 DFS 在原圖記錄每個點的離開順序，第二次依離開時間由晚到早在反向圖上 DFS，每次走到的尚未分配的點就是一個 SCC，時間複雜度 O(n + m)，用於 New Flight Routes。</p><p>使用前把 <code>g</code> 與 <code>rg</code> 開成 n+1 格，每條邊 u→v 存進 <code>g[u]</code>，反向存進 <code>rg[v]</code>。</p><p><code>kosaraju(n)</code> 回傳 SCC 的個數 k，<code>comp[u]</code> 是 u 所屬 SCC 的編號，縮點圖中的每條邊都由編號小的 SCC 指向編號大的 SCC。</p>
+<div class="code-block">
+  <div class="code-block-header"><span class="code-block-lang">cpp</span><button class="code-copy-btn" type="button">複製</button></div>
+<pre><code>vector&lt;vector&lt;<span class="tk-kw">int</span>&gt;&gt; g, rg;  <span class="tk-cm">// 原圖與反向圖</span>
+vector&lt;<span class="tk-kw">bool</span>&gt; vis;
+vector&lt;<span class="tk-kw">int</span>&gt; order;  <span class="tk-cm">// 依離開時間由早到晚排列的點</span>
+vector&lt;<span class="tk-kw">int</span>&gt; comp;  <span class="tk-cm">// comp[u] 是 u 所屬 SCC 的編號，-1 代表還沒分配</span>
+
+<span class="tk-cm">// 第一次 DFS，所有鄰居都處理完才把 u 加入 order</span>
+<span class="tk-kw">void</span> <span class="tk-fn">dfs1</span>(<span class="tk-kw">int</span> u) {
+    vis[u] = <span class="tk-kw">true</span>;
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> v : g[u]) {
+        <span class="tk-kw">if</span> (!vis[v]) <span class="tk-fn">dfs1</span>(v);
+    }
+    order.<span class="tk-fn">push_back</span>(u);
+}
+
+<span class="tk-cm">// 第二次 DFS，在反向圖上把走得到且還沒分配的點標成 SCC c</span>
+<span class="tk-kw">void</span> <span class="tk-fn">dfs2</span>(<span class="tk-kw">int</span> u, <span class="tk-kw">int</span> c) {
+    comp[u] = c;
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> v : rg[u]) {
+        <span class="tk-kw">if</span> (comp[v] == -<span class="tk-num">1</span>) <span class="tk-fn">dfs2</span>(v, c);
+    }
+}
+
+<span class="tk-cm">// 回傳 SCC 的個數，點的編號為 1 到 n</span>
+<span class="tk-kw">int</span> <span class="tk-fn">kosaraju</span>(<span class="tk-kw">int</span> n) {
+    vis.<span class="tk-fn">assign</span>(n + <span class="tk-num">1</span>, <span class="tk-kw">false</span>);
+    order.<span class="tk-fn">clear</span>();
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> u = <span class="tk-num">1</span>; u &lt;= n; u++) {
+        <span class="tk-kw">if</span> (!vis[u]) <span class="tk-fn">dfs1</span>(u);
+    }
+    comp.<span class="tk-fn">assign</span>(n + <span class="tk-num">1</span>, -<span class="tk-num">1</span>);
+    <span class="tk-kw">int</span> k = <span class="tk-num">0</span>;
+    <span class="tk-cm">// 依離開時間由晚到早，在反向圖上找出每個 SCC</span>
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> i = n - <span class="tk-num">1</span>; i &gt;= <span class="tk-num">0</span>; i--) {
+        <span class="tk-kw">int</span> u = order[i];
+        <span class="tk-kw">if</span> (comp[u] == -<span class="tk-num">1</span>) {
+            <span class="tk-fn">dfs2</span>(u, k);
+            k++;
+        }
+    }
+    <span class="tk-kw">return</span> k;
+}</code></pre>
+</div>
+      </div>
+      <div class="cses-tpl" id="c13-tpl-7">
+        <h3>倍增求樹上路徑最大邊權</h3>
+        <p>預先算出每個點往上 2<sup>j</sup> 層的祖先 <code>up[j][v]</code> 與途中的最大邊權 <code>upMax[j][v]</code>，建表為 O(n log n)，之後每次查詢兩點之間路徑的最大邊權只需 O(log n)，用於 MST Edge Cost。</p><p><code>tree[v]</code> 存放 <code>{u, w}</code>，邊權為正，呼叫 <code>buildLift(tree, root)</code> 之後即可使用 <code>pathMax(a, b)</code>，a 等於 b 時回傳 0。</p><p><code>LOG = 17</code> 適用於 n ≤ 1.3·10<sup>5</sup>，點數更多時調大 <code>LOG</code>，改成求最小值時把 <code>max</code> 換成 <code>min</code> 並調整初始值。</p>
+<div class="code-block">
+  <div class="code-block-header"><span class="code-block-lang">cpp</span><button class="code-copy-btn" type="button">複製</button></div>
+<pre><code><span class="tk-kw">const</span> <span class="tk-kw">int</span> LOG = <span class="tk-num">17</span>;  <span class="tk-cm">// 深度差小於 2^17</span>
+vector&lt;vector&lt;<span class="tk-kw">int</span>&gt;&gt; up, upMax;  <span class="tk-cm">// up[j][v] 是 v 往上 2^j 層的祖先，upMax[j][v] 是途中的最大邊權</span>
+vector&lt;<span class="tk-kw">int</span>&gt; depth;
+
+<span class="tk-cm">// 以 root 為根建表，節點 0 當作根節點上方的虛擬節點</span>
+<span class="tk-kw">void</span> <span class="tk-fn">buildLift</span>(<span class="tk-kw">const</span> vector&lt;vector&lt;pair&lt;<span class="tk-kw">int</span>, <span class="tk-kw">int</span>&gt;&gt;&gt;&amp; tree, <span class="tk-kw">int</span> root) {
+    <span class="tk-kw">int</span> n = tree.<span class="tk-fn">size</span>() - <span class="tk-num">1</span>;
+    up.<span class="tk-fn">assign</span>(LOG, vector&lt;<span class="tk-kw">int</span>&gt;(n + <span class="tk-num">1</span>, <span class="tk-num">0</span>));
+    upMax.<span class="tk-fn">assign</span>(LOG, vector&lt;<span class="tk-kw">int</span>&gt;(n + <span class="tk-num">1</span>, <span class="tk-num">0</span>));
+    depth.<span class="tk-fn">assign</span>(n + <span class="tk-num">1</span>, <span class="tk-num">0</span>);
+    <span class="tk-cm">// BFS 求出深度、父節點與連到父節點的邊權，不用遞迴以免鏈狀的樹遞迴過深</span>
+    queue&lt;<span class="tk-kw">int</span>&gt; q;
+    q.<span class="tk-fn">push</span>(root);
+    <span class="tk-kw">while</span> (!q.<span class="tk-fn">empty</span>()) {
+        <span class="tk-kw">int</span> v = q.<span class="tk-fn">front</span>();
+        q.<span class="tk-fn">pop</span>();
+        <span class="tk-kw">for</span> (<span class="tk-kw">auto</span>&amp; e : tree[v]) {
+            <span class="tk-kw">int</span> u = e.first;
+            <span class="tk-kw">if</span> (u == up[<span class="tk-num">0</span>][v]) <span class="tk-kw">continue</span>;  <span class="tk-cm">// 不走回父節點</span>
+            up[<span class="tk-num">0</span>][u] = v;
+            upMax[<span class="tk-num">0</span>][u] = e.second;
+            depth[u] = depth[v] + <span class="tk-num">1</span>;
+            q.<span class="tk-fn">push</span>(u);
+        }
+    }
+    <span class="tk-cm">// 往上 2^j 層等於先往上 2^(j-1) 層再往上 2^(j-1) 層，最大邊權取兩段的較大者</span>
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> j = <span class="tk-num">1</span>; j &lt; LOG; j++) {
+        <span class="tk-kw">for</span> (<span class="tk-kw">int</span> v = <span class="tk-num">1</span>; v &lt;= n; v++) {
+            up[j][v] = up[j - <span class="tk-num">1</span>][up[j - <span class="tk-num">1</span>][v]];
+            upMax[j][v] = <span class="tk-fn">max</span>(upMax[j - <span class="tk-num">1</span>][v], upMax[j - <span class="tk-num">1</span>][up[j - <span class="tk-num">1</span>][v]]);
+        }
+    }
+}
+
+<span class="tk-cm">// 回傳 a 到 b 路徑上的最大邊權</span>
+<span class="tk-kw">int</span> <span class="tk-fn">pathMax</span>(<span class="tk-kw">int</span> a, <span class="tk-kw">int</span> b) {
+    <span class="tk-kw">int</span> Max = <span class="tk-num">0</span>;
+    <span class="tk-cm">// 讓 a 是較深的點，往上跳到與 b 同一層，途中記錄最大邊權</span>
+    <span class="tk-kw">if</span> (depth[a] &lt; depth[b]) <span class="tk-fn">swap</span>(a, b);
+    <span class="tk-kw">int</span> diff = depth[a] - depth[b];
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> j = <span class="tk-num">0</span>; j &lt; LOG; j++) {
+        <span class="tk-kw">if</span> (diff &amp; (<span class="tk-num">1</span> &lt;&lt; j)) {
+            Max = <span class="tk-fn">max</span>(Max, upMax[j][a]);
+            a = up[j][a];
+        }
+    }
+    <span class="tk-kw">if</span> (a == b) <span class="tk-kw">return</span> Max;  <span class="tk-cm">// b 是 a 的祖先</span>
+    <span class="tk-cm">// j 由大到小嘗試，往上 2^j 層後仍不相同才一起跳</span>
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> j = LOG - <span class="tk-num">1</span>; j &gt;= <span class="tk-num">0</span>; j--) {
+        <span class="tk-kw">if</span> (up[j][a] != up[j][b]) {
+            Max = <span class="tk-fn">max</span>({Max, upMax[j][a], upMax[j][b]});
+            a = up[j][a];
+            b = up[j][b];
+        }
+    }
+    <span class="tk-cm">// 兩點停在 LCA 正下方，各走一條邊到達 LCA</span>
+    <span class="tk-kw">return</span> <span class="tk-fn">max</span>({Max, upMax[<span class="tk-num">0</span>][a], upMax[<span class="tk-num">0</span>][b]});
+}</code></pre>
+</div>
+      </div>
+      <div class="cses-tpl" id="c13-tpl-8">
+        <h3>輕重鏈剖分</h3>
+        <p>把樹拆成多條重鏈，同一條重鏈上的點 <code>pos</code> 連續，任一條路徑都能拆成 O(log n) 段連續區間，建構為 O(n)，用於 Tree Coin Collecting I 與 Tree Coin Collecting II。</p><p>呼叫 <code>buildHLD(adj, root)</code> 之後，<code>lca(a, b)</code> 求最低共同祖先，<code>pathRanges(a, b)</code> 回傳路徑對應的 <code>pos</code> 區間，每段再交給稀疏表或線段樹查詢。</p><p>全程以 BFS 順序處理，不用遞迴，鏈狀的樹也不會遞迴過深。</p>
+<div class="code-block">
+  <div class="code-block-header"><span class="code-block-lang">cpp</span><button class="code-copy-btn" type="button">複製</button></div>
+<pre><code>vector&lt;<span class="tk-kw">int</span>&gt; par, depth, heavy, head, pos;  <span class="tk-cm">// heavy[v] 是 v 的重兒子，0 代表葉節點</span>
+
+<span class="tk-cm">// 以 root 為根建立輕重鏈剖分，同一條重鏈上越上方的點 pos 越小</span>
+<span class="tk-kw">void</span> <span class="tk-fn">buildHLD</span>(<span class="tk-kw">const</span> vector&lt;vector&lt;<span class="tk-kw">int</span>&gt;&gt;&amp; adj, <span class="tk-kw">int</span> root) {
+    <span class="tk-kw">int</span> n = adj.<span class="tk-fn">size</span>() - <span class="tk-num">1</span>;
+    par.<span class="tk-fn">assign</span>(n + <span class="tk-num">1</span>, <span class="tk-num">0</span>);
+    depth.<span class="tk-fn">assign</span>(n + <span class="tk-num">1</span>, <span class="tk-num">0</span>);
+    heavy.<span class="tk-fn">assign</span>(n + <span class="tk-num">1</span>, <span class="tk-num">0</span>);
+    head.<span class="tk-fn">assign</span>(n + <span class="tk-num">1</span>, <span class="tk-num">0</span>);
+    pos.<span class="tk-fn">assign</span>(n + <span class="tk-num">1</span>, <span class="tk-num">0</span>);
+    <span class="tk-cm">// BFS 順序 order 同時當作佇列，父節點一定排在子節點前面</span>
+    vector&lt;<span class="tk-kw">int</span>&gt; order = {root};
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> i = <span class="tk-num">0</span>; i &lt; (<span class="tk-kw">int</span>)order.<span class="tk-fn">size</span>(); i++) {
+        <span class="tk-kw">int</span> v = order[i];
+        <span class="tk-kw">for</span> (<span class="tk-kw">int</span> u : adj[v]) {
+            <span class="tk-kw">if</span> (u == par[v]) <span class="tk-kw">continue</span>;  <span class="tk-cm">// 不走回父節點</span>
+            par[u] = v;
+            depth[u] = depth[v] + <span class="tk-num">1</span>;
+            order.<span class="tk-fn">push_back</span>(u);
+        }
+    }
+    <span class="tk-cm">// 倒著累加子樹大小，子樹最大的子節點是重兒子</span>
+    vector&lt;<span class="tk-kw">int</span>&gt; <span class="tk-fn">sz</span>(n + <span class="tk-num">1</span>, <span class="tk-num">1</span>);
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> i = n - <span class="tk-num">1</span>; i &gt;= <span class="tk-num">1</span>; i--) {
+        <span class="tk-kw">int</span> v = order[i];
+        sz[par[v]] += sz[v];
+        <span class="tk-kw">if</span> (heavy[par[v]] == <span class="tk-num">0</span> || sz[v] &gt; sz[heavy[par[v]]]) heavy[par[v]] = v;
+    }
+    <span class="tk-cm">// 從每個鏈頭沿重兒子往下分配連續的位置</span>
+    <span class="tk-kw">int</span> cur = <span class="tk-num">0</span>;
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> v : order) {
+        <span class="tk-kw">if</span> (v != root &amp;&amp; heavy[par[v]] == v) <span class="tk-kw">continue</span>;  <span class="tk-cm">// 重兒子不是鏈頭</span>
+        <span class="tk-kw">for</span> (<span class="tk-kw">int</span> u = v; u != <span class="tk-num">0</span>; u = heavy[u]) {
+            head[u] = v;
+            pos[u] = cur;
+            cur++;
+        }
+    }
+}
+
+<span class="tk-cm">// 每次讓鏈頭較深的點移到鏈頭的父節點，直到兩點在同一條重鏈上</span>
+<span class="tk-kw">int</span> <span class="tk-fn">lca</span>(<span class="tk-kw">int</span> a, <span class="tk-kw">int</span> b) {
+    <span class="tk-kw">while</span> (head[a] != head[b]) {
+        <span class="tk-kw">if</span> (depth[head[a]] &lt; depth[head[b]]) <span class="tk-fn">swap</span>(a, b);
+        a = par[head[a]];
+    }
+    <span class="tk-cm">// 兩點在同一條重鏈上，較淺的點就是 LCA</span>
+    <span class="tk-kw">if</span> (depth[a] &lt; depth[b]) <span class="tk-kw">return</span> a;
+    <span class="tk-kw">return</span> b;
+}
+
+<span class="tk-cm">// 把 a 到 b 的路徑拆成 pos 區間，每段的左端點不超過右端點</span>
+vector&lt;pair&lt;<span class="tk-kw">int</span>, <span class="tk-kw">int</span>&gt;&gt; <span class="tk-fn">pathRanges</span>(<span class="tk-kw">int</span> a, <span class="tk-kw">int</span> b) {
+    vector&lt;pair&lt;<span class="tk-kw">int</span>, <span class="tk-kw">int</span>&gt;&gt; res;
+    <span class="tk-kw">while</span> (head[a] != head[b]) {
+        <span class="tk-kw">if</span> (depth[head[a]] &lt; depth[head[b]]) <span class="tk-fn">swap</span>(a, b);
+        res.<span class="tk-fn">push_back</span>({pos[head[a]], pos[a]});
+        a = par[head[a]];
+    }
+    <span class="tk-cm">// 兩點在同一條重鏈上，較淺的點位置較小</span>
+    <span class="tk-kw">if</span> (depth[a] &gt; depth[b]) <span class="tk-fn">swap</span>(a, b);
+    res.<span class="tk-fn">push_back</span>({pos[a], pos[b]});
+    <span class="tk-kw">return</span> res;
+}</code></pre>
+</div>
+      </div>
+      <div class="cses-tpl" id="c13-tpl-9">
+        <h3>樹同構與 AHU 編號</h3>
+        <p><code>shapeId</code> 由下往上替每棵子樹的形狀編號，子樹編號排序後的串列相同才得到相同的編號，兩棵有根樹同構若且唯若根的編號相同，時間複雜度 O(n log n)，用於 Tree Isomorphism I。</p><p><code>unrootedId</code> 先用 <code>subtreeSize</code> 找出一到兩個重心，以重心為根求編號，有兩個重心時切開中間的邊，兩半的編號排序後成對，用於 Tree Isomorphism II。</p><p>比較的兩棵樹要共用同一個 <code>ids</code>，每筆測資開始時先清空，遞迴深度等於樹高。</p>
+<div class="code-block">
+  <div class="code-block-header"><span class="code-block-lang">cpp</span><button class="code-copy-btn" type="button">複製</button></div>
+<pre><code>map&lt;vector&lt;<span class="tk-kw">int</span>&gt;, <span class="tk-kw">int</span>&gt; ids;  <span class="tk-cm">// 排序後的子樹編號串列 → 形狀編號</span>
+
+<span class="tk-cm">// 回傳以 u 為根的子樹的形狀編號，p 是 u 的父節點</span>
+<span class="tk-kw">int</span> <span class="tk-fn">shapeId</span>(<span class="tk-kw">const</span> vector&lt;vector&lt;<span class="tk-kw">int</span>&gt;&gt;&amp; adj, <span class="tk-kw">int</span> u, <span class="tk-kw">int</span> p) {
+    <span class="tk-cm">// 求出每個子節點的子樹編號，排序後消除子樹順序的影響</span>
+    vector&lt;<span class="tk-kw">int</span>&gt; ch;
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> v : adj[u]) {
+        <span class="tk-kw">if</span> (v != p) ch.<span class="tk-fn">push_back</span>(<span class="tk-fn">shapeId</span>(adj, v, u));
+    }
+    <span class="tk-fn">sort</span>(ch.<span class="tk-fn">begin</span>(), ch.<span class="tk-fn">end</span>());
+    <span class="tk-cm">// 出現過的形狀沿用原本的編號，否則以 map 的大小當作新編號</span>
+    <span class="tk-kw">auto</span> it = ids.<span class="tk-fn">find</span>(ch);
+    <span class="tk-kw">if</span> (it != ids.<span class="tk-fn">end</span>()) <span class="tk-kw">return</span> it-&gt;second;
+    <span class="tk-kw">int</span> id = ids.<span class="tk-fn">size</span>();
+    ids[ch] = id;
+    <span class="tk-kw">return</span> id;
+}
+
+<span class="tk-cm">// 回傳 u 的子樹大小，並把拿掉之後每一塊都不超過 n/2 個點的 u 加入 cent</span>
+<span class="tk-kw">int</span> <span class="tk-fn">subtreeSize</span>(<span class="tk-kw">const</span> vector&lt;vector&lt;<span class="tk-kw">int</span>&gt;&gt;&amp; adj, <span class="tk-kw">int</span> u, <span class="tk-kw">int</span> p, <span class="tk-kw">int</span> n, vector&lt;<span class="tk-kw">int</span>&gt;&amp; cent) {
+    <span class="tk-kw">int</span> sz = <span class="tk-num">1</span>, Max = <span class="tk-num">0</span>;  <span class="tk-cm">// Max 是拿掉 u 之後最大連通塊的大小</span>
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> v : adj[u]) {
+        <span class="tk-kw">if</span> (v == p) <span class="tk-kw">continue</span>;
+        <span class="tk-kw">int</span> s = <span class="tk-fn">subtreeSize</span>(adj, v, u, n, cent);
+        sz += s;
+        Max = <span class="tk-fn">max</span>(Max, s);
+    }
+    Max = <span class="tk-fn">max</span>(Max, n - sz);  <span class="tk-cm">// u 上方那一塊的大小</span>
+    <span class="tk-kw">if</span> (Max &lt;= n / <span class="tk-num">2</span>) cent.<span class="tk-fn">push_back</span>(u);
+    <span class="tk-kw">return</span> sz;
+}
+
+<span class="tk-cm">// 無根樹的形狀編號，只有一個重心時第二項為 -1</span>
+pair&lt;<span class="tk-kw">int</span>, <span class="tk-kw">int</span>&gt; <span class="tk-fn">unrootedId</span>(<span class="tk-kw">const</span> vector&lt;vector&lt;<span class="tk-kw">int</span>&gt;&gt;&amp; adj, <span class="tk-kw">int</span> n) {
+    vector&lt;<span class="tk-kw">int</span>&gt; cent;
+    <span class="tk-fn">subtreeSize</span>(adj, <span class="tk-num">1</span>, <span class="tk-num">0</span>, n, cent);
+    <span class="tk-kw">if</span> (cent.<span class="tk-fn">size</span>() == <span class="tk-num">1</span>) <span class="tk-kw">return</span> {<span class="tk-fn">shapeId</span>(adj, cent[<span class="tk-num">0</span>], <span class="tk-num">0</span>), -<span class="tk-num">1</span>};
+    <span class="tk-cm">// 把另一個重心當作父節點傳入，DFS 只會走訪自己這一半</span>
+    <span class="tk-kw">int</span> a = <span class="tk-fn">shapeId</span>(adj, cent[<span class="tk-num">0</span>], cent[<span class="tk-num">1</span>]);
+    <span class="tk-kw">int</span> b = <span class="tk-fn">shapeId</span>(adj, cent[<span class="tk-num">1</span>], cent[<span class="tk-num">0</span>]);
+    <span class="tk-kw">return</span> {<span class="tk-fn">min</span>(a, b), <span class="tk-fn">max</span>(a, b)};
+}</code></pre>
+</div>
+      </div>
+    </section>
 
     <section class="references">
       <h2>參考資料</h2>
       <ul class="ref-list">
         <li><div><a href="https://cses.fi/problemset/" target="_blank" rel="noopener">CSES Problem Set</a><span class=ref-meta>本系列全部題目的出處，題目原文與線上判題</span></div></li>
         <li><div><a href="https://cses.fi/book/book.pdf" target="_blank" rel="noopener">Competitive Programmer&#x27;s Handbook（Antti Laaksonen）</a><span class=ref-meta>CSES 官方配套教材</span></div></li>
+        <li><div><a href="https://cp-algorithms.com/graph/bridge-searching.html" target="_blank" rel="noopener">cp-algorithms：Finding bridges in a graph</a><span class=ref-meta>以 DFS 的 tin 與 low 找出所有橋</span></div></li>
+        <li><div><a href="https://cp-algorithms.com/graph/cutpoints.html" target="_blank" rel="noopener">cp-algorithms：Finding articulation points</a><span class=ref-meta>割點的判斷條件與根節點的特例</span></div></li>
+        <li><div><a href="https://cp-algorithms.com/graph/strong-orientation.html" target="_blank" rel="noopener">cp-algorithms：Strong orientation</a><span class=ref-meta>Robbins 定理與把無向圖定向成強連通的構造</span></div></li>
+        <li><div><a href="https://cp-algorithms.com/graph/pruefer_code.html" target="_blank" rel="noopener">cp-algorithms：Prüfer code</a><span class=ref-meta>Prüfer 序列的編碼、還原與線性時間做法</span></div></li>
+        <li><div><a href="https://cp-algorithms.com/graph/hld.html" target="_blank" rel="noopener">cp-algorithms：Heavy-light decomposition</a><span class=ref-meta>輕重鏈剖分與樹上路徑查詢</span></div></li>
       </ul>
     </section>
 
@@ -2851,6 +4528,9 @@ vector&lt;<span class="tk-kw">bool</span>&gt; seen;  <span class="tk-cm">// 配�
           <li><a href="#p1705"><span class="num">26</span><span>Forbidden Cities</span></a></li>
           <li><a href="#p1752"><span class="num">27</span><span>Creating Offices</span></a></li>
           <li><a href="#p1685"><span class="num">28</span><span>New Flight Routes</span></a></li>
+          <li class="cses-index-sep"></li>
+          <li><a href="#techniques"><span class="num">◆</span><span>技巧總覽</span></a></li>
+          <li><a href="#templates"><span class="num">◆</span><span>模板速查</span></a></li>
       </ul>
     </div>
     <div class="aside-card">
