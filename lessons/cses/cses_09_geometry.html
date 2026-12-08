@@ -21,7 +21,7 @@
     <p class="hero-desc">以整數外積判斷方向，處理線段相交、多邊形面積、點與多邊形、凸包、最近點對與掃描線問題。<strong>全程使用整數運算，避免浮點誤差。</strong></p>
     <div class="hero-badges">
       <span class="hero-badge"><span class="dot"></span>第 9 / 14 堂</span>
-      <span class="hero-badge"><span class="dot"></span>約 74 分鐘</span>
+      <span class="hero-badge"><span class="dot"></span>約 126 分鐘</span>
       <span class="hero-badge"><span class="dot"></span>16 題</span>
     </div>
   </div>
@@ -47,6 +47,8 @@
       <li><a class="toc-link" href="#p3430">14 Lines and Queries II</a></li>
       <li><a class="toc-link" href="#p1741">15 Area of Rectangles</a></li>
       <li><a class="toc-link" href="#p1742">16 Robot Path</a></li>
+      <li><a class="toc-link" href="#techniques">技巧總覽</a></li>
+      <li><a class="toc-link" href="#templates">模板速查</a></li>
     </ul>
   </div>
 </nav>
@@ -54,7 +56,7 @@
 <main class="lesson-main">
   <article class="lesson-article">
 
-    <div class="callout callout-info"><div class="callout-icon">i</div><div class="callout-body"><strong>閱讀方式</strong>本堂收錄 CSES「Geometry」全部 16 題，順序與 CSES 題目列表相同。每題的「解題思路」與「AC 程式」預設摺疊，可先自行思考再展開對照。</div></div>
+    <div class="callout callout-info"><div class="callout-icon">i</div><div class="callout-body"><strong>閱讀方式</strong>本堂收錄 CSES「Geometry」全部 16 題，順序與 CSES 題目列表相同。每題的「解題思路」與「AC 程式」預設摺疊，可先自行思考再展開對照；本章用到的演算法與資料結構，整理在最後的「技巧總覽」與「模板速查」。</div></div>
 
     <section id="p2189" class="cses-problem">
       <span class="section-eyebrow">第 01 題 · 外積</span>
@@ -1390,12 +1392,2125 @@ vector&lt;Event&gt; events;  <span class="tk-cm">// 依 x 座標與 type 排序<
       </details>
     </section>
 
+    <section id="techniques" class="cses-techniques">
+      <span class="section-eyebrow">技巧總覽</span>
+      <h2>本章技巧總覽</h2>
+<p>本章 16 題的解法可以歸納成以下 13 個技巧，依由淺入深的順序排列，每個區塊都能獨立閱讀。前六個技巧以外積為基礎，處理點、線段與多邊形之間的位置關係；接著是曼哈頓距離的座標轉換；中段四個技巧以掃描線把二維問題化成一連串的一維問題；最後兩個技巧處理「許多條直線在某個 x 上的最大值」。下表列出各技巧的適用訊號，也就是題目出現哪些特徵時，值得優先考慮該技巧。</p>
+<table>
+  <thead><tr><th>技巧</th><th>適用訊號</th></tr></thead>
+  <tbody>
+    <tr><td><a href="#c09-cross-product">向量與外積</a></td><td>判斷點在直線的哪一側、三點的轉向，或三點是否共線</td></tr>
+    <tr><td><a href="#c09-segment-intersection">線段相交</a></td><td>判斷兩條線段是否有公共點，或一個點是否落在線段上</td></tr>
+    <tr><td><a href="#c09-shoelace">鞋帶公式</a></td><td>依序給定多邊形的頂點，求面積</td></tr>
+    <tr><td><a href="#c09-point-in-polygon">點在多邊形內：射線法</a></td><td>判斷點位於多邊形的內部、外部或邊界上</td></tr>
+    <tr><td><a href="#c09-pick">Pick 定理</a></td><td>頂點都是格點的多邊形，計算內部或邊界上的格點數</td></tr>
+    <tr><td><a href="#c09-convex-hull">凸包：Andrew 單調鏈</a></td><td>求包住所有點的最小凸多邊形</td></tr>
+    <tr><td><a href="#c09-manhattan">曼哈頓距離與座標旋轉</a></td><td>距離定義為 |dx| + |dy|，求最大距離或所有點對的距離總和</td></tr>
+    <tr><td><a href="#c09-sweep-line">掃描線：水平與垂直線段的交點</a></td><td>大量水平與垂直線段，計算交點數或判斷是否有兩條相交</td></tr>
+    <tr><td><a href="#c09-closest-pair">最近點對</a></td><td>求平面上距離最近的兩個點</td></tr>
+    <tr><td><a href="#c09-rect-union">矩形聯集面積</a></td><td>多個互相重疊的矩形，求被覆蓋的總面積</td></tr>
+    <tr><td><a href="#c09-path-self-intersection">路徑自交：二分搜與座標放大</a></td><td>沿水平、垂直方向移動的路徑，找出第一次回到走過的點的時刻</td></tr>
+    <tr><td><a href="#c09-cht">凸包優化：直線的上包絡線</a></td><td>直線事先全部已知，查詢許多個 x 上的最大值</td></tr>
+    <tr><td><a href="#c09-li-chao">李超線段樹</a></td><td>直線或只在某段範圍有效的線段陸續加入，與單點最大值的查詢交錯出現</td></tr>
+  </tbody>
+</table>
+
+<div class="cses-tech" id="c09-cross-product">
+  <h3>向量與外積</h3>
+  <p>計算幾何最基本的問題是判斷點與直線的位置關係：從 p<sub>1</sub> 朝 p<sub>2</sub> 的方向看，p<sub>3</sub> 位於左側、右側，還是落在直線上。以斜率比較的做法需要除法，垂直線要另外處理，浮點數的捨入誤差也可能讓幾乎共線的點被判錯邊。外積只用整數的乘法與減法就能精確回答這個問題，本章大多數題目的判斷都建立在它之上。</p>
+
+  <h4>定義與幾何意義</h4>
+  <p>從點 A 到點 B 的向量寫成 B - A = (B.x - A.x, B.y - A.y)，代表移動的方向與距離。兩個二維向量 u = (u<sub>x</sub>, u<sub>y</sub>) 與 v = (v<sub>x</sub>, v<sub>y</sub>) 的外積定義為 u × v = u<sub>x</sub>·v<sub>y</sub> - u<sub>y</sub>·v<sub>x</sub>，座標都是整數時結果也是整數。</p>
+  <p>外積滿足 u × v = |u|·|v|·sin θ，其中 θ 是 u 逆時針旋轉到 v 的角度，由此得到兩個性質。</p>
+  <ul>
+    <li><strong>正負號代表方向</strong>：0 &lt; θ &lt; 180 度時 sin θ &gt; 0，v 在 u 的逆時針方向，也就是左側。180 &lt; θ &lt; 360 度時外積為負，v 在右側。外積為 0 代表兩個向量平行，同向或反向都有可能。</li>
+    <li><strong>絕對值代表面積</strong>：|u × v| 等於 u 與 v 張成的平行四邊形面積，也就是以 u、v 為兩邊的三角形面積的兩倍。</li>
+  </ul>
+  <p>判斷點的位置時，固定以 a 為起點作兩個向量，定義 cross(a, b, c) = (b - a) × (c - a)。它的正負號回答「a → b → c 是左轉、右轉還是直走」。</p>
+  <table>
+    <thead><tr><th>cross(a, b, c)</th><th>意義</th></tr></thead>
+    <tbody>
+      <tr><td>&gt; 0</td><td>c 在 a 朝 b 方向的左側，a → b → c 是逆時針方向的左轉</td></tr>
+      <tr><td>&lt; 0</td><td>c 在右側，a → b → c 是順時針方向的右轉</td></tr>
+      <tr><td>= 0</td><td>a、b、c 三點共線</td></tr>
+    </tbody>
+  </table>
+
+  <h4>例子：Point Location Test 的範例</h4>
+  <p>p<sub>1</sub> = (1, 1)、p<sub>2</sub> = (5, 3)，直線的方向向量 a = p<sub>2</sub> - p<sub>1</sub> = (4, 2)。三個待判斷的點逐一算出 b = p<sub>3</sub> - p<sub>1</sub> 與外積 a × b。</p>
+  <table>
+    <thead><tr><th>p<sub>3</sub></th><th>b = p<sub>3</sub> - p<sub>1</sub></th><th>a × b = 4·b<sub>y</sub> - 2·b<sub>x</sub></th><th>結果</th></tr></thead>
+    <tbody>
+      <tr><td>(2, 3)</td><td>(1, 2)</td><td>4·2 - 2·1 = 6</td><td>左側，輸出 <code>LEFT</code></td></tr>
+      <tr><td>(4, 1)</td><td>(3, 0)</td><td>4·0 - 2·3 = -6</td><td>右側，輸出 <code>RIGHT</code></td></tr>
+      <tr><td>(3, 2)</td><td>(2, 1)</td><td>4·1 - 2·2 = 0</td><td>直線上，輸出 <code>TOUCH</code></td></tr>
+    </tbody>
+  </table>
+<div class="diagram">
+<svg viewBox="0 0 720 300" xmlns="http://www.w3.org/2000/svg" aria-label="外積示意圖：左圖以 Point Location Test 的範例說明外積的正負號決定點在直線的左側或右側，右圖說明外積的絕對值等於兩個向量張成的平行四邊形面積">
+<defs>
+<marker id="c09-cross-mk1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#0a0a0f"/></marker>
+<marker id="c09-cross-mk2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#7c3aed"/></marker>
+<marker id="c09-cross-mk3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#ff3d1f"/></marker>
+</defs>
+<text x="166" y="24" font-family="Syne, sans-serif" font-size="13" fill="#0a0a0f" text-anchor="middle" font-weight="700">正負號：p<tspan dy="4" font-size="10">3</tspan><tspan dy="-4" font-size="13"> 在直線的哪一側</tspan></text>
+<polygon points="34,242 298,110 298,44 34,44" fill="#ede9fe"/>
+<polygon points="34,264 298,264 298,110 34,242" fill="#fff1ee"/>
+<line x1="34" y1="264" x2="34" y2="44" stroke="#e7e6e0" stroke-width="1.0"/>
+<line x1="78" y1="264" x2="78" y2="44" stroke="#e7e6e0" stroke-width="1.0"/>
+<line x1="122" y1="264" x2="122" y2="44" stroke="#e7e6e0" stroke-width="1.0"/>
+<line x1="166" y1="264" x2="166" y2="44" stroke="#e7e6e0" stroke-width="1.0"/>
+<line x1="210" y1="264" x2="210" y2="44" stroke="#e7e6e0" stroke-width="1.0"/>
+<line x1="254" y1="264" x2="254" y2="44" stroke="#e7e6e0" stroke-width="1.0"/>
+<line x1="298" y1="264" x2="298" y2="44" stroke="#e7e6e0" stroke-width="1.0"/>
+<line x1="34" y1="264" x2="298" y2="264" stroke="#e7e6e0" stroke-width="1.0"/>
+<line x1="34" y1="220" x2="298" y2="220" stroke="#e7e6e0" stroke-width="1.0"/>
+<line x1="34" y1="176" x2="298" y2="176" stroke="#e7e6e0" stroke-width="1.0"/>
+<line x1="34" y1="132" x2="298" y2="132" stroke="#e7e6e0" stroke-width="1.0"/>
+<line x1="34" y1="88" x2="298" y2="88" stroke="#e7e6e0" stroke-width="1.0"/>
+<line x1="34" y1="44" x2="298" y2="44" stroke="#e7e6e0" stroke-width="1.0"/>
+<text x="34" y="278" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">0</text>
+<text x="78" y="278" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">1</text>
+<text x="122" y="278" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">2</text>
+<text x="166" y="278" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">3</text>
+<text x="210" y="278" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">4</text>
+<text x="254" y="278" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">5</text>
+<text x="298" y="278" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">6</text>
+<text x="26" y="268" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="end">0</text>
+<text x="26" y="224" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="end">1</text>
+<text x="26" y="180" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="end">2</text>
+<text x="26" y="136" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="end">3</text>
+<text x="26" y="92" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="end">4</text>
+<text x="26" y="48" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="end">5</text>
+<line x1="34" y1="242" x2="298" y2="110" stroke="#6b6b7e" stroke-width="1.2" stroke-dasharray="5 4"/>
+<text x="45" y="63.8" font-family="JetBrains Mono, monospace" font-size="12" fill="#7c3aed" text-anchor="start">左側：外積 &gt; 0</text>
+<text x="192.4" y="250.8" font-family="JetBrains Mono, monospace" font-size="12" fill="#ff3d1f" text-anchor="start">右側：外積 &lt; 0</text>
+<line x1="78" y1="220" x2="249.53" y2="134.24" stroke="#0a0a0f" stroke-width="2.2" marker-end="url(#c09-cross-mk1)"/>
+<line x1="78" y1="220" x2="119.32" y2="137.37" stroke="#7c3aed" stroke-width="1.8" marker-end="url(#c09-cross-mk2)"/>
+<line x1="78" y1="220" x2="204" y2="220" stroke="#ff3d1f" stroke-width="1.8" marker-end="url(#c09-cross-mk3)"/>
+<circle cx="78" cy="220" r="4.5" fill="#0a0a0f"/>
+<circle cx="254" cy="132" r="4.5" fill="#0a0a0f"/>
+<circle cx="122" cy="132" r="5.5" fill="#7c3aed"/>
+<circle cx="210" cy="220" r="5.5" fill="#ff3d1f"/>
+<circle cx="166" cy="176" r="5.5" fill="#15803d"/>
+<text x="72" y="238" font-family="JetBrains Mono, monospace" font-size="12" fill="#0a0a0f" text-anchor="end">p<tspan dy="4" font-size="9">1</tspan></text>
+<text x="260" y="123" font-family="JetBrains Mono, monospace" font-size="12" fill="#0a0a0f" text-anchor="start">p<tspan dy="4" font-size="9">2</tspan></text>
+<text x="114" y="123" font-family="JetBrains Mono, monospace" font-size="12" fill="#7c3aed" text-anchor="end">(2, 3)：6</text>
+<text x="220" y="225" font-family="JetBrains Mono, monospace" font-size="12" fill="#ff3d1f" text-anchor="start">(4, 1)：-6</text>
+<text x="169" y="196" font-family="JetBrains Mono, monospace" font-size="12" fill="#15803d" text-anchor="start">(3, 2)：0</text>
+<text x="560" y="24" font-family="Syne, sans-serif" font-size="13" fill="#0a0a0f" text-anchor="middle" font-weight="700">絕對值：平行四邊形的面積</text>
+<line x1="430" y1="236" x2="430" y2="60" stroke="#e7e6e0" stroke-width="1.0"/>
+<line x1="474" y1="236" x2="474" y2="60" stroke="#e7e6e0" stroke-width="1.0"/>
+<line x1="518" y1="236" x2="518" y2="60" stroke="#e7e6e0" stroke-width="1.0"/>
+<line x1="562" y1="236" x2="562" y2="60" stroke="#e7e6e0" stroke-width="1.0"/>
+<line x1="606" y1="236" x2="606" y2="60" stroke="#e7e6e0" stroke-width="1.0"/>
+<line x1="650" y1="236" x2="650" y2="60" stroke="#e7e6e0" stroke-width="1.0"/>
+<line x1="430" y1="236" x2="650" y2="236" stroke="#e7e6e0" stroke-width="1.0"/>
+<line x1="430" y1="192" x2="650" y2="192" stroke="#e7e6e0" stroke-width="1.0"/>
+<line x1="430" y1="148" x2="650" y2="148" stroke="#e7e6e0" stroke-width="1.0"/>
+<line x1="430" y1="104" x2="650" y2="104" stroke="#e7e6e0" stroke-width="1.0"/>
+<line x1="430" y1="60" x2="650" y2="60" stroke="#e7e6e0" stroke-width="1.0"/>
+<text x="430" y="250" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">0</text>
+<text x="474" y="250" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">1</text>
+<text x="518" y="250" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">2</text>
+<text x="562" y="250" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">3</text>
+<text x="606" y="250" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">4</text>
+<text x="650" y="250" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">5</text>
+<text x="422" y="240" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="end">0</text>
+<text x="422" y="196" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="end">1</text>
+<text x="422" y="152" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="end">2</text>
+<text x="422" y="108" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="end">3</text>
+<text x="422" y="64" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="end">4</text>
+<polygon points="430,236 606,148 650,60 474,148" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.2" stroke-linejoin="round"/>
+<polygon points="430,236 606,148 474,148" fill="#7c3aed" opacity="0.18"/>
+<line x1="430" y1="236" x2="604.21" y2="148.89" stroke="#0a0a0f" stroke-width="2.2" marker-end="url(#c09-cross-mk1)"/>
+<line x1="430" y1="236" x2="473.11" y2="149.79" stroke="#7c3aed" stroke-width="2.2" marker-end="url(#c09-cross-mk2)"/>
+<polyline points="460.41,220.79 459.91,219.82 459.37,218.87 458.8,217.93 458.21,217.02 457.58,216.12 456.93,215.24 456.25,214.39 455.54,213.55 454.8,212.74 454.04,211.96 453.26,211.2 452.45,210.46 451.61,209.75 450.76,209.07 449.88,208.42 448.98,207.79 448.07,207.2 447.13,206.63 446.18,206.09 445.21,205.59" fill="none" stroke="#6b6b7e" stroke-width="1.2" stroke-linejoin="round"/>
+<text x="470" y="210" font-family="JetBrains Mono, monospace" font-size="13" fill="#6b6b7e" text-anchor="middle">θ</text>
+<text x="608.2" y="167.8" font-family="JetBrains Mono, monospace" font-size="12" fill="#0a0a0f" text-anchor="start">u = (4, 2)</text>
+<text x="436.6" y="128.2" font-family="JetBrains Mono, monospace" font-size="12" fill="#7c3aed" text-anchor="end">v = (1, 2)</text>
+<text x="524.6" y="110.6" font-family="JetBrains Mono, monospace" font-size="12" fill="#7c3aed" text-anchor="middle">面積 6</text>
+<text x="498.2" y="181" font-family="JetBrains Mono, monospace" font-size="12" fill="#7c3aed" text-anchor="middle">3</text>
+<text x="560" y="266" font-family="JetBrains Mono, monospace" font-size="12" fill="#0a0a0f" text-anchor="middle">u × v = 4·2 - 2·1 = 6</text>
+<text x="560" y="286" font-family="JetBrains Mono, monospace" font-size="12" fill="#6b6b7e" text-anchor="middle">平行四邊形面積 6，三角形面積 3</text>
+</svg>
+<div class="diagram-caption">圖：左圖是 Point Location Test 的範例，直線上方紫色區域內的點外積為正，下方橙色區域內的點外積為負，(3, 2) 落在直線上；右圖是 u = (4, 2) 與 v = (1, 2) 張成的平行四邊形，面積等於 u × v = 6</div>
+</div>
+  <p>交換 p<sub>1</sub> 與 p<sub>2</sub> 時方向向量反向，外積隨之變號，恰好對應「從另一端看過去，左右互換」。外積的結果與方向有關，使用前需先確認是從哪一點朝哪一點看。</p>
+
+  <h4>數值範圍與溢位</h4>
+  <p>外積只有兩次乘法與一次減法，時間複雜度 O(1)。需要注意的是數值大小，座標的絕對值最大為 10<sup>9</sup> 時，逐步估計如下。</p>
+  <table>
+    <thead><tr><th>計算</th><th>最大絕對值</th><th>型別</th></tr></thead>
+    <tbody>
+      <tr><td>座標</td><td>10<sup>9</sup></td><td><code>int</code> 可以存放</td></tr>
+      <tr><td>座標差</td><td>2·10<sup>9</sup></td><td>仍在 <code>int</code> 的上限約 2.1·10<sup>9</sup> 以內，但下一步相乘就會溢位</td></tr>
+      <tr><td>兩個座標差相乘</td><td>4·10<sup>18</sup></td><td>需要 <code>long long</code></td></tr>
+      <tr><td>外積，也就是兩個乘積相減</td><td>8·10<sup>18</sup></td><td>小於 <code>long long</code> 的上限約 9.2·10<sup>18</sup></td></tr>
+      <tr><td>兩個外積相乘</td><td>6.4·10<sup>37</sup></td><td>超過 <code>long long</code>，只能比較正負號</td></tr>
+    </tbody>
+  </table>
+  <p>因此座標直接以 <code>long long</code> 儲存，外積也可以安全地以 <code>long long</code> 計算，但兩個外積不能直接相乘。需要判斷兩個外積是否同號時，先取出正負號 1、-1、0 再相乘，線段相交的判斷就是這樣處理。</p>
+
+  <h4>為什麼全程使用整數</h4>
+  <p><code>double</code> 只有 53 個位元的有效數字，大約 9·10<sup>15</sup> 以內的整數才能精確表示。外積可能達到 8·10<sup>18</sup>，換成 <code>double</code> 會產生捨入誤差，幾乎共線的三點可能被判成左轉或右轉。凡是需要判斷「是否等於 0」的幾何計算，都應盡量全程使用整數。本章題目的輸出格式也刻意避開小數：Polygon Area 要求輸出面積的兩倍，Minimum Euclidean Distance 要求輸出距離的平方，都是為了讓答案保持整數。</p>
+  <div class="callout callout-tip"><div class="callout-icon">i</div><div class="callout-body"><strong>幾何判斷先化成外積的正負號</strong>左側或右側、左轉或右轉、三點是否共線、線段是否跨過直線，這些問題都能改寫成「某個外積是正、負還是 0」。遇到幾何判斷時，先找出對應的外積，就能避開除法、垂直線的特例與浮點誤差。</div></div>
+  <p class="cses-related">本章相關題目：<a href="#p2189">Point Location Test</a>、<a href="#p2190">Line Segment Intersection</a>、<a href="#p2191">Polygon Area</a>、<a href="#p2192">Point in Polygon</a>、<a href="#p2193">Polygon Lattice Points</a>、<a href="#p2195">Convex Hull</a>。</p>
+</div>
+
+<div class="cses-tech" id="c09-segment-intersection">
+  <h3>線段相交</h3>
+  <p>給定兩條線段 p<sub>1</sub>p<sub>2</sub> 與 p<sub>3</sub>p<sub>4</sub>，判斷它們是否至少有一個公共點。先解出兩條直線的交點、再檢查交點是否落在兩條線段上的做法需要除法，平行與垂直也都要特別處理。改用外積判斷「端點位於另一條直線的哪一側」，只需要四次外積與一個共線的特例。</p>
+
+  <h4>跨立判斷</h4>
+  <p>令 d<sub>1</sub> = cross(p<sub>1</sub>, p<sub>2</sub>, p<sub>3</sub>)、d<sub>2</sub> = cross(p<sub>1</sub>, p<sub>2</sub>, p<sub>4</sub>)，分別代表 p<sub>3</sub>、p<sub>4</sub> 位於直線 p<sub>1</sub>p<sub>2</sub> 的哪一側。同理，d<sub>3</sub> = cross(p<sub>3</sub>, p<sub>4</sub>, p<sub>1</sub>)、d<sub>4</sub> = cross(p<sub>3</sub>, p<sub>4</sub>, p<sub>2</sub>) 代表 p<sub>1</sub>、p<sub>2</sub> 位於直線 p<sub>3</sub>p<sub>4</sub> 的哪一側。</p>
+  <ul>
+    <li>d<sub>1</sub> 與 d<sub>2</sub> 同為正或同為負時，線段 p<sub>3</sub>p<sub>4</sub> 整條位於直線 p<sub>1</sub>p<sub>2</sub> 的同一側，不可能碰到線段 p<sub>1</sub>p<sub>2</sub>。d<sub>3</sub> 與 d<sub>4</sub> 同號時同理。</li>
+    <li>四點不全部共線時，只要兩組端點都不嚴格位於另一條直線的同一側，兩條線段就一定相交。兩條直線若平行，p<sub>3</sub> 與 p<sub>4</sub> 必定嚴格位於直線 p<sub>1</sub>p<sub>2</sub> 的同一側而無法通過檢查，因此通過檢查時兩條直線交於唯一一點 X。p<sub>3</sub>、p<sub>4</sub> 分在直線 p<sub>1</sub>p<sub>2</sub> 的兩側或落在線上，線段 p<sub>3</sub>p<sub>4</sub> 必定碰到直線 p<sub>1</sub>p<sub>2</sub>，碰到的位置只能是 X，所以 X 在線段 p<sub>3</sub>p<sub>4</sub> 上。同理 X 也在線段 p<sub>1</sub>p<sub>2</sub> 上，X 就是兩條線段的公共點。</li>
+    <li>「不嚴格位於同一側」寫成 sgn(d<sub>1</sub>)·sgn(d<sub>2</sub>) ≤ 0，其中 <code>sgn</code> 取出正負號 1、-1、0。乘積為 0 代表有端點恰好落在另一條直線上，這種情況也算通過。</li>
+  </ul>
+
+  <h4>共線的特例與點在線段上</h4>
+  <p>d<sub>1</sub> = d<sub>2</sub> = 0 時四點共線，四個外積全是 0，上述條件一律成立，無法區分是否相交，例如 x 軸上的 [0, 1] 與 [2, 3]。這時兩條線段落在同一條直線上，兩者相交若且唯若其中一條線段有端點落在另一條線段上。Line Segment Intersection 的程式改為檢查兩條線段在 x 方向與 y 方向的投影區間是否都重疊，模板速查則以 <code>onSegment</code> 檢查四個端點，兩種寫法等價。只檢查 x 方向並不夠，垂直線上所有點的 x 都相同，x 方向一定重疊，必須再看 y 方向。</p>
+  <p>點 p 是否在線段 ab 上也以外積判斷：cross(a, b, p) = 0 代表 p 在直線 ab 上，再檢查 p 的 x 與 y 座標都介於兩端點之間，排除落在延長線上的情況。Point in Polygon 以這個判斷找出落在邊界上的點。</p>
+
+  <h4>例子：Line Segment Intersection 的範例</h4>
+  <p>五筆測試的第一條線段都是 p<sub>1</sub> = (1, 1)、p<sub>2</sub> = (5, 3)，第二條線段與四個外積如下。</p>
+  <table>
+    <thead><tr><th>第二條線段</th><th>d<sub>1</sub></th><th>d<sub>2</sub></th><th>d<sub>3</sub></th><th>d<sub>4</sub></th><th>判斷</th><th>輸出</th></tr></thead>
+    <tbody>
+      <tr><td>(1, 2) 到 (4, 3)</td><td>4</td><td>2</td><td>-3</td><td>-1</td><td>d<sub>1</sub>、d<sub>2</sub> 同為正，兩個端點都在左側</td><td><code>NO</code></td></tr>
+      <tr><td>(1, 1) 到 (4, 3)</td><td>0</td><td>2</td><td>0</td><td>-2</td><td>兩組都不嚴格同側，共用端點 (1, 1)</td><td><code>YES</code></td></tr>
+      <tr><td>(2, 3) 到 (4, 1)</td><td>6</td><td>-6</td><td>-6</td><td>6</td><td>兩組都異側，交於 (3, 2)</td><td><code>YES</code></td></tr>
+      <tr><td>(2, 4) 到 (4, 1)</td><td>10</td><td>-6</td><td>-9</td><td>7</td><td>兩組都異側</td><td><code>YES</code></td></tr>
+      <tr><td>(3, 2) 到 (7, 4)</td><td>0</td><td>0</td><td>0</td><td>0</td><td>四點共線，x 投影 [1, 5] 與 [3, 7] 重疊，y 投影 [1, 3] 與 [2, 4] 也重疊</td><td><code>YES</code></td></tr>
+    </tbody>
+  </table>
+<div class="diagram">
+<svg viewBox="0 0 720 196" xmlns="http://www.w3.org/2000/svg" aria-label="線段相交示意圖：Line Segment Intersection 範例的五筆測試，第一條線段固定為 (1, 1) 到 (5, 3)，分別是同側不相交、共用端點、兩組異側交叉兩筆、四點共線且重疊">
+<rect x="2" y="26" width="132" height="92" rx="8" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.0"/>
+<text x="68" y="17" font-family="Syne, sans-serif" font-size="12" fill="#0a0a0f" text-anchor="middle" font-weight="700">第 1 筆</text>
+<line x1="12" y1="106" x2="12" y2="42" stroke="#e7e6e0" stroke-width="1.0"/>
+<line x1="28" y1="106" x2="28" y2="42" stroke="#e7e6e0" stroke-width="1.0"/>
+<line x1="44" y1="106" x2="44" y2="42" stroke="#e7e6e0" stroke-width="1.0"/>
+<line x1="60" y1="106" x2="60" y2="42" stroke="#e7e6e0" stroke-width="1.0"/>
+<line x1="76" y1="106" x2="76" y2="42" stroke="#e7e6e0" stroke-width="1.0"/>
+<line x1="92" y1="106" x2="92" y2="42" stroke="#e7e6e0" stroke-width="1.0"/>
+<line x1="108" y1="106" x2="108" y2="42" stroke="#e7e6e0" stroke-width="1.0"/>
+<line x1="124" y1="106" x2="124" y2="42" stroke="#e7e6e0" stroke-width="1.0"/>
+<line x1="12" y1="106" x2="124" y2="106" stroke="#e7e6e0" stroke-width="1.0"/>
+<line x1="12" y1="90" x2="124" y2="90" stroke="#e7e6e0" stroke-width="1.0"/>
+<line x1="12" y1="74" x2="124" y2="74" stroke="#e7e6e0" stroke-width="1.0"/>
+<line x1="12" y1="58" x2="124" y2="58" stroke="#e7e6e0" stroke-width="1.0"/>
+<line x1="12" y1="42" x2="124" y2="42" stroke="#e7e6e0" stroke-width="1.0"/>
+<line x1="28" y1="90" x2="92" y2="58" stroke="#0a0a0f" stroke-width="2.4"/>
+<line x1="28" y1="74" x2="76" y2="58" stroke="#ff3d1f" stroke-width="2.4"/>
+<circle cx="28" cy="90" r="3" fill="#0a0a0f"/>
+<circle cx="92" cy="58" r="3" fill="#0a0a0f"/>
+<circle cx="28" cy="74" r="3" fill="#ff3d1f"/>
+<circle cx="76" cy="58" r="3" fill="#ff3d1f"/>
+<text x="68" y="136" font-family="JetBrains Mono, monospace" font-size="11" fill="#0a0a0f" text-anchor="middle">d<tspan dy="4" font-size="9">1</tspan><tspan dy="-4" font-size="11"> = 4，d</tspan><tspan dy="4" font-size="9">2</tspan><tspan dy="-4" font-size="11"> = 2</tspan></text>
+<text x="68" y="154" font-family="JetBrains Mono, monospace" font-size="11" fill="#0a0a0f" text-anchor="middle">d<tspan dy="4" font-size="9">3</tspan><tspan dy="-4" font-size="11"> = -3，d</tspan><tspan dy="4" font-size="9">4</tspan><tspan dy="-4" font-size="11"> = -1</tspan></text>
+<text x="68" y="178" font-family="JetBrains Mono, monospace" font-size="12" fill="#ff3d1f" text-anchor="middle" font-weight="700">同側 → NO</text>
+<rect x="148" y="26" width="132" height="92" rx="8" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.0"/>
+<text x="214" y="17" font-family="Syne, sans-serif" font-size="12" fill="#0a0a0f" text-anchor="middle" font-weight="700">第 2 筆</text>
+<line x1="158" y1="106" x2="158" y2="42" stroke="#e7e6e0" stroke-width="1.0"/>
+<line x1="174" y1="106" x2="174" y2="42" stroke="#e7e6e0" stroke-width="1.0"/>
+<line x1="190" y1="106" x2="190" y2="42" stroke="#e7e6e0" stroke-width="1.0"/>
+<line x1="206" y1="106" x2="206" y2="42" stroke="#e7e6e0" stroke-width="1.0"/>
+<line x1="222" y1="106" x2="222" y2="42" stroke="#e7e6e0" stroke-width="1.0"/>
+<line x1="238" y1="106" x2="238" y2="42" stroke="#e7e6e0" stroke-width="1.0"/>
+<line x1="254" y1="106" x2="254" y2="42" stroke="#e7e6e0" stroke-width="1.0"/>
+<line x1="270" y1="106" x2="270" y2="42" stroke="#e7e6e0" stroke-width="1.0"/>
+<line x1="158" y1="106" x2="270" y2="106" stroke="#e7e6e0" stroke-width="1.0"/>
+<line x1="158" y1="90" x2="270" y2="90" stroke="#e7e6e0" stroke-width="1.0"/>
+<line x1="158" y1="74" x2="270" y2="74" stroke="#e7e6e0" stroke-width="1.0"/>
+<line x1="158" y1="58" x2="270" y2="58" stroke="#e7e6e0" stroke-width="1.0"/>
+<line x1="158" y1="42" x2="270" y2="42" stroke="#e7e6e0" stroke-width="1.0"/>
+<line x1="174" y1="90" x2="238" y2="58" stroke="#0a0a0f" stroke-width="2.4"/>
+<line x1="174" y1="90" x2="222" y2="58" stroke="#7c3aed" stroke-width="2.4"/>
+<circle cx="174" cy="90" r="3" fill="#0a0a0f"/>
+<circle cx="238" cy="58" r="3" fill="#0a0a0f"/>
+<circle cx="174" cy="90" r="3" fill="#7c3aed"/>
+<circle cx="222" cy="58" r="3" fill="#7c3aed"/>
+<circle cx="174" cy="90" r="5" fill="none" stroke="#ff3d1f" stroke-width="1.6"/>
+<text x="214" y="136" font-family="JetBrains Mono, monospace" font-size="11" fill="#0a0a0f" text-anchor="middle">d<tspan dy="4" font-size="9">1</tspan><tspan dy="-4" font-size="11"> = 0，d</tspan><tspan dy="4" font-size="9">2</tspan><tspan dy="-4" font-size="11"> = 2</tspan></text>
+<text x="214" y="154" font-family="JetBrains Mono, monospace" font-size="11" fill="#0a0a0f" text-anchor="middle">d<tspan dy="4" font-size="9">3</tspan><tspan dy="-4" font-size="11"> = 0，d</tspan><tspan dy="4" font-size="9">4</tspan><tspan dy="-4" font-size="11"> = -2</tspan></text>
+<text x="214" y="178" font-family="JetBrains Mono, monospace" font-size="12" fill="#7c3aed" text-anchor="middle" font-weight="700">端點相碰 → YES</text>
+<rect x="294" y="26" width="132" height="92" rx="8" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.0"/>
+<text x="360" y="17" font-family="Syne, sans-serif" font-size="12" fill="#0a0a0f" text-anchor="middle" font-weight="700">第 3 筆</text>
+<line x1="304" y1="106" x2="304" y2="42" stroke="#e7e6e0" stroke-width="1.0"/>
+<line x1="320" y1="106" x2="320" y2="42" stroke="#e7e6e0" stroke-width="1.0"/>
+<line x1="336" y1="106" x2="336" y2="42" stroke="#e7e6e0" stroke-width="1.0"/>
+<line x1="352" y1="106" x2="352" y2="42" stroke="#e7e6e0" stroke-width="1.0"/>
+<line x1="368" y1="106" x2="368" y2="42" stroke="#e7e6e0" stroke-width="1.0"/>
+<line x1="384" y1="106" x2="384" y2="42" stroke="#e7e6e0" stroke-width="1.0"/>
+<line x1="400" y1="106" x2="400" y2="42" stroke="#e7e6e0" stroke-width="1.0"/>
+<line x1="416" y1="106" x2="416" y2="42" stroke="#e7e6e0" stroke-width="1.0"/>
+<line x1="304" y1="106" x2="416" y2="106" stroke="#e7e6e0" stroke-width="1.0"/>
+<line x1="304" y1="90" x2="416" y2="90" stroke="#e7e6e0" stroke-width="1.0"/>
+<line x1="304" y1="74" x2="416" y2="74" stroke="#e7e6e0" stroke-width="1.0"/>
+<line x1="304" y1="58" x2="416" y2="58" stroke="#e7e6e0" stroke-width="1.0"/>
+<line x1="304" y1="42" x2="416" y2="42" stroke="#e7e6e0" stroke-width="1.0"/>
+<line x1="320" y1="90" x2="384" y2="58" stroke="#0a0a0f" stroke-width="2.4"/>
+<line x1="336" y1="58" x2="368" y2="90" stroke="#7c3aed" stroke-width="2.4"/>
+<circle cx="320" cy="90" r="3" fill="#0a0a0f"/>
+<circle cx="384" cy="58" r="3" fill="#0a0a0f"/>
+<circle cx="336" cy="58" r="3" fill="#7c3aed"/>
+<circle cx="368" cy="90" r="3" fill="#7c3aed"/>
+<circle cx="352" cy="74" r="5" fill="none" stroke="#ff3d1f" stroke-width="1.6"/>
+<text x="360" y="136" font-family="JetBrains Mono, monospace" font-size="11" fill="#0a0a0f" text-anchor="middle">d<tspan dy="4" font-size="9">1</tspan><tspan dy="-4" font-size="11"> = 6，d</tspan><tspan dy="4" font-size="9">2</tspan><tspan dy="-4" font-size="11"> = -6</tspan></text>
+<text x="360" y="154" font-family="JetBrains Mono, monospace" font-size="11" fill="#0a0a0f" text-anchor="middle">d<tspan dy="4" font-size="9">3</tspan><tspan dy="-4" font-size="11"> = -6，d</tspan><tspan dy="4" font-size="9">4</tspan><tspan dy="-4" font-size="11"> = 6</tspan></text>
+<text x="360" y="178" font-family="JetBrains Mono, monospace" font-size="12" fill="#7c3aed" text-anchor="middle" font-weight="700">異側 → YES</text>
+<rect x="440" y="26" width="132" height="92" rx="8" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.0"/>
+<text x="506" y="17" font-family="Syne, sans-serif" font-size="12" fill="#0a0a0f" text-anchor="middle" font-weight="700">第 4 筆</text>
+<line x1="450" y1="106" x2="450" y2="42" stroke="#e7e6e0" stroke-width="1.0"/>
+<line x1="466" y1="106" x2="466" y2="42" stroke="#e7e6e0" stroke-width="1.0"/>
+<line x1="482" y1="106" x2="482" y2="42" stroke="#e7e6e0" stroke-width="1.0"/>
+<line x1="498" y1="106" x2="498" y2="42" stroke="#e7e6e0" stroke-width="1.0"/>
+<line x1="514" y1="106" x2="514" y2="42" stroke="#e7e6e0" stroke-width="1.0"/>
+<line x1="530" y1="106" x2="530" y2="42" stroke="#e7e6e0" stroke-width="1.0"/>
+<line x1="546" y1="106" x2="546" y2="42" stroke="#e7e6e0" stroke-width="1.0"/>
+<line x1="562" y1="106" x2="562" y2="42" stroke="#e7e6e0" stroke-width="1.0"/>
+<line x1="450" y1="106" x2="562" y2="106" stroke="#e7e6e0" stroke-width="1.0"/>
+<line x1="450" y1="90" x2="562" y2="90" stroke="#e7e6e0" stroke-width="1.0"/>
+<line x1="450" y1="74" x2="562" y2="74" stroke="#e7e6e0" stroke-width="1.0"/>
+<line x1="450" y1="58" x2="562" y2="58" stroke="#e7e6e0" stroke-width="1.0"/>
+<line x1="450" y1="42" x2="562" y2="42" stroke="#e7e6e0" stroke-width="1.0"/>
+<line x1="466" y1="90" x2="530" y2="58" stroke="#0a0a0f" stroke-width="2.4"/>
+<line x1="482" y1="42" x2="514" y2="90" stroke="#7c3aed" stroke-width="2.4"/>
+<circle cx="466" cy="90" r="3" fill="#0a0a0f"/>
+<circle cx="530" cy="58" r="3" fill="#0a0a0f"/>
+<circle cx="482" cy="42" r="3" fill="#7c3aed"/>
+<circle cx="514" cy="90" r="3" fill="#7c3aed"/>
+<circle cx="502" cy="72" r="5" fill="none" stroke="#ff3d1f" stroke-width="1.6"/>
+<text x="506" y="136" font-family="JetBrains Mono, monospace" font-size="11" fill="#0a0a0f" text-anchor="middle">d<tspan dy="4" font-size="9">1</tspan><tspan dy="-4" font-size="11"> = 10，d</tspan><tspan dy="4" font-size="9">2</tspan><tspan dy="-4" font-size="11"> = -6</tspan></text>
+<text x="506" y="154" font-family="JetBrains Mono, monospace" font-size="11" fill="#0a0a0f" text-anchor="middle">d<tspan dy="4" font-size="9">3</tspan><tspan dy="-4" font-size="11"> = -9，d</tspan><tspan dy="4" font-size="9">4</tspan><tspan dy="-4" font-size="11"> = 7</tspan></text>
+<text x="506" y="178" font-family="JetBrains Mono, monospace" font-size="12" fill="#7c3aed" text-anchor="middle" font-weight="700">異側 → YES</text>
+<rect x="586" y="26" width="132" height="92" rx="8" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.0"/>
+<text x="652" y="17" font-family="Syne, sans-serif" font-size="12" fill="#0a0a0f" text-anchor="middle" font-weight="700">第 5 筆</text>
+<line x1="596" y1="106" x2="596" y2="42" stroke="#e7e6e0" stroke-width="1.0"/>
+<line x1="612" y1="106" x2="612" y2="42" stroke="#e7e6e0" stroke-width="1.0"/>
+<line x1="628" y1="106" x2="628" y2="42" stroke="#e7e6e0" stroke-width="1.0"/>
+<line x1="644" y1="106" x2="644" y2="42" stroke="#e7e6e0" stroke-width="1.0"/>
+<line x1="660" y1="106" x2="660" y2="42" stroke="#e7e6e0" stroke-width="1.0"/>
+<line x1="676" y1="106" x2="676" y2="42" stroke="#e7e6e0" stroke-width="1.0"/>
+<line x1="692" y1="106" x2="692" y2="42" stroke="#e7e6e0" stroke-width="1.0"/>
+<line x1="708" y1="106" x2="708" y2="42" stroke="#e7e6e0" stroke-width="1.0"/>
+<line x1="596" y1="106" x2="708" y2="106" stroke="#e7e6e0" stroke-width="1.0"/>
+<line x1="596" y1="90" x2="708" y2="90" stroke="#e7e6e0" stroke-width="1.0"/>
+<line x1="596" y1="74" x2="708" y2="74" stroke="#e7e6e0" stroke-width="1.0"/>
+<line x1="596" y1="58" x2="708" y2="58" stroke="#e7e6e0" stroke-width="1.0"/>
+<line x1="596" y1="42" x2="708" y2="42" stroke="#e7e6e0" stroke-width="1.0"/>
+<line x1="612" y1="90" x2="676" y2="58" stroke="#0a0a0f" stroke-width="2.4"/>
+<line x1="644" y1="74" x2="676" y2="58" stroke="#ff3d1f" stroke-width="5" opacity="0.45"/>
+<line x1="644" y1="74" x2="708" y2="42" stroke="#7c3aed" stroke-width="2.4"/>
+<circle cx="612" cy="90" r="3" fill="#0a0a0f"/>
+<circle cx="676" cy="58" r="3" fill="#0a0a0f"/>
+<circle cx="644" cy="74" r="3" fill="#7c3aed"/>
+<circle cx="708" cy="42" r="3" fill="#7c3aed"/>
+<text x="652" y="136" font-family="JetBrains Mono, monospace" font-size="11" fill="#0a0a0f" text-anchor="middle">d<tspan dy="4" font-size="9">1</tspan><tspan dy="-4" font-size="11"> = 0，d</tspan><tspan dy="4" font-size="9">2</tspan><tspan dy="-4" font-size="11"> = 0</tspan></text>
+<text x="652" y="154" font-family="JetBrains Mono, monospace" font-size="11" fill="#0a0a0f" text-anchor="middle">d<tspan dy="4" font-size="9">3</tspan><tspan dy="-4" font-size="11"> = 0，d</tspan><tspan dy="4" font-size="9">4</tspan><tspan dy="-4" font-size="11"> = 0</tspan></text>
+<text x="652" y="178" font-family="JetBrains Mono, monospace" font-size="12" fill="#7c3aed" text-anchor="middle" font-weight="700">共線重疊 → YES</text>
+</svg>
+<div class="diagram-caption">圖：Line Segment Intersection 範例的五筆測試，黑色線段固定為 (1, 1) 到 (5, 3)，橙色圈是公共點，第 5 筆以粗線標示重疊的部分</div>
+</div>
+
+  <h4>複雜度與注意事項</h4>
+  <p>每次判斷只需四次外積，時間複雜度 O(1)。d<sub>1</sub>·d<sub>2</sub> 可能達到 6.4·10<sup>37</sup>，直接相乘會溢位，因此先取出正負號再相乘。</p>
+  <div class="callout callout-warn"><div class="callout-icon">!</div><div class="callout-body"><strong>共線的特例不能省略</strong>只用 sgn(d<sub>1</sub>)·sgn(d<sub>2</sub>) ≤ 0 與 sgn(d<sub>3</sub>)·sgn(d<sub>4</sub>) ≤ 0 判斷時，同一條直線上互不重疊的兩條線段也會被判成相交。四個外積都是 0 時，必須改看兩條線段的範圍是否重疊。</div></div>
+  <p class="cses-related">本章相關題目：<a href="#p2190">Line Segment Intersection</a>、<a href="#p2192">Point in Polygon</a>。</p>
+</div>
+
+<div class="cses-tech" id="c09-shoelace">
+  <h3>鞋帶公式</h3>
+  <p>依序給定多邊形的 n 個頂點，求它的面積。凸多邊形可以從一個頂點切成多個三角形相加，但一般的多邊形可能凹進去，切法不再單純；座標達 10<sup>9</sup> 時也無法逐格計數。鞋帶公式只需把相鄰頂點的外積加總，O(n) 時間即可算出任意簡單多邊形的面積。簡單多邊形是指任兩條邊除了相鄰邊共用的頂點以外沒有交點的多邊形。</p>
+
+  <h4>公式</h4>
+  <p>頂點依序為 (x<sub>1</sub>, y<sub>1</sub>), (x<sub>2</sub>, y<sub>2</sub>), …, (x<sub>n</sub>, y<sub>n</sub>)，最後一個頂點的下一個是第一個頂點，面積 A 滿足</p>
+  <p><strong>2A = |Σ (x<sub>i</sub>·y<sub>i+1</sub> - x<sub>i+1</sub>·y<sub>i</sub>)|</strong></p>
+  <p>名稱來自計算時的交叉相乘：把座標排成兩行，每一列的 x 與下一列的 y 相乘、y 與下一列的 x 相乘，斜線交錯有如綁鞋帶。程式以 <code>j = (i + 1) % n</code> 取得下一個頂點，i = n-1 時 j 回到 0。</p>
+
+  <h4>為什麼成立</h4>
+  <p>記原點為 O、第 i 個頂點為 P<sub>i</sub>，每一項 x<sub>i</sub>·y<sub>i+1</sub> - x<sub>i+1</sub>·y<sub>i</sub> 恰好是外積 OP<sub>i</sub> × OP<sub>i+1</sub>，等於三角形 OP<sub>i</sub>P<sub>i+1</sub> 有號面積的兩倍。從 P<sub>i</sub> 到 P<sub>i+1</sub> 繞 O 逆時針轉時這一項為正，順時針轉時為負。</p>
+  <p>沿著多邊形走一圈，這些三角形以正號或負號覆蓋平面。多邊形外部的位置被正、負三角形覆蓋的次數相同而互相抵消，內部的位置淨覆蓋恰好一次，因此總和等於面積的兩倍。頂點逆時針排列時總和為正，順時針排列時為負，最後取絕對值，就不必理會頂點的方向。</p>
+
+  <h4>例子：Polygon Area 的範例</h4>
+  <table>
+    <thead><tr><th>邊</th><th>x<sub>i</sub>·y<sub>i+1</sub> - x<sub>i+1</sub>·y<sub>i</sub></th><th>繞 O 的方向</th></tr></thead>
+    <tbody>
+      <tr><td>(1, 1) → (4, 2)</td><td>1·2 - 4·1 = -2</td><td>順時針</td></tr>
+      <tr><td>(4, 2) → (3, 5)</td><td>4·5 - 3·2 = 14</td><td>逆時針</td></tr>
+      <tr><td>(3, 5) → (1, 4)</td><td>3·4 - 1·5 = 7</td><td>逆時針</td></tr>
+      <tr><td>(1, 4) → (1, 1)</td><td>1·1 - 1·4 = -3</td><td>順時針</td></tr>
+      <tr><td>總和</td><td>16 = 2A</td><td>面積 A = 8</td></tr>
+    </tbody>
+  </table>
+<div class="diagram">
+<svg viewBox="0 0 720 316" xmlns="http://www.w3.org/2000/svg" aria-label="鞋帶公式示意圖：以原點 O 與 Polygon Area 範例的四邊形相鄰頂點形成四個三角形，左圖是逆時針轉的兩個正項三角形 14 與 7，右圖是順時針轉的兩個負項三角形 -2 與 -3，相加得到 16">
+<text x="180" y="24" font-family="Syne, sans-serif" font-size="13" fill="#0a0a0f" text-anchor="middle" font-weight="700">正項：逆時針轉的三角形</text>
+<line x1="80" y1="264" x2="80" y2="64" stroke="#e7e6e0" stroke-width="1.0"/>
+<line x1="120" y1="264" x2="120" y2="64" stroke="#e7e6e0" stroke-width="1.0"/>
+<line x1="160" y1="264" x2="160" y2="64" stroke="#e7e6e0" stroke-width="1.0"/>
+<line x1="200" y1="264" x2="200" y2="64" stroke="#e7e6e0" stroke-width="1.0"/>
+<line x1="240" y1="264" x2="240" y2="64" stroke="#e7e6e0" stroke-width="1.0"/>
+<line x1="280" y1="264" x2="280" y2="64" stroke="#e7e6e0" stroke-width="1.0"/>
+<line x1="80" y1="264" x2="280" y2="264" stroke="#e7e6e0" stroke-width="1.0"/>
+<line x1="80" y1="224" x2="280" y2="224" stroke="#e7e6e0" stroke-width="1.0"/>
+<line x1="80" y1="184" x2="280" y2="184" stroke="#e7e6e0" stroke-width="1.0"/>
+<line x1="80" y1="144" x2="280" y2="144" stroke="#e7e6e0" stroke-width="1.0"/>
+<line x1="80" y1="104" x2="280" y2="104" stroke="#e7e6e0" stroke-width="1.0"/>
+<line x1="80" y1="64" x2="280" y2="64" stroke="#e7e6e0" stroke-width="1.0"/>
+<text x="120" y="238" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">1</text>
+<text x="160" y="238" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">2</text>
+<text x="200" y="238" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">3</text>
+<text x="240" y="238" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">4</text>
+<text x="280" y="238" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">5</text>
+<text x="112" y="228" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="end">1</text>
+<text x="112" y="188" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="end">2</text>
+<text x="112" y="148" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="end">3</text>
+<text x="112" y="108" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="end">4</text>
+<text x="112" y="68" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="end">5</text>
+<polygon points="80,264 240,184 200,64" fill="#7c3aed" opacity="0.2"/>
+<polygon points="80,264 240,184 200,64" fill="none" stroke="#7c3aed" stroke-width="1.2" stroke-linejoin="round" stroke-dasharray="4 3"/>
+<text x="173.33" y="175.67" font-family="JetBrains Mono, monospace" font-size="13" fill="#7c3aed" text-anchor="middle" font-weight="700">+14</text>
+<polygon points="80,264 200,64 120,104" fill="#7c3aed" opacity="0.2"/>
+<polygon points="80,264 200,64 120,104" fill="none" stroke="#7c3aed" stroke-width="1.2" stroke-linejoin="round" stroke-dasharray="4 3"/>
+<text x="133.33" y="149" font-family="JetBrains Mono, monospace" font-size="13" fill="#7c3aed" text-anchor="middle" font-weight="700">+7</text>
+<polygon points="120,224 240,184 200,64 120,104" fill="none" stroke="#0a0a0f" stroke-width="2.2" stroke-linejoin="round"/>
+<circle cx="120" cy="224" r="3.5" fill="#0a0a0f"/>
+<text x="112" y="240" font-family="JetBrains Mono, monospace" font-size="11" fill="#0a0a0f" text-anchor="end">P<tspan dy="4" font-size="9">1</tspan><tspan dy="-4" font-size="11"> (1, 1)</tspan></text>
+<circle cx="240" cy="184" r="3.5" fill="#0a0a0f"/>
+<text x="248" y="190" font-family="JetBrains Mono, monospace" font-size="11" fill="#0a0a0f" text-anchor="start">P<tspan dy="4" font-size="9">2</tspan><tspan dy="-4" font-size="11"> (4, 2)</tspan></text>
+<circle cx="200" cy="64" r="3.5" fill="#0a0a0f"/>
+<text x="208" y="58" font-family="JetBrains Mono, monospace" font-size="11" fill="#0a0a0f" text-anchor="start">P<tspan dy="4" font-size="9">3</tspan><tspan dy="-4" font-size="11"> (3, 5)</tspan></text>
+<circle cx="120" cy="104" r="3.5" fill="#0a0a0f"/>
+<text x="112" y="98" font-family="JetBrains Mono, monospace" font-size="11" fill="#0a0a0f" text-anchor="end">P<tspan dy="4" font-size="9">4</tspan><tspan dy="-4" font-size="11"> (1, 4)</tspan></text>
+<circle cx="80" cy="264" r="3.5" fill="#6b6b7e"/>
+<text x="72" y="279" font-family="JetBrains Mono, monospace" font-size="12" fill="#6b6b7e" text-anchor="end">O</text>
+<text x="530" y="24" font-family="Syne, sans-serif" font-size="13" fill="#0a0a0f" text-anchor="middle" font-weight="700">負項：順時針轉的三角形</text>
+<line x1="430" y1="264" x2="430" y2="64" stroke="#e7e6e0" stroke-width="1.0"/>
+<line x1="470" y1="264" x2="470" y2="64" stroke="#e7e6e0" stroke-width="1.0"/>
+<line x1="510" y1="264" x2="510" y2="64" stroke="#e7e6e0" stroke-width="1.0"/>
+<line x1="550" y1="264" x2="550" y2="64" stroke="#e7e6e0" stroke-width="1.0"/>
+<line x1="590" y1="264" x2="590" y2="64" stroke="#e7e6e0" stroke-width="1.0"/>
+<line x1="630" y1="264" x2="630" y2="64" stroke="#e7e6e0" stroke-width="1.0"/>
+<line x1="430" y1="264" x2="630" y2="264" stroke="#e7e6e0" stroke-width="1.0"/>
+<line x1="430" y1="224" x2="630" y2="224" stroke="#e7e6e0" stroke-width="1.0"/>
+<line x1="430" y1="184" x2="630" y2="184" stroke="#e7e6e0" stroke-width="1.0"/>
+<line x1="430" y1="144" x2="630" y2="144" stroke="#e7e6e0" stroke-width="1.0"/>
+<line x1="430" y1="104" x2="630" y2="104" stroke="#e7e6e0" stroke-width="1.0"/>
+<line x1="430" y1="64" x2="630" y2="64" stroke="#e7e6e0" stroke-width="1.0"/>
+<text x="470" y="238" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">1</text>
+<text x="510" y="238" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">2</text>
+<text x="550" y="238" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">3</text>
+<text x="590" y="238" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">4</text>
+<text x="630" y="238" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">5</text>
+<text x="462" y="228" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="end">1</text>
+<text x="462" y="188" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="end">2</text>
+<text x="462" y="148" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="end">3</text>
+<text x="462" y="108" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="end">4</text>
+<text x="462" y="68" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="end">5</text>
+<polygon points="430,264 470,224 590,184" fill="#ff3d1f" opacity="0.2"/>
+<polygon points="430,264 470,224 590,184" fill="none" stroke="#ff3d1f" stroke-width="1.2" stroke-linejoin="round" stroke-dasharray="4 3"/>
+<text x="496.67" y="229" font-family="JetBrains Mono, monospace" font-size="13" fill="#ff3d1f" text-anchor="middle" font-weight="700">-2</text>
+<polygon points="430,264 470,104 470,224" fill="#ff3d1f" opacity="0.2"/>
+<polygon points="430,264 470,104 470,224" fill="none" stroke="#ff3d1f" stroke-width="1.2" stroke-linejoin="round" stroke-dasharray="4 3"/>
+<text x="456.67" y="202.33" font-family="JetBrains Mono, monospace" font-size="13" fill="#ff3d1f" text-anchor="middle" font-weight="700">-3</text>
+<polygon points="470,224 590,184 550,64 470,104" fill="none" stroke="#0a0a0f" stroke-width="2.2" stroke-linejoin="round"/>
+<circle cx="470" cy="224" r="3.5" fill="#0a0a0f"/>
+<text x="462" y="240" font-family="JetBrains Mono, monospace" font-size="11" fill="#0a0a0f" text-anchor="end">P<tspan dy="4" font-size="9">1</tspan><tspan dy="-4" font-size="11"> (1, 1)</tspan></text>
+<circle cx="590" cy="184" r="3.5" fill="#0a0a0f"/>
+<text x="598" y="190" font-family="JetBrains Mono, monospace" font-size="11" fill="#0a0a0f" text-anchor="start">P<tspan dy="4" font-size="9">2</tspan><tspan dy="-4" font-size="11"> (4, 2)</tspan></text>
+<circle cx="550" cy="64" r="3.5" fill="#0a0a0f"/>
+<text x="558" y="58" font-family="JetBrains Mono, monospace" font-size="11" fill="#0a0a0f" text-anchor="start">P<tspan dy="4" font-size="9">3</tspan><tspan dy="-4" font-size="11"> (3, 5)</tspan></text>
+<circle cx="470" cy="104" r="3.5" fill="#0a0a0f"/>
+<text x="462" y="98" font-family="JetBrains Mono, monospace" font-size="11" fill="#0a0a0f" text-anchor="end">P<tspan dy="4" font-size="9">4</tspan><tspan dy="-4" font-size="11"> (1, 4)</tspan></text>
+<circle cx="430" cy="264" r="3.5" fill="#6b6b7e"/>
+<text x="422" y="279" font-family="JetBrains Mono, monospace" font-size="12" fill="#6b6b7e" text-anchor="end">O</text>
+<text x="360" y="306" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" text-anchor="middle" font-weight="700">14 + 7 - 2 - 3 = 16 = 2A，面積 A = 8</text>
+</svg>
+<div class="diagram-caption">圖：以原點 O 與相鄰頂點形成四個三角形，左圖兩個逆時針轉的三角形為正項，右圖兩個順時針轉的三角形為負項，相加後只剩多邊形本身</div>
+</div>
+  <p>正項的兩個三角形合起來是四邊形 OP<sub>2</sub>P<sub>3</sub>P<sub>4</sub>，比多邊形多出靠近原點的一塊；負項的兩個三角形合起來恰好就是多出的那一塊，相減後只剩多邊形本身。</p>
+
+  <h4>複雜度與數值範圍</h4>
+  <p>每個頂點處理一次，時間複雜度 O(n)。每一項的絕對值最大 2·10<sup>18</sup>，以 <code>long long</code> 計算。多邊形位於邊長 2·10<sup>9</sup> 的正方形內，最後的 2A 不超過 8·10<sup>18</sup>，也在 <code>long long</code> 的範圍內。2A 一定是整數，面積 A 則可能是 0.5 的倍數，Polygon Area 要求輸出 2A，正是為了讓答案保持整數。</p>
+  <p>累加途中的部分和則沒有這個保證。前 k 項的和，等於從原點出發、沿邊界走過前 k 條邊再回到原點的封閉路線所圍出的有號面積的兩倍。螺旋形這類繞著原點轉好幾圈的多邊形，走到一半時同一塊區域被同號重複計算許多次，部分和可能遠超過 <code>long long</code> 的上限約 9.2·10<sup>18</sup>，直到後半段才被反向的項抵銷。Polygon Area 與 Polygon Lattice Points 因此以 GCC 提供的 128 位元整數 <code>__int128</code> 累加，部分和的絕對值不超過 n × 2·10<sup>18</sup>，不會溢位，累加完再轉回 <code>long long</code>。</p>
+  <div class="callout callout-warn"><div class="callout-icon">!</div><div class="callout-body"><strong>最終答案在範圍內，不代表過程不溢位</strong>有號整數溢位在 C++ 是未定義行為，即使在常見的編譯器上最後的結果看似正確，也不能依賴。估計數值範圍時，需要同時檢查最終答案與累加途中的每一個中間值。</div></div>
+  <p class="cses-related">本章相關題目：<a href="#p2191">Polygon Area</a>、<a href="#p2193">Polygon Lattice Points</a>。</p>
+</div>
+
+<div class="cses-tech" id="c09-point-in-polygon">
+  <h3>點在多邊形內：射線法</h3>
+  <p>給定簡單多邊形與一個點 p，判斷 p 位於內部、外部還是邊界上。凸多邊形可以檢查 p 是否位於每條邊的同一側，但一般的多邊形可能凹進去，這個方法不再成立。射線法適用於任何簡單多邊形，每個點只需 O(n) 時間。</p>
+
+  <h4>核心想法</h4>
+  <p>從 p 向右發出一條水平射線。射線每穿過多邊形的邊一次，就在內部與外部之間切換一次。射線最後一定延伸到多邊形外部，因此 p 的狀態由穿越次數的奇偶性決定：穿過奇數次代表 p 在內部，偶數次代表在外部。</p>
+<div class="diagram">
+<svg viewBox="0 0 720 300" xmlns="http://www.w3.org/2000/svg" aria-label="射線法示意圖：左圖是一個 U 形多邊形，內部的點 A 向右的射線穿過 3 條邊，外部的點 B 穿過 2 條邊；右圖說明射線通過頂點時，下端點算、上端點不算的規則">
+<defs>
+<marker id="c09-ray-mk1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#7c3aed"/></marker>
+<marker id="c09-ray-mk2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#ff3d1f"/></marker>
+<marker id="c09-ray-mk3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#6b6b7e"/></marker>
+</defs>
+<text x="176" y="24" font-family="Syne, sans-serif" font-size="13" fill="#0a0a0f" text-anchor="middle" font-weight="700">穿越次數的奇偶性</text>
+<polygon points="36,216 288,216 288,48 232,48 232,160 92,160 92,48 36,48" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.8" stroke-linejoin="round"/>
+<line x1="64" y1="104" x2="332.8" y2="104" stroke="#7c3aed" stroke-width="1.6" stroke-dasharray="5 3" marker-end="url(#c09-ray-mk1)"/>
+<circle cx="64" cy="104" r="5" fill="#7c3aed"/>
+<text x="64" y="94" font-family="JetBrains Mono, monospace" font-size="13" fill="#7c3aed" text-anchor="middle" font-weight="700">A</text>
+<circle cx="92" cy="104" r="4.5" fill="#ffffff" stroke="#7c3aed" stroke-width="2"/>
+<circle cx="232" cy="104" r="4.5" fill="#ffffff" stroke="#7c3aed" stroke-width="2"/>
+<circle cx="288" cy="104" r="4.5" fill="#ffffff" stroke="#7c3aed" stroke-width="2"/>
+<line x1="148" y1="132" x2="332.8" y2="132" stroke="#ff3d1f" stroke-width="1.6" stroke-dasharray="5 3" marker-end="url(#c09-ray-mk2)"/>
+<circle cx="148" cy="132" r="5" fill="#ff3d1f"/>
+<text x="148" y="122" font-family="JetBrains Mono, monospace" font-size="13" fill="#ff3d1f" text-anchor="middle" font-weight="700">B</text>
+<circle cx="232" cy="132" r="4.5" fill="#ffffff" stroke="#ff3d1f" stroke-width="2"/>
+<circle cx="288" cy="132" r="4.5" fill="#ffffff" stroke="#ff3d1f" stroke-width="2"/>
+<text x="36" y="254" font-family="JetBrains Mono, monospace" font-size="12" fill="#7c3aed" text-anchor="start">A (1, 4)：穿過 3 次，奇數，內部</text>
+<text x="36" y="276" font-family="JetBrains Mono, monospace" font-size="12" fill="#ff3d1f" text-anchor="start">B (4, 3)：穿過 2 次，偶數，外部</text>
+<text x="560" y="24" font-family="Syne, sans-serif" font-size="13" fill="#0a0a0f" text-anchor="middle" font-weight="700">射線通過頂點：下端點算、上端點不算</text>
+<rect x="400" y="64" width="104" height="172" rx="8" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.0"/>
+<line x1="408" y1="150" x2="502" y2="150" stroke="#6b6b7e" stroke-width="1.3" stroke-dasharray="5 3" marker-end="url(#c09-ray-mk3)"/>
+<circle cx="408" cy="150" r="4" fill="#0a0a0f"/>
+<line x1="414" y1="192" x2="452" y2="150" stroke="#6b6b7e" stroke-width="2.6"/>
+<line x1="452" y1="150" x2="482" y2="104" stroke="#ff3d1f" stroke-width="2.6"/>
+<circle cx="452" cy="150" r="4.5" fill="#7c3aed"/>
+<text x="452" y="84" font-family="JetBrains Mono, monospace" font-size="11" fill="#0a0a0f" text-anchor="middle">穿越</text>
+<text x="452" y="226" font-family="JetBrains Mono, monospace" font-size="12" fill="#ff3d1f" text-anchor="middle" font-weight="700">計 1 次</text>
+<rect x="510" y="64" width="104" height="172" rx="8" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.0"/>
+<line x1="518" y1="150" x2="612" y2="150" stroke="#6b6b7e" stroke-width="1.3" stroke-dasharray="5 3" marker-end="url(#c09-ray-mk3)"/>
+<circle cx="518" cy="150" r="4" fill="#0a0a0f"/>
+<line x1="528" y1="104" x2="562" y2="150" stroke="#ff3d1f" stroke-width="2.6"/>
+<line x1="562" y1="150" x2="596" y2="104" stroke="#ff3d1f" stroke-width="2.6"/>
+<circle cx="562" cy="150" r="4.5" fill="#7c3aed"/>
+<text x="562" y="84" font-family="JetBrains Mono, monospace" font-size="11" fill="#0a0a0f" text-anchor="middle">從上方碰到後折回</text>
+<text x="562" y="226" font-family="JetBrains Mono, monospace" font-size="12" fill="#ff3d1f" text-anchor="middle" font-weight="700">計 2 次</text>
+<rect x="620" y="64" width="104" height="172" rx="8" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.0"/>
+<line x1="628" y1="150" x2="722" y2="150" stroke="#6b6b7e" stroke-width="1.3" stroke-dasharray="5 3" marker-end="url(#c09-ray-mk3)"/>
+<circle cx="628" cy="150" r="4" fill="#0a0a0f"/>
+<line x1="638" y1="196" x2="672" y2="150" stroke="#6b6b7e" stroke-width="2.6"/>
+<line x1="672" y1="150" x2="706" y2="196" stroke="#6b6b7e" stroke-width="2.6"/>
+<circle cx="672" cy="150" r="4.5" fill="#7c3aed"/>
+<text x="672" y="84" font-family="JetBrains Mono, monospace" font-size="11" fill="#0a0a0f" text-anchor="middle">從下方碰到後折回</text>
+<text x="672" y="226" font-family="JetBrains Mono, monospace" font-size="12" fill="#ff3d1f" text-anchor="middle" font-weight="700">計 0 次</text>
+<text x="562" y="262" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">橙色的邊被計入，灰色的邊不計入</text>
+<text x="562" y="280" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">折回時計 0 或 2 次，奇偶性不變</text>
+</svg>
+<div class="diagram-caption">圖：左圖的 U 形多邊形中，A 向右的射線穿過 3 條邊而位於內部，B 穿過 2 條邊而位於外部；右圖是射線通過頂點的三種情況，橙色的邊被計入，只有真正穿越時奇偶性改變</div>
+</div>
+
+  <h4>判斷一條邊是否穿過射線</h4>
+  <p>先交換端點，使 a 為 y 座標較小的一端、b 為較大的一端，再檢查兩個條件。</p>
+  <ol>
+    <li>a.y ≤ p.y &lt; b.y：這條邊跨過 p 所在的水平線，下端點算在內，上端點不算。</li>
+    <li>cross(a, b, p) &gt; 0：p 在由下往上的邊的左側，也就是這條邊位於 p 的右方，向右的射線才會碰到它。</li>
+  </ol>
+  <p>「下端點算、上端點不算」的規則處理射線恰好通過頂點的情況。頂點相鄰的兩條邊若一條在上方、一條在下方，邊界在此真正穿越射線，這個頂點只會被上方那條邊計算一次。兩條邊都在頂點上方時，頂點被計算兩次；都在下方時計算零次。這兩種情況下邊界只是碰到射線後折回，計數的奇偶性不變，結果仍然正確。水平的邊兩端點的 y 座標相同，不可能滿足 a.y ≤ p.y &lt; b.y，因此不會被計算。</p>
+
+  <h4>邊界必須優先判斷</h4>
+  <p>射線法只能區分內部與外部，無法辨識恰好落在邊上的點，因此先逐邊檢查 p 是否在線段上，也就是 cross(a, b, p) = 0 而且 p 的座標介於兩端點之間，只要落在任何一條邊上就是邊界。排除邊界之後，滿足條件 1 的邊不可能與 p 共線，條件 2 也就不必考慮外積為 0 的情況。</p>
+
+  <h4>例子：Point in Polygon 的範例</h4>
+  <p>多邊形的頂點為 (1, 1)、(4, 2)、(3, 5)、(1, 4)，查詢點 p = (2, 3)。</p>
+  <table>
+    <thead><tr><th>邊</th><th>下端點 a → 上端點 b</th><th>a.y ≤ 3 &lt; b.y</th><th>cross(a, b, p)</th><th>計入</th></tr></thead>
+    <tbody>
+      <tr><td>(1, 1)–(4, 2)</td><td>(1, 1) → (4, 2)</td><td>否</td><td>5</td><td>否</td></tr>
+      <tr><td>(4, 2)–(3, 5)</td><td>(4, 2) → (3, 5)</td><td>是</td><td>5</td><td>是</td></tr>
+      <tr><td>(3, 5)–(1, 4)</td><td>(1, 4) → (3, 5)</td><td>否</td><td>-3</td><td>否</td></tr>
+      <tr><td>(1, 4)–(1, 1)</td><td>(1, 1) → (1, 4)</td><td>是</td><td>-3</td><td>否，這條邊在 p 的左方</td></tr>
+    </tbody>
+  </table>
+  <p>穿越次數為 1，奇數，因此 (2, 3) 在內部。(3, 1) 的穿越次數為 0，位於外部；(1, 3) 落在邊 (1, 4)–(1, 1) 上，判為邊界。</p>
+
+  <h4>複雜度與變形</h4>
+  <p>每個查詢點檢查全部 n 條邊，時間複雜度 O(n)，m 個點共 O(nm)。外積的數值範圍與前面相同，座標需以 <code>long long</code> 儲存。</p>
+  <p>另一種常見做法是環繞數，也就是邊界繞著 p 轉的圈數，不為 0 代表 p 在內部。若多邊形是凸的，還可以對頂點做二分搜，在 O(log n) 時間內完成判斷。</p>
+  <p class="cses-related">本章相關題目：<a href="#p2192">Point in Polygon</a>。</p>
+</div>
+
+<div class="cses-tech" id="c09-pick">
+  <h3>Pick 定理</h3>
+  <p>格點是兩個座標都是整數的點。給定頂點都是格點的簡單多邊形，求內部與邊界上的格點數。座標達 10<sup>9</sup> 時，多邊形內可能有約 4·10<sup>18</sup> 個格點，逐點檢查不可行。Pick 定理把格點數與面積連結起來：面積由鞋帶公式算出，邊界格點數逐邊計算，內部格點數就能直接求得。</p>
+
+  <h4>定理內容</h4>
+  <p>頂點都是格點的簡單多邊形，面積 A、內部格點數 I 與邊界格點數 B 滿足</p>
+  <p><strong>A = I + B/2 - 1</strong></p>
+  <p>移項得到 I = (2A - B + 2) / 2，2A 由鞋帶公式直接算出整數，不需要處理小數。</p>
+  <p>證明的想法是可加性。把多邊形沿一條連接兩個頂點的對角線切成兩塊，設對角線上有 k 個格點，兩塊各自的 I + B/2 - 1 相加時，對角線內部的 k - 2 個格點從兩塊的邊界點變成整塊的內部點，計算後恰好等於整塊的 I + B/2 - 1，與面積的可加性一致。任何簡單多邊形都能這樣切成三角形，因此只需對格點三角形驗證：邊與座標軸平行的矩形可以直接數出格點，沿對角線切開的直角三角形由可加性得到，一般的格點三角形再由外接矩形扣掉幾個直角三角形得到。</p>
+
+  <h4>邊界格點數</h4>
+  <p>從 (x<sub>1</sub>, y<sub>1</sub>) 到 (x<sub>2</sub>, y<sub>2</sub>) 的線段，令 dx = x<sub>2</sub> - x<sub>1</sub>、dy = y<sub>2</sub> - y<sub>1</sub>、g = gcd(|dx|, |dy|)，線段上恰好有 g + 1 個格點。線段上的點可以寫成 (x<sub>1</sub> + t·dx, y<sub>1</sub> + t·dy)，其中 0 ≤ t ≤ 1，讓 t·dx 與 t·dy 都是整數的 t 恰好是 1/g 的整數倍，也就是 t = 0, 1/g, 2/g, …, 1。</p>
+  <p>每條邊只計算不含終點的 g 個格點，終點會在下一條邊被當作起點計算，因此每個頂點恰好算一次，把每條邊的 g 加總即為 B。dx 或 dy 為 0 時 gcd(0, k) = k，水平邊與垂直邊同樣成立。</p>
+
+  <h4>例子：Polygon Lattice Points 的範例</h4>
+  <table>
+    <thead><tr><th>邊</th><th>(dx, dy)</th><th>g</th><th>鞋帶公式的項</th></tr></thead>
+    <tbody>
+      <tr><td>(1, 1) → (5, 3)</td><td>(4, 2)</td><td>2</td><td>-2</td></tr>
+      <tr><td>(5, 3) → (3, 5)</td><td>(-2, 2)</td><td>2</td><td>16</td></tr>
+      <tr><td>(3, 5) → (1, 4)</td><td>(-2, -1)</td><td>1</td><td>7</td></tr>
+      <tr><td>(1, 4) → (1, 1)</td><td>(0, -3)</td><td>3</td><td>-3</td></tr>
+      <tr><td>合計</td><td></td><td>B = 8</td><td>2A = 18</td></tr>
+    </tbody>
+  </table>
+  <p>I = (18 - 8 + 2) / 2 = 6，與範例輸出的 6 8 相符。</p>
+<div class="diagram">
+<svg viewBox="0 0 720 290" xmlns="http://www.w3.org/2000/svg" aria-label="Pick 定理示意圖：Polygon Lattice Points 範例的四邊形，紫色是 6 個內部格點，橙色是 8 個邊界格點，面積 9 等於 6 加 8 除以 2 減 1">
+<text x="184" y="24" font-family="Syne, sans-serif" font-size="13" fill="#0a0a0f" text-anchor="middle" font-weight="700">Polygon Lattice Points 的範例</text>
+<line x1="76" y1="256" x2="76" y2="40" stroke="#e7e6e0" stroke-width="1.0"/>
+<line x1="112" y1="256" x2="112" y2="40" stroke="#e7e6e0" stroke-width="1.0"/>
+<line x1="148" y1="256" x2="148" y2="40" stroke="#e7e6e0" stroke-width="1.0"/>
+<line x1="184" y1="256" x2="184" y2="40" stroke="#e7e6e0" stroke-width="1.0"/>
+<line x1="220" y1="256" x2="220" y2="40" stroke="#e7e6e0" stroke-width="1.0"/>
+<line x1="256" y1="256" x2="256" y2="40" stroke="#e7e6e0" stroke-width="1.0"/>
+<line x1="292" y1="256" x2="292" y2="40" stroke="#e7e6e0" stroke-width="1.0"/>
+<line x1="76" y1="256" x2="292" y2="256" stroke="#e7e6e0" stroke-width="1.0"/>
+<line x1="76" y1="220" x2="292" y2="220" stroke="#e7e6e0" stroke-width="1.0"/>
+<line x1="76" y1="184" x2="292" y2="184" stroke="#e7e6e0" stroke-width="1.0"/>
+<line x1="76" y1="148" x2="292" y2="148" stroke="#e7e6e0" stroke-width="1.0"/>
+<line x1="76" y1="112" x2="292" y2="112" stroke="#e7e6e0" stroke-width="1.0"/>
+<line x1="76" y1="76" x2="292" y2="76" stroke="#e7e6e0" stroke-width="1.0"/>
+<line x1="76" y1="40" x2="292" y2="40" stroke="#e7e6e0" stroke-width="1.0"/>
+<text x="76" y="270" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">0</text>
+<text x="112" y="270" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">1</text>
+<text x="148" y="270" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">2</text>
+<text x="184" y="270" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">3</text>
+<text x="220" y="270" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">4</text>
+<text x="256" y="270" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">5</text>
+<text x="292" y="270" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">6</text>
+<text x="68" y="260" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="end">0</text>
+<text x="68" y="224" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="end">1</text>
+<text x="68" y="188" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="end">2</text>
+<text x="68" y="152" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="end">3</text>
+<text x="68" y="116" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="end">4</text>
+<text x="68" y="80" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="end">5</text>
+<text x="68" y="44" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="end">6</text>
+<polygon points="112,220 256,148 184,76 112,112" fill="#ede9fe" stroke="#7c3aed" stroke-width="2" stroke-linejoin="round"/>
+<circle cx="76" cy="256" r="2.2" fill="#b9b8b0"/>
+<circle cx="76" cy="220" r="2.2" fill="#b9b8b0"/>
+<circle cx="76" cy="184" r="2.2" fill="#b9b8b0"/>
+<circle cx="76" cy="148" r="2.2" fill="#b9b8b0"/>
+<circle cx="76" cy="112" r="2.2" fill="#b9b8b0"/>
+<circle cx="76" cy="76" r="2.2" fill="#b9b8b0"/>
+<circle cx="76" cy="40" r="2.2" fill="#b9b8b0"/>
+<circle cx="112" cy="256" r="2.2" fill="#b9b8b0"/>
+<circle cx="112" cy="76" r="2.2" fill="#b9b8b0"/>
+<circle cx="112" cy="40" r="2.2" fill="#b9b8b0"/>
+<circle cx="148" cy="256" r="2.2" fill="#b9b8b0"/>
+<circle cx="148" cy="220" r="2.2" fill="#b9b8b0"/>
+<circle cx="148" cy="76" r="2.2" fill="#b9b8b0"/>
+<circle cx="148" cy="40" r="2.2" fill="#b9b8b0"/>
+<circle cx="184" cy="256" r="2.2" fill="#b9b8b0"/>
+<circle cx="184" cy="220" r="2.2" fill="#b9b8b0"/>
+<circle cx="184" cy="40" r="2.2" fill="#b9b8b0"/>
+<circle cx="220" cy="256" r="2.2" fill="#b9b8b0"/>
+<circle cx="220" cy="220" r="2.2" fill="#b9b8b0"/>
+<circle cx="220" cy="184" r="2.2" fill="#b9b8b0"/>
+<circle cx="220" cy="76" r="2.2" fill="#b9b8b0"/>
+<circle cx="220" cy="40" r="2.2" fill="#b9b8b0"/>
+<circle cx="256" cy="256" r="2.2" fill="#b9b8b0"/>
+<circle cx="256" cy="220" r="2.2" fill="#b9b8b0"/>
+<circle cx="256" cy="184" r="2.2" fill="#b9b8b0"/>
+<circle cx="256" cy="112" r="2.2" fill="#b9b8b0"/>
+<circle cx="256" cy="76" r="2.2" fill="#b9b8b0"/>
+<circle cx="256" cy="40" r="2.2" fill="#b9b8b0"/>
+<circle cx="292" cy="256" r="2.2" fill="#b9b8b0"/>
+<circle cx="292" cy="220" r="2.2" fill="#b9b8b0"/>
+<circle cx="292" cy="184" r="2.2" fill="#b9b8b0"/>
+<circle cx="292" cy="148" r="2.2" fill="#b9b8b0"/>
+<circle cx="292" cy="112" r="2.2" fill="#b9b8b0"/>
+<circle cx="292" cy="76" r="2.2" fill="#b9b8b0"/>
+<circle cx="292" cy="40" r="2.2" fill="#b9b8b0"/>
+<circle cx="148" cy="184" r="5.5" fill="#7c3aed"/>
+<circle cx="148" cy="148" r="5.5" fill="#7c3aed"/>
+<circle cx="148" cy="112" r="5.5" fill="#7c3aed"/>
+<circle cx="184" cy="148" r="5.5" fill="#7c3aed"/>
+<circle cx="184" cy="112" r="5.5" fill="#7c3aed"/>
+<circle cx="220" cy="148" r="5.5" fill="#7c3aed"/>
+<circle cx="112" cy="220" r="5.5" fill="#ff3d1f" stroke="#ffffff" stroke-width="1.2"/>
+<circle cx="112" cy="184" r="5.5" fill="#ff3d1f" stroke="#ffffff" stroke-width="1.2"/>
+<circle cx="112" cy="148" r="5.5" fill="#ff3d1f" stroke="#ffffff" stroke-width="1.2"/>
+<circle cx="112" cy="112" r="5.5" fill="#ff3d1f" stroke="#ffffff" stroke-width="1.2"/>
+<circle cx="184" cy="184" r="5.5" fill="#ff3d1f" stroke="#ffffff" stroke-width="1.2"/>
+<circle cx="184" cy="76" r="5.5" fill="#ff3d1f" stroke="#ffffff" stroke-width="1.2"/>
+<circle cx="220" cy="112" r="5.5" fill="#ff3d1f" stroke="#ffffff" stroke-width="1.2"/>
+<circle cx="256" cy="148" r="5.5" fill="#ff3d1f" stroke="#ffffff" stroke-width="1.2"/>
+<text x="384" y="64" font-family="Syne, sans-serif" font-size="14" fill="#0a0a0f" text-anchor="start" font-weight="700">A = I + B/2 - 1</text>
+<circle cx="390" cy="96" r="5.5" fill="#7c3aed"/>
+<text x="404" y="100" font-family="JetBrains Mono, monospace" font-size="12" fill="#0a0a0f" text-anchor="start">內部格點 I = 6</text>
+<circle cx="390" cy="122" r="5.5" fill="#ff3d1f"/>
+<text x="404" y="126" font-family="JetBrains Mono, monospace" font-size="12" fill="#0a0a0f" text-anchor="start">邊界格點 B = 2 + 2 + 1 + 3 = 8</text>
+<text x="384" y="160" font-family="JetBrains Mono, monospace" font-size="12" fill="#0a0a0f" text-anchor="start">鞋帶公式：2A = 18，A = 9</text>
+<text x="384" y="186" font-family="JetBrains Mono, monospace" font-size="12" fill="#0a0a0f" text-anchor="start">驗證：6 + 8/2 - 1 = 9</text>
+<text x="384" y="220" font-family="JetBrains Mono, monospace" font-size="12" fill="#6b6b7e" text-anchor="start">反過來求 I：</text>
+<text x="384" y="242" font-family="JetBrains Mono, monospace" font-size="12" fill="#7c3aed" text-anchor="start">I = (2A - B + 2) / 2 = (18 - 8 + 2) / 2 = 6</text>
+</svg>
+<div class="diagram-caption">圖：Polygon Lattice Points 的範例，紫色是 6 個內部格點，橙色是 8 個邊界格點，面積 9 = 6 + 8/2 - 1</div>
+</div>
+
+  <h4>複雜度與注意事項</h4>
+  <p>每條邊計算一次外積與一次最大公因數，最大公因數需要 O(log C) 時間，C 是座標差的最大值，總時間複雜度 O(n log C)。</p>
+  <ul>
+    <li><code>std::gcd</code> 要到 C++17 才加入，需要相容 C++11 時改用 GCC 提供的 <code>__gcd</code>。<code>__gcd</code> 遇到負數時回傳值可能為負，傳入前先取絕對值。</li>
+    <li>I 是整數，2A - B + 2 = 2I 必為偶數，整數除以 2 不會產生誤差。</li>
+    <li>B 最多約 n × 2·10<sup>9</sup>，n = 10<sup>5</sup> 時約 2·10<sup>14</sup>，需使用 <code>long long</code>。2A 的累加與鞋帶公式相同，需以 <code>__int128</code> 避免中間值溢位。</li>
+    <li>Pick 定理只適用於頂點都是格點、而且沒有洞的簡單多邊形。</li>
+  </ul>
+  <p class="cses-related">本章相關題目：<a href="#p2193">Polygon Lattice Points</a>。</p>
+</div>
+
+<div class="cses-tech" id="c09-convex-hull">
+  <h3>凸包：Andrew 單調鏈</h3>
+  <p>凸包是包含所有點的最小凸多邊形，可以想成用橡皮筋套住所有點後，橡皮筋圍出的形狀。暴力做法枚舉每一對點 p、q，檢查其餘的點是否都在直線 pq 的同一側，需要 O(n<sup>3</sup>)，n = 2·10<sup>5</sup> 時遠遠超過時限。Andrew 演算法，也稱為單調鏈，先排序，再以堆疊各掃描一次建出下半與上半，總時間複雜度 O(n log n)。</p>
+
+  <h4>下凸包與上凸包</h4>
+  <p>把點依 x 由小到大排序，x 相同時依 y 由小到大排序。排序後的第一個點與最後一個點一定是凸包的頂點，它們把凸包切成兩段：下凸包是從最左點沿著下緣走到最右點的折線，上凸包是從最右點沿著上緣走回最左點的折線。沿著下凸包由左往右走時，每次轉彎都是左轉，這個性質就是建構的依據。</p>
+
+  <h4>以堆疊維持只有左轉的折線</h4>
+  <p>由左往右掃描排序後的點，以堆疊 <code>hull</code> 存放目前建出的折線。新的點 p 是目前處理過的點中最右邊的一個，必定是折線新的終點。加入 p 之前，若堆疊最後兩點 a、b 與 p 形成右轉，也就是 cross(a, b, p) &lt; 0，代表 b 位於 a 與 p 連線的上方，不可能在下凸包上，因此將 b 彈出。重複檢查直到不再右轉或只剩一個點，再把 p 放上堆疊。</p>
+  <p>上凸包的建法完全相同：把點反轉後由右往左掃描，沿著上緣由右往左走時，轉彎同樣都是左轉，可以共用同一段程式。兩段的端點重複，每一輪結束時移除最後一個點，接起來後每個點恰好出現一次，順序是逆時針。</p>
+
+  <h4>例子：Convex Hull 的範例</h4>
+  <p>排序後依序為 (2, 1)、(2, 5)、(3, 3)、(4, 3)、(4, 4)、(6, 3)。</p>
+  <table>
+    <thead><tr><th>加入的點</th><th>外積檢查</th><th>動作</th><th>堆疊</th></tr></thead>
+    <tbody>
+      <tr><td colspan="4"><strong>第一輪：下凸包</strong></td></tr>
+      <tr><td>(2, 1)、(2, 5)</td><td>不足兩點</td><td>放入</td><td>(2, 1) (2, 5)</td></tr>
+      <tr><td>(3, 3)</td><td>cross((2, 1), (2, 5), (3, 3)) = -4</td><td>右轉，彈出 (2, 5) 後放入</td><td>(2, 1) (3, 3)</td></tr>
+      <tr><td>(4, 3)</td><td>cross((2, 1), (3, 3), (4, 3)) = -2</td><td>右轉，彈出 (3, 3) 後放入</td><td>(2, 1) (4, 3)</td></tr>
+      <tr><td>(4, 4)</td><td>cross((2, 1), (4, 3), (4, 4)) = 2</td><td>左轉，放入</td><td>(2, 1) (4, 3) (4, 4)</td></tr>
+      <tr><td>(6, 3)</td><td>cross((4, 3), (4, 4), (6, 3)) = -2</td><td>右轉，彈出 (4, 4)</td><td>(2, 1) (4, 3)</td></tr>
+      <tr><td>(6, 3)</td><td>cross((2, 1), (4, 3), (6, 3)) = -4</td><td>右轉，彈出 (4, 3) 後放入</td><td>(2, 1) (6, 3)</td></tr>
+      <tr><td colspan="4"><strong>第二輪：上凸包，點的順序反轉</strong></td></tr>
+      <tr><td>(6, 3)、(4, 4)</td><td>不足兩點</td><td>放入</td><td>(6, 3) (4, 4)</td></tr>
+      <tr><td>(4, 3)</td><td>cross((6, 3), (4, 4), (4, 3)) = 2</td><td>左轉，放入</td><td>(6, 3) (4, 4) (4, 3)</td></tr>
+      <tr><td>(3, 3)</td><td>cross((4, 4), (4, 3), (3, 3)) = -1</td><td>右轉，彈出 (4, 3)</td><td>(6, 3) (4, 4)</td></tr>
+      <tr><td>(3, 3)</td><td>cross((6, 3), (4, 4), (3, 3)) = 3</td><td>左轉，放入</td><td>(6, 3) (4, 4) (3, 3)</td></tr>
+      <tr><td>(2, 5)</td><td>cross((4, 4), (3, 3), (2, 5)) = -3</td><td>右轉，彈出 (3, 3)</td><td>(6, 3) (4, 4)</td></tr>
+      <tr><td>(2, 5)</td><td>cross((6, 3), (4, 4), (2, 5)) = 0</td><td>共線，保留 (4, 4) 並放入</td><td>(6, 3) (4, 4) (2, 5)</td></tr>
+      <tr><td>(2, 1)</td><td>cross((4, 4), (2, 5), (2, 1)) = 8</td><td>左轉，放入</td><td>(6, 3) (4, 4) (2, 5) (2, 1)</td></tr>
+    </tbody>
+  </table>
+  <p>兩段各移除最後一個點後接起來，得到 (2, 1)、(6, 3)、(4, 4)、(2, 5)，其中 (4, 4) 落在邊 (6, 3)–(2, 5) 上，外積為 0 而被保留。</p>
+<div class="diagram">
+<svg viewBox="0 0 720 292" xmlns="http://www.w3.org/2000/svg" aria-label="Andrew 單調鏈示意圖：左圖是 Convex Hull 範例建下凸包時加入 (6, 3)，堆疊最後的 (4, 4) 與 (4, 3) 因右轉被彈出；右圖是完成的凸包，(4, 4) 是邊上的共線點而保留">
+<text x="162" y="24" font-family="Syne, sans-serif" font-size="13" fill="#0a0a0f" text-anchor="middle" font-weight="700">加入 (6, 3)：連續彈出兩點</text>
+<line x1="60" y1="252" x2="60" y2="48" stroke="#e7e6e0" stroke-width="1.0"/>
+<line x1="94" y1="252" x2="94" y2="48" stroke="#e7e6e0" stroke-width="1.0"/>
+<line x1="128" y1="252" x2="128" y2="48" stroke="#e7e6e0" stroke-width="1.0"/>
+<line x1="162" y1="252" x2="162" y2="48" stroke="#e7e6e0" stroke-width="1.0"/>
+<line x1="196" y1="252" x2="196" y2="48" stroke="#e7e6e0" stroke-width="1.0"/>
+<line x1="230" y1="252" x2="230" y2="48" stroke="#e7e6e0" stroke-width="1.0"/>
+<line x1="264" y1="252" x2="264" y2="48" stroke="#e7e6e0" stroke-width="1.0"/>
+<line x1="60" y1="252" x2="264" y2="252" stroke="#e7e6e0" stroke-width="1.0"/>
+<line x1="60" y1="218" x2="264" y2="218" stroke="#e7e6e0" stroke-width="1.0"/>
+<line x1="60" y1="184" x2="264" y2="184" stroke="#e7e6e0" stroke-width="1.0"/>
+<line x1="60" y1="150" x2="264" y2="150" stroke="#e7e6e0" stroke-width="1.0"/>
+<line x1="60" y1="116" x2="264" y2="116" stroke="#e7e6e0" stroke-width="1.0"/>
+<line x1="60" y1="82" x2="264" y2="82" stroke="#e7e6e0" stroke-width="1.0"/>
+<line x1="60" y1="48" x2="264" y2="48" stroke="#e7e6e0" stroke-width="1.0"/>
+<text x="60" y="266" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">1</text>
+<text x="94" y="266" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">2</text>
+<text x="128" y="266" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">3</text>
+<text x="162" y="266" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">4</text>
+<text x="196" y="266" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">5</text>
+<text x="230" y="266" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">6</text>
+<text x="264" y="266" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">7</text>
+<text x="52" y="256" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="end">0</text>
+<text x="52" y="222" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="end">1</text>
+<text x="52" y="188" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="end">2</text>
+<text x="52" y="154" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="end">3</text>
+<text x="52" y="120" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="end">4</text>
+<text x="52" y="86" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="end">5</text>
+<text x="52" y="52" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="end">6</text>
+<polyline points="94,218 162,150 162,116" fill="none" stroke="#ff3d1f" stroke-width="2" stroke-linejoin="round" stroke-dasharray="5 3"/>
+<line x1="162" y1="116" x2="230" y2="150" stroke="#6b6b7e" stroke-width="1.2" stroke-dasharray="2 3"/>
+<line x1="94" y1="218" x2="230" y2="150" stroke="#0f766e" stroke-width="2.8"/>
+<circle cx="94" cy="218" r="4" fill="#b9b8b0"/>
+<circle cx="94" cy="82" r="4" fill="#b9b8b0"/>
+<circle cx="128" cy="150" r="4" fill="#b9b8b0"/>
+<circle cx="162" cy="150" r="4" fill="#b9b8b0"/>
+<circle cx="162" cy="116" r="4" fill="#b9b8b0"/>
+<circle cx="230" cy="150" r="4" fill="#b9b8b0"/>
+<circle cx="162" cy="116" r="6.5" fill="none" stroke="#ff3d1f" stroke-width="2"/>
+<circle cx="162" cy="150" r="6.5" fill="none" stroke="#ff3d1f" stroke-width="2"/>
+<circle cx="94" cy="218" r="4.5" fill="#0f766e"/>
+<circle cx="230" cy="150" r="6" fill="#0f766e"/>
+<text x="223.2" y="70.1" font-family="JetBrains Mono, monospace" font-size="11" fill="#ff3d1f" text-anchor="middle">彈出 (4, 4)</text>
+<text x="223.2" y="88.1" font-family="JetBrains Mono, monospace" font-size="11" fill="#ff3d1f" text-anchor="middle">彈出 (4, 3)</text>
+<text x="242" y="155" font-family="JetBrains Mono, monospace" font-size="11" fill="#0f766e" text-anchor="start">新的點 (6, 3)</text>
+<text x="102" y="234" font-family="JetBrains Mono, monospace" font-size="11" fill="#0f766e" text-anchor="start">(2, 1)</text>
+<text x="522" y="24" font-family="Syne, sans-serif" font-size="13" fill="#0a0a0f" text-anchor="middle" font-weight="700">完成的凸包（逆時針）</text>
+<line x1="420" y1="252" x2="420" y2="48" stroke="#e7e6e0" stroke-width="1.0"/>
+<line x1="454" y1="252" x2="454" y2="48" stroke="#e7e6e0" stroke-width="1.0"/>
+<line x1="488" y1="252" x2="488" y2="48" stroke="#e7e6e0" stroke-width="1.0"/>
+<line x1="522" y1="252" x2="522" y2="48" stroke="#e7e6e0" stroke-width="1.0"/>
+<line x1="556" y1="252" x2="556" y2="48" stroke="#e7e6e0" stroke-width="1.0"/>
+<line x1="590" y1="252" x2="590" y2="48" stroke="#e7e6e0" stroke-width="1.0"/>
+<line x1="624" y1="252" x2="624" y2="48" stroke="#e7e6e0" stroke-width="1.0"/>
+<line x1="420" y1="252" x2="624" y2="252" stroke="#e7e6e0" stroke-width="1.0"/>
+<line x1="420" y1="218" x2="624" y2="218" stroke="#e7e6e0" stroke-width="1.0"/>
+<line x1="420" y1="184" x2="624" y2="184" stroke="#e7e6e0" stroke-width="1.0"/>
+<line x1="420" y1="150" x2="624" y2="150" stroke="#e7e6e0" stroke-width="1.0"/>
+<line x1="420" y1="116" x2="624" y2="116" stroke="#e7e6e0" stroke-width="1.0"/>
+<line x1="420" y1="82" x2="624" y2="82" stroke="#e7e6e0" stroke-width="1.0"/>
+<line x1="420" y1="48" x2="624" y2="48" stroke="#e7e6e0" stroke-width="1.0"/>
+<text x="420" y="266" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">1</text>
+<text x="454" y="266" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">2</text>
+<text x="488" y="266" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">3</text>
+<text x="522" y="266" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">4</text>
+<text x="556" y="266" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">5</text>
+<text x="590" y="266" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">6</text>
+<text x="624" y="266" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">7</text>
+<text x="412" y="256" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="end">0</text>
+<text x="412" y="222" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="end">1</text>
+<text x="412" y="188" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="end">2</text>
+<text x="412" y="154" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="end">3</text>
+<text x="412" y="120" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="end">4</text>
+<text x="412" y="86" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="end">5</text>
+<text x="412" y="52" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="end">6</text>
+<polygon points="454,218 590,150 522,116 454,82" fill="#ede9fe"/>
+<line x1="454" y1="218" x2="590" y2="150" stroke="#0f766e" stroke-width="2.8"/>
+<polyline points="590,150 522,116 454,82 454,218" fill="none" stroke="#7c3aed" stroke-width="2.8" stroke-linejoin="round"/>
+<circle cx="454" cy="218" r="4" fill="#b9b8b0"/>
+<circle cx="454" cy="82" r="4" fill="#b9b8b0"/>
+<circle cx="488" cy="150" r="4" fill="#b9b8b0"/>
+<circle cx="522" cy="150" r="4" fill="#b9b8b0"/>
+<circle cx="522" cy="116" r="4" fill="#b9b8b0"/>
+<circle cx="590" cy="150" r="4" fill="#b9b8b0"/>
+<circle cx="454" cy="218" r="5" fill="#0a0a0f"/>
+<circle cx="590" cy="150" r="5" fill="#0a0a0f"/>
+<circle cx="522" cy="116" r="5" fill="#0a0a0f"/>
+<circle cx="454" cy="82" r="5" fill="#0a0a0f"/>
+<circle cx="522" cy="116" r="7" fill="none" stroke="#ff3d1f" stroke-width="2"/>
+<text x="532" y="106" font-family="JetBrains Mono, monospace" font-size="11" fill="#ff3d1f" text-anchor="start">共線，保留</text>
+<line x1="428" y1="282" x2="456" y2="282" stroke="#0f766e" stroke-width="2.8"/>
+<text x="462" y="286" font-family="JetBrains Mono, monospace" font-size="11" fill="#0a0a0f" text-anchor="start">下凸包</text>
+<line x1="532" y1="282" x2="560" y2="282" stroke="#7c3aed" stroke-width="2.8"/>
+<text x="566" y="286" font-family="JetBrains Mono, monospace" font-size="11" fill="#0a0a0f" text-anchor="start">上凸包</text>
+</svg>
+<div class="diagram-caption">圖：左圖是建下凸包時加入 (6, 3)，(4, 4) 與 (4, 3) 依序因右轉被彈出；右圖是完成的凸包，綠色是下凸包，紫色是上凸包，(4, 4) 落在邊上而被保留</div>
+</div>
+
+  <h4>複雜度與變形</h4>
+  <p>每個點在每一輪最多被放入與彈出各一次，兩輪掃描都是 O(n)，總時間複雜度由排序決定，為 O(n log n)。外積的數值範圍與前面相同，需使用 <code>long long</code>。</p>
+  <ul>
+    <li>題目要求輸出邊上的所有點時，只在外積小於 0 時彈出，外積等於 0 的共線點保留；只需要頂點時，改成外積小於等於 0 就彈出。</li>
+    <li>保留共線點的版本需要凸包面積為正。所有點共線時，下凸包與上凸包會各自保留中間的點，輸出會重複，Convex Hull 題目保證不會出現這種情況。</li>
+    <li>排序需同時比較 x 與 y，同一條垂直邊上的點才會依序出現，<code>pair</code> 的預設比較恰好符合這個順序。</li>
+  </ul>
+  <p>Line Segments Trace I 的上包絡線也以同樣的堆疊維護，只是處理的對象從點換成直線，詳見<a href="#c09-cht">凸包優化</a>。</p>
+  <p class="cses-related">本章相關題目：<a href="#p2195">Convex Hull</a>、<a href="#p3427">Line Segments Trace I</a>。</p>
+</div>
+
+<div class="cses-tech" id="c09-manhattan">
+  <h3>曼哈頓距離與座標旋轉</h3>
+  <p>兩點 (x<sub>1</sub>, y<sub>1</sub>) 與 (x<sub>2</sub>, y<sub>2</sub>) 的曼哈頓距離是 |x<sub>1</sub> - x<sub>2</sub>| + |y<sub>1</sub> - y<sub>2</sub>|，也就是只能沿水平與垂直方向移動時的最短距離。本章有兩個相關問題：所有點對中的最大距離，以及所有點對的距離總和。逐一枚舉點對需要 O(n<sup>2</sup>)，n = 2·10<sup>5</sup> 時約 2·10<sup>10</sup> 對，會超時。兩個問題分別靠以下兩個性質化成 O(n) 與 O(n log n)。</p>
+
+  <h4>旋轉 45 度：絕對值之和變成最大值</h4>
+  <p>對任意實數 a、b，|a| + |b| = max(|a + b|, |a - b|)：a、b 同號時 |a + b| = |a| + |b|，異號時 |a - b| = |a| + |b|，另一項都不會更大。令 dx = x<sub>1</sub> - x<sub>2</sub>、dy = y<sub>1</sub> - y<sub>2</sub>，並定義新座標 u = x + y、v = x - y，則 dx + dy = u<sub>1</sub> - u<sub>2</sub>、dx - dy = v<sub>1</sub> - v<sub>2</sub>，因此</p>
+  <p><strong>|dx| + |dy| = max(|u<sub>1</sub> - u<sub>2</sub>|, |v<sub>1</sub> - v<sub>2</sub>|)</strong></p>
+  <p>從幾何上看，u 與 v 是沿著兩條 45 度斜線方向量出的座標，等於把座標軸轉 45 度並放大 √2 倍，v 軸的正負方向不影響絕對值。x-y 平面上與某點距離為 r 的點構成菱形，在 u-v 平面上變成邊與座標軸平行的正方形，原本兩個方向互相牽動的絕對值之和，變成兩個方向各自獨立的最大值。</p>
+<div class="diagram">
+<svg viewBox="0 0 720 300" xmlns="http://www.w3.org/2000/svg" aria-label="曼哈頓距離的座標旋轉：左圖 x-y 平面上與中心曼哈頓距離為 2 的點構成菱形，經過 u = x + y、v = x - y 轉換後在中圖成為正方形；右圖是 Maximum Manhattan Distances 範例的五個點在 u-v 平面上的位置，u 的最大差 7、v 的最大差 3">
+<defs>
+<marker id="c09-manh-mk1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#0a0a0f"/></marker>
+</defs>
+<text x="102" y="24" font-family="Syne, sans-serif" font-size="13" fill="#0a0a0f" text-anchor="middle" font-weight="700">x-y 平面</text>
+<text x="102" y="44" font-family="JetBrains Mono, monospace" font-size="12" fill="#0a0a0f" text-anchor="middle">|dx| + |dy| = 2</text>
+<text x="322" y="24" font-family="Syne, sans-serif" font-size="13" fill="#0a0a0f" text-anchor="middle" font-weight="700">u-v 平面</text>
+<text x="322" y="44" font-family="JetBrains Mono, monospace" font-size="12" fill="#0a0a0f" text-anchor="middle">max(|du|, |dv|) = 2</text>
+<line x1="36" y1="214" x2="36" y2="82" stroke="#e7e6e0" stroke-width="1.0"/>
+<line x1="58" y1="214" x2="58" y2="82" stroke="#e7e6e0" stroke-width="1.0"/>
+<line x1="80" y1="214" x2="80" y2="82" stroke="#e7e6e0" stroke-width="1.0"/>
+<line x1="102" y1="214" x2="102" y2="82" stroke="#e7e6e0" stroke-width="1.0"/>
+<line x1="124" y1="214" x2="124" y2="82" stroke="#e7e6e0" stroke-width="1.0"/>
+<line x1="146" y1="214" x2="146" y2="82" stroke="#e7e6e0" stroke-width="1.0"/>
+<line x1="168" y1="214" x2="168" y2="82" stroke="#e7e6e0" stroke-width="1.0"/>
+<line x1="36" y1="214" x2="168" y2="214" stroke="#e7e6e0" stroke-width="1.0"/>
+<line x1="36" y1="192" x2="168" y2="192" stroke="#e7e6e0" stroke-width="1.0"/>
+<line x1="36" y1="170" x2="168" y2="170" stroke="#e7e6e0" stroke-width="1.0"/>
+<line x1="36" y1="148" x2="168" y2="148" stroke="#e7e6e0" stroke-width="1.0"/>
+<line x1="36" y1="126" x2="168" y2="126" stroke="#e7e6e0" stroke-width="1.0"/>
+<line x1="36" y1="104" x2="168" y2="104" stroke="#e7e6e0" stroke-width="1.0"/>
+<line x1="36" y1="82" x2="168" y2="82" stroke="#e7e6e0" stroke-width="1.0"/>
+<line x1="36" y1="148" x2="168" y2="148" stroke="#6b6b7e" stroke-width="1"/>
+<line x1="102" y1="214" x2="102" y2="82" stroke="#6b6b7e" stroke-width="1"/>
+<line x1="256" y1="214" x2="256" y2="82" stroke="#e7e6e0" stroke-width="1.0"/>
+<line x1="278" y1="214" x2="278" y2="82" stroke="#e7e6e0" stroke-width="1.0"/>
+<line x1="300" y1="214" x2="300" y2="82" stroke="#e7e6e0" stroke-width="1.0"/>
+<line x1="322" y1="214" x2="322" y2="82" stroke="#e7e6e0" stroke-width="1.0"/>
+<line x1="344" y1="214" x2="344" y2="82" stroke="#e7e6e0" stroke-width="1.0"/>
+<line x1="366" y1="214" x2="366" y2="82" stroke="#e7e6e0" stroke-width="1.0"/>
+<line x1="388" y1="214" x2="388" y2="82" stroke="#e7e6e0" stroke-width="1.0"/>
+<line x1="256" y1="214" x2="388" y2="214" stroke="#e7e6e0" stroke-width="1.0"/>
+<line x1="256" y1="192" x2="388" y2="192" stroke="#e7e6e0" stroke-width="1.0"/>
+<line x1="256" y1="170" x2="388" y2="170" stroke="#e7e6e0" stroke-width="1.0"/>
+<line x1="256" y1="148" x2="388" y2="148" stroke="#e7e6e0" stroke-width="1.0"/>
+<line x1="256" y1="126" x2="388" y2="126" stroke="#e7e6e0" stroke-width="1.0"/>
+<line x1="256" y1="104" x2="388" y2="104" stroke="#e7e6e0" stroke-width="1.0"/>
+<line x1="256" y1="82" x2="388" y2="82" stroke="#e7e6e0" stroke-width="1.0"/>
+<line x1="256" y1="148" x2="388" y2="148" stroke="#6b6b7e" stroke-width="1"/>
+<line x1="322" y1="214" x2="322" y2="82" stroke="#6b6b7e" stroke-width="1"/>
+<polygon points="146,148 102,104 58,148 102,192" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.8" stroke-linejoin="round"/>
+<polygon points="366,104 366,192 278,192 278,104" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.8" stroke-linejoin="round"/>
+<circle cx="146" cy="148" r="3.5" fill="#7c3aed"/>
+<circle cx="366" cy="104" r="3.5" fill="#7c3aed"/>
+<circle cx="124" cy="126" r="3.5" fill="#7c3aed"/>
+<circle cx="366" cy="148" r="3.5" fill="#7c3aed"/>
+<circle cx="102" cy="104" r="3.5" fill="#7c3aed"/>
+<circle cx="366" cy="192" r="3.5" fill="#7c3aed"/>
+<circle cx="80" cy="126" r="3.5" fill="#7c3aed"/>
+<circle cx="322" cy="192" r="3.5" fill="#7c3aed"/>
+<circle cx="58" cy="148" r="3.5" fill="#7c3aed"/>
+<circle cx="278" cy="192" r="3.5" fill="#7c3aed"/>
+<circle cx="80" cy="170" r="3.5" fill="#7c3aed"/>
+<circle cx="278" cy="148" r="3.5" fill="#7c3aed"/>
+<circle cx="102" cy="192" r="3.5" fill="#7c3aed"/>
+<circle cx="278" cy="104" r="3.5" fill="#7c3aed"/>
+<circle cx="124" cy="170" r="3.5" fill="#7c3aed"/>
+<circle cx="322" cy="104" r="3.5" fill="#7c3aed"/>
+<circle cx="102" cy="148" r="4" fill="#0a0a0f"/>
+<circle cx="322" cy="148" r="4" fill="#0a0a0f"/>
+<text x="168" y="160.1" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">x</text>
+<text x="109.7" y="87.5" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">y</text>
+<text x="388" y="160.1" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">u</text>
+<text x="329.7" y="87.5" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">v</text>
+<line x1="186" y1="148" x2="240" y2="148" stroke="#0a0a0f" stroke-width="1.6" marker-end="url(#c09-manh-mk1)"/>
+<text x="213" y="136" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">u = x + y</text>
+<text x="213" y="172" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">v = x - y</text>
+<text x="590" y="24" font-family="Syne, sans-serif" font-size="13" fill="#0a0a0f" text-anchor="middle" font-weight="700">範例在 u-v 平面</text>
+<line x1="478" y1="216" x2="478" y2="96" stroke="#e7e6e0" stroke-width="1.0"/>
+<line x1="502" y1="216" x2="502" y2="96" stroke="#e7e6e0" stroke-width="1.0"/>
+<line x1="526" y1="216" x2="526" y2="96" stroke="#e7e6e0" stroke-width="1.0"/>
+<line x1="550" y1="216" x2="550" y2="96" stroke="#e7e6e0" stroke-width="1.0"/>
+<line x1="574" y1="216" x2="574" y2="96" stroke="#e7e6e0" stroke-width="1.0"/>
+<line x1="598" y1="216" x2="598" y2="96" stroke="#e7e6e0" stroke-width="1.0"/>
+<line x1="622" y1="216" x2="622" y2="96" stroke="#e7e6e0" stroke-width="1.0"/>
+<line x1="646" y1="216" x2="646" y2="96" stroke="#e7e6e0" stroke-width="1.0"/>
+<line x1="670" y1="216" x2="670" y2="96" stroke="#e7e6e0" stroke-width="1.0"/>
+<line x1="694" y1="216" x2="694" y2="96" stroke="#e7e6e0" stroke-width="1.0"/>
+<line x1="478" y1="216" x2="694" y2="216" stroke="#e7e6e0" stroke-width="1.0"/>
+<line x1="478" y1="192" x2="694" y2="192" stroke="#e7e6e0" stroke-width="1.0"/>
+<line x1="478" y1="168" x2="694" y2="168" stroke="#e7e6e0" stroke-width="1.0"/>
+<line x1="478" y1="144" x2="694" y2="144" stroke="#e7e6e0" stroke-width="1.0"/>
+<line x1="478" y1="120" x2="694" y2="120" stroke="#e7e6e0" stroke-width="1.0"/>
+<line x1="478" y1="96" x2="694" y2="96" stroke="#e7e6e0" stroke-width="1.0"/>
+<text x="478" y="230" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">1</text>
+<text x="526" y="230" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">3</text>
+<text x="574" y="230" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">5</text>
+<text x="622" y="230" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">7</text>
+<text x="670" y="230" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">9</text>
+<text x="470" y="220" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="end">-3</text>
+<text x="470" y="196" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="end">-2</text>
+<text x="470" y="172" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="end">-1</text>
+<text x="470" y="148" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="end">0</text>
+<text x="470" y="124" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="end">1</text>
+<text x="470" y="100" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="end">2</text>
+<rect x="502" y="120" width="168" height="72" rx="0" fill="none" stroke="#7c3aed" stroke-width="1.6" stroke-dasharray="5 3"/>
+<circle cx="502" cy="144" r="4.5" fill="#0a0a0f"/>
+<circle cx="574" cy="120" r="4.5" fill="#0a0a0f"/>
+<circle cx="598" cy="192" r="4.5" fill="#0a0a0f"/>
+<circle cx="526" cy="120" r="4.5" fill="#0a0a0f"/>
+<circle cx="670" cy="168" r="4.5" fill="#0a0a0f"/>
+<text x="502" y="160" font-family="JetBrains Mono, monospace" font-size="11" fill="#0a0a0f" text-anchor="middle">(1, 1)</text>
+<text x="574" y="111" font-family="JetBrains Mono, monospace" font-size="11" fill="#0a0a0f" text-anchor="middle">(3, 2)</text>
+<text x="598" y="210" font-family="JetBrains Mono, monospace" font-size="11" fill="#0a0a0f" text-anchor="middle">(2, 4)</text>
+<text x="526" y="111" font-family="JetBrains Mono, monospace" font-size="11" fill="#0a0a0f" text-anchor="middle">(2, 1)</text>
+<text x="670" y="186" font-family="JetBrains Mono, monospace" font-size="11" fill="#0a0a0f" text-anchor="middle">(4, 5)</text>
+<text x="590" y="250" font-family="JetBrains Mono, monospace" font-size="12" fill="#7c3aed" text-anchor="middle">u 的最大差 9 - 2 = 7</text>
+<text x="590" y="268" font-family="JetBrains Mono, monospace" font-size="12" fill="#7c3aed" text-anchor="middle">v 的最大差 1 - (-2) = 3</text>
+<text x="590" y="292" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" text-anchor="middle" font-weight="700">答案 max(7, 3) = 7</text>
+</svg>
+<div class="diagram-caption">圖：左圖與中圖是同一組點，x-y 平面上曼哈頓距離為 2 的菱形，經過 u = x + y、v = x - y 轉換後成為正方形；右圖是 Maximum Manhattan Distances 範例的五個點在 u-v 平面上的位置，括號內是原始座標</div>
+</div>
+
+  <h4>最大距離：只需維護四個最值</h4>
+  <p>所有點對的最大距離，等於所有點對中 u 差的最大值與 v 差的最大值兩者中較大的一個。一群數兩兩相減的最大值就是最大值減最小值，因此只需維護 u 的最大值、最小值與 v 的最大值、最小值，每加入一個點以 O(1) 更新，Maximum Manhattan Distances 每次加入點後的答案都能立即算出。</p>
+  <table>
+    <thead><tr><th>加入的點</th><th>u = x + y</th><th>v = x - y</th><th>u 的最大差</th><th>v 的最大差</th><th>答案</th></tr></thead>
+    <tbody>
+      <tr><td>(1, 1)</td><td>2</td><td>0</td><td>0</td><td>0</td><td>0</td></tr>
+      <tr><td>(3, 2)</td><td>5</td><td>1</td><td>5 - 2 = 3</td><td>1 - 0 = 1</td><td>3</td></tr>
+      <tr><td>(2, 4)</td><td>6</td><td>-2</td><td>6 - 2 = 4</td><td>1 - (-2) = 3</td><td>4</td></tr>
+      <tr><td>(2, 1)</td><td>3</td><td>1</td><td>6 - 2 = 4</td><td>1 - (-2) = 3</td><td>4</td></tr>
+      <tr><td>(4, 5)</td><td>9</td><td>-1</td><td>9 - 2 = 7</td><td>1 - (-2) = 3</td><td>7</td></tr>
+    </tbody>
+  </table>
+
+  <h4>距離總和：兩個方向分開計算</h4>
+  <p>曼哈頓距離是 x 方向與 y 方向各自的差相加，兩個方向互不影響，因此所有點對的距離總和，等於所有點對 x 差的總和加上 y 差的總和。以 x 方向為例，把 x 座標排序成 s<sub>0</sub> ≤ s<sub>1</sub> ≤ … ≤ s<sub>n-1</sub>，s<sub>i</sub> 不小於前面的每一個數，與它們的差都是非負的，總和為 i·s<sub>i</sub> - (s<sub>0</sub> + s<sub>1</sub> + … + s<sub>i-1</sub>)。括號內是前綴和，也就是陣列開頭到某個位置的累加總和，邊掃描邊累加即可 O(1) 取得。每個點對都在掃描到排序較後的數時恰好計算一次。</p>
+  <table>
+    <thead><tr><th>i</th><th>s<sub>i</sub></th><th>前綴和</th><th>i·s<sub>i</sub> - 前綴和</th></tr></thead>
+    <tbody>
+      <tr><td>0</td><td>1</td><td>0</td><td>0</td></tr>
+      <tr><td>1</td><td>2</td><td>1</td><td>1</td></tr>
+      <tr><td>2</td><td>2</td><td>3</td><td>1</td></tr>
+      <tr><td>3</td><td>3</td><td>5</td><td>4</td></tr>
+      <tr><td>4</td><td>4</td><td>8</td><td>8</td></tr>
+    </tbody>
+  </table>
+  <p>All Manhattan Distances 的範例中，x 座標排序後是 1、2、2、3、4，總和為 14；y 座標排序後是 1、1、2、4、5，總和為 22，答案是 14 + 22 = 36。排序需要 O(n log n)，掃描只需 O(n)。</p>
+
+  <h4>數值範圍與 __int128 的輸出</h4>
+  <p>u 與 v 的範圍是 -2·10<sup>9</sup> 到 2·10<sup>9</sup>，相減可達 4·10<sup>9</sup>，需使用 <code>long long</code>。距離總和更大：一半的點在 x = -10<sup>9</sup> 附近、另一半在 x = 10<sup>9</sup> 附近時，x 方向的總和約 10<sup>5</sup> × 10<sup>5</sup> × 2·10<sup>9</sup> = 2·10<sup>19</sup>，加上 y 方向可達約 4·10<sup>19</sup>，超過 <code>unsigned long long</code> 的上限約 1.8·10<sup>19</sup>，因此以 <code>__int128</code> 累加。<code>cout</code> 無法直接輸出 <code>__int128</code>，需要從最低位開始逐位取出數字，再反轉輸出。</p>
+<div class="code-block">
+  <div class="code-block-header"><span class="code-block-lang">cpp</span><button class="code-copy-btn" type="button">複製</button></div>
+<pre><code>string s;
+<span class="tk-kw">while</span> (ans &gt; <span class="tk-num">0</span>) {
+    s += <span class="tk-kw">char</span>(<span class="tk-st">'0'</span> + ans % <span class="tk-num">10</span>);  <span class="tk-cm">// 從最低位開始取出數字</span>
+    ans /= <span class="tk-num">10</span>;
+}
+<span class="tk-kw">if</span> (s.<span class="tk-fn">empty</span>()) s = <span class="tk-st">"0"</span>;  <span class="tk-cm">// ans 為 0 時字串是空的</span>
+<span class="tk-fn">reverse</span>(s.<span class="tk-fn">begin</span>(), s.<span class="tk-fn">end</span>());
+cout &lt;&lt; s &lt;&lt; endl;</code></pre>
+</div>
+  <div class="callout callout-info"><div class="callout-icon">i</div><div class="callout-body"><strong>反向轉換</strong>max(|du|, |dv|) 這種距離稱為切比雪夫距離。題目給的若是 max(|dx|, |dy|) 形式的距離，它等於以 ((x + y)/2, (x - y)/2) 為座標時的曼哈頓距離；為了保持整數，可以改用 (x + y, x - y) 計算，最後再除以 2，接著同樣把兩個方向分開處理。</div></div>
+  <p class="cses-related">本章相關題目：<a href="#p3410">Maximum Manhattan Distances</a>、<a href="#p3411">All Manhattan Distances</a>。</p>
+</div>
+
+<div class="cses-tech" id="c09-sweep-line">
+  <h3>掃描線：水平與垂直線段的交點</h3>
+  <p>掃描線的做法是讓一條垂直的直線由左往右掃過平面，只在有事件發生的 x 座標停下來處理，並維護與目前位置相關的物件集合，把需要同時考慮兩個維度的問題化成一連串只看 y 方向的一維問題。本章有四題使用掃描線，差別在於維護集合的資料結構。本節以 Intersection Points 說明事件的設計與 BIT 的搭配，最近點對、矩形聯集面積與路徑自交在後面各自說明。</p>
+
+  <h4>問題與事件</h4>
+  <p>Intersection Points 給定 n 條水平或垂直的線段，求交點數，題目保證平行的線段不相交、任何端點都不是交點，因此交點只會出現在一條水平線段與一條垂直線段之間。逐一檢查每一對水平與垂直線段需要 O(n<sup>2</sup>)，n = 10<sup>5</sup> 時最多約 2.5·10<sup>9</sup> 對，會超時。</p>
+  <p>範圍從 x<sub>1</sub> 到 x<sub>2</sub> 的水平線段，在掃描線到達 x<sub>1</sub> 時加入、到達 x<sub>2</sub> 時移除，兩者之間稱為進行中。x 座標為 c、範圍從 y<sub>1</sub> 到 y<sub>2</sub> 的垂直線段，與某條水平線段相交，若且唯若掃描線到達 c 時那條水平線段正在進行中，而且它的 y 座標落在 [y<sub>1</sub>, y<sub>2</sub>] 內。因此建立三種事件，依 x 座標排序後依序處理。</p>
+  <table>
+    <thead><tr><th>事件</th><th>發生位置</th><th>動作</th></tr></thead>
+    <tbody>
+      <tr><td>加入</td><td>水平線段的左端點 x<sub>1</sub></td><td>該線段的 y 座標計數加 1</td></tr>
+      <tr><td>查詢</td><td>垂直線段的 x 座標</td><td>答案加上 y 座標落在 [y<sub>1</sub>, y<sub>2</sub>] 內的進行中水平線段數量</td></tr>
+      <tr><td>移除</td><td>水平線段的右端點 x<sub>2</sub></td><td>該線段的 y 座標計數減 1</td></tr>
+    </tbody>
+  </table>
+
+  <h4>以 BIT 維護進行中的水平線段</h4>
+  <p>需要的操作是「某個 y 的計數加 1 或減 1」與「y 落在某個範圍內的計數總和」，正好是單點加值與區間和。BIT 又稱樹狀數組，在長度為 N 的陣列上可以用 O(log N) 時間完成單點加值與前綴和查詢，區間 [y<sub>1</sub>, y<sub>2</sub>] 的總和等於 <code>sum(y2) - sum(y1 - 1)</code>。BIT 的索引從 1 開始，y 座標可能為負，Intersection Points 把每個 y 加上 10<sup>6</sup> + 1 當作索引；座標範圍更大時改用座標壓縮，把出現過的 y 座標排序去重後換成 1 到 m 的編號。</p>
+<div class="code-block">
+  <div class="code-block-header"><span class="code-block-lang">cpp</span><button class="code-copy-btn" type="button">複製</button></div>
+<pre><code><span class="tk-cm">// 依 x 排序後處理事件，type 為 0 是查詢，1 與 -1 是加入與移除</span>
+<span class="tk-kw">for</span> (<span class="tk-kw">const</span> Event&amp; e : events) {
+    <span class="tk-kw">if</span> (e.type == <span class="tk-num">0</span>) ans += <span class="tk-fn">sum</span>(e.y2) - <span class="tk-fn">sum</span>(e.y1 - <span class="tk-num">1</span>);
+    <span class="tk-kw">else</span> <span class="tk-fn">add</span>(e.y1, e.type);
+}</code></pre>
+</div>
+
+  <h4>例子：Intersection Points 的範例</h4>
+<div class="diagram">
+<svg viewBox="0 0 720 284" xmlns="http://www.w3.org/2000/svg" aria-label="掃描線示意圖：Intersection Points 的範例有一條水平線段與兩條垂直線段，掃描線依序在 x = 2、3、6、7 處理加入、查詢、查詢、移除四個事件；右圖是掃描線在 x = 3 時以 y 為索引的計數陣列，查詢 [1, 5] 的總和為 1">
+<text x="183" y="22" font-family="Syne, sans-serif" font-size="13" fill="#0a0a0f" text-anchor="middle" font-weight="700">Intersection Points 的範例</text>
+<line x1="48" y1="248" x2="48" y2="52" stroke="#e7e6e0" stroke-width="1.0"/>
+<line x1="78" y1="248" x2="78" y2="52" stroke="#e7e6e0" stroke-width="1.0"/>
+<line x1="108" y1="248" x2="108" y2="52" stroke="#e7e6e0" stroke-width="1.0"/>
+<line x1="138" y1="248" x2="138" y2="52" stroke="#e7e6e0" stroke-width="1.0"/>
+<line x1="168" y1="248" x2="168" y2="52" stroke="#e7e6e0" stroke-width="1.0"/>
+<line x1="198" y1="248" x2="198" y2="52" stroke="#e7e6e0" stroke-width="1.0"/>
+<line x1="228" y1="248" x2="228" y2="52" stroke="#e7e6e0" stroke-width="1.0"/>
+<line x1="258" y1="248" x2="258" y2="52" stroke="#e7e6e0" stroke-width="1.0"/>
+<line x1="288" y1="248" x2="288" y2="52" stroke="#e7e6e0" stroke-width="1.0"/>
+<line x1="318" y1="248" x2="318" y2="52" stroke="#e7e6e0" stroke-width="1.0"/>
+<line x1="48" y1="248" x2="318" y2="248" stroke="#e7e6e0" stroke-width="1.0"/>
+<line x1="48" y1="220" x2="318" y2="220" stroke="#e7e6e0" stroke-width="1.0"/>
+<line x1="48" y1="192" x2="318" y2="192" stroke="#e7e6e0" stroke-width="1.0"/>
+<line x1="48" y1="164" x2="318" y2="164" stroke="#e7e6e0" stroke-width="1.0"/>
+<line x1="48" y1="136" x2="318" y2="136" stroke="#e7e6e0" stroke-width="1.0"/>
+<line x1="48" y1="108" x2="318" y2="108" stroke="#e7e6e0" stroke-width="1.0"/>
+<line x1="48" y1="80" x2="318" y2="80" stroke="#e7e6e0" stroke-width="1.0"/>
+<line x1="48" y1="52" x2="318" y2="52" stroke="#e7e6e0" stroke-width="1.0"/>
+<text x="48" y="262" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">0</text>
+<text x="78" y="262" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">1</text>
+<text x="108" y="262" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">2</text>
+<text x="138" y="262" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">3</text>
+<text x="168" y="262" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">4</text>
+<text x="198" y="262" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">5</text>
+<text x="228" y="262" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">6</text>
+<text x="258" y="262" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">7</text>
+<text x="288" y="262" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">8</text>
+<text x="318" y="262" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">9</text>
+<text x="40" y="252" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="end">0</text>
+<text x="40" y="224" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="end">1</text>
+<text x="40" y="196" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="end">2</text>
+<text x="40" y="168" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="end">3</text>
+<text x="40" y="140" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="end">4</text>
+<text x="40" y="112" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="end">5</text>
+<text x="40" y="84" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="end">6</text>
+<text x="40" y="56" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="end">7</text>
+<line x1="108" y1="248" x2="108" y2="52" stroke="#6b6b7e" stroke-width="1.1" stroke-dasharray="4 3"/>
+<text x="108" y="44" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">加入</text>
+<line x1="138" y1="248" x2="138" y2="52" stroke="#6b6b7e" stroke-width="1.1" stroke-dasharray="4 3"/>
+<text x="138" y="44" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">查詢</text>
+<line x1="228" y1="248" x2="228" y2="52" stroke="#6b6b7e" stroke-width="1.1" stroke-dasharray="4 3"/>
+<text x="228" y="44" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">查詢</text>
+<line x1="258" y1="248" x2="258" y2="52" stroke="#6b6b7e" stroke-width="1.1" stroke-dasharray="4 3"/>
+<text x="258" y="44" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">移除</text>
+<line x1="138" y1="248" x2="138" y2="52" stroke="#7c3aed" stroke-width="1.6" opacity="0.6"/>
+<line x1="108" y1="164" x2="258" y2="164" stroke="#7c3aed" stroke-width="3.4"/>
+<line x1="138" y1="220" x2="138" y2="108" stroke="#0f766e" stroke-width="3.4"/>
+<line x1="228" y1="192" x2="228" y2="80" stroke="#0f766e" stroke-width="3.4"/>
+<circle cx="138" cy="164" r="6" fill="none" stroke="#ff3d1f" stroke-width="2.2"/>
+<circle cx="228" cy="164" r="6" fill="none" stroke="#ff3d1f" stroke-width="2.2"/>
+<text x="262.5" y="157" font-family="JetBrains Mono, monospace" font-size="11" fill="#7c3aed" text-anchor="start">水平線段 y = 3</text>
+<text x="142.5" y="231.2" font-family="JetBrains Mono, monospace" font-size="11" fill="#0f766e" text-anchor="start">x = 3</text>
+<text x="223.5" y="67.4" font-family="JetBrains Mono, monospace" font-size="11" fill="#0f766e" text-anchor="end">x = 6</text>
+<text x="560" y="22" font-family="Syne, sans-serif" font-size="13" fill="#0a0a0f" text-anchor="middle" font-weight="700">掃描線在 x = 3 時的計數陣列</text>
+<rect x="520" y="234" width="54" height="26" rx="0" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<text x="547" y="252" font-family="JetBrains Mono, monospace" font-size="12" fill="#6b6b7e" text-anchor="middle">0</text>
+<text x="510" y="252" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="end">y = 0</text>
+<rect x="520" y="208" width="54" height="26" rx="0" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<text x="547" y="226" font-family="JetBrains Mono, monospace" font-size="12" fill="#6b6b7e" text-anchor="middle">0</text>
+<text x="510" y="226" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="end">y = 1</text>
+<rect x="520" y="182" width="54" height="26" rx="0" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<text x="547" y="200" font-family="JetBrains Mono, monospace" font-size="12" fill="#6b6b7e" text-anchor="middle">0</text>
+<text x="510" y="200" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="end">y = 2</text>
+<rect x="520" y="156" width="54" height="26" rx="0" fill="#ede9fe" stroke="#7c3aed" stroke-width="1"/>
+<text x="547" y="174" font-family="JetBrains Mono, monospace" font-size="12" fill="#7c3aed" text-anchor="middle" font-weight="700">1</text>
+<text x="510" y="174" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="end">y = 3</text>
+<rect x="520" y="130" width="54" height="26" rx="0" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<text x="547" y="148" font-family="JetBrains Mono, monospace" font-size="12" fill="#6b6b7e" text-anchor="middle">0</text>
+<text x="510" y="148" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="end">y = 4</text>
+<rect x="520" y="104" width="54" height="26" rx="0" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<text x="547" y="122" font-family="JetBrains Mono, monospace" font-size="12" fill="#6b6b7e" text-anchor="middle">0</text>
+<text x="510" y="122" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="end">y = 5</text>
+<rect x="520" y="78" width="54" height="26" rx="0" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<text x="547" y="96" font-family="JetBrains Mono, monospace" font-size="12" fill="#6b6b7e" text-anchor="middle">0</text>
+<text x="510" y="96" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="end">y = 6</text>
+<rect x="520" y="52" width="54" height="26" rx="0" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<text x="547" y="70" font-family="JetBrains Mono, monospace" font-size="12" fill="#6b6b7e" text-anchor="middle">0</text>
+<text x="510" y="70" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="end">y = 7</text>
+<polyline points="588,106 596,106 596,232 588,232" fill="none" stroke="#0f766e" stroke-width="1.8" stroke-linejoin="round"/>
+<text x="604" y="163" font-family="JetBrains Mono, monospace" font-size="12" fill="#0f766e" text-anchor="start">查詢 [1, 5]</text>
+<text x="604" y="183" font-family="JetBrains Mono, monospace" font-size="12" fill="#0f766e" text-anchor="start">總和 = 1</text>
+<text x="560" y="282" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">y = 3 有一條進行中的水平線段</text>
+</svg>
+<div class="diagram-caption">圖：Intersection Points 的範例，掃描線依序在 x = 2、3、6、7 處理事件，橙色圈是兩個交點；右圖是掃描線停在 x = 3 時以 y 為索引的計數，查詢 [1, 5] 的總和為 1</div>
+</div>
+  <table>
+    <thead><tr><th>x</th><th>事件</th><th>進行中的水平線段</th><th>查詢結果</th><th>累計答案</th></tr></thead>
+    <tbody>
+      <tr><td>2</td><td>加入 y = 3 的水平線段</td><td>y = 3</td><td>無</td><td>0</td></tr>
+      <tr><td>3</td><td>查詢 [1, 5]</td><td>y = 3</td><td>1</td><td>1</td></tr>
+      <tr><td>6</td><td>查詢 [2, 6]</td><td>y = 3</td><td>1</td><td>2</td></tr>
+      <tr><td>7</td><td>移除 y = 3 的水平線段</td><td>無</td><td>無</td><td>2</td></tr>
+    </tbody>
+  </table>
+
+  <h4>同一個 x 上的事件順序</h4>
+  <p>多個事件落在同一個 x 時，處理順序決定端點相碰算不算相交。依加入、查詢、移除的順序處理時，水平線段的端點恰好碰到垂直線段也會被計入；依移除、查詢、加入的順序則不計入。Intersection Points 保證端點不是交點，任何順序都得到相同答案，只需依 x 排序；Robot Path 需要把端點相碰也當成相交，因此 x 相同時再依加入、查詢、移除的順序排列。</p>
+
+  <h4>複雜度</h4>
+  <p>事件最多 2n 個，排序需要 O(n log n)，每個事件的 BIT 操作需要 O(log N)，總時間複雜度 O(n log n + n log N)。交點最多約 (n/2)<sup>2</sup> = 2.5·10<sup>9</sup> 個，超過 <code>int</code> 的範圍，答案需使用 <code>long long</code>。</p>
+  <div class="callout callout-info"><div class="callout-icon">i</div><div class="callout-body"><strong>本章掃描線的共同結構</strong>事件依 x 排序、維護掃描線上的集合、每個事件做一次資料結構操作。Intersection Points 與 Robot Path 以 BIT 計數，Minimum Euclidean Distance 以依 y 排序的 <code>set</code> 找附近的點，Area of Rectangles 以線段樹維護被覆蓋的長度。</div></div>
+  <p class="cses-related">本章相關題目：<a href="#p1740">Intersection Points</a>、<a href="#p2194">Minimum Euclidean Distance</a>、<a href="#p1741">Area of Rectangles</a>、<a href="#p1742">Robot Path</a>。</p>
+</div>
+
+<div class="cses-tech" id="c09-closest-pair">
+  <h3>最近點對</h3>
+  <p>給定平面上 n 個點，求距離最近的兩個點。枚舉所有點對需要 O(n<sup>2</sup>)，n = 2·10<sup>5</sup> 時約 2·10<sup>10</sup> 對，會超時。以掃描線依 x 處理點，並以依 y 排序的 <code>set</code> 只保留可能更新答案的點，每個點只需與常數個點比較，總時間複雜度 O(n log n)。</p>
+
+  <h4>只比較距離的平方</h4>
+  <p>距離越小，平方也越小，因此比較距離平方 dx<sup>2</sup> + dy<sup>2</sup> 即可，全程使用整數，Minimum Euclidean Distance 也直接要求輸出距離的平方。座標差最大 2·10<sup>9</sup>，平方和最大約 8·10<sup>18</sup>，仍在 <code>long long</code> 的範圍內。</p>
+
+  <h4>掃描與兩個方向的過濾</h4>
+  <p>先把點依 x 由小到大排序，再由左往右處理。每個點只與左邊已處理過的點比較，每個點對都會在處理右邊那個點時被檢查到。令 d 為目前找到的最小距離，有兩個方向的過濾。</p>
+  <ul>
+    <li>x 方向：左邊某個點與目前的點 x 差超過 d 時，兩點的距離一定超過 d。d 只會越來越小，這樣的點之後也不再需要，因此以一個指標由左往右把它們從集合移除，每個點最多被移除一次。</li>
+    <li>y 方向：集合中的點以 (y, x) 的形式存進 <code>set</code>，依 y 排序。以 <code>lower_bound</code> 找到第一個 y 不小於 y - d 的點，往後逐一檢查，直到 y 超過 y + d 為止。</li>
+  </ul>
+
+  <h4>為什麼只需檢查常數個點</h4>
+  <p>需要檢查的點落在寬 d、高 2d 的矩形內，而且彼此的距離都至少是 d，因為 d 是目前所有已處理點對中的最小距離。把矩形切成 8 個邊長 d/2 的小正方形，小正方形的對角線長 d/√2 &lt; d，同一個小正方形內最多只能有一個點，因此每次最多檢查 8 個點。</p>
+<div class="diagram">
+<svg viewBox="0 0 720 292" xmlns="http://www.w3.org/2000/svg" aria-label="最近點對示意圖：處理點 p 時，只需檢查 x 差不超過 d、y 差不超過 d 的點，它們落在寬 d、高 2d 的矩形內，矩形切成 8 個邊長 d/2 的正方形，每格最多一個點">
+<text x="150" y="22" font-family="Syne, sans-serif" font-size="13" fill="#0a0a0f" text-anchor="middle" font-weight="700">處理 p 時需要檢查的範圍</text>
+<rect x="330" y="14" width="100" height="278" rx="0" fill="#ede9fe" opacity="0.55"/>
+<rect x="330" y="46" width="50" height="50" rx="0" fill="none" stroke="#7c3aed" stroke-width="1"/>
+<rect x="330" y="96" width="50" height="50" rx="0" fill="none" stroke="#7c3aed" stroke-width="1"/>
+<rect x="330" y="146" width="50" height="50" rx="0" fill="none" stroke="#7c3aed" stroke-width="1"/>
+<rect x="330" y="196" width="50" height="50" rx="0" fill="none" stroke="#7c3aed" stroke-width="1"/>
+<rect x="380" y="46" width="50" height="50" rx="0" fill="none" stroke="#7c3aed" stroke-width="1"/>
+<rect x="380" y="96" width="50" height="50" rx="0" fill="none" stroke="#7c3aed" stroke-width="1"/>
+<rect x="380" y="146" width="50" height="50" rx="0" fill="none" stroke="#7c3aed" stroke-width="1"/>
+<rect x="380" y="196" width="50" height="50" rx="0" fill="none" stroke="#7c3aed" stroke-width="1"/>
+<rect x="330" y="46" width="100" height="200" rx="0" fill="none" stroke="#7c3aed" stroke-width="2"/>
+<circle cx="335" cy="56" r="5" fill="#7c3aed"/>
+<line x1="430" y1="146" x2="335" y2="56" stroke="#7c3aed" stroke-width="1" stroke-dasharray="3 3" opacity="0.7"/>
+<circle cx="426" cy="108" r="5" fill="#7c3aed"/>
+<line x1="430" y1="146" x2="426" y2="108" stroke="#7c3aed" stroke-width="1" stroke-dasharray="3 3" opacity="0.7"/>
+<circle cx="342" cy="174" r="5" fill="#7c3aed"/>
+<line x1="430" y1="146" x2="342" y2="174" stroke="#7c3aed" stroke-width="1" stroke-dasharray="3 3" opacity="0.7"/>
+<circle cx="422" cy="236" r="5" fill="#7c3aed"/>
+<line x1="430" y1="146" x2="422" y2="236" stroke="#7c3aed" stroke-width="1" stroke-dasharray="3 3" opacity="0.7"/>
+<circle cx="250" cy="96" r="5" fill="#b9b8b0"/>
+<line x1="245" y1="91" x2="255" y2="101" stroke="#ff3d1f" stroke-width="1.6"/>
+<line x1="245" y1="101" x2="255" y2="91" stroke="#ff3d1f" stroke-width="1.6"/>
+<circle cx="214" cy="206" r="5" fill="#b9b8b0"/>
+<line x1="209" y1="201" x2="219" y2="211" stroke="#ff3d1f" stroke-width="1.6"/>
+<line x1="209" y1="211" x2="219" y2="201" stroke="#ff3d1f" stroke-width="1.6"/>
+<circle cx="286" cy="150" r="5" fill="#b9b8b0"/>
+<line x1="281" y1="145" x2="291" y2="155" stroke="#ff3d1f" stroke-width="1.6"/>
+<line x1="281" y1="155" x2="291" y2="145" stroke="#ff3d1f" stroke-width="1.6"/>
+<circle cx="366" cy="28" r="5" fill="#ffffff" stroke="#6b6b7e" stroke-width="1.6"/>
+<circle cx="400" cy="270" r="5" fill="#ffffff" stroke="#6b6b7e" stroke-width="1.6"/>
+<circle cx="430" cy="146" r="6.5" fill="#0a0a0f"/>
+<text x="442" y="151" font-family="JetBrains Mono, monospace" font-size="14" fill="#0a0a0f" text-anchor="start" font-weight="700">p</text>
+<text x="380" y="264" font-family="JetBrains Mono, monospace" font-size="12" fill="#7c3aed" text-anchor="middle">d</text>
+<text x="322" y="150" font-family="JetBrains Mono, monospace" font-size="12" fill="#7c3aed" text-anchor="end">2d</text>
+<text x="322" y="75" font-family="JetBrains Mono, monospace" font-size="11" fill="#7c3aed" text-anchor="end">d/2</text>
+<text x="250" y="60" font-family="JetBrains Mono, monospace" font-size="11" fill="#ff3d1f" text-anchor="middle">x 差超過 d</text>
+<text x="250" y="76" font-family="JetBrains Mono, monospace" font-size="11" fill="#ff3d1f" text-anchor="middle">已從 set 移除</text>
+<text x="440" y="32" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="start">y 差超過 d，不必檢查</text>
+<text x="440" y="274" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="start">y 差超過 d，不必檢查</text>
+<text x="474" y="90" font-family="JetBrains Mono, monospace" font-size="12" fill="#0a0a0f" text-anchor="start">矩形寬 d、高 2d</text>
+<text x="474" y="116" font-family="JetBrains Mono, monospace" font-size="12" fill="#0a0a0f" text-anchor="start">切成 8 個邊長 d/2 的正方形</text>
+<text x="474" y="142" font-family="JetBrains Mono, monospace" font-size="12" fill="#0a0a0f" text-anchor="start">正方形的對角線 d/√2 &lt; d</text>
+<text x="474" y="168" font-family="JetBrains Mono, monospace" font-size="12" fill="#0a0a0f" text-anchor="start">已處理的點兩兩距離至少 d</text>
+<text x="474" y="194" font-family="JetBrains Mono, monospace" font-size="12" fill="#0a0a0f" text-anchor="start">因此每格最多一個點</text>
+<text x="474" y="220" font-family="JetBrains Mono, monospace" font-size="12" fill="#7c3aed" text-anchor="start" font-weight="700">每次最多檢查 8 個點</text>
+</svg>
+<div class="diagram-caption">圖：處理點 p 時，x 差超過 d 的點已從 set 移除，y 差超過 d 的點不必檢查，需要檢查的點都在寬 d、高 2d 的矩形內，8 個小正方形各自最多一個點</div>
+</div>
+
+  <h4>例子：Minimum Euclidean Distance 的範例</h4>
+  <p>依 x 排序後為 (1, 2)、(2, 1)、(4, 4)、(6, 3)，d 由最小距離平方開根號後取整數再加 1 得到。</p>
+  <table>
+    <thead><tr><th>處理的點</th><th>d</th><th>移除的點</th><th>檢查的點</th><th>最小距離平方</th></tr></thead>
+    <tbody>
+      <tr><td>(1, 2)</td><td>尚無答案</td><td>無</td><td>無</td><td>尚無答案</td></tr>
+      <tr><td>(2, 1)</td><td>尚無答案</td><td>無</td><td>(1, 2)，距離平方 2</td><td>2</td></tr>
+      <tr><td>(4, 4)</td><td>2</td><td>(1, 2)，x 差 3</td><td>無，(2, 1) 的 y 不在 [2, 6] 內</td><td>2</td></tr>
+      <tr><td>(6, 3)</td><td>2</td><td>(2, 1)，x 差 4</td><td>(4, 4)，距離平方 5</td><td>2</td></tr>
+    </tbody>
+  </table>
+
+  <h4>實作細節與另一種做法</h4>
+  <ul>
+    <li>d 由最小距離平方開根號得到，<code>sqrt</code> 以浮點數計算可能少 1，因此取整數後再加 1。範圍稍微放寬只會多檢查幾個點，不影響正確性。</li>
+    <li>還沒有答案時最小距離平方設為 <code>LLONG_MAX</code>，此時 d 約為 3·10<sup>9</sup>，大於任何座標差，第二個點一定會與第一個點比較。</li>
+    <li>y - d 與 y + d 可能超過 <code>int</code> 的範圍，座標也需使用 <code>long long</code>。</li>
+  </ul>
+  <p>排序需要 O(n log n)，每個點加入與移除 <code>set</code> 各一次，每次只檢查常數個點，總時間複雜度 O(n log n)。另一種經典做法是分治：依 x 把點分成左右兩半各自求解，再處理跨越中線的點對，時間複雜度同樣是 O(n log n)。</p>
+  <p class="cses-related">本章相關題目：<a href="#p2194">Minimum Euclidean Distance</a>。</p>
+</div>
+
+<div class="cses-tech" id="c09-rect-union">
+  <h3>矩形聯集面積</h3>
+  <p>給定 n 個邊與座標軸平行的矩形，求被至少一個矩形覆蓋的總面積。重疊的部分只能算一次，不能直接把面積相加；座標達 10<sup>6</sup> 時，逐格標記需要處理約 4·10<sup>12</sup> 個單位方格，也不可行。掃描線把平面切成垂直的帶狀區域，每一條帶狀區域內的覆蓋情形固定，面積等於被覆蓋的 y 長度乘上寬度。</p>
+
+  <h4>帶狀區域</h4>
+  <p>掃描線只在矩形的左右邊界停下。相鄰兩個停下的位置之間，掃描線碰到的矩形不變，被覆蓋的 y 範圍也不變。每個矩形在 x<sub>1</sub> 加入、在 x<sub>2</sub> 移除，加入時把它的 y 範圍的覆蓋次數加 1，移除時減 1，覆蓋次數大於 0 的總長度就是被覆蓋的 y 長度。處理每個事件之前，先把目前的覆蓋長度乘上與前一個事件的 x 距離，累加到答案。</p>
+  <p>Area of Rectangles 的範例有三個矩形 (1, 3)–(4, 5)、(3, 1)–(7, 4)、(5, 3)–(8, 6)，掃描線停在 x = 1、3、4、5、7、8。</p>
+  <table>
+    <thead><tr><th>帶狀區域</th><th>寬度</th><th>被覆蓋的 y 範圍</th><th>覆蓋長度</th><th>面積</th></tr></thead>
+    <tbody>
+      <tr><td>[1, 3]</td><td>2</td><td>[3, 5]</td><td>2</td><td>4</td></tr>
+      <tr><td>[3, 4]</td><td>1</td><td>[1, 4] ∪ [3, 5] = [1, 5]</td><td>4</td><td>4</td></tr>
+      <tr><td>[4, 5]</td><td>1</td><td>[1, 4]</td><td>3</td><td>3</td></tr>
+      <tr><td>[5, 7]</td><td>2</td><td>[1, 4] ∪ [3, 6] = [1, 6]</td><td>5</td><td>10</td></tr>
+      <tr><td>[7, 8]</td><td>1</td><td>[3, 6]</td><td>3</td><td>3</td></tr>
+      <tr><td>總和</td><td></td><td></td><td></td><td>24</td></tr>
+    </tbody>
+  </table>
+
+  <h4>座標壓縮與覆蓋長度線段樹</h4>
+  <p>需要的資料結構支援兩種操作：一段 y 範圍的覆蓋次數加 1 或減 1，以及查詢覆蓋次數大於 0 的總長度。覆蓋次數只在矩形的上下邊界改變，因此把所有 y<sub>1</sub>、y<sub>2</sub> 排序去重存進 <code>ys</code>，從 <code>ys[i]</code> 到 <code>ys[i+1]</code> 的區間稱為單位區間 i，這個技巧稱為座標壓縮。範例的 <code>ys</code> 是 1、3、4、5、6，四個單位區間依序是 [1, 3]、[3, 4]、[4, 5]、[5, 6]，矩形 (3, 1)–(7, 4) 覆蓋單位區間 0 到 1。</p>
+  <p>線段樹的葉節點是單位區間，每個節點存兩個值。</p>
+  <ul>
+    <li><code>counter[v]</code>：更新時恰好停在節點 v 的矩形數量，這些矩形都完整覆蓋節點 v 的區間。</li>
+    <li><code>len[v]</code>：節點 v 的區間內被覆蓋的總長度。</li>
+  </ul>
+  <p>更新與一般線段樹的區間修改相同，把範圍拆成 O(log n) 個完全落在範圍內的節點，只修改這些節點的 <code>counter</code>，再由下往上重算 <code>len</code>。<code>counter[v]</code> 大於 0 時整段都被覆蓋，<code>len[v]</code> 等於實際長度 <code>ys[r + 1] - ys[l]</code>；否則葉節點的 <code>len</code> 為 0，其餘節點的 <code>len</code> 等於兩個子節點的 <code>len</code> 相加。根節點的 <code>len[1]</code> 就是目前被覆蓋的 y 總長度。</p>
+<div class="code-block">
+  <div class="code-block-header"><span class="code-block-lang">cpp</span><button class="code-copy-btn" type="button">複製</button></div>
+<pre><code><span class="tk-cm">// 節點 v 負責單位區間 [l, r]，有矩形完整覆蓋時整段都算，否則由子節點合併</span>
+<span class="tk-kw">if</span> (counter[v] &gt; <span class="tk-num">0</span>) len[v] = ys[r + <span class="tk-num">1</span>] - ys[l];
+<span class="tk-kw">else</span> <span class="tk-kw">if</span> (l == r) len[v] = <span class="tk-num">0</span>;
+<span class="tk-kw">else</span> len[v] = len[<span class="tk-num">2</span> * v] + len[<span class="tk-num">2</span> * v + <span class="tk-num">1</span>];</code></pre>
+</div>
+<div class="diagram">
+<svg viewBox="0 0 720 300" xmlns="http://www.w3.org/2000/svg" aria-label="矩形聯集面積示意圖：左圖是 Area of Rectangles 範例的三個矩形，掃描線在 x = 1、3、4、5、7、8 停下，五條帶狀區域的面積依序為 4、4、3、10、3；右圖是 x 在 5 到 7 之間時，座標壓縮後的線段樹，counter 與 len 的值">
+<text x="175" y="22" font-family="Syne, sans-serif" font-size="13" fill="#0a0a0f" text-anchor="middle" font-weight="700">帶狀區域與面積</text>
+<line x1="40" y1="260" x2="40" y2="50" stroke="#e7e6e0" stroke-width="1.0"/>
+<line x1="70" y1="260" x2="70" y2="50" stroke="#e7e6e0" stroke-width="1.0"/>
+<line x1="100" y1="260" x2="100" y2="50" stroke="#e7e6e0" stroke-width="1.0"/>
+<line x1="130" y1="260" x2="130" y2="50" stroke="#e7e6e0" stroke-width="1.0"/>
+<line x1="160" y1="260" x2="160" y2="50" stroke="#e7e6e0" stroke-width="1.0"/>
+<line x1="190" y1="260" x2="190" y2="50" stroke="#e7e6e0" stroke-width="1.0"/>
+<line x1="220" y1="260" x2="220" y2="50" stroke="#e7e6e0" stroke-width="1.0"/>
+<line x1="250" y1="260" x2="250" y2="50" stroke="#e7e6e0" stroke-width="1.0"/>
+<line x1="280" y1="260" x2="280" y2="50" stroke="#e7e6e0" stroke-width="1.0"/>
+<line x1="310" y1="260" x2="310" y2="50" stroke="#e7e6e0" stroke-width="1.0"/>
+<line x1="40" y1="260" x2="310" y2="260" stroke="#e7e6e0" stroke-width="1.0"/>
+<line x1="40" y1="230" x2="310" y2="230" stroke="#e7e6e0" stroke-width="1.0"/>
+<line x1="40" y1="200" x2="310" y2="200" stroke="#e7e6e0" stroke-width="1.0"/>
+<line x1="40" y1="170" x2="310" y2="170" stroke="#e7e6e0" stroke-width="1.0"/>
+<line x1="40" y1="140" x2="310" y2="140" stroke="#e7e6e0" stroke-width="1.0"/>
+<line x1="40" y1="110" x2="310" y2="110" stroke="#e7e6e0" stroke-width="1.0"/>
+<line x1="40" y1="80" x2="310" y2="80" stroke="#e7e6e0" stroke-width="1.0"/>
+<line x1="40" y1="50" x2="310" y2="50" stroke="#e7e6e0" stroke-width="1.0"/>
+<text x="40" y="274" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">0</text>
+<text x="70" y="274" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">1</text>
+<text x="100" y="274" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">2</text>
+<text x="130" y="274" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">3</text>
+<text x="160" y="274" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">4</text>
+<text x="190" y="274" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">5</text>
+<text x="220" y="274" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">6</text>
+<text x="250" y="274" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">7</text>
+<text x="280" y="274" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">8</text>
+<text x="310" y="274" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">9</text>
+<text x="32" y="264" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="end">0</text>
+<text x="32" y="234" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="end">1</text>
+<text x="32" y="204" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="end">2</text>
+<text x="32" y="174" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="end">3</text>
+<text x="32" y="144" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="end">4</text>
+<text x="32" y="114" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="end">5</text>
+<text x="32" y="84" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="end">6</text>
+<text x="32" y="54" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="end">7</text>
+<rect x="70" y="110" width="90" height="60" rx="0" fill="#7c3aed" opacity="0.2"/>
+<rect x="70" y="110" width="90" height="60" rx="0" fill="none" stroke="#7c3aed" stroke-width="1.8"/>
+<rect x="130" y="140" width="120" height="90" rx="0" fill="#0f766e" opacity="0.2"/>
+<rect x="130" y="140" width="120" height="90" rx="0" fill="none" stroke="#0f766e" stroke-width="1.8"/>
+<rect x="190" y="80" width="90" height="90" rx="0" fill="#15803d" opacity="0.2"/>
+<rect x="190" y="80" width="90" height="90" rx="0" fill="none" stroke="#15803d" stroke-width="1.8"/>
+<line x1="70" y1="260" x2="70" y2="50" stroke="#0a0a0f" stroke-width="1.1" stroke-dasharray="4 3"/>
+<line x1="130" y1="260" x2="130" y2="50" stroke="#0a0a0f" stroke-width="1.1" stroke-dasharray="4 3"/>
+<line x1="160" y1="260" x2="160" y2="50" stroke="#0a0a0f" stroke-width="1.1" stroke-dasharray="4 3"/>
+<line x1="190" y1="260" x2="190" y2="50" stroke="#0a0a0f" stroke-width="1.1" stroke-dasharray="4 3"/>
+<line x1="250" y1="260" x2="250" y2="50" stroke="#0a0a0f" stroke-width="1.1" stroke-dasharray="4 3"/>
+<line x1="280" y1="260" x2="280" y2="50" stroke="#0a0a0f" stroke-width="1.1" stroke-dasharray="4 3"/>
+<text x="100" y="44" font-family="JetBrains Mono, monospace" font-size="12" fill="#ff3d1f" text-anchor="middle" font-weight="700">4</text>
+<text x="145" y="44" font-family="JetBrains Mono, monospace" font-size="12" fill="#ff3d1f" text-anchor="middle" font-weight="700">4</text>
+<text x="175" y="44" font-family="JetBrains Mono, monospace" font-size="12" fill="#ff3d1f" text-anchor="middle" font-weight="700">3</text>
+<text x="220" y="44" font-family="JetBrains Mono, monospace" font-size="12" fill="#ff3d1f" text-anchor="middle" font-weight="700">10</text>
+<text x="265" y="44" font-family="JetBrains Mono, monospace" font-size="12" fill="#ff3d1f" text-anchor="middle" font-weight="700">3</text>
+<text x="314.5" y="62" font-family="JetBrains Mono, monospace" font-size="11" fill="#ff3d1f" text-anchor="start">面積</text>
+<text x="175" y="292" font-family="JetBrains Mono, monospace" font-size="12" fill="#0a0a0f" text-anchor="middle" font-weight="700">4 + 4 + 3 + 10 + 3 = 24</text>
+<text x="540" y="22" font-family="Syne, sans-serif" font-size="13" fill="#0a0a0f" text-anchor="middle" font-weight="700">x 在 5 到 7 之間的線段樹</text>
+<line x1="540" y1="88" x2="448" y2="122" stroke="#d4d3cc" stroke-width="1.4"/>
+<line x1="540" y1="88" x2="632" y2="122" stroke="#d4d3cc" stroke-width="1.4"/>
+<line x1="448" y1="162" x2="402" y2="196" stroke="#d4d3cc" stroke-width="1.4"/>
+<line x1="448" y1="162" x2="494" y2="196" stroke="#d4d3cc" stroke-width="1.4"/>
+<line x1="632" y1="162" x2="586" y2="196" stroke="#d4d3cc" stroke-width="1.4"/>
+<line x1="632" y1="162" x2="678" y2="196" stroke="#d4d3cc" stroke-width="1.4"/>
+<rect x="465" y="48" width="150" height="40" rx="6" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<text x="540" y="64" font-family="JetBrains Mono, monospace" font-size="11" fill="#0a0a0f" text-anchor="middle" font-weight="700">[0, 3]</text>
+<text x="540" y="80" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">counter 0, len 5</text>
+<rect x="373" y="122" width="150" height="40" rx="6" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.4"/>
+<text x="448" y="138" font-family="JetBrains Mono, monospace" font-size="11" fill="#0a0a0f" text-anchor="middle" font-weight="700">[0, 1]</text>
+<text x="448" y="154" font-family="JetBrains Mono, monospace" font-size="11" fill="#7c3aed" text-anchor="middle">counter 1, len 3</text>
+<rect x="557" y="122" width="150" height="40" rx="6" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.4"/>
+<text x="632" y="138" font-family="JetBrains Mono, monospace" font-size="11" fill="#0a0a0f" text-anchor="middle" font-weight="700">[2, 3]</text>
+<text x="632" y="154" font-family="JetBrains Mono, monospace" font-size="11" fill="#7c3aed" text-anchor="middle">counter 1, len 2</text>
+<rect x="361" y="196" width="82" height="40" rx="6" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<text x="402" y="212" font-family="JetBrains Mono, monospace" font-size="11" fill="#0a0a0f" text-anchor="middle" font-weight="700">單位區間 0</text>
+<text x="402" y="228" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">len 0</text>
+<rect x="453" y="196" width="82" height="40" rx="6" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.4"/>
+<text x="494" y="212" font-family="JetBrains Mono, monospace" font-size="11" fill="#0a0a0f" text-anchor="middle" font-weight="700">單位區間 1</text>
+<text x="494" y="228" font-family="JetBrains Mono, monospace" font-size="11" fill="#7c3aed" text-anchor="middle">counter 1</text>
+<rect x="545" y="196" width="82" height="40" rx="6" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<text x="586" y="212" font-family="JetBrains Mono, monospace" font-size="11" fill="#0a0a0f" text-anchor="middle" font-weight="700">單位區間 2</text>
+<text x="586" y="228" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">len 0</text>
+<rect x="637" y="196" width="82" height="40" rx="6" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<text x="678" y="212" font-family="JetBrains Mono, monospace" font-size="11" fill="#0a0a0f" text-anchor="middle" font-weight="700">單位區間 3</text>
+<text x="678" y="228" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">len 0</text>
+<text x="402" y="254" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">[1, 3]</text>
+<text x="494" y="254" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">[3, 4]</text>
+<text x="586" y="254" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">[4, 5]</text>
+<text x="678" y="254" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">[5, 6]</text>
+<text x="540" y="278" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">ys = 1, 3, 4, 5, 6，根節點的 len = 5</text>
+<text x="540" y="294" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">覆蓋 [1, 4] 的矩形停在 [0, 1]，覆蓋 [3, 6] 的停在 1 與 [2, 3]</text>
+</svg>
+<div class="diagram-caption">圖：左圖是 Area of Rectangles 範例的三個矩形與五條帶狀區域，上方的數字是各區域的面積；右圖是 x 在 5 到 7 之間時的線段樹，紫色節點的 counter 大於 0，根節點的 len 等於覆蓋長度 5</div>
+</div>
+
+  <h4>為什麼不需要懶標記</h4>
+  <p>懶標記是把區間修改暫存在節點、需要時才往子節點傳遞的技巧，這裡不需要它，原因有兩個。第一，只查詢根節點的 <code>len</code>，不需要知道任何子節點的真實狀態。第二，每次移除的範圍與先前加入的範圍完全相同，會拆成同一組節點，<code>counter</code> 恰好抵銷，不會變成負數。這是矩形聯集面積專用的寫法，一般的區間加值與區間查詢仍需要懶標記。</p>
+
+  <h4>複雜度</h4>
+  <p>單位區間少於 2n 個，每次更新在線段樹的每一層最多走過 4 個節點，需要 O(log n)。排序與座標壓縮需要 O(n log n)，2n 次更新也需要 O(n log n)，總時間複雜度 O(n log n)。面積最大為 (2·10<sup>6</sup>)<sup>2</sup> = 4·10<sup>12</sup>，答案需使用 <code>long long</code>，長度與寬度相乘前先以 <code>1LL *</code> 轉型。</p>
+  <p class="cses-related">本章相關題目：<a href="#p1741">Area of Rectangles</a>。</p>
+</div>
+
+<div class="cses-tech" id="c09-path-self-intersection">
+  <h3>路徑自交：二分搜與座標放大</h3>
+  <p>Robot Path 的機器人從原點出發，依序往上、下、左、右移動，一旦回到先前經過的點就立刻停下，求總移動距離。逐格模擬最多需要約 10<sup>11</sup> 步，把每段與先前所有段逐一比較則需要 O(n<sup>2</sup>)，都會超時。解法結合三個技巧：以二分搜找出第一次相交的指令、以座標放大處理不含起點的線段、以掃描線判斷一組線段中是否有兩條相交。</p>
+
+  <h4>把回到走過的點化成線段相交</h4>
+  <p>每個指令走過的點構成一條水平或垂直的線段。起點已經算在前一個指令裡，因此除了第一個指令，每條線段都視為不含起點。機器人回到走過的點，等價於某條線段與更早的線段有公共點。往回走時，例如往上之後立刻往下，離開轉折點的瞬間就踏上剛走過的點，這個指令走的距離為 0。</p>
+
+  <h4>單調性與二分搜</h4>
+  <p>令 bad(k) 代表前 k 個指令的線段中是否有兩條相交。指令越多，相交只會更容易發生，bad(k) 由假變真之後就一直為真，這種單調性讓二分搜可以找出第一個為真的 k，代表機器人在執行第 k 個指令的過程中停下。每次計算 bad(k) 是「一組線段中是否有兩條相交」的判定問題，可以整批處理，比逐段模擬容易。</p>
+
+  <h4>座標放大兩倍：不含起點的線段變成閉線段</h4>
+  <p>不含端點的線段不方便判斷相交。所有座標都是整數，因此把座標全部乘以 2，再把第一個指令以外每條線段的起點沿著前進方向移動 1，就得到包含兩端點的閉線段，而且相交關係不變。</p>
+  <ul>
+    <li>兩條線段交於一點時，交點與起點都是整數點，放大後座標都是偶數；交點若不是起點，兩者沿線段的距離至少為 2，起點移動 1 不會排除這個交點。</li>
+    <li>同一條直線上的兩條線段若重疊一段，放大後重疊部分的長度至少為 2，起點縮短 1 之後仍然重疊。</li>
+    <li>轉彎或同方向繼續前進時，新線段的起點與上一段的終點相距 1，兩者沒有公共點，符合沒有回到舊點的事實；往回走時兩者重疊，自動判為相交。</li>
+  </ul>
+
+  <h4>判斷一組閉線段中是否有兩條相交</h4>
+  <ul>
+    <li>同一條直線上的重疊：把線段依方向、所在直線、起點排序，在同一條直線上依序檢查，某條線段的起點不超過前面線段終點的最大值時，兩者重疊。</li>
+    <li>水平與垂直線段的交叉：與 Intersection Points 相同的掃描線與 BIT，同一個 x 依加入、查詢、移除的順序處理，使端點相碰也算相交。放大後的 y 座標可達 2·10<sup>11</sup>，需要先做座標壓縮才能當成 BIT 的索引。</li>
+  </ul>
+  <p>排序與座標壓縮在二分搜之前只做一次，每次計算 bad(k) 時依序掃過排好的資料，跳過編號不小於 k 的指令即可。</p>
+
+  <h4>例子：Robot Path 的範例</h4>
+  <table>
+    <thead><tr><th>指令</th><th>原始線段</th><th>放大後的閉線段</th></tr></thead>
+    <tbody>
+      <tr><td>U 2</td><td>(0, 0) → (0, 2)</td><td>(0, 0) → (0, 4)</td></tr>
+      <tr><td>R 3</td><td>(0, 2) → (3, 2)</td><td>(1, 4) → (6, 4)</td></tr>
+      <tr><td>D 1</td><td>(3, 2) → (3, 1)</td><td>(6, 3) → (6, 2)</td></tr>
+      <tr><td>L 5</td><td>(3, 1) → (-2, 1)</td><td>(5, 2) → (-4, 2)</td></tr>
+      <tr><td>U 2</td><td>(-2, 1) → (-2, 3)</td><td>(-4, 3) → (-4, 6)</td></tr>
+    </tbody>
+  </table>
+<div class="diagram">
+<svg viewBox="0 0 720 264" xmlns="http://www.w3.org/2000/svg" aria-label="Robot Path 示意圖：左圖是原始座標的路徑，第 4 個指令向左走 3 單位後在 (0, 1) 碰到第 1 段而停下；右圖是座標放大兩倍、起點沿前進方向移動 1 後的閉線段，前 4 段在 (0, 2) 相交">
+<defs>
+<marker id="c09-robot-mk1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#7c3aed"/></marker>
+</defs>
+<text x="190" y="22" font-family="Syne, sans-serif" font-size="13" fill="#0a0a0f" text-anchor="middle" font-weight="700">原始座標</text>
+<line x1="52" y1="180" x2="52" y2="60" stroke="#e7e6e0" stroke-width="1.0"/>
+<line x1="92" y1="180" x2="92" y2="60" stroke="#e7e6e0" stroke-width="1.0"/>
+<line x1="132" y1="180" x2="132" y2="60" stroke="#e7e6e0" stroke-width="1.0"/>
+<line x1="172" y1="180" x2="172" y2="60" stroke="#e7e6e0" stroke-width="1.0"/>
+<line x1="212" y1="180" x2="212" y2="60" stroke="#e7e6e0" stroke-width="1.0"/>
+<line x1="252" y1="180" x2="252" y2="60" stroke="#e7e6e0" stroke-width="1.0"/>
+<line x1="292" y1="180" x2="292" y2="60" stroke="#e7e6e0" stroke-width="1.0"/>
+<line x1="332" y1="180" x2="332" y2="60" stroke="#e7e6e0" stroke-width="1.0"/>
+<line x1="52" y1="180" x2="332" y2="180" stroke="#e7e6e0" stroke-width="1.0"/>
+<line x1="52" y1="140" x2="332" y2="140" stroke="#e7e6e0" stroke-width="1.0"/>
+<line x1="52" y1="100" x2="332" y2="100" stroke="#e7e6e0" stroke-width="1.0"/>
+<line x1="52" y1="60" x2="332" y2="60" stroke="#e7e6e0" stroke-width="1.0"/>
+<text x="52" y="194" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">-3</text>
+<text x="92" y="194" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">-2</text>
+<text x="132" y="194" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">-1</text>
+<text x="172" y="194" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">0</text>
+<text x="212" y="194" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">1</text>
+<text x="252" y="194" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">2</text>
+<text x="292" y="194" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">3</text>
+<text x="332" y="194" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">4</text>
+<text x="44" y="184" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="end">0</text>
+<text x="44" y="144" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="end">1</text>
+<text x="44" y="104" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="end">2</text>
+<text x="44" y="64" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="end">3</text>
+<line x1="172" y1="180" x2="172" y2="103" stroke="#7c3aed" stroke-width="2.4" marker-end="url(#c09-robot-mk1)"/>
+<line x1="172" y1="100" x2="289" y2="100" stroke="#7c3aed" stroke-width="2.4" marker-end="url(#c09-robot-mk1)"/>
+<line x1="292" y1="100" x2="292" y2="137" stroke="#7c3aed" stroke-width="2.4" marker-end="url(#c09-robot-mk1)"/>
+<line x1="292" y1="140" x2="175" y2="140" stroke="#7c3aed" stroke-width="2.4" marker-end="url(#c09-robot-mk1)"/>
+<line x1="172" y1="140" x2="92" y2="140" stroke="#6b6b7e" stroke-width="1.6" stroke-dasharray="4 3"/>
+<line x1="92" y1="140" x2="92" y2="60" stroke="#6b6b7e" stroke-width="1.6" stroke-dasharray="4 3"/>
+<circle cx="172" cy="180" r="4.5" fill="#0a0a0f"/>
+<circle cx="172" cy="140" r="7" fill="none" stroke="#ff3d1f" stroke-width="2.4"/>
+<text x="176.8" y="122" font-family="JetBrains Mono, monospace" font-size="11" fill="#7c3aed" text-anchor="start">U 2</text>
+<text x="232" y="96" font-family="JetBrains Mono, monospace" font-size="11" fill="#7c3aed" text-anchor="middle">R 3</text>
+<text x="296.8" y="127.2" font-family="JetBrains Mono, monospace" font-size="11" fill="#7c3aed" text-anchor="start">D 1</text>
+<text x="232" y="162" font-family="JetBrains Mono, monospace" font-size="11" fill="#7c3aed" text-anchor="middle">L 5（走 3 停下）</text>
+<text x="87.2" y="100" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="end">U 2</text>
+<text x="162" y="162" font-family="JetBrains Mono, monospace" font-size="11" fill="#ff3d1f" text-anchor="end">停在 (0, 1)</text>
+<text x="190" y="248" font-family="JetBrains Mono, monospace" font-size="12" fill="#0a0a0f" text-anchor="middle" font-weight="700">前 3 個指令走 6，第 4 個走 3，共 9</text>
+<text x="560" y="22" font-family="Syne, sans-serif" font-size="13" fill="#0a0a0f" text-anchor="middle" font-weight="700">放大兩倍、起點前移 1</text>
+<line x1="428" y1="176" x2="428" y2="44" stroke="#e7e6e0" stroke-width="1.0"/>
+<line x1="450" y1="176" x2="450" y2="44" stroke="#e7e6e0" stroke-width="1.0"/>
+<line x1="472" y1="176" x2="472" y2="44" stroke="#e7e6e0" stroke-width="1.0"/>
+<line x1="494" y1="176" x2="494" y2="44" stroke="#e7e6e0" stroke-width="1.0"/>
+<line x1="516" y1="176" x2="516" y2="44" stroke="#e7e6e0" stroke-width="1.0"/>
+<line x1="538" y1="176" x2="538" y2="44" stroke="#e7e6e0" stroke-width="1.0"/>
+<line x1="560" y1="176" x2="560" y2="44" stroke="#e7e6e0" stroke-width="1.0"/>
+<line x1="582" y1="176" x2="582" y2="44" stroke="#e7e6e0" stroke-width="1.0"/>
+<line x1="604" y1="176" x2="604" y2="44" stroke="#e7e6e0" stroke-width="1.0"/>
+<line x1="626" y1="176" x2="626" y2="44" stroke="#e7e6e0" stroke-width="1.0"/>
+<line x1="648" y1="176" x2="648" y2="44" stroke="#e7e6e0" stroke-width="1.0"/>
+<line x1="670" y1="176" x2="670" y2="44" stroke="#e7e6e0" stroke-width="1.0"/>
+<line x1="692" y1="176" x2="692" y2="44" stroke="#e7e6e0" stroke-width="1.0"/>
+<line x1="428" y1="176" x2="692" y2="176" stroke="#e7e6e0" stroke-width="1.0"/>
+<line x1="428" y1="154" x2="692" y2="154" stroke="#e7e6e0" stroke-width="1.0"/>
+<line x1="428" y1="132" x2="692" y2="132" stroke="#e7e6e0" stroke-width="1.0"/>
+<line x1="428" y1="110" x2="692" y2="110" stroke="#e7e6e0" stroke-width="1.0"/>
+<line x1="428" y1="88" x2="692" y2="88" stroke="#e7e6e0" stroke-width="1.0"/>
+<line x1="428" y1="66" x2="692" y2="66" stroke="#e7e6e0" stroke-width="1.0"/>
+<line x1="428" y1="44" x2="692" y2="44" stroke="#e7e6e0" stroke-width="1.0"/>
+<text x="450" y="192" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">-4</text>
+<text x="538" y="192" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">0</text>
+<text x="626" y="192" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">4</text>
+<text x="420" y="180" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="end">0</text>
+<text x="420" y="136" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="end">2</text>
+<text x="420" y="92" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="end">4</text>
+<text x="420" y="48" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="end">6</text>
+<line x1="538" y1="176" x2="538" y2="88" stroke="#ff3d1f" stroke-width="2.6"/>
+<circle cx="538" cy="176" r="3.2" fill="#ff3d1f"/>
+<circle cx="538" cy="88" r="3.2" fill="#ff3d1f"/>
+<line x1="560" y1="88" x2="670" y2="88" stroke="#7c3aed" stroke-width="2.6"/>
+<circle cx="560" cy="88" r="3.2" fill="#7c3aed"/>
+<circle cx="670" cy="88" r="3.2" fill="#7c3aed"/>
+<line x1="670" y1="110" x2="670" y2="132" stroke="#7c3aed" stroke-width="2.6"/>
+<circle cx="670" cy="110" r="3.2" fill="#7c3aed"/>
+<circle cx="670" cy="132" r="3.2" fill="#7c3aed"/>
+<line x1="648" y1="132" x2="450" y2="132" stroke="#ff3d1f" stroke-width="2.6"/>
+<circle cx="648" cy="132" r="3.2" fill="#ff3d1f"/>
+<circle cx="450" cy="132" r="3.2" fill="#ff3d1f"/>
+<line x1="450" y1="110" x2="450" y2="44" stroke="#6b6b7e" stroke-width="1.6" stroke-dasharray="4 3"/>
+<circle cx="538" cy="132" r="7" fill="none" stroke="#ff3d1f" stroke-width="2.4"/>
+<text x="548" y="152" font-family="JetBrains Mono, monospace" font-size="11" fill="#ff3d1f" text-anchor="start">(0, 2)</text>
+<text x="549" y="76" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">相距 1</text>
+<text x="560" y="222" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">第 1 段 (0, 0)→(0, 4) 與</text>
+<text x="560" y="240" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">第 4 段 (5, 2)→(-4, 2) 相交，bad(4) 為真</text>
+</svg>
+<div class="diagram-caption">圖：左圖是 Robot Path 範例的原始路徑，虛線是沒有執行的部分；右圖是座標放大兩倍、起點前移 1 後的閉線段，第 1 段與第 4 段在 (0, 2) 相交</div>
+</div>
+  <p>bad(1)、bad(2)、bad(3) 都為假，bad(4) 為真：第 4 條線段 (5, 2) → (-4, 2) 與第 1 條線段 (0, 0) → (0, 4) 交於放大後的 (0, 2)，也就是原始座標的 (0, 1)。機器人在執行第 4 個指令時停下，前 3 個指令共走 2 + 3 + 1 = 6，第 4 個指令從 (3, 1) 往左走 3 單位碰到第 1 段，總距離為 9。</p>
+
+  <h4>找出停下的確切位置與複雜度</h4>
+  <p>二分搜只找出在哪一個指令停下，確切距離另外以 O(n) 計算：在原始座標下逐一檢查更早的線段，求出沿前進方向第一次碰到舊路徑的距離；若該指令與前一個指令方向相反，距離為 0。</p>
+  <p>預處理的排序需要 O(n log n)，每次計算 bad(k) 需要 O(n log n)，二分搜約呼叫 log n 次，總時間複雜度 O(n log<sup>2</sup> n)。座標最大約 10<sup>5</sup> × 10<sup>6</sup> = 10<sup>11</sup>，放大後為 2·10<sup>11</sup>，需使用 <code>long long</code>。</p>
+  <div class="callout callout-success"><div class="callout-icon">✓</div><div class="callout-body"><strong>以座標放大處理開區間端點</strong>關鍵位置都是整數時，把座標乘以 2，就能把端點往內移動 1，將「不含端點」改寫成「含端點」，比較時不必區分嚴格與不嚴格的不等式。這個技巧也適用於其他需要區分開區間與閉區間的整數座標問題。</div></div>
+  <p class="cses-related">本章相關題目：<a href="#p1742">Robot Path</a>。</p>
+</div>
+
+<div class="cses-tech" id="c09-cht">
+  <h3>凸包優化：直線的上包絡線</h3>
+  <p>給定 n 條直線 y = k·x + b，對許多個 x 求所有直線在 x 的最大值。每次查詢都計算所有直線需要 O(n)，Line Segments Trace I 的直線數與查詢數都達 10<sup>5</sup>，共約 10<sup>10</sup> 次運算，會超時。把每個 x 上的最大值連起來得到一條折線，稱為上包絡線，它由部分直線的片段組成；預先建出這條折線，查詢就只需找出 x 落在哪一段。</p>
+  <p>Line Segments Trace I 的每條線段都從 x = 0 延伸到 x = m，斜率 k = (y<sub>2</sub> - y<sub>1</sub>) / m 是整數，截距 b = y<sub>1</sub>，因此可以直接視為直線。</p>
+
+  <h4>上包絡線的形狀</h4>
+  <p>兩條直線交叉時，斜率較大的那條在交點右邊比較高，因此 x 由小到大時，構成上包絡線的直線斜率也由小到大。上包絡線上方的區域是凸的，這個方法因此稱為凸包優化，它與點的凸包結構相同，也以一個堆疊維護。</p>
+
+  <h4>以堆疊建立上包絡線</h4>
+  <p>把直線依斜率由小到大排序後依序加入。斜率相同的直線中，截距最大的那條處處最高，其餘的都不會是最大值，因此斜率相同時截距小的排在前面，加入時若堆疊頂端的斜率相同，就先移除頂端。</p>
+  <p>加入直線 l<sub>3</sub> 時，設堆疊頂端為 l<sub>2</sub>、其下為 l<sub>1</sub>，斜率滿足 k<sub>1</sub> &lt; k<sub>2</sub> &lt; k<sub>3</sub>。l<sub>2</sub> 只在 l<sub>1</sub> 與 l<sub>2</sub> 的交點 x<sub>12</sub> 右邊高於 l<sub>1</sub>，也只在 l<sub>2</sub> 與 l<sub>3</sub> 的交點 x<sub>23</sub> 左邊高於 l<sub>3</sub>，所以 l<sub>2</sub> 只可能在 x<sub>12</sub> &lt; x &lt; x<sub>23</sub> 時成為最大值。若 x<sub>23</sub> ≤ x<sub>12</sub>，這個範圍是空的，l<sub>2</sub> 永遠不會是最大值，從堆疊移除後繼續檢查新的頂端，最後再放入 l<sub>3</sub>。</p>
+  <p>兩個交點分別是 x<sub>12</sub> = (b<sub>1</sub> - b<sub>2</sub>) / (k<sub>2</sub> - k<sub>1</sub>) 與 x<sub>23</sub> = (b<sub>2</sub> - b<sub>3</sub>) / (k<sub>3</sub> - k<sub>2</sub>)，分母都是正的，x<sub>23</sub> ≤ x<sub>12</sub> 的兩邊同乘兩個分母，得到 (b<sub>2</sub> - b<sub>3</sub>)(k<sub>2</sub> - k<sub>1</sub>) ≤ (b<sub>1</sub> - b<sub>2</sub>)(k<sub>3</sub> - k<sub>2</sub>)，全程使用整數，避免除法與浮點誤差。</p>
+
+  <h4>例子：Line Segments Trace I 的範例</h4>
+  <p>m = 5，四條線段換成直線後依斜率排序為 y = -2x + 10、y = -x + 7、y = 5、y = x + 1。</p>
+  <table>
+    <thead><tr><th>加入的直線</th><th>交叉相乘的比較</th><th>結果</th><th>堆疊</th></tr></thead>
+    <tbody>
+      <tr><td>y = -2x + 10</td><td>不足兩條</td><td>放入</td><td>-2x + 10</td></tr>
+      <tr><td>y = -x + 7</td><td>不足兩條</td><td>放入</td><td>-2x + 10、-x + 7</td></tr>
+      <tr><td>y = 5</td><td>(7 - 5)(-1 + 2) = 2 ≤ (10 - 7)(0 + 1) = 3</td><td>y = -x + 7 無用，移除後放入</td><td>-2x + 10、5</td></tr>
+      <tr><td>y = x + 1</td><td>(5 - 1)(0 + 2) = 8 ≤ (10 - 5)(1 - 0) = 5 不成立</td><td>保留，放入</td><td>-2x + 10、5、x + 1</td></tr>
+    </tbody>
+  </table>
+<div class="diagram">
+<svg viewBox="0 0 720 312" xmlns="http://www.w3.org/2000/svg" aria-label="凸包優化示意圖：Line Segments Trace I 範例的四條直線，紫色粗線是上包絡線，由 y = -2x + 10、y = 5、y = x + 1 組成；y = -x + 7 只可能在 3 &lt; x &lt; 2 時成為最大值，範圍是空的，因此被移除">
+<text x="220" y="20" font-family="Syne, sans-serif" font-size="13" fill="#0a0a0f" text-anchor="middle" font-weight="700">Line Segments Trace I 的範例</text>
+<line x1="60" y1="261" x2="60" y2="30" stroke="#e7e6e0" stroke-width="1.0"/>
+<line x1="124" y1="261" x2="124" y2="30" stroke="#e7e6e0" stroke-width="1.0"/>
+<line x1="188" y1="261" x2="188" y2="30" stroke="#e7e6e0" stroke-width="1.0"/>
+<line x1="252" y1="261" x2="252" y2="30" stroke="#e7e6e0" stroke-width="1.0"/>
+<line x1="316" y1="261" x2="316" y2="30" stroke="#e7e6e0" stroke-width="1.0"/>
+<line x1="380" y1="261" x2="380" y2="30" stroke="#e7e6e0" stroke-width="1.0"/>
+<line x1="60" y1="261" x2="380" y2="261" stroke="#e7e6e0" stroke-width="1.0"/>
+<line x1="60" y1="240" x2="380" y2="240" stroke="#e7e6e0" stroke-width="1.0"/>
+<line x1="60" y1="219" x2="380" y2="219" stroke="#e7e6e0" stroke-width="1.0"/>
+<line x1="60" y1="198" x2="380" y2="198" stroke="#e7e6e0" stroke-width="1.0"/>
+<line x1="60" y1="177" x2="380" y2="177" stroke="#e7e6e0" stroke-width="1.0"/>
+<line x1="60" y1="156" x2="380" y2="156" stroke="#e7e6e0" stroke-width="1.0"/>
+<line x1="60" y1="135" x2="380" y2="135" stroke="#e7e6e0" stroke-width="1.0"/>
+<line x1="60" y1="114" x2="380" y2="114" stroke="#e7e6e0" stroke-width="1.0"/>
+<line x1="60" y1="93" x2="380" y2="93" stroke="#e7e6e0" stroke-width="1.0"/>
+<line x1="60" y1="72" x2="380" y2="72" stroke="#e7e6e0" stroke-width="1.0"/>
+<line x1="60" y1="51" x2="380" y2="51" stroke="#e7e6e0" stroke-width="1.0"/>
+<line x1="60" y1="30" x2="380" y2="30" stroke="#e7e6e0" stroke-width="1.0"/>
+<text x="60" y="277" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">0</text>
+<text x="124" y="277" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">1</text>
+<text x="188" y="277" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">2</text>
+<text x="252" y="277" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">3</text>
+<text x="316" y="277" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">4</text>
+<text x="380" y="277" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">5</text>
+<text x="52" y="265" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="end">0</text>
+<text x="52" y="223" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="end">2</text>
+<text x="52" y="181" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="end">4</text>
+<text x="52" y="139" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="end">6</text>
+<text x="52" y="97" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="end">8</text>
+<text x="52" y="55" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="end">10</text>
+<polyline points="60,51 220,156 316,156 380,135" fill="none" stroke="#7c3aed" stroke-width="7" stroke-linejoin="round" opacity="0.28"/>
+<line x1="60" y1="51" x2="380" y2="261" stroke="#0f766e" stroke-width="2"/>
+<line x1="60" y1="114" x2="380" y2="219" stroke="#6b6b7e" stroke-width="1.6" stroke-dasharray="5 3"/>
+<line x1="60" y1="156" x2="380" y2="156" stroke="#15803d" stroke-width="2"/>
+<line x1="60" y1="240" x2="380" y2="135" stroke="#ff3d1f" stroke-width="2"/>
+<circle cx="60" cy="51" r="4.2" fill="#7c3aed"/>
+<circle cx="124" cy="93" r="4.2" fill="#7c3aed"/>
+<circle cx="188" cy="135" r="4.2" fill="#7c3aed"/>
+<circle cx="252" cy="156" r="4.2" fill="#7c3aed"/>
+<circle cx="316" cy="156" r="4.2" fill="#7c3aed"/>
+<circle cx="380" cy="135" r="4.2" fill="#7c3aed"/>
+<line x1="252" y1="177" x2="252" y2="261" stroke="#0a0a0f" stroke-width="1" stroke-dasharray="2 3"/>
+<circle cx="252" cy="177" r="5" fill="#ffffff" stroke="#0a0a0f" stroke-width="1.6"/>
+<text x="252" y="295" font-family="JetBrains Mono, monospace" font-size="12" fill="#0a0a0f" text-anchor="middle" font-weight="700">x<tspan dy="4" font-size="9">12</tspan></text>
+<line x1="188" y1="156" x2="188" y2="261" stroke="#0a0a0f" stroke-width="1" stroke-dasharray="2 3"/>
+<circle cx="188" cy="156" r="5" fill="#ffffff" stroke="#0a0a0f" stroke-width="1.6"/>
+<text x="188" y="295" font-family="JetBrains Mono, monospace" font-size="12" fill="#0a0a0f" text-anchor="middle" font-weight="700">x<tspan dy="4" font-size="9">23</tspan></text>
+<line x1="430" y1="44" x2="456" y2="44" stroke="#0f766e" stroke-width="2"/>
+<text x="464" y="48" font-family="JetBrains Mono, monospace" font-size="12" fill="#0a0a0f" text-anchor="start">l<tspan dy="4" font-size="9">1</tspan><tspan dy="-4" font-size="12">：y = -2x + 10</tspan></text>
+<line x1="430" y1="68" x2="456" y2="68" stroke="#6b6b7e" stroke-width="2" stroke-dasharray="5 3"/>
+<text x="464" y="72" font-family="JetBrains Mono, monospace" font-size="12" fill="#0a0a0f" text-anchor="start">l<tspan dy="4" font-size="9">2</tspan><tspan dy="-4" font-size="12">：y = -x + 7</tspan></text>
+<line x1="430" y1="92" x2="456" y2="92" stroke="#15803d" stroke-width="2"/>
+<text x="464" y="96" font-family="JetBrains Mono, monospace" font-size="12" fill="#0a0a0f" text-anchor="start">l<tspan dy="4" font-size="9">3</tspan><tspan dy="-4" font-size="12">：y = 5</tspan></text>
+<line x1="430" y1="116" x2="456" y2="116" stroke="#ff3d1f" stroke-width="2"/>
+<text x="464" y="120" font-family="JetBrains Mono, monospace" font-size="12" fill="#0a0a0f" text-anchor="start">l<tspan dy="4" font-size="9">4</tspan><tspan dy="-4" font-size="12">：y = x + 1</tspan></text>
+<line x1="430" y1="144" x2="456" y2="144" stroke="#7c3aed" stroke-width="7" opacity="0.28"/>
+<text x="464" y="148" font-family="JetBrains Mono, monospace" font-size="12" fill="#0a0a0f" text-anchor="start">上包絡線</text>
+<text x="430" y="190" font-family="JetBrains Mono, monospace" font-size="12" fill="#0a0a0f" text-anchor="start">l<tspan dy="4" font-size="9">2</tspan><tspan dy="-4" font-size="12"> 只在 x</tspan><tspan dy="4" font-size="9">12</tspan><tspan dy="-4" font-size="12"> &lt; x &lt; x</tspan><tspan dy="4" font-size="9">23</tspan><tspan dy="-4" font-size="12"> 時可能最大</tspan></text>
+<text x="430" y="212" font-family="JetBrains Mono, monospace" font-size="12" fill="#0a0a0f" text-anchor="start">x<tspan dy="4" font-size="9">12</tspan><tspan dy="-4" font-size="12"> = 3 &gt; x</tspan><tspan dy="4" font-size="9">23</tspan><tspan dy="-4" font-size="12"> = 2，範圍是空的</tspan></text>
+<text x="430" y="234" font-family="JetBrains Mono, monospace" font-size="12" fill="#7c3aed" text-anchor="start" font-weight="700">因此加入 l<tspan dy="4" font-size="9">3</tspan><tspan dy="-4" font-size="12"> 時移除 l</tspan><tspan dy="4" font-size="9">2</tspan></text>
+<text x="430" y="270" font-family="JetBrains Mono, monospace" font-size="12" fill="#7c3aed" text-anchor="start">x = 0..5 的最大值：10 8 6 5 5 6</text>
+</svg>
+<div class="diagram-caption">圖：Line Segments Trace I 範例的四條直線，紫色粗線是上包絡線；虛線 y = -x + 7 只可能在 x<sub>12</sub> = 3 與 x<sub>23</sub> = 2 之間成為最大值，範圍是空的，因此被移除</div>
+</div>
+  <p>上包絡線由 y = -2x + 10、y = 5、y = x + 1 組成，交點在 x = 2.5 與 x = 4，x = 0 到 5 的最大值依序為 10、8、6、5、5、6。</p>
+
+  <h4>查詢</h4>
+  <p>堆疊由下到上就是上包絡線由左到右的各段，相鄰直線的交點遞增。查詢的 x 遞增時，最大值所在的直線只會往後移動，以一個只往後移的指標即可，q 次查詢共 O(n + q)，Line Segments Trace I 就是這種情況。查詢的 x 任意時改用二分搜：第 i 條線在 x 的值不高於第 i+1 條線時，答案在右邊，每次 O(log n)。</p>
+
+  <h4>複雜度與適用範圍</h4>
+  <p>排序需要 O(n log n)，每條直線最多進出堆疊各一次，建構只需 O(n)。交叉相乘的兩邊都是兩個差的乘積，斜率差與截距差都不超過 2·10<sup>9</sup> 時，乘積不超過 4·10<sup>18</sup>，<code>long long</code> 即可容納。</p>
+  <p>凸包優化要求所有直線事先已知，而且在整個範圍都有效。直線陸續加入且查詢穿插其中，或每條線段只在一段範圍內有效時，改用<a href="#c09-li-chao">李超線段樹</a>。動態規劃中形如 dp<sub>i</sub> = max(k<sub>j</sub>·x<sub>i</sub> + b<sub>j</sub>) 的轉移也常以這個技巧加速，稱為斜率優化。</p>
+  <p class="cses-related">本章相關題目：<a href="#p3427">Line Segments Trace I</a>。</p>
+</div>
+
+<div class="cses-tech" id="c09-li-chao">
+  <h3>李超線段樹</h3>
+  <p>李超線段樹以提出者李超的名字命名，是在線段樹的每個節點存放一條直線的資料結構，支援兩種操作：加入一條直線 y = k·x + b，以及查詢某個整數位置 x 上所有已加入直線的最大值，兩者都是 O(log C)，C 是位置的範圍。與凸包優化相比，它不需要事先知道所有直線，加入與查詢可以任意穿插，也能處理只在一段範圍內有效的線段。</p>
+
+  <h4>結構與核心性質</h4>
+  <p>在位置 0 到 C 上建一棵線段樹，節點 v 負責區間 [l, r]，左右子節點是 2v 與 2v+1。每個節點只保留一條直線，並維持以下性質：對任何位置 x 與任何已加入的直線，從根走到 x 所在葉節點的路徑上，一定有某個節點保留的直線在 x 的值不小於該直線。因此查詢 x 時從根走到葉節點，沿路取每個節點的直線在 x 的值的最大值即為答案。</p>
+
+  <h4>加入直線：中點較高的留下，較低的往一側下放</h4>
+  <p>把新直線放進負責 [l, r]、中點為 m 的節點時，先比較新直線與節點原有的直線在 m 的值，較高的留在節點，較低的那條繼續處理。兩條直線最多交叉一次，較低的直線在 m 不高於留下的直線，因此最多只可能在其中一側勝出。</p>
+  <ul>
+    <li>若較低的直線在左端點 l 較高，交點落在左半邊，它只可能在左半邊勝出，往左子節點處理。</li>
+    <li>若在右端點 r 較高，同理往右子節點處理。</li>
+    <li>若兩端都不比較高，它在整個區間內都不高於留下的直線，直接捨棄。</li>
+  </ul>
+  <p>判斷方向也可以比較斜率：較低的直線斜率較小時，在中點右側只會落後得更多，只可能在左半邊勝出；斜率較大時往右；斜率相同時兩線平行，直接捨棄。Line Segments Trace II 的程式與模板速查比較兩端點的值，Lines and Queries I、II 的程式比較斜率，兩種寫法的正確性與複雜度相同。</p>
+  <p>每一層只往一個子節點走，加入一條直線最多經過 O(log C) 個節點。沒有往下處理的那半邊由留在節點的直線負責，而那半邊每個位置的路徑都經過目前的節點，因此性質持續成立。</p>
+
+  <h4>例子：位置 0 到 7，依序加入三條直線</h4>
+  <p>以位置 0 到 7 說明，依序加入 y = x、y = -x + 6、y = 4。空節點存放一條不可能勝出的直線，詳見後面的實作細節。</p>
+  <table>
+    <thead><tr><th>加入的直線</th><th>節點與中點</th><th>中點的比較</th><th>處理</th></tr></thead>
+    <tbody>
+      <tr><td>y = x</td><td>[0, 7]，中點 3</td><td>3 高於空節點</td><td>節點存 y = x，換下的空直線兩端都不較高，捨棄</td></tr>
+      <tr><td>y = -x + 6</td><td>[0, 7]，中點 3</td><td>3 不高於 y = x 的 3</td><td>y = -x + 6 在左端點 0 較高，6 &gt; 0，往左子節點</td></tr>
+      <tr><td></td><td>[0, 3]，中點 1</td><td>5 高於空節點</td><td>節點存 y = -x + 6，捨棄空直線</td></tr>
+      <tr><td>y = 4</td><td>[0, 7]，中點 3</td><td>4 高於 y = x 的 3</td><td>與 y = x 交換，換下的 y = x 在右端點 7 較高，7 &gt; 4，往右子節點</td></tr>
+      <tr><td></td><td>[4, 7]，中點 5</td><td>5 高於空節點</td><td>節點存 y = x，捨棄空直線</td></tr>
+    </tbody>
+  </table>
+<div class="diagram">
+<svg viewBox="0 0 720 322" xmlns="http://www.w3.org/2000/svg" aria-label="李超線段樹示意圖：左圖是 y = x、y = -x + 6、y = 4 三條直線在位置 0 到 7 的圖形；右圖是依序加入三條直線後的線段樹，根節點存 y = 4，[0, 3] 存 y = -x + 6，[4, 7] 存 y = x，查詢 x = 1 時沿橙色路徑取最大值 5">
+<text x="150" y="22" font-family="Syne, sans-serif" font-size="13" fill="#0a0a0f" text-anchor="middle" font-weight="700">三條直線</text>
+<line x1="44" y1="254" x2="44" y2="46" stroke="#e7e6e0" stroke-width="1.0"/>
+<line x1="74" y1="254" x2="74" y2="46" stroke="#e7e6e0" stroke-width="1.0"/>
+<line x1="104" y1="254" x2="104" y2="46" stroke="#e7e6e0" stroke-width="1.0"/>
+<line x1="134" y1="254" x2="134" y2="46" stroke="#e7e6e0" stroke-width="1.0"/>
+<line x1="164" y1="254" x2="164" y2="46" stroke="#e7e6e0" stroke-width="1.0"/>
+<line x1="194" y1="254" x2="194" y2="46" stroke="#e7e6e0" stroke-width="1.0"/>
+<line x1="224" y1="254" x2="224" y2="46" stroke="#e7e6e0" stroke-width="1.0"/>
+<line x1="254" y1="254" x2="254" y2="46" stroke="#e7e6e0" stroke-width="1.0"/>
+<line x1="44" y1="254" x2="254" y2="254" stroke="#e7e6e0" stroke-width="1.0"/>
+<line x1="44" y1="228" x2="254" y2="228" stroke="#e7e6e0" stroke-width="1.0"/>
+<line x1="44" y1="202" x2="254" y2="202" stroke="#e7e6e0" stroke-width="1.0"/>
+<line x1="44" y1="176" x2="254" y2="176" stroke="#e7e6e0" stroke-width="1.0"/>
+<line x1="44" y1="150" x2="254" y2="150" stroke="#e7e6e0" stroke-width="1.0"/>
+<line x1="44" y1="124" x2="254" y2="124" stroke="#e7e6e0" stroke-width="1.0"/>
+<line x1="44" y1="98" x2="254" y2="98" stroke="#e7e6e0" stroke-width="1.0"/>
+<line x1="44" y1="72" x2="254" y2="72" stroke="#e7e6e0" stroke-width="1.0"/>
+<line x1="44" y1="46" x2="254" y2="46" stroke="#e7e6e0" stroke-width="1.0"/>
+<text x="44" y="268" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">0</text>
+<text x="74" y="268" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">1</text>
+<text x="104" y="268" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">2</text>
+<text x="134" y="268" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">3</text>
+<text x="164" y="268" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">4</text>
+<text x="194" y="268" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">5</text>
+<text x="224" y="268" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">6</text>
+<text x="254" y="268" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">7</text>
+<text x="36" y="258" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="end">0</text>
+<text x="36" y="206" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="end">2</text>
+<text x="36" y="154" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="end">4</text>
+<text x="36" y="102" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="end">6</text>
+<text x="36" y="50" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="end">8</text>
+<line x1="74" y1="254" x2="74" y2="46" stroke="#6b6b7e" stroke-width="1.1" stroke-dasharray="3 3"/>
+<text x="74" y="284" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">m=1</text>
+<line x1="134" y1="254" x2="134" y2="46" stroke="#6b6b7e" stroke-width="1.1" stroke-dasharray="3 3"/>
+<text x="134" y="284" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">m=3</text>
+<line x1="194" y1="254" x2="194" y2="46" stroke="#6b6b7e" stroke-width="1.1" stroke-dasharray="3 3"/>
+<text x="194" y="284" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">m=5</text>
+<polyline points="44,98 104,150 164,150 254,72" fill="none" stroke="#7c3aed" stroke-width="7" stroke-linejoin="round" opacity="0.22"/>
+<line x1="44" y1="254" x2="254" y2="72" stroke="#0a0a0f" stroke-width="2"/>
+<line x1="44" y1="98" x2="224" y2="254" stroke="#15803d" stroke-width="2"/>
+<line x1="44" y1="150" x2="254" y2="150" stroke="#7c3aed" stroke-width="2"/>
+<text x="227" y="126.6" font-family="JetBrains Mono, monospace" font-size="11" fill="#0a0a0f" text-anchor="start">y = x</text>
+<text x="200" y="220.2" font-family="JetBrains Mono, monospace" font-size="11" fill="#15803d" text-anchor="start">y = -x + 6</text>
+<text x="254" y="164.3" font-family="JetBrains Mono, monospace" font-size="11" fill="#7c3aed" text-anchor="end">y = 4</text>
+<text x="510" y="22" font-family="Syne, sans-serif" font-size="13" fill="#0a0a0f" text-anchor="middle" font-weight="700">依序加入 y = x、y = -x + 6、y = 4 之後</text>
+<line x1="510" y1="82" x2="410" y2="112" stroke="#ff3d1f" stroke-width="2"/>
+<line x1="510" y1="82" x2="610" y2="112" stroke="#d4d3cc" stroke-width="1.2"/>
+<line x1="410" y1="152" x2="360" y2="185" stroke="#ff3d1f" stroke-width="2"/>
+<line x1="410" y1="152" x2="460" y2="185" stroke="#d4d3cc" stroke-width="1.2"/>
+<line x1="610" y1="152" x2="560" y2="185" stroke="#d4d3cc" stroke-width="1.2"/>
+<line x1="610" y1="152" x2="660" y2="185" stroke="#d4d3cc" stroke-width="1.2"/>
+<line x1="360" y1="219" x2="335" y2="252" stroke="#d4d3cc" stroke-width="1.2"/>
+<line x1="360" y1="219" x2="385" y2="252" stroke="#ff3d1f" stroke-width="2"/>
+<line x1="460" y1="219" x2="435" y2="252" stroke="#d4d3cc" stroke-width="1.2"/>
+<line x1="460" y1="219" x2="485" y2="252" stroke="#d4d3cc" stroke-width="1.2"/>
+<line x1="560" y1="219" x2="535" y2="252" stroke="#d4d3cc" stroke-width="1.2"/>
+<line x1="560" y1="219" x2="585" y2="252" stroke="#d4d3cc" stroke-width="1.2"/>
+<line x1="660" y1="219" x2="635" y2="252" stroke="#d4d3cc" stroke-width="1.2"/>
+<line x1="660" y1="219" x2="685" y2="252" stroke="#d4d3cc" stroke-width="1.2"/>
+<rect x="435" y="42" width="150" height="40" rx="6" fill="#ede9fe" stroke="#ff3d1f" stroke-width="2"/>
+<text x="510" y="60" font-family="JetBrains Mono, monospace" font-size="11" fill="#0a0a0f" text-anchor="middle" font-weight="700">[0, 7]</text>
+<text x="510" y="75" font-family="JetBrains Mono, monospace" font-size="11" fill="#7c3aed" text-anchor="middle">y = 4</text>
+<rect x="335" y="112" width="150" height="40" rx="6" fill="#ede9fe" stroke="#ff3d1f" stroke-width="2"/>
+<text x="410" y="130" font-family="JetBrains Mono, monospace" font-size="11" fill="#0a0a0f" text-anchor="middle" font-weight="700">[0, 3]</text>
+<text x="410" y="145" font-family="JetBrains Mono, monospace" font-size="11" fill="#15803d" text-anchor="middle">y = -x + 6</text>
+<rect x="535" y="112" width="150" height="40" rx="6" fill="#ede9fe" stroke="#7c3aed" stroke-width="1"/>
+<text x="610" y="130" font-family="JetBrains Mono, monospace" font-size="11" fill="#0a0a0f" text-anchor="middle" font-weight="700">[4, 7]</text>
+<text x="610" y="145" font-family="JetBrains Mono, monospace" font-size="11" fill="#0a0a0f" text-anchor="middle">y = x</text>
+<rect x="317" y="185" width="86" height="34" rx="6" fill="#fafaf8" stroke="#ff3d1f" stroke-width="2"/>
+<text x="360" y="200" font-family="JetBrains Mono, monospace" font-size="11" fill="#0a0a0f" text-anchor="middle" font-weight="700">[0, 1]</text>
+<text x="360" y="215" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">空</text>
+<rect x="417" y="185" width="86" height="34" rx="6" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<text x="460" y="200" font-family="JetBrains Mono, monospace" font-size="11" fill="#0a0a0f" text-anchor="middle" font-weight="700">[2, 3]</text>
+<text x="460" y="215" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">空</text>
+<rect x="517" y="185" width="86" height="34" rx="6" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<text x="560" y="200" font-family="JetBrains Mono, monospace" font-size="11" fill="#0a0a0f" text-anchor="middle" font-weight="700">[4, 5]</text>
+<text x="560" y="215" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">空</text>
+<rect x="617" y="185" width="86" height="34" rx="6" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<text x="660" y="200" font-family="JetBrains Mono, monospace" font-size="11" fill="#0a0a0f" text-anchor="middle" font-weight="700">[6, 7]</text>
+<text x="660" y="215" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">空</text>
+<rect x="315" y="252" width="40" height="28" rx="6" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<text x="335" y="270" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">0</text>
+<rect x="365" y="252" width="40" height="28" rx="6" fill="#fafaf8" stroke="#ff3d1f" stroke-width="2"/>
+<text x="385" y="270" font-family="JetBrains Mono, monospace" font-size="11" fill="#0a0a0f" text-anchor="middle" font-weight="700">1</text>
+<rect x="415" y="252" width="40" height="28" rx="6" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<text x="435" y="270" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">2</text>
+<rect x="465" y="252" width="40" height="28" rx="6" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<text x="485" y="270" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">3</text>
+<rect x="515" y="252" width="40" height="28" rx="6" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<text x="535" y="270" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">4</text>
+<rect x="565" y="252" width="40" height="28" rx="6" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<text x="585" y="270" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">5</text>
+<rect x="615" y="252" width="40" height="28" rx="6" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<text x="635" y="270" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">6</text>
+<rect x="665" y="252" width="40" height="28" rx="6" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<text x="685" y="270" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">7</text>
+<text x="594" y="66" font-family="JetBrains Mono, monospace" font-size="12" fill="#ff3d1f" text-anchor="start" font-weight="700">4</text>
+<text x="326" y="136" font-family="JetBrains Mono, monospace" font-size="12" fill="#ff3d1f" text-anchor="end" font-weight="700">5</text>
+<text x="510" y="308" font-family="JetBrains Mono, monospace" font-size="12" fill="#ff3d1f" text-anchor="middle" font-weight="700">查詢 x = 1：沿橙色路徑取 max(4, 5) = 5</text>
+</svg>
+<div class="diagram-caption">圖：依序加入 y = x、y = -x + 6、y = 4 之後的李超線段樹，左圖的虛線是各節點的中點；查詢 x = 1 時沿橙色路徑經過 [0, 7]、[0, 3]、[0, 1]、[1, 1]，取 max(4, 5) = 5</div>
+</div>
+  <p>查詢 x = 1 時，路徑為 [0, 7]、[0, 3]、[0, 1]、[1, 1]，沿路的值為 4 與 5，答案為 5。查詢 x = 6 時，路徑為 [0, 7]、[4, 7]、[6, 7]、[6, 6]，沿路的值為 4 與 6，答案為 6。</p>
+
+  <h4>只在 [l, r] 有效的線段</h4>
+  <p>上述插入方式要求直線在整個節點區間內都有效。線段只在 [l, r] 有效時，先像線段樹的區間修改一樣，把 [l, r] 拆成 O(log C) 個完全落在範圍內的節點，再從這些節點各自插入。直線只會放進這些節點的子樹，查詢 x 不在範圍內時路徑不會經過它；x 在範圍內時，x 一定屬於其中一個拆出的節點，該子樹內的性質保證答案正確。每個拆出的節點插入需要 O(log C)，加入一條線段共 O(log<sup>2</sup> C)。</p>
+
+  <h4>實作細節</h4>
+  <ul>
+    <li>空節點存放 k = 0、b = <code>LLONG_MIN</code> 的水平線，任何真正的直線都比它高，而且 0·x 加上 <code>LLONG_MIN</code> 不會溢位。查詢結果仍是 <code>LLONG_MIN</code> 代表位置 x 沒有任何有效的直線，Lines and Queries II 據此輸出 <code>NO</code>。所有值都不小於 0 時，也可以像 Line Segments Trace II 一樣以 y = -1 代表空節點。</li>
+    <li>節點數取 4(C + 1) 即可容納整棵樹。</li>
+    <li>直線的值可達 10<sup>9</sup> × 10<sup>5</sup> + 10<sup>9</sup>，約 10<sup>14</sup>，k、b 與計算結果都需使用 <code>long long</code>。</li>
+    <li>求最小值時，把 k 與 b 都取負號後加入，查詢結果再取負號，或把所有比較的方向反過來。</li>
+    <li>位置範圍很大時，可以只對實際會查詢的位置做座標壓縮，或在需要時才建立節點。</li>
+  </ul>
+
+  <h4>與凸包優化的比較</h4>
+  <table>
+    <thead><tr><th>方法</th><th>加入</th><th>查詢</th><th>限制</th></tr></thead>
+    <tbody>
+      <tr><td>凸包優化</td><td>排序後每條直線均攤 O(1)</td><td>x 遞增時以指標均攤 O(1)，否則二分搜 O(log n)</td><td>直線事先全部已知，而且在整個範圍有效</td></tr>
+      <tr><td>李超線段樹</td><td>直線 O(log C)，線段 O(log<sup>2</sup> C)</td><td>O(log C)</td><td>查詢位置是整數，而且範圍不能太大</td></tr>
+    </tbody>
+  </table>
+  <p>Lines and Queries I 的加入與查詢交錯出現，Line Segments Trace II 與 Lines and Queries II 的線段只在一段範圍內有效，這三題都適合李超線段樹。</p>
+  <p class="cses-related">本章相關題目：<a href="#p3428">Line Segments Trace II</a>、<a href="#p3429">Lines and Queries I</a>、<a href="#p3430">Lines and Queries II</a>。</p>
+</div>
+    </section>
+    <section id="templates" class="cses-templates">
+      <span class="section-eyebrow">模板速查</span>
+      <h2>本章模板速查</h2>
+      <p>以下是本章反覆出現的實作，整理成可直接複製的核心片段。片段假設檔案開頭已有 <code>#include &lt;bits/stdc++.h&gt;</code>、<code>using namespace std;</code> 與 <code>typedef long long int llt;</code>。</p>
+      <div class="cses-tpl" id="c09-tpl-1">
+        <h3>外積、線段相交與點在多邊形內</h3>
+        <p><code>cross(a, b, c)</code> 是向量 ab 與 ac 的外積，正代表 c 在 a 朝 b 方向的左側，負代表右側，0 代表三點共線，座標的絕對值不超過 10<sup>9</sup> 時結果不會超出 <code>llt</code> 的範圍。</p><p><code>onSegment(a, b, p)</code> 判斷 p 是否在線段 ab 上，<code>segIntersect</code> 判斷兩條線段是否有公共點，兩者都是 O(1)。</p><p><code>locate(poly, p)</code> 以射線法判斷 p 與簡單多邊形的位置關係，回傳 0 代表外部、1 代表內部、2 代表邊界，時間複雜度 O(n)，n 是頂點數。</p>
+<div class="code-block">
+  <div class="code-block-header"><span class="code-block-lang">cpp</span><button class="code-copy-btn" type="button">複製</button></div>
+<pre><code><span class="tk-kw">struct</span> Point {
+    <span class="tk-kw">llt</span> x, y;
+};
+
+<span class="tk-cm">// 向量 ab 與 ac 的外積，正代表 c 在 a 朝 b 的左側，負代表右側，0 代表三點共線</span>
+<span class="tk-kw">llt</span> <span class="tk-fn">cross</span>(Point a, Point b, Point c) {
+    <span class="tk-kw">return</span> (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x);
+}
+
+<span class="tk-cm">// 外積的正負號，以 1、-1、0 表示</span>
+<span class="tk-kw">int</span> <span class="tk-fn">sgn</span>(<span class="tk-kw">llt</span> v) {
+    <span class="tk-kw">if</span> (v &gt; <span class="tk-num">0</span>) <span class="tk-kw">return</span> <span class="tk-num">1</span>;
+    <span class="tk-kw">if</span> (v &lt; <span class="tk-num">0</span>) <span class="tk-kw">return</span> -<span class="tk-num">1</span>;
+    <span class="tk-kw">return</span> <span class="tk-num">0</span>;
+}
+
+<span class="tk-cm">// p 是否在線段 ab 上，需要三點共線且座標落在兩端點之間</span>
+<span class="tk-kw">bool</span> <span class="tk-fn">onSegment</span>(Point a, Point b, Point p) {
+    <span class="tk-kw">if</span> (<span class="tk-fn">cross</span>(a, b, p) != <span class="tk-num">0</span>) <span class="tk-kw">return</span> <span class="tk-kw">false</span>;
+    <span class="tk-kw">bool</span> inX = <span class="tk-fn">min</span>(a.x, b.x) &lt;= p.x &amp;&amp; p.x &lt;= <span class="tk-fn">max</span>(a.x, b.x);
+    <span class="tk-kw">bool</span> inY = <span class="tk-fn">min</span>(a.y, b.y) &lt;= p.y &amp;&amp; p.y &lt;= <span class="tk-fn">max</span>(a.y, b.y);
+    <span class="tk-kw">return</span> inX &amp;&amp; inY;
+}
+
+<span class="tk-cm">// 線段 p1p2 與 p3p4 是否有公共點</span>
+<span class="tk-kw">bool</span> <span class="tk-fn">segIntersect</span>(Point p1, Point p2, Point p3, Point p4) {
+    <span class="tk-kw">llt</span> d1 = <span class="tk-fn">cross</span>(p1, p2, p3), d2 = <span class="tk-fn">cross</span>(p1, p2, p4);
+    <span class="tk-kw">llt</span> d3 = <span class="tk-fn">cross</span>(p3, p4, p1), d4 = <span class="tk-fn">cross</span>(p3, p4, p2);
+    <span class="tk-cm">// 四點共線時，有端點落在另一條線段上才相交</span>
+    <span class="tk-kw">if</span> (d1 == <span class="tk-num">0</span> &amp;&amp; d2 == <span class="tk-num">0</span>) {
+        <span class="tk-kw">return</span> <span class="tk-fn">onSegment</span>(p1, p2, p3) || <span class="tk-fn">onSegment</span>(p1, p2, p4) || <span class="tk-fn">onSegment</span>(p3, p4, p1) || <span class="tk-fn">onSegment</span>(p3, p4, p2);
+    }
+    <span class="tk-cm">// 兩組端點都不嚴格位於另一條直線的同一側才相交</span>
+    <span class="tk-kw">return</span> <span class="tk-fn">sgn</span>(d1) * <span class="tk-fn">sgn</span>(d2) &lt;= <span class="tk-num">0</span> &amp;&amp; <span class="tk-fn">sgn</span>(d3) * <span class="tk-fn">sgn</span>(d4) &lt;= <span class="tk-num">0</span>;  <span class="tk-cm">// 外積直接相乘會溢位，只乘正負號</span>
+}
+
+<span class="tk-cm">// 射線法，回傳 0 代表 p 在多邊形外部，1 代表內部，2 代表邊界</span>
+<span class="tk-kw">int</span> <span class="tk-fn">locate</span>(<span class="tk-kw">const</span> vector&lt;Point&gt;&amp; poly, Point p) {
+    <span class="tk-kw">int</span> n = poly.<span class="tk-fn">size</span>();
+    <span class="tk-kw">int</span> counter = <span class="tk-num">0</span>;  <span class="tk-cm">// 向右的射線穿過的邊數</span>
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> i = <span class="tk-num">0</span>; i &lt; n; i++) {
+        Point a = poly[i], b = poly[(i + <span class="tk-num">1</span>) % n];
+        <span class="tk-kw">if</span> (<span class="tk-fn">onSegment</span>(a, b, p)) <span class="tk-kw">return</span> <span class="tk-num">2</span>;
+        <span class="tk-cm">// 交換端點使 a 為 y 座標較小的一端</span>
+        <span class="tk-kw">if</span> (a.y &gt; b.y) <span class="tk-fn">swap</span>(a, b);
+        <span class="tk-cm">// 邊跨過 p 所在的水平線，下端點算、上端點不算，且邊位於 p 的右方</span>
+        <span class="tk-kw">if</span> (a.y &lt;= p.y &amp;&amp; p.y &lt; b.y &amp;&amp; <span class="tk-fn">cross</span>(a, b, p) &gt; <span class="tk-num">0</span>) counter++;
+    }
+    <span class="tk-cm">// 穿過奇數次在內部，偶數次在外部</span>
+    <span class="tk-kw">return</span> counter % <span class="tk-num">2</span>;
+}</code></pre>
+</div>
+      </div>
+      <div class="cses-tpl" id="c09-tpl-2">
+        <h3>鞋帶公式與 Pick 定理</h3>
+        <p>多邊形的頂點依序存在 <code>x</code>、<code>y</code>，順時針或逆時針皆可，<code>area2</code> 以鞋帶公式回傳面積的兩倍 2A，時間複雜度 O(n)。</p><p><code>latticePoints</code> 回傳內部格點數 I 與邊界格點數 B，每條邊不含終點的格點數是 gcd(|dx|, |dy|)，再由 Pick 定理 A = I + B/2 - 1 算出 I，時間複雜度 O(n log C)，C 是座標差的最大值。</p><p>座標的絕對值不超過 10<sup>9</sup> 時 2A 不超過 8·10<sup>18</sup>，但累加途中的部分和可能超過 <code>llt</code>，因此以 <code>__int128</code> 累加。</p>
+<div class="code-block">
+  <div class="code-block-header"><span class="code-block-lang">cpp</span><button class="code-copy-btn" type="button">複製</button></div>
+<pre><code><span class="tk-cm">// 鞋帶公式，回傳多邊形面積的兩倍</span>
+<span class="tk-kw">llt</span> <span class="tk-fn">area2</span>(<span class="tk-kw">const</span> vector&lt;<span class="tk-kw">llt</span>&gt;&amp; x, <span class="tk-kw">const</span> vector&lt;<span class="tk-kw">llt</span>&gt;&amp; y) {
+    <span class="tk-kw">int</span> n = x.<span class="tk-fn">size</span>();
+    <span class="tk-kw">__int128</span> sum = <span class="tk-num">0</span>;  <span class="tk-cm">// 最終結果在 llt 範圍內，但累加途中的部分和可能超過 llt</span>
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> i = <span class="tk-num">0</span>; i &lt; n; i++) {
+        <span class="tk-kw">int</span> j = (i + <span class="tk-num">1</span>) % n;  <span class="tk-cm">// 最後一個頂點的下一個是第一個頂點</span>
+        sum += x[i] * y[j] - x[j] * y[i];  <span class="tk-cm">// 每一項最大 2·10^18，先以 llt 算出再累加</span>
+    }
+    <span class="tk-cm">// 頂點順時針排列時總和為負，取絕對值</span>
+    <span class="tk-kw">if</span> (sum &lt; <span class="tk-num">0</span>) sum = -sum;
+    <span class="tk-kw">return</span> (<span class="tk-kw">llt</span>)sum;
+}
+
+<span class="tk-cm">// Pick 定理，回傳 {內部格點數 I, 邊界格點數 B}，頂點必須是格點</span>
+pair&lt;<span class="tk-kw">llt</span>, <span class="tk-kw">llt</span>&gt; <span class="tk-fn">latticePoints</span>(<span class="tk-kw">const</span> vector&lt;<span class="tk-kw">llt</span>&gt;&amp; x, <span class="tk-kw">const</span> vector&lt;<span class="tk-kw">llt</span>&gt;&amp; y) {
+    <span class="tk-kw">int</span> n = x.<span class="tk-fn">size</span>();
+    <span class="tk-kw">llt</span> boundary = <span class="tk-num">0</span>;
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> i = <span class="tk-num">0</span>; i &lt; n; i++) {
+        <span class="tk-kw">int</span> j = (i + <span class="tk-num">1</span>) % n;
+        <span class="tk-cm">// 這條邊上不含終點的格點數是 gcd(|dx|, |dy|)</span>
+        boundary += <span class="tk-fn">__gcd</span>(<span class="tk-fn">abs</span>(x[j] - x[i]), <span class="tk-fn">abs</span>(y[j] - y[i]));
+    }
+    <span class="tk-cm">// A = I + B/2 - 1 移項得 I = (2A - B + 2) / 2</span>
+    <span class="tk-kw">llt</span> inside = (<span class="tk-fn">area2</span>(x, y) - boundary + <span class="tk-num">2</span>) / <span class="tk-num">2</span>;
+    <span class="tk-kw">return</span> {inside, boundary};
+}</code></pre>
+</div>
+      </div>
+      <div class="cses-tpl" id="c09-tpl-3">
+        <h3>凸包：Andrew 單調鏈</h3>
+        <p><code>convexHull(p)</code> 回傳凸包上的點，依逆時針順序排列，從 x 最小的點中 y 最小的那一個開始，時間複雜度 O(n log n)。</p><p>外積小於 0 才移除，落在凸包邊上的共線點也會保留，此時需要凸包面積為正，也就是點不能全部共線。</p><p>只需要凸包的頂點時，把移除條件改成外積小於等於 0。</p>
+<div class="code-block">
+  <div class="code-block-header"><span class="code-block-lang">cpp</span><button class="code-copy-btn" type="button">複製</button></div>
+<pre><code><span class="tk-cm">// 外積 (b - a) × (c - a)，正值代表 a → b → c 左轉，負值代表右轉，0 代表共線</span>
+<span class="tk-kw">llt</span> <span class="tk-fn">cross</span>(pair&lt;<span class="tk-kw">llt</span>, <span class="tk-kw">llt</span>&gt; a, pair&lt;<span class="tk-kw">llt</span>, <span class="tk-kw">llt</span>&gt; b, pair&lt;<span class="tk-kw">llt</span>, <span class="tk-kw">llt</span>&gt; c) {
+    <span class="tk-kw">return</span> (b.first - a.first) * (c.second - a.second) - (b.second - a.second) * (c.first - a.first);
+}
+
+<span class="tk-cm">// Andrew 單調鏈，回傳逆時針順序的凸包，保留邊上的共線點</span>
+vector&lt;pair&lt;<span class="tk-kw">llt</span>, <span class="tk-kw">llt</span>&gt;&gt; <span class="tk-fn">convexHull</span>(vector&lt;pair&lt;<span class="tk-kw">llt</span>, <span class="tk-kw">llt</span>&gt;&gt; p) {
+    <span class="tk-cm">// 依 x 由小到大排序，x 相同時依 y 由小到大</span>
+    <span class="tk-fn">sort</span>(p.<span class="tk-fn">begin</span>(), p.<span class="tk-fn">end</span>());
+    <span class="tk-kw">int</span> n = p.<span class="tk-fn">size</span>();
+    vector&lt;pair&lt;<span class="tk-kw">llt</span>, <span class="tk-kw">llt</span>&gt;&gt; hull;
+    <span class="tk-cm">// 第一輪由左往右建下凸包，第二輪把點反轉後由右往左建上凸包</span>
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> pass = <span class="tk-num">0</span>; pass &lt; <span class="tk-num">2</span>; pass++) {
+        <span class="tk-kw">int</span> start = hull.<span class="tk-fn">size</span>();  <span class="tk-cm">// 這一輪的折線在 hull 中的起點</span>
+        <span class="tk-kw">for</span> (<span class="tk-kw">int</span> i = <span class="tk-num">0</span>; i &lt; n; i++) {
+            <span class="tk-cm">// 最後兩點與 p[i] 形成右轉時，最後一點不在凸包上</span>
+            <span class="tk-kw">while</span> ((<span class="tk-kw">int</span>)hull.<span class="tk-fn">size</span>() - start &gt;= <span class="tk-num">2</span> &amp;&amp; <span class="tk-fn">cross</span>(hull[hull.<span class="tk-fn">size</span>() - <span class="tk-num">2</span>], hull.<span class="tk-fn">back</span>(), p[i]) &lt; <span class="tk-num">0</span>) {
+                hull.<span class="tk-fn">pop_back</span>();
+            }
+            hull.<span class="tk-fn">push_back</span>(p[i]);
+        }
+        hull.<span class="tk-fn">pop_back</span>();  <span class="tk-cm">// 終點是另一段的起點，移除以免重複</span>
+        <span class="tk-fn">reverse</span>(p.<span class="tk-fn">begin</span>(), p.<span class="tk-fn">end</span>());
+    }
+    <span class="tk-kw">return</span> hull;
+}</code></pre>
+</div>
+      </div>
+      <div class="cses-tpl" id="c09-tpl-4">
+        <h3>掃描線：水平與垂直線段的交點數</h3>
+        <p><code>countCrossings(hor, ver)</code> 回傳互相交叉的水平線段與垂直線段組數，水平線段寫成 {y, x1, x2}，垂直線段寫成 {x, y1, y2}，其中 x1 ≤ x2、y1 ≤ y2，端點相碰也算相交。</p><p>掃描線由左往右處理事件，同一個 x 依序處理加入、查詢、移除，BIT 記錄每個 y 座標上進行中的水平線段數量，y 座標先做座標壓縮。</p><p>時間複雜度 O(n log n)，n 是線段總數。</p>
+<div class="code-block">
+  <div class="code-block-header"><span class="code-block-lang">cpp</span><button class="code-copy-btn" type="button">複製</button></div>
+<pre><code>vector&lt;<span class="tk-kw">int</span>&gt; bit;  <span class="tk-cm">// BIT，索引從 1 開始</span>
+
+<span class="tk-cm">// 位置 k 加上 delta</span>
+<span class="tk-kw">void</span> <span class="tk-fn">add</span>(<span class="tk-kw">int</span> k, <span class="tk-kw">int</span> delta) {
+    <span class="tk-kw">for</span> (; k &lt; (<span class="tk-kw">int</span>)bit.<span class="tk-fn">size</span>(); k += k &amp; -k) bit[k] += delta;
+}
+
+<span class="tk-cm">// 位置 1 到 k 的總和</span>
+<span class="tk-kw">int</span> <span class="tk-fn">sum</span>(<span class="tk-kw">int</span> k) {
+    <span class="tk-kw">int</span> res = <span class="tk-num">0</span>;
+    <span class="tk-kw">for</span> (; k &gt; <span class="tk-num">0</span>; k -= k &amp; -k) res += bit[k];
+    <span class="tk-kw">return</span> res;
+}
+
+<span class="tk-cm">// 水平線段 {y, x1, x2} 與垂直線段 {x, y1, y2} 互相交叉的組數</span>
+<span class="tk-kw">llt</span> <span class="tk-fn">countCrossings</span>(<span class="tk-kw">const</span> vector&lt;array&lt;<span class="tk-kw">int</span>, <span class="tk-num">3</span>&gt;&gt;&amp; hor, <span class="tk-kw">const</span> vector&lt;array&lt;<span class="tk-kw">int</span>, <span class="tk-num">3</span>&gt;&gt;&amp; ver) {
+    <span class="tk-cm">// 水平線段的 y 座標壓縮成 1 到 m 的編號</span>
+    vector&lt;<span class="tk-kw">int</span>&gt; ys;
+    <span class="tk-kw">for</span> (<span class="tk-kw">const</span> <span class="tk-kw">auto</span>&amp; h : hor) ys.<span class="tk-fn">push_back</span>(h[<span class="tk-num">0</span>]);
+    <span class="tk-fn">sort</span>(ys.<span class="tk-fn">begin</span>(), ys.<span class="tk-fn">end</span>());
+    ys.<span class="tk-fn">erase</span>(<span class="tk-fn">unique</span>(ys.<span class="tk-fn">begin</span>(), ys.<span class="tk-fn">end</span>()), ys.<span class="tk-fn">end</span>());
+    <span class="tk-cm">// 事件 {x, type, lo, hi}，type 為 0 加入、1 查詢、2 移除，排序後同一個 x 依此順序處理</span>
+    vector&lt;array&lt;<span class="tk-kw">int</span>, <span class="tk-num">4</span>&gt;&gt; events;
+    <span class="tk-kw">for</span> (<span class="tk-kw">const</span> <span class="tk-kw">auto</span>&amp; h : hor) {
+        <span class="tk-kw">int</span> k = <span class="tk-fn">lower_bound</span>(ys.<span class="tk-fn">begin</span>(), ys.<span class="tk-fn">end</span>(), h[<span class="tk-num">0</span>]) - ys.<span class="tk-fn">begin</span>() + <span class="tk-num">1</span>;
+        events.<span class="tk-fn">push_back</span>({h[<span class="tk-num">1</span>], <span class="tk-num">0</span>, k, k});
+        events.<span class="tk-fn">push_back</span>({h[<span class="tk-num">2</span>], <span class="tk-num">2</span>, k, k});
+    }
+    <span class="tk-kw">for</span> (<span class="tk-kw">const</span> <span class="tk-kw">auto</span>&amp; v : ver) {
+        <span class="tk-cm">// 編號落在 [lo, hi] 的 y 座標恰好是落在 [y1, y2] 內的 y 座標</span>
+        <span class="tk-kw">int</span> lo = <span class="tk-fn">lower_bound</span>(ys.<span class="tk-fn">begin</span>(), ys.<span class="tk-fn">end</span>(), v[<span class="tk-num">1</span>]) - ys.<span class="tk-fn">begin</span>() + <span class="tk-num">1</span>;
+        <span class="tk-kw">int</span> hi = <span class="tk-fn">upper_bound</span>(ys.<span class="tk-fn">begin</span>(), ys.<span class="tk-fn">end</span>(), v[<span class="tk-num">2</span>]) - ys.<span class="tk-fn">begin</span>();
+        events.<span class="tk-fn">push_back</span>({v[<span class="tk-num">0</span>], <span class="tk-num">1</span>, lo, hi});
+    }
+    <span class="tk-fn">sort</span>(events.<span class="tk-fn">begin</span>(), events.<span class="tk-fn">end</span>());
+    bit.<span class="tk-fn">assign</span>(ys.<span class="tk-fn">size</span>() + <span class="tk-num">1</span>, <span class="tk-num">0</span>);
+    <span class="tk-kw">llt</span> ans = <span class="tk-num">0</span>;  <span class="tk-cm">// 交點數可能超過 int</span>
+    <span class="tk-kw">for</span> (<span class="tk-kw">const</span> <span class="tk-kw">auto</span>&amp; e : events) {
+        <span class="tk-kw">if</span> (e[<span class="tk-num">1</span>] == <span class="tk-num">0</span>) <span class="tk-fn">add</span>(e[<span class="tk-num">2</span>], <span class="tk-num">1</span>);
+        <span class="tk-kw">else</span> <span class="tk-kw">if</span> (e[<span class="tk-num">1</span>] == <span class="tk-num">2</span>) <span class="tk-fn">add</span>(e[<span class="tk-num">2</span>], -<span class="tk-num">1</span>);
+        <span class="tk-kw">else</span> ans += <span class="tk-fn">sum</span>(e[<span class="tk-num">3</span>]) - <span class="tk-fn">sum</span>(e[<span class="tk-num">2</span>] - <span class="tk-num">1</span>);
+    }
+    <span class="tk-kw">return</span> ans;
+}</code></pre>
+</div>
+      </div>
+      <div class="cses-tpl" id="c09-tpl-5">
+        <h3>最近點對</h3>
+        <p><code>closestPair(p)</code> 回傳最近點對距離的平方，點至少兩個且互不相同，時間複雜度 O(n log n)。</p><p>依 x 排序後由左往右掃描，<code>set</code> 以 (y, x) 存放 x 差不超過目前最小距離 d 的點，每個點只需檢查 y 差不超過 d 的常數個點。</p><p>座標的絕對值不超過 10<sup>9</sup> 時距離平方最大約 8·10<sup>18</sup>，仍在 <code>llt</code> 的範圍內。</p>
+<div class="code-block">
+  <div class="code-block-header"><span class="code-block-lang">cpp</span><button class="code-copy-btn" type="button">複製</button></div>
+<pre><code><span class="tk-cm">// 回傳最近點對距離的平方</span>
+<span class="tk-kw">llt</span> <span class="tk-fn">closestPair</span>(vector&lt;pair&lt;<span class="tk-kw">llt</span>, <span class="tk-kw">llt</span>&gt;&gt; p) {
+    <span class="tk-cm">// 依 x 由小到大排序，由左往右掃描</span>
+    <span class="tk-fn">sort</span>(p.<span class="tk-fn">begin</span>(), p.<span class="tk-fn">end</span>());
+    set&lt;pair&lt;<span class="tk-kw">llt</span>, <span class="tk-kw">llt</span>&gt;&gt; active;  <span class="tk-cm">// x 差不超過 d 的點，存成 (y, x) 使其依 y 排序</span>
+    <span class="tk-kw">llt</span> Min = LLONG_MAX;  <span class="tk-cm">// 目前最小距離的平方</span>
+    <span class="tk-kw">int</span> l = <span class="tk-num">0</span>;  <span class="tk-cm">// active 中最左邊的點在 p 中的索引</span>
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> i = <span class="tk-num">0</span>; i &lt; (<span class="tk-kw">int</span>)p.<span class="tk-fn">size</span>(); i++) {
+        <span class="tk-kw">llt</span> d = (<span class="tk-kw">llt</span>)<span class="tk-fn">sqrt</span>((<span class="tk-kw">double</span>)Min) + <span class="tk-num">1</span>;  <span class="tk-cm">// 目前的最小距離，多加 1 避免浮點誤差</span>
+        <span class="tk-cm">// 移除 x 差超過 d 的點</span>
+        <span class="tk-kw">while</span> (p[i].first - p[l].first &gt; d) {
+            active.<span class="tk-fn">erase</span>({p[l].second, p[l].first});
+            l++;
+        }
+        <span class="tk-cm">// 只檢查 y 座標落在 [y - d, y + d] 內的點</span>
+        <span class="tk-kw">auto</span> it = active.<span class="tk-fn">lower_bound</span>({p[i].second - d, LLONG_MIN});
+        <span class="tk-kw">while</span> (it != active.<span class="tk-fn">end</span>() &amp;&amp; it-&gt;first &lt;= p[i].second + d) {
+            <span class="tk-kw">llt</span> dx = p[i].first - it-&gt;second, dy = p[i].second - it-&gt;first;
+            Min = <span class="tk-fn">min</span>(Min, dx * dx + dy * dy);
+            it++;
+        }
+        active.<span class="tk-fn">insert</span>({p[i].second, p[i].first});
+    }
+    <span class="tk-kw">return</span> Min;
+}</code></pre>
+</div>
+      </div>
+      <div class="cses-tpl" id="c09-tpl-6">
+        <h3>掃描線：矩形聯集面積</h3>
+        <p><code>unionArea(rects)</code> 回傳矩形聯集的面積，矩形寫成 {x1, y1, x2, y2}，代表左下角 (x1, y1) 與右上角 (x2, y2)，需要 x1 &lt; x2 且 y1 &lt; y2。</p><p>線段樹的葉節點是座標壓縮後相鄰兩個 y 座標之間的單位區間，<code>counter</code> 記錄完整覆蓋節點的矩形數，<code>len</code> 記錄節點區間內被覆蓋的長度。</p><p>時間複雜度 O(n log n)，只查詢根節點的 <code>len[1]</code>，因此不需要懶標記。</p>
+<div class="code-block">
+  <div class="code-block-header"><span class="code-block-lang">cpp</span><button class="code-copy-btn" type="button">複製</button></div>
+<pre><code>vector&lt;<span class="tk-kw">int</span>&gt; ys;  <span class="tk-cm">// 排序去重後的 y 座標，單位區間 i 是 ys[i] 到 ys[i+1]</span>
+vector&lt;<span class="tk-kw">int</span>&gt; counter;  <span class="tk-cm">// counter[v] 是停在節點 v、完整覆蓋其區間的矩形數</span>
+vector&lt;<span class="tk-kw">int</span>&gt; len;  <span class="tk-cm">// len[v] 是節點 v 的區間內被覆蓋的長度</span>
+
+<span class="tk-cm">// 單位區間 [ql, qr] 的覆蓋次數加上 d，節點 v 負責單位區間 [l, r]</span>
+<span class="tk-kw">void</span> <span class="tk-fn">update</span>(<span class="tk-kw">int</span> v, <span class="tk-kw">int</span> l, <span class="tk-kw">int</span> r, <span class="tk-kw">int</span> ql, <span class="tk-kw">int</span> qr, <span class="tk-kw">int</span> d) {
+    <span class="tk-kw">if</span> (ql &lt;= l &amp;&amp; r &lt;= qr) {
+        counter[v] += d;
+    } <span class="tk-kw">else</span> {
+        <span class="tk-cm">// 只往與 [ql, qr] 有交集的子節點遞迴</span>
+        <span class="tk-kw">int</span> m = (l + r) / <span class="tk-num">2</span>;
+        <span class="tk-kw">if</span> (ql &lt;= m) <span class="tk-fn">update</span>(<span class="tk-num">2</span> * v, l, m, ql, qr, d);
+        <span class="tk-kw">if</span> (qr &gt; m) <span class="tk-fn">update</span>(<span class="tk-num">2</span> * v + <span class="tk-num">1</span>, m + <span class="tk-num">1</span>, r, ql, qr, d);
+    }
+    <span class="tk-cm">// 有矩形完整覆蓋時整段都算，否則由子節點合併</span>
+    <span class="tk-kw">if</span> (counter[v] &gt; <span class="tk-num">0</span>) len[v] = ys[r + <span class="tk-num">1</span>] - ys[l];
+    <span class="tk-kw">else</span> <span class="tk-kw">if</span> (l == r) len[v] = <span class="tk-num">0</span>;
+    <span class="tk-kw">else</span> len[v] = len[<span class="tk-num">2</span> * v] + len[<span class="tk-num">2</span> * v + <span class="tk-num">1</span>];
+}
+
+<span class="tk-cm">// 矩形 {x1, y1, x2, y2} 的聯集面積</span>
+<span class="tk-kw">llt</span> <span class="tk-fn">unionArea</span>(<span class="tk-kw">const</span> vector&lt;array&lt;<span class="tk-kw">int</span>, <span class="tk-num">4</span>&gt;&gt;&amp; rects) {
+    ys.<span class="tk-fn">clear</span>();
+    <span class="tk-kw">for</span> (<span class="tk-kw">const</span> <span class="tk-kw">auto</span>&amp; rc : rects) {
+        ys.<span class="tk-fn">push_back</span>(rc[<span class="tk-num">1</span>]);
+        ys.<span class="tk-fn">push_back</span>(rc[<span class="tk-num">3</span>]);
+    }
+    <span class="tk-cm">// 座標壓縮，相鄰兩個 y 座標之間是一個單位區間</span>
+    <span class="tk-fn">sort</span>(ys.<span class="tk-fn">begin</span>(), ys.<span class="tk-fn">end</span>());
+    ys.<span class="tk-fn">erase</span>(<span class="tk-fn">unique</span>(ys.<span class="tk-fn">begin</span>(), ys.<span class="tk-fn">end</span>()), ys.<span class="tk-fn">end</span>());
+    <span class="tk-kw">int</span> k = ys.<span class="tk-fn">size</span>() - <span class="tk-num">1</span>;  <span class="tk-cm">// 單位區間的個數</span>
+    <span class="tk-cm">// 事件 {x, d, a, b}，在 x 把單位區間 a 到 b 的覆蓋次數加上 d</span>
+    vector&lt;array&lt;<span class="tk-kw">int</span>, <span class="tk-num">4</span>&gt;&gt; events;
+    <span class="tk-kw">for</span> (<span class="tk-kw">const</span> <span class="tk-kw">auto</span>&amp; rc : rects) {
+        <span class="tk-kw">int</span> a = <span class="tk-fn">lower_bound</span>(ys.<span class="tk-fn">begin</span>(), ys.<span class="tk-fn">end</span>(), rc[<span class="tk-num">1</span>]) - ys.<span class="tk-fn">begin</span>();
+        <span class="tk-kw">int</span> b = <span class="tk-fn">lower_bound</span>(ys.<span class="tk-fn">begin</span>(), ys.<span class="tk-fn">end</span>(), rc[<span class="tk-num">3</span>]) - ys.<span class="tk-fn">begin</span>() - <span class="tk-num">1</span>;
+        events.<span class="tk-fn">push_back</span>({rc[<span class="tk-num">0</span>], <span class="tk-num">1</span>, a, b});
+        events.<span class="tk-fn">push_back</span>({rc[<span class="tk-num">2</span>], -<span class="tk-num">1</span>, a, b});
+    }
+    <span class="tk-fn">sort</span>(events.<span class="tk-fn">begin</span>(), events.<span class="tk-fn">end</span>());
+    counter.<span class="tk-fn">assign</span>(<span class="tk-num">4</span> * k, <span class="tk-num">0</span>);
+    len.<span class="tk-fn">assign</span>(<span class="tk-num">4</span> * k, <span class="tk-num">0</span>);
+    <span class="tk-kw">llt</span> ans = <span class="tk-num">0</span>;
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> i = <span class="tk-num">0</span>; i &lt; (<span class="tk-kw">int</span>)events.<span class="tk-fn">size</span>(); i++) {
+        <span class="tk-cm">// 上一個事件到這個事件之間，被覆蓋的 y 長度固定是 len[1]</span>
+        <span class="tk-kw">if</span> (i &gt; <span class="tk-num">0</span>) ans += <span class="tk-num">1LL</span> * len[<span class="tk-num">1</span>] * (events[i][<span class="tk-num">0</span>] - events[i - <span class="tk-num">1</span>][<span class="tk-num">0</span>]);
+        <span class="tk-fn">update</span>(<span class="tk-num">1</span>, <span class="tk-num">0</span>, k - <span class="tk-num">1</span>, events[i][<span class="tk-num">2</span>], events[i][<span class="tk-num">3</span>], events[i][<span class="tk-num">1</span>]);
+    }
+    <span class="tk-kw">return</span> ans;
+}</code></pre>
+</div>
+      </div>
+      <div class="cses-tpl" id="c09-tpl-7">
+        <h3>凸包優化：直線的上包絡線</h3>
+        <p><code>upperHull(lines)</code> 回傳直線 y = k·x + b 的上包絡線，由左到右依序是構成上包絡線的直線，斜率遞增，時間複雜度 O(n log n)。</p><p><code>queryHull(hull, x)</code> 以二分搜找出所有直線在 x 的最大值，時間複雜度 O(log n)，查詢的 x 遞增時可以改用只往後移的指標。</p><p>至少需要一條直線，斜率與截距的絕對值不超過 10<sup>9</sup> 時，<code>useless</code> 交叉相乘的結果不超過 4·10<sup>18</sup>。</p>
+<div class="code-block">
+  <div class="code-block-header"><span class="code-block-lang">cpp</span><button class="code-copy-btn" type="button">複製</button></div>
+<pre><code><span class="tk-cm">// 直線 y = k·x + b</span>
+<span class="tk-kw">struct</span> Line {
+    <span class="tk-kw">llt</span> k, b;
+    <span class="tk-kw">llt</span> <span class="tk-fn">eval</span>(<span class="tk-kw">llt</span> x) <span class="tk-kw">const</span> {
+        <span class="tk-kw">return</span> k * x + b;
+    }
+};
+
+<span class="tk-cm">// 斜率 l1.k &lt; l2.k &lt; l3.k 時，判斷 l2 是否永遠不會是最大值</span>
+<span class="tk-kw">bool</span> <span class="tk-fn">useless</span>(<span class="tk-kw">const</span> Line&amp; l1, <span class="tk-kw">const</span> Line&amp; l2, <span class="tk-kw">const</span> Line&amp; l3) {
+    <span class="tk-cm">// l2 與 l3 的交點不在 l1 與 l2 的交點右邊，交叉相乘避免除法</span>
+    <span class="tk-kw">return</span> (l2.b - l3.b) * (l2.k - l1.k) &lt;= (l1.b - l2.b) * (l3.k - l2.k);
+}
+
+<span class="tk-cm">// 回傳上包絡線，由下到上是包絡線由左到右的各段</span>
+vector&lt;Line&gt; <span class="tk-fn">upperHull</span>(vector&lt;Line&gt; lines) {
+    <span class="tk-cm">// 依斜率由小到大排序，斜率相同時截距小的在前</span>
+    <span class="tk-fn">sort</span>(lines.<span class="tk-fn">begin</span>(), lines.<span class="tk-fn">end</span>(), [](<span class="tk-kw">const</span> Line&amp; p, <span class="tk-kw">const</span> Line&amp; q) {
+        <span class="tk-kw">if</span> (p.k != q.k) <span class="tk-kw">return</span> p.k &lt; q.k;
+        <span class="tk-kw">return</span> p.b &lt; q.b;
+    });
+    vector&lt;Line&gt; hull;
+    <span class="tk-kw">for</span> (<span class="tk-kw">const</span> Line&amp; l : lines) {
+        <span class="tk-cm">// 斜率相同時截距較大的線處處較高，移除堆疊頂端</span>
+        <span class="tk-kw">if</span> (!hull.<span class="tk-fn">empty</span>() &amp;&amp; hull.<span class="tk-fn">back</span>().k == l.k) hull.<span class="tk-fn">pop_back</span>();
+        <span class="tk-kw">while</span> (hull.<span class="tk-fn">size</span>() &gt;= <span class="tk-num">2</span> &amp;&amp; <span class="tk-fn">useless</span>(hull[hull.<span class="tk-fn">size</span>() - <span class="tk-num">2</span>], hull.<span class="tk-fn">back</span>(), l)) hull.<span class="tk-fn">pop_back</span>();
+        hull.<span class="tk-fn">push_back</span>(l);
+    }
+    <span class="tk-kw">return</span> hull;
+}
+
+<span class="tk-cm">// 所有直線在 x 的最大值</span>
+<span class="tk-kw">llt</span> <span class="tk-fn">queryHull</span>(<span class="tk-kw">const</span> vector&lt;Line&gt;&amp; hull, <span class="tk-kw">llt</span> x) {
+    <span class="tk-kw">int</span> lo = <span class="tk-num">0</span>, hi = hull.<span class="tk-fn">size</span>() - <span class="tk-num">1</span>;
+    <span class="tk-cm">// 二分搜最大值所在的直線，下一條線在 x 不低於目前的線時往右找</span>
+    <span class="tk-kw">while</span> (lo &lt; hi) {
+        <span class="tk-kw">int</span> mid = (lo + hi) / <span class="tk-num">2</span>;
+        <span class="tk-kw">if</span> (hull[mid].<span class="tk-fn">eval</span>(x) &lt;= hull[mid + <span class="tk-num">1</span>].<span class="tk-fn">eval</span>(x)) lo = mid + <span class="tk-num">1</span>;
+        <span class="tk-kw">else</span> hi = mid;
+    }
+    <span class="tk-kw">return</span> hull[lo].<span class="tk-fn">eval</span>(x);
+}</code></pre>
+</div>
+      </div>
+      <div class="cses-tpl" id="c09-tpl-8">
+        <h3>李超線段樹</h3>
+        <p>使用前以 <code>tree.assign(4 * (C + 1), Line{0, LLONG_MIN})</code> 建立位置 0 到 C 的樹，<code>insertLine(1, 0, C, line)</code> 加入整條直線，<code>insertSegment(1, 0, C, l, r, line)</code> 加入只在 [l, r] 有效的直線，<code>query(1, 0, C, x)</code> 查詢位置 x 的最大值。</p><p>加入直線與查詢都是 O(log C)，加入線段是 O(log<sup>2</sup> C)，查詢結果為 <code>LLONG_MIN</code> 代表位置 x 沒有任何有效的直線。</p><p>求最小值時把每條直線的 k 與 b 取負號後加入，查詢結果不是 <code>LLONG_MIN</code> 時再取負號即為答案。</p>
+<div class="code-block">
+  <div class="code-block-header"><span class="code-block-lang">cpp</span><button class="code-copy-btn" type="button">複製</button></div>
+<pre><code><span class="tk-cm">// 直線 y = k·x + b</span>
+<span class="tk-kw">struct</span> Line {
+    <span class="tk-kw">llt</span> k, b;
+    <span class="tk-kw">llt</span> <span class="tk-fn">eval</span>(<span class="tk-kw">llt</span> x) <span class="tk-kw">const</span> {
+        <span class="tk-kw">return</span> k * x + b;
+    }
+};
+
+vector&lt;Line&gt; tree;  <span class="tk-cm">// tree[v] 是節點 v 保留的直線，也就是在節點區間中點較高的那條</span>
+
+<span class="tk-cm">// 把直線 nw 放進節點 v 的子樹，節點 v 負責位置 [l, r]</span>
+<span class="tk-kw">void</span> <span class="tk-fn">insertLine</span>(<span class="tk-kw">int</span> v, <span class="tk-kw">int</span> l, <span class="tk-kw">int</span> r, Line nw) {
+    <span class="tk-kw">int</span> m = (l + r) / <span class="tk-num">2</span>;
+    <span class="tk-cm">// 在中點較高的直線留在節點，nw 換成中點較低的那條</span>
+    <span class="tk-kw">if</span> (nw.<span class="tk-fn">eval</span>(m) &gt; tree[v].<span class="tk-fn">eval</span>(m)) <span class="tk-fn">swap</span>(tree[v], nw);
+    <span class="tk-kw">if</span> (l == r) <span class="tk-kw">return</span>;
+    <span class="tk-cm">// 中點較低的直線只可能在一端較高，往那一側處理，兩端都不較高就捨棄</span>
+    <span class="tk-kw">if</span> (nw.<span class="tk-fn">eval</span>(l) &gt; tree[v].<span class="tk-fn">eval</span>(l)) <span class="tk-fn">insertLine</span>(<span class="tk-num">2</span> * v, l, m, nw);
+    <span class="tk-kw">else</span> <span class="tk-kw">if</span> (nw.<span class="tk-fn">eval</span>(r) &gt; tree[v].<span class="tk-fn">eval</span>(r)) <span class="tk-fn">insertLine</span>(<span class="tk-num">2</span> * v + <span class="tk-num">1</span>, m + <span class="tk-num">1</span>, r, nw);
+}
+
+<span class="tk-cm">// 只在 [ql, qr] 有效的直線，拆成完全落在 [ql, qr] 內的節點再各自插入</span>
+<span class="tk-kw">void</span> <span class="tk-fn">insertSegment</span>(<span class="tk-kw">int</span> v, <span class="tk-kw">int</span> l, <span class="tk-kw">int</span> r, <span class="tk-kw">int</span> ql, <span class="tk-kw">int</span> qr, Line nw) {
+    <span class="tk-kw">if</span> (qr &lt; l || r &lt; ql) <span class="tk-kw">return</span>;
+    <span class="tk-kw">if</span> (ql &lt;= l &amp;&amp; r &lt;= qr) {
+        <span class="tk-fn">insertLine</span>(v, l, r, nw);
+        <span class="tk-kw">return</span>;
+    }
+    <span class="tk-kw">int</span> m = (l + r) / <span class="tk-num">2</span>;
+    <span class="tk-fn">insertSegment</span>(<span class="tk-num">2</span> * v, l, m, ql, qr, nw);
+    <span class="tk-fn">insertSegment</span>(<span class="tk-num">2</span> * v + <span class="tk-num">1</span>, m + <span class="tk-num">1</span>, r, ql, qr, nw);
+}
+
+<span class="tk-cm">// 從根走到位置 x 的葉節點，沿路取各節點直線在 x 的最大值</span>
+<span class="tk-kw">llt</span> <span class="tk-fn">query</span>(<span class="tk-kw">int</span> v, <span class="tk-kw">int</span> l, <span class="tk-kw">int</span> r, <span class="tk-kw">int</span> x) {
+    <span class="tk-kw">llt</span> res = tree[v].<span class="tk-fn">eval</span>(x);
+    <span class="tk-kw">if</span> (l == r) <span class="tk-kw">return</span> res;
+    <span class="tk-kw">int</span> m = (l + r) / <span class="tk-num">2</span>;
+    <span class="tk-kw">if</span> (x &lt;= m) <span class="tk-kw">return</span> <span class="tk-fn">max</span>(res, <span class="tk-fn">query</span>(<span class="tk-num">2</span> * v, l, m, x));
+    <span class="tk-kw">return</span> <span class="tk-fn">max</span>(res, <span class="tk-fn">query</span>(<span class="tk-num">2</span> * v + <span class="tk-num">1</span>, m + <span class="tk-num">1</span>, r, x));
+}</code></pre>
+</div>
+      </div>
+    </section>
 
     <section class="references">
       <h2>參考資料</h2>
       <ul class="ref-list">
         <li><div><a href="https://cses.fi/problemset/" target="_blank" rel="noopener">CSES Problem Set</a><span class=ref-meta>本系列全部題目的出處，題目原文與線上判題</span></div></li>
         <li><div><a href="https://cses.fi/book/book.pdf" target="_blank" rel="noopener">Competitive Programmer&#x27;s Handbook（Antti Laaksonen）</a><span class=ref-meta>CSES 官方配套教材</span></div></li>
+        <li><div><a href="https://cp-algorithms.com/geometry/check-segments-intersection.html" target="_blank" rel="noopener">cp-algorithms：Check if two segments intersect</a><span class=ref-meta>以外積判斷兩條線段是否相交，包含四點共線的特例</span></div></li>
+        <li><div><a href="https://cp-algorithms.com/geometry/picks-theorem.html" target="_blank" rel="noopener">cp-algorithms：Pick&#x27;s Theorem</a><span class=ref-meta>Pick 定理的公式與證明</span></div></li>
+        <li><div><a href="https://cp-algorithms.com/geometry/convex-hull.html" target="_blank" rel="noopener">cp-algorithms：Convex Hull construction</a><span class=ref-meta>Graham 掃描與 Andrew 單調鏈兩種凸包演算法的實作</span></div></li>
+        <li><div><a href="https://cp-algorithms.com/geometry/convex_hull_trick.html" target="_blank" rel="noopener">cp-algorithms：Convex hull trick and Li Chao tree</a><span class=ref-meta>凸包優化與李超線段樹，兩者處理同一類直線最大值問題</span></div></li>
+        <li><div><a href="https://oi-wiki.org/ds/li-chao-tree/" target="_blank" rel="noopener">OI Wiki：李超线段树</a><span class=ref-meta>李超線段樹的插入過程，以及只在區間內有效的線段的處理方式</span></div></li>
       </ul>
     </section>
 
@@ -1432,6 +3547,9 @@ vector&lt;Event&gt; events;  <span class="tk-cm">// 依 x 座標與 type 排序<
           <li><a href="#p3430"><span class="num">14</span><span>Lines and Queries II</span></a></li>
           <li><a href="#p1741"><span class="num">15</span><span>Area of Rectangles</span></a></li>
           <li><a href="#p1742"><span class="num">16</span><span>Robot Path</span></a></li>
+          <li class="cses-index-sep"></li>
+          <li><a href="#techniques"><span class="num">◆</span><span>技巧總覽</span></a></li>
+          <li><a href="#templates"><span class="num">◆</span><span>模板速查</span></a></li>
       </ul>
     </div>
     <div class="aside-card">
