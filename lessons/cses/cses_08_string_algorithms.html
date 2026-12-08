@@ -21,7 +21,7 @@
     <p class="hero-desc">字串雜湊、KMP、Z 演算法、Manacher、Trie、AC 自動機、後綴數組與後綴自動機。<strong>這些演算法的共同目標是避免重複比對，把字串處理降到線性或近線性時間。</strong></p>
     <div class="hero-badges">
       <span class="hero-badge"><span class="dot"></span>第 8 / 14 堂</span>
-      <span class="hero-badge"><span class="dot"></span>約 94 分鐘</span>
+      <span class="hero-badge"><span class="dot"></span>約 145 分鐘</span>
       <span class="hero-badge"><span class="dot"></span>21 題</span>
     </div>
   </div>
@@ -52,6 +52,8 @@
       <li><a class="toc-link" href="#p2108">19 Substring Order I</a></li>
       <li><a class="toc-link" href="#p2109">20 Substring Order II</a></li>
       <li><a class="toc-link" href="#p2110">21 Substring Distribution</a></li>
+      <li><a class="toc-link" href="#techniques">技巧總覽</a></li>
+      <li><a class="toc-link" href="#templates">模板速查</a></li>
     </ul>
   </div>
 </nav>
@@ -59,7 +61,7 @@
 <main class="lesson-main">
   <article class="lesson-article">
 
-    <div class="callout callout-info"><div class="callout-icon">i</div><div class="callout-body"><strong>閱讀方式</strong>本堂收錄 CSES「String Algorithms」全部 21 題，順序與 CSES 題目列表相同。每題的「解題思路」與「AC 程式」預設摺疊，可先自行思考再展開對照。</div></div>
+    <div class="callout callout-info"><div class="callout-icon">i</div><div class="callout-body"><strong>閱讀方式</strong>本堂收錄 CSES「String Algorithms」全部 21 題，順序與 CSES 題目列表相同。每題的「解題思路」與「AC 程式」預設摺疊，可先自行思考再展開對照；本章用到的演算法與資料結構，整理在最後的「技巧總覽」與「模板速查」。</div></div>
 
     <section id="p1731" class="cses-problem">
       <span class="section-eyebrow">第 01 題 · Trie · DP</span>
@@ -1614,12 +1616,1707 @@ a</pre></div><div class="cses-sample"><div class="cses-sample-head">Output</div>
       </details>
     </section>
 
+    <section id="techniques" class="cses-techniques">
+      <span class="section-eyebrow">技巧總覽</span>
+      <h2>本章技巧總覽</h2>
+<div class="cses-tech" id="c08-trie">
+  <h3>Trie</h3>
+  <p>不少字串題需要在一大批單字中反覆查詢：某個字串是否在字典裡，或文字從某個位置開始的哪些前綴恰好是字典中的單字。把單字放進 <code>set&lt;string&gt;</code> 雖然可以查詢，但每次都要先取出子字串再做字串比較，同一個起點的不同長度也必須分開查詢。以 <a href="#p1731">Word Combinations</a> 為例，若每個起點都拿全部單字逐一比對，單字總長度 10<sup>6</sup> 乘上 5000 個起點，約需 5·10<sup>9</sup> 次字元比較，無法在時限內完成。</p>
+  <h4>核心想法</h4>
+  <p>Trie 是把字串逐字元存成一棵樹的結構。根節點代表空字串，每條邊標記一個字元，從根往下走經過的字元依序串起來，就是該節點代表的字串。有共同前綴的單字共用同一段路徑，例如 <code>ab</code> 與 <code>abab</code> 共用開頭的 a、b 兩條邊。每個單字最後一個字元所在的節點加上結尾標記 <code>isEnd</code>，代表從根走到這裡的字串是一個完整的單字。</p>
+  <p>查詢時從根出發，依序沿著字串的每個字元往下走。某一步的子節點不存在，代表字典中沒有任何單字以目前走過的字串開頭，可以立即停止。走完整個字串且停在有結尾標記的節點，該字串就是字典中的單字。同樣的走法也能從文字的位置 i 出發，沿著 s[i]、s[i+1]、… 一路往下走，途中每遇到一個結尾標記，就找到一個以位置 i 開頭的單字，一次走訪即可列出全部。</p>
+  <div class="diagram">
+    <svg viewBox="0 0 720 282" xmlns="http://www.w3.org/2000/svg" aria-label="ab、abab、c、cb 四個單字建成的 Trie，以及從 ababc 開頭往下走的路徑">
+      <defs>
+        <marker id="c08-trie-pur" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#7c3aed"/></marker>
+        <marker id="c08-trie-gray" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#6b6b7e"/></marker>
+      </defs>
+      <g font-family="JetBrains Mono, monospace">
+        <text x="24" y="26" font-family="Syne, sans-serif" font-size="14" font-weight="700" fill="#0a0a0f">字典 ab、abab、c、cb 建成的 Trie</text>
+        <line x1="85.5" y1="127.9" x2="173.2" y2="87.7" stroke="#7c3aed" stroke-width="2.4" marker-end="url(#c08-trie-pur)"/>
+        <text x="125" y="100.6" text-anchor="middle" font-size="13" fill="#7c3aed" font-weight="700">a</text>
+        <line x1="207" y1="80" x2="291.5" y2="80" stroke="#7c3aed" stroke-width="2.4" marker-end="url(#c08-trie-pur)"/>
+        <text x="250" y="72" text-anchor="middle" font-size="13" fill="#7c3aed" font-weight="700">b</text>
+        <line x1="327" y1="80" x2="411.5" y2="80" stroke="#7c3aed" stroke-width="2.4" marker-end="url(#c08-trie-pur)"/>
+        <text x="370" y="72" text-anchor="middle" font-size="13" fill="#7c3aed" font-weight="700">a</text>
+        <line x1="447" y1="80" x2="531.5" y2="80" stroke="#7c3aed" stroke-width="2.4" marker-end="url(#c08-trie-pur)"/>
+        <text x="490" y="72" text-anchor="middle" font-size="13" fill="#7c3aed" font-weight="700">b</text>
+        <line x1="85.5" y1="142.1" x2="173.2" y2="182.3" stroke="#6b6b7e" stroke-width="1.4" marker-end="url(#c08-trie-gray)"/>
+        <text x="135" y="155.6" text-anchor="middle" font-size="13" fill="#0a0a0f" font-weight="700">c</text>
+        <line x1="207" y1="190" x2="291.5" y2="190" stroke="#6b6b7e" stroke-width="1.4" marker-end="url(#c08-trie-gray)"/>
+        <text x="250" y="182" text-anchor="middle" font-size="13" fill="#0a0a0f" font-weight="700">b</text>
+        <circle cx="70" cy="135" r="17" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.5"/>
+        <text x="70" y="139.7" text-anchor="middle" font-size="13" fill="#0a0a0f" font-weight="700">0</text>
+        <text x="70" y="171" text-anchor="middle" font-size="12" fill="#6b6b7e">根</text>
+        <circle cx="190" cy="80" r="17" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.5"/>
+        <text x="190" y="84.7" text-anchor="middle" font-size="13" fill="#0a0a0f" font-weight="700">1</text>
+        <text x="190" y="115" text-anchor="middle" font-size="12" fill="#6b6b7e">a</text>
+        <circle cx="310" cy="80" r="17" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.8"/>
+        <text x="310" y="84.7" text-anchor="middle" font-size="13" fill="#4c1d95" font-weight="700">2</text>
+        <text x="310" y="115" text-anchor="middle" font-size="12" fill="#6b6b7e">ab</text>
+        <circle cx="430" cy="80" r="17" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.5"/>
+        <text x="430" y="84.7" text-anchor="middle" font-size="13" fill="#0a0a0f" font-weight="700">3</text>
+        <text x="430" y="115" text-anchor="middle" font-size="12" fill="#6b6b7e">aba</text>
+        <circle cx="550" cy="80" r="17" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.8"/>
+        <text x="550" y="84.7" text-anchor="middle" font-size="13" fill="#4c1d95" font-weight="700">4</text>
+        <text x="550" y="115" text-anchor="middle" font-size="12" fill="#6b6b7e">abab</text>
+        <circle cx="190" cy="190" r="17" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.8"/>
+        <text x="190" y="194.7" text-anchor="middle" font-size="13" fill="#4c1d95" font-weight="700">5</text>
+        <text x="190" y="225" text-anchor="middle" font-size="12" fill="#6b6b7e">c</text>
+        <circle cx="310" cy="190" r="17" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.8"/>
+        <text x="310" y="194.7" text-anchor="middle" font-size="13" fill="#4c1d95" font-weight="700">6</text>
+        <text x="310" y="225" text-anchor="middle" font-size="12" fill="#6b6b7e">cb</text>
+        <line x1="569" y1="80" x2="612" y2="80" stroke="#ff3d1f" stroke-width="1.4" stroke-dasharray="4 3"/>
+        <text x="618" y="76" font-size="12" fill="#ff3d1f">c 沒有子節點</text>
+        <text x="618" y="94" font-size="12" fill="#ff3d1f">停止往下走</text>
+        <circle cx="40" cy="256" r="8" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.6"/>
+        <text x="54" y="260" font-size="12" fill="#6b6b7e">單字結尾（isEnd 為 true）</text>
+        <line x1="250" y1="256" x2="280" y2="256" stroke="#7c3aed" stroke-width="2.4"/>
+        <text x="290" y="260" font-size="12" fill="#6b6b7e">從 s[0] 沿 a、b、a、b 往下走，經過結尾 2 與 4</text>
+      </g>
+    </svg>
+    <div class="diagram-caption">圖：單字 ab、abab、c、cb 建成的 Trie，紫色節點是單字結尾。從 ababc 的開頭往下走，在節點 2 與節點 4 遇到單字結尾，下一個字元 c 沒有對應的子節點，走訪結束。</div>
+  </div>
+  <h4>逐步推演：Word Combinations</h4>
+  <p>令 <code>dp[i]</code> 為用單字拼出後綴 s[i..n−1] 的方法數，<code>dp[n] = 1</code> 代表空字串。從每個起點 i 沿 Trie 往下走，走到 s[j] 時若節點是單字結尾，代表 s[i..j] 是單字，就把 <code>dp[j + 1]</code> 加進 <code>dp[i]</code>。以字串 <code>ababc</code> 與上圖的字典為例，由後往前計算：</p>
+  <table>
+    <thead>
+      <tr><th>i</th><th>後綴</th><th>沿 Trie 往下走的結果</th><th>dp[i]</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>5</td><td>空字串</td><td>不放任何單字即可完成</td><td>1</td></tr>
+      <tr><td>4</td><td>c</td><td>c 是單字，接上 dp[5]</td><td>1</td></tr>
+      <tr><td>3</td><td>bc</td><td>根沒有 b 的子節點，立即停止</td><td>0</td></tr>
+      <tr><td>2</td><td>abc</td><td>ab 是單字，接上 dp[4]，之後沒有 c 的子節點</td><td>1</td></tr>
+      <tr><td>1</td><td>babc</td><td>根沒有 b 的子節點，立即停止</td><td>0</td></tr>
+      <tr><td>0</td><td>ababc</td><td>ab 接上 dp[2]，abab 接上 dp[4]</td><td>2</td></tr>
+    </tbody>
+  </table>
+  <h4>陣列實作</h4>
+  <p>競程中常用 <code>vector&lt;array&lt;int, 26&gt;&gt;</code> 存整棵樹，<code>trie[v][c]</code> 是節點 v 沿字元 c 往下走的子節點編號。根節點的編號是 0，而根不會是任何節點的子節點，因此可以用 0 代表子節點不存在，不需要另外的標記。新增節點時把一個全為 0 的 <code>array&lt;int, 26&gt;</code> 用 <code>push_back</code> 加到尾端，它的編號就是加入前的節點數。完整的插入與查詢函式收錄在本章模板速查。</p>
+  <div class="code-block">
+    <div class="code-block-header"><span class="code-block-lang">cpp</span><button class="code-copy-btn" type="button">複製</button></div>
+<pre><code><span class="tk-cm">// 沿著單字的字元往下走，子節點不存在就新增</span>
+<span class="tk-kw">int</span> v = <span class="tk-num">0</span>;
+<span class="tk-kw">for</span> (<span class="tk-kw">char</span> ch : w) {
+    <span class="tk-kw">int</span> c = ch - <span class="tk-st">'a'</span>;
+    <span class="tk-kw">if</span> (trie[v][c] == <span class="tk-num">0</span>) {
+        trie[v][c] = trie.<span class="tk-fn">size</span>();  <span class="tk-cm">// 新節點的編號是加入前的節點數</span>
+        trie.<span class="tk-fn">push_back</span>(array&lt;<span class="tk-kw">int</span>, <span class="tk-num">26</span>&gt;());
+        isEnd.<span class="tk-fn">push_back</span>(<span class="tk-kw">false</span>);
+    }
+    v = trie[v][c];
+}
+isEnd[v] = <span class="tk-kw">true</span>;  <span class="tk-cm">// 單字最後一個字元所在的節點</span></code></pre>
+  </div>
+  <h4>複雜度</h4>
+  <p>插入或查詢長度 L 的字串需要 O(L) 時間，與字典的大小無關。節點數不超過所有單字的總長度加 1，每個節點存 26 個 <code>int</code>。Word Combinations 中每個起點最多往下走 n 步，總計 O(n<sup>2</sup>)，n = 5000 時約 1.25·10<sup>7</sup> 步。</p>
+  <h4>變形與注意事項</h4>
+  <ul>
+    <li>字母集較大時，每個節點改用 <code>map&lt;char, int&gt;</code> 存子節點，記憶體與實際的邊數成正比，代價是每一步多了查找的時間。</li>
+    <li>把 <code>isEnd</code> 改成計數，可以處理重複插入的單字。插入時在路徑上的每個節點各加 1，則能統計以某個前綴開頭的單字數量。</li>
+    <li>把整數的二進位位元由高到低插入 Trie，可以逐位元貪心，找出與給定整數 XOR 最大的數。</li>
+    <li>Trie 加上失配指標就是 <a href="#c08-aho-corasick">AC 自動機</a>，可以在一段文字中同時比對所有單字。</li>
+  </ul>
+  <div class="callout callout-warn"><div class="callout-icon">!</div><div class="callout-body"><strong>注意記憶體與擴充成本</strong>每個節點固定佔 26 個 <code>int</code>，約 104 bytes，節點數 10<sup>6</sup> 時約 100 MB。<code>vector</code> 容量不足時會整批複製舊節點，節點數上限已知時，事先用 <code>reserve</code> 預留空間可以避免反覆複製，Word Combinations 的題解即採用這個做法。</div></div>
+  <p class="cses-related">本章相關題目：<a href="#p1731">Word Combinations</a>、<a href="#p2102">Finding Patterns</a>、<a href="#p2103">Counting Patterns</a>、<a href="#p2104">Pattern Positions</a>。</p>
+</div>
+
+<div class="cses-tech" id="c08-hashing">
+  <h3>字串雜湊</h3>
+  <p>判斷兩段子字串是否相同，逐字比較需要與長度成正比的時間。查詢很多時，例如 <a href="#p2420">Palindrome Queries</a> 有 2·10<sup>5</sup> 筆查詢、每段子字串最長 2·10<sup>5</sup> 個字元，逐字比較最壞需要約 4·10<sup>10</sup> 次運算。字串雜湊把字串轉換成一個整數，相同的字串必定得到相同的整數，因此可以用一次整數比較取代逐字比較。</p>
+  <h4>多項式雜湊與前綴雜湊</h4>
+  <p>把每個字元對應到一個正整數，例如直接使用 ASCII 碼，或把 a 到 z 對應到 1 到 26。長度 L 的字串 s 的多項式雜湊定義為 H(s) = (s<sub>0</sub>·B<sup>L−1</sup> + s<sub>1</sub>·B<sup>L−2</sup> + … + s<sub>L−1</sub>) mod M，其中 B 是底數、M 是模數，相當於把字串看成一個 B 進位的數字再取餘數。</p>
+  <p>定義前綴雜湊 <code>h[0] = 0</code>、<code>h[i + 1] = h[i] * B + s[i]</code>，也就是每加入一個字元，就把原本的值往左移一位再加上新字元。子字串 s[l..r−1] 的雜湊值可以由兩個前綴雜湊相減得到：H(s[l..r−1]) = h[r] − h[l]·B<sup>r−l</sup>。原因是 h[r] 裡前 l 個字元的貢獻，恰好是 h[l] 往左移了 r − l 位，扣掉之後只剩下 s[l..r−1] 的部分。事先算好 h 與 B 的各次方，任何子字串的雜湊值都能在 O(1) 時間取得。</p>
+  <div class="diagram">
+    <svg viewBox="0 0 720 318" xmlns="http://www.w3.org/2000/svg" aria-label="以 B 為 10 的前綴雜湊示意，子字串雜湊值等於兩個前綴雜湊值相減">
+      <g font-family="JetBrains Mono, monospace">
+        <text x="24" y="26" font-family="Syne, sans-serif" font-size="14" font-weight="700" fill="#0a0a0f">B = 10，字元值 a = 1、b = 2、c = 3 時，雜湊值就是十進位數字</text>
+        <text x="70" y="78" text-anchor="end" font-size="13" fill="#6b6b7e">s</text>
+        <rect x="90" y="52" width="40" height="36" rx="5" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+        <text x="110" y="75" text-anchor="middle" font-size="14" fill="#0a0a0f">a</text>
+        <text x="110" y="104" text-anchor="middle" font-size="11" fill="#6b6b7e">0</text>
+        <text x="110" y="122" text-anchor="middle" font-size="11" fill="#6b6b7e">值 1</text>
+        <rect x="134" y="52" width="40" height="36" rx="5" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+        <text x="154" y="75" text-anchor="middle" font-size="14" fill="#0a0a0f">b</text>
+        <text x="154" y="104" text-anchor="middle" font-size="11" fill="#6b6b7e">1</text>
+        <text x="154" y="122" text-anchor="middle" font-size="11" fill="#6b6b7e">值 2</text>
+        <rect x="178" y="52" width="40" height="36" rx="5" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+        <text x="198" y="75" text-anchor="middle" font-size="14" fill="#0a0a0f">c</text>
+        <text x="198" y="104" text-anchor="middle" font-size="11" fill="#6b6b7e">2</text>
+        <text x="198" y="122" text-anchor="middle" font-size="11" fill="#6b6b7e">值 3</text>
+        <rect x="222" y="52" width="40" height="36" rx="5" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+        <text x="242" y="75" text-anchor="middle" font-size="14" fill="#0a0a0f">a</text>
+        <text x="242" y="104" text-anchor="middle" font-size="11" fill="#6b6b7e">3</text>
+        <text x="242" y="122" text-anchor="middle" font-size="11" fill="#6b6b7e">值 1</text>
+        <rect x="266" y="52" width="40" height="36" rx="5" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+        <text x="286" y="75" text-anchor="middle" font-size="14" fill="#0a0a0f">b</text>
+        <text x="286" y="104" text-anchor="middle" font-size="11" fill="#6b6b7e">4</text>
+        <text x="286" y="122" text-anchor="middle" font-size="11" fill="#6b6b7e">值 2</text>
+        <text x="330" y="74" font-size="12" fill="#0a0a0f">h[i + 1] = h[i] × 10 + 第 i 個字元的值</text>
+        <text x="330" y="94" font-size="12" fill="#6b6b7e">每加一個字元，原本的值往左移一位</text>
+        <text x="70" y="167" text-anchor="end" font-size="13" fill="#6b6b7e">h</text>
+        <rect x="90" y="144" width="74" height="34" rx="5" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+        <text x="127" y="165.7" text-anchor="middle" font-size="13" fill="#0a0a0f">0</text>
+        <text x="127" y="194" text-anchor="middle" font-size="11" fill="#6b6b7e">h[0]</text>
+        <rect x="172" y="144" width="74" height="34" rx="5" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+        <text x="209" y="165.7" text-anchor="middle" font-size="13" fill="#0a0a0f">1</text>
+        <text x="209" y="194" text-anchor="middle" font-size="11" fill="#6b6b7e">h[1]</text>
+        <rect x="254" y="144" width="74" height="34" rx="5" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+        <text x="291" y="165.7" text-anchor="middle" font-size="13" fill="#0a0a0f">12</text>
+        <text x="291" y="194" text-anchor="middle" font-size="11" fill="#6b6b7e">h[2]</text>
+        <rect x="336" y="144" width="74" height="34" rx="5" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.2"/>
+        <text x="373" y="165.7" text-anchor="middle" font-size="13" fill="#4c1d95">123</text>
+        <text x="373" y="194" text-anchor="middle" font-size="11" fill="#6b6b7e">h[3]</text>
+        <rect x="418" y="144" width="74" height="34" rx="5" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+        <text x="455" y="165.7" text-anchor="middle" font-size="13" fill="#0a0a0f">1231</text>
+        <text x="455" y="194" text-anchor="middle" font-size="11" fill="#6b6b7e">h[4]</text>
+        <rect x="500" y="144" width="74" height="34" rx="5" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.2"/>
+        <text x="537" y="165.7" text-anchor="middle" font-size="13" fill="#4c1d95">12312</text>
+        <text x="537" y="194" text-anchor="middle" font-size="11" fill="#6b6b7e">h[5]</text>
+        <text x="266" y="232" text-anchor="end" font-size="12" fill="#6b6b7e">h[5]</text>
+        <text x="309" y="232" text-anchor="middle" font-size="14" fill="#0a0a0f">1</text>
+        <text x="335" y="232" text-anchor="middle" font-size="14" fill="#0a0a0f">2</text>
+        <text x="361" y="232" text-anchor="middle" font-size="14" fill="#0a0a0f">3</text>
+        <text x="387" y="232" text-anchor="middle" font-size="14" fill="#0a0a0f">1</text>
+        <text x="413" y="232" text-anchor="middle" font-size="14" fill="#0a0a0f">2</text>
+        <text x="266" y="258" text-anchor="end" font-size="12" fill="#6b6b7e">h[3] × 10²</text>
+        <text x="309" y="258" text-anchor="middle" font-size="14" fill="#0a0a0f">1</text>
+        <text x="335" y="258" text-anchor="middle" font-size="14" fill="#0a0a0f">2</text>
+        <text x="361" y="258" text-anchor="middle" font-size="14" fill="#0a0a0f">3</text>
+        <text x="387" y="258" text-anchor="middle" font-size="14" fill="#ff3d1f">0</text>
+        <text x="413" y="258" text-anchor="middle" font-size="14" fill="#ff3d1f">0</text>
+        <text x="286" y="258" text-anchor="middle" font-size="14" fill="#0a0a0f">−</text>
+        <line x1="276" y1="268" x2="426" y2="268" stroke="#0a0a0f" stroke-width="1.2"/>
+        <text x="266" y="290" text-anchor="end" font-size="12" fill="#6b6b7e">相減</text>
+        <rect x="375" y="274" width="24" height="24" rx="5" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.2"/>
+        <text x="387" y="291" text-anchor="middle" font-size="14" fill="#4c1d95">1</text>
+        <rect x="401" y="274" width="24" height="24" rx="5" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.2"/>
+        <text x="413" y="291" text-anchor="middle" font-size="14" fill="#4c1d95">2</text>
+        <text x="440" y="236" font-size="12" fill="#0a0a0f">s[3..4] = ab：h[5] − h[3] × 10² = 12</text>
+        <text x="440" y="258" font-size="12" fill="#0a0a0f">s[0..1] = ab：h[2] − h[0] × 10² = 12</text>
+        <text x="440" y="290" font-size="12" fill="#7c3aed">兩段都是 ab，雜湊值相同</text>
+      </g>
+    </svg>
+    <div class="diagram-caption">圖：取 B = 10 並讓 a、b、c 對應 1、2、3，前綴雜湊就是十進位數字。h[5] 扣掉左移兩位的 h[3]，剩下的 12 正是 s[3..4] = ab 的雜湊值，與 s[0..1] 的雜湊值相同。</div>
+  </div>
+  <h4>碰撞機率與模數的選擇</h4>
+  <p>不同的字串得到相同的雜湊值稱為碰撞。兩個長度 L 的不同字串，雜湊值之差是一個以 B 為變數、次數小於 L 的非零多項式，在模質數 M 之下最多只有 L − 1 個根，因此隨機選取 B 時，兩者碰撞的機率不超過 (L − 1) / M。</p>
+  <p>單次比較的碰撞機率很低，但一個程式可能做數十萬次比較，出錯的機率會累加。模數取 10<sup>9</sup>+7 時，L = 2·10<sup>5</sup> 的單次碰撞機率約 2·10<sup>−4</sup>，做 2·10<sup>5</sup> 次比較幾乎必定出錯。把 10<sup>5</sup> 個雜湊值放進集合互相比較時，依生日問題，碰撞的機率也接近 1。因此本章採用質數 M = 2<sup>61</sup> − 1，單次碰撞機率約 10<sup>−13</sup>。兩個小於 2<sup>61</sup> 的數相乘可達 2<sup>122</sup>，超過 <code>long long</code> 的範圍，需要先轉成 <code>__int128</code> 再取模。</p>
+  <h4>判斷迴文：正向與反向雜湊</h4>
+  <p>子字串是迴文，等價於它與反轉後的自己相同。對原字串與反轉字串各建一份前綴雜湊，就能在 O(1) 時間判斷任一段子字串是否為迴文，s[l..r−1] 反轉後恰好是反轉字串中的 [n − r, n − l) 這一段。</p>
+  <p>Palindrome Queries 還有修改字元的操作，前綴雜湊無法快速更新，因此題解改用 BIT 維護總和。BIT 又稱樹狀數組，可以在 O(log n) 時間完成單點修改與前綴和查詢。位置從 1 開始，第 i 個字元值記為 v<sub>i</sub>，正向總和中位置 i 的權重是 B<sup>i</sup>，反向總和中是 B<sup>n+1−i</sup>，修改一個字元只會改變兩個總和中各一項。查詢 [a, b] 時取出正向的區間總和 F 與反向的區間總和 R，兩者的次方範圍不同，因此比較 F·B<sup>n+1−b</sup> 與 R·B<sup>a</sup>，讓兩邊的次方對齊。以 n = 5、查詢 [2, 4] 為例，兩邊都乘上 B<sup>2</sup>：</p>
+  <table>
+    <thead>
+      <tr><th>次方</th><th>F·B<sup>2</sup> 的係數</th><th>R·B<sup>2</sup> 的係數</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>B<sup>4</sup></td><td>v<sub>2</sub></td><td>v<sub>4</sub></td></tr>
+      <tr><td>B<sup>5</sup></td><td>v<sub>3</sub></td><td>v<sub>3</sub></td></tr>
+      <tr><td>B<sup>6</sup></td><td>v<sub>4</sub></td><td>v<sub>2</sub></td></tr>
+    </tbody>
+  </table>
+  <p>兩者相等若且唯若 v<sub>2</sub> = v<sub>4</sub>，也就是 s[2..4] 是迴文。一般情況下，同一個次方在兩邊的係數分別是 v<sub>i</sub> 與對稱位置的 v<sub>a+b−i</sub>。這種交叉相乘的比較方式不需要除以 B 的次方，也就不需要計算模反元素。</p>
+  <h4>複雜度</h4>
+  <p>建立前綴雜湊需要 O(n) 時間與空間，之後每次取子字串的雜湊值是 O(1)。改用 BIT 支援修改時，修改與查詢都是 O(log n)。</p>
+  <h4>變形與注意事項</h4>
+  <ul>
+    <li>比較兩段子字串的字典序時，二分搜兩者最長共同前綴的長度，每次用雜湊判斷前綴是否相同，再比較下一個字元，共 O(log n)。</li>
+    <li>求最長的重複子字串時，答案長度具有單調性，可以二分搜長度 L，把所有長度 L 的子字串雜湊值放進集合檢查是否重複，共 O(n log n)。本章的 <a href="#p2106">Repeating Substring</a> 改用後綴數組求解。</li>
+    <li>字元值不要用 0。若 a 對應 0，<code>a</code> 與 <code>aa</code> 的雜湊值都是 0，比較不同長度的字串時會出錯。</li>
+    <li>也可以用兩個約 10<sup>9</sup> 的質數模數各算一次雜湊，合併成數對比較，效果與單一的大模數相近。</li>
+  </ul>
+  <div class="callout callout-warn"><div class="callout-icon">!</div><div class="callout-body"><strong>底數要隨機選取</strong>底數與模數都固定時，可以事先構造出碰撞的測資。以 <code>unsigned long long</code> 自然溢位當作模 2<sup>64</sup> 的寫法，不論底數為何都能構造出碰撞，例如底數為奇數時的 Thue–Morse 字串。本章題解以執行當下的時間作為亂數種子隨機選取底數，再搭配質數模數 2<sup>61</sup> − 1。</div></div>
+  <p class="cses-related">本章相關題目：<a href="#p2420">Palindrome Queries</a>。</p>
+</div>
+
+<div class="cses-tech" id="c08-prefix-function">
+  <h3>前綴函數與 KMP</h3>
+  <p>字串比對是在長度 n 的文字 t 中，找出長度 m 的模式字串 p 所有出現的位置。暴力做法在每個起點逐字元比對，最壞情況例如 t 與 p 都由 <code>a</code> 組成，每個起點都要比對 m 個字元，總計 O(nm)，n = 10<sup>6</sup>、m = 5·10<sup>5</sup> 時約需 2.5·10<sup>11</sup> 次比較。暴力做法的浪費在於比對失敗後，下一個起點又從頭比對，已經比對過的資訊全部丟棄。KMP 演算法利用 p 本身的結構，比對失敗時直接跳到下一個仍有可能成功的狀態，掃描 t 的指標從不回頭，總時間為 O(n + m)。</p>
+  <h4>border 與前綴函數</h4>
+  <p>字串的 border 是同時為前綴與後綴、但不是整個字串本身的子字串，例如 <code>abcab</code> 的 border 是 <code>ab</code>。前綴函數 <code>pi[i]</code> 是 s[0..i] 最長的 border 長度。以 s = <code>abcababcab</code> 為例：</p>
+  <table>
+    <thead>
+      <tr><th>i</th><th>0</th><th>1</th><th>2</th><th>3</th><th>4</th><th>5</th><th>6</th><th>7</th><th>8</th><th>9</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>s[i]</td><td>a</td><td>b</td><td>c</td><td>a</td><td>b</td><td>a</td><td>b</td><td>c</td><td>a</td><td>b</td></tr>
+      <tr><td>pi[i]</td><td>0</td><td>0</td><td>0</td><td>1</td><td>2</td><td>1</td><td>2</td><td>3</td><td>4</td><td>5</td></tr>
+    </tbody>
+  </table>
+  <p>border 有一個關鍵性質：若 u 是 s 的 border，v 是 u 的 border，則 v 也是 s 的 border。反過來，s 的任何一個比最長 border 短的 border，也一定是最長 border 的 border。因此 s 的所有 border 由長到短依序是 <code>pi[n - 1]</code>、<code>pi[pi[n - 1] - 1]</code>、…，一路往回跳到 0 為止。上例的 <code>pi[9] = 5</code> 對應 <code>abcab</code>，接著 <code>pi[4] = 2</code> 對應 <code>ab</code>，再往回是 <code>pi[1] = 0</code>，所以 border 的長度是 5 與 2。</p>
+  <h4>計算前綴函數</h4>
+  <p>由左到右計算。計算 <code>pi[i]</code> 時，令 j = <code>pi[i - 1]</code>，也就是 s[0..i−1] 最長的 border 長度。若 s[i] 等於 s[j]，這個 border 可以延長一個字元，<code>pi[i]</code> 就是 j + 1。若不相等，依 border 的性質改試次長的 border，把 j 改成 <code>pi[j - 1]</code> 再比較，直到相等或 j 變成 0。上例 i = 1、2 時 s[i] 與 s[0] 不同，值為 0，其餘的計算過程如下，只有 i = 5 需要往回跳：</p>
+  <table>
+    <thead>
+      <tr><th>i</th><th>s[i]</th><th>起始 j = pi[i−1]</th><th>比較過程</th><th>pi[i]</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>3</td><td>a</td><td>0</td><td>s[3] = s[0]</td><td>1</td></tr>
+      <tr><td>4</td><td>b</td><td>1</td><td>s[4] = s[1]</td><td>2</td></tr>
+      <tr><td>5</td><td>a</td><td>2</td><td>s[5] ≠ s[2]，j 跳到 pi[1] = 0，s[5] = s[0]</td><td>1</td></tr>
+      <tr><td>6</td><td>b</td><td>1</td><td>s[6] = s[1]</td><td>2</td></tr>
+      <tr><td>7</td><td>c</td><td>2</td><td>s[7] = s[2]</td><td>3</td></tr>
+      <tr><td>8</td><td>a</td><td>3</td><td>s[8] = s[3]</td><td>4</td></tr>
+      <tr><td>9</td><td>b</td><td>4</td><td>s[9] = s[4]</td><td>5</td></tr>
+    </tbody>
+  </table>
+  <h4>KMP 比對</h4>
+  <p>掃描 t 時用 j 記錄目前的相符長度，也就是 t 到目前位置為止的最後 j 個字元，恰好等於 p 的前 j 個字元。讀入 t[i] 時，若 t[i] 等於 p[j]，j 加一。若不相等，長度 j 的相符無法延長，下一個候選長度 L 必須讓 p 的前 L 個字元出現在 t 的末尾，而 t 的最後 j 個字元就是 p[0..j−1]，所以 p[0..L−1] 必須是 p[0..j−1] 的 border，最長的候選正是 <code>pi[j - 1]</code>。比它長、比 j 短的長度都不可能相符，跳過它們不會漏掉任何出現的位置。j 達到 m 時記錄一次出現，再令 j = <code>pi[m - 1]</code> 繼續掃描，重疊的出現也會被找到。</p>
+  <div class="diagram">
+    <svg viewBox="0 0 720 262" xmlns="http://www.w3.org/2000/svg" aria-label="KMP 比對失敗時，j 從 5 退到 pi[4] = 2，模式字串右移使 border ab 對齊，文字的指標不回頭">
+      <defs>
+        <marker id="c08-kmp-gray" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#6b6b7e"/></marker>
+      </defs>
+      <g font-family="JetBrains Mono, monospace">
+        <text x="24" y="26" font-family="Syne, sans-serif" font-size="14" font-weight="700" fill="#0a0a0f">比對失敗時 j 沿前綴函數往回跳，t 的指標 i 不回頭</text>
+        <text x="148" y="50" text-anchor="middle" font-size="11" fill="#6b6b7e">0</text>
+        <text x="188" y="50" text-anchor="middle" font-size="11" fill="#6b6b7e">1</text>
+        <text x="228" y="50" text-anchor="middle" font-size="11" fill="#6b6b7e">2</text>
+        <text x="268" y="50" text-anchor="middle" font-size="11" fill="#6b6b7e">3</text>
+        <text x="308" y="50" text-anchor="middle" font-size="11" fill="#6b6b7e">4</text>
+        <text x="348" y="50" text-anchor="middle" font-size="11" fill="#6b6b7e">5</text>
+        <text x="388" y="50" text-anchor="middle" font-size="11" fill="#6b6b7e">6</text>
+        <text x="428" y="50" text-anchor="middle" font-size="11" fill="#6b6b7e">7</text>
+        <text x="468" y="50" text-anchor="middle" font-size="11" fill="#6b6b7e">8</text>
+        <text x="116" y="79" text-anchor="end" font-size="13" fill="#6b6b7e">t</text>
+        <rect x="130" y="56" width="36" height="34" rx="5" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+        <text x="148" y="78" text-anchor="middle" font-size="14" fill="#0a0a0f">a</text>
+        <rect x="170" y="56" width="36" height="34" rx="5" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+        <text x="188" y="78" text-anchor="middle" font-size="14" fill="#0a0a0f">b</text>
+        <rect x="210" y="56" width="36" height="34" rx="5" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+        <text x="228" y="78" text-anchor="middle" font-size="14" fill="#0a0a0f">c</text>
+        <rect x="250" y="56" width="36" height="34" rx="5" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+        <text x="268" y="78" text-anchor="middle" font-size="14" fill="#0a0a0f">a</text>
+        <rect x="290" y="56" width="36" height="34" rx="5" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+        <text x="308" y="78" text-anchor="middle" font-size="14" fill="#0a0a0f">b</text>
+        <rect x="330" y="56" width="36" height="34" rx="5" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+        <text x="348" y="78" text-anchor="middle" font-size="14" fill="#0a0a0f">c</text>
+        <rect x="370" y="56" width="36" height="34" rx="5" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+        <text x="388" y="78" text-anchor="middle" font-size="14" fill="#0a0a0f">a</text>
+        <rect x="410" y="56" width="36" height="34" rx="5" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+        <text x="428" y="78" text-anchor="middle" font-size="14" fill="#0a0a0f">b</text>
+        <rect x="450" y="56" width="36" height="34" rx="5" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+        <text x="468" y="78" text-anchor="middle" font-size="14" fill="#0a0a0f">d</text>
+        <line x1="348" y1="92" x2="348" y2="202" stroke="#ff3d1f" stroke-width="1.2" stroke-dasharray="4 3"/>
+        <text x="354" y="104" font-size="11" fill="#ff3d1f">i = 5</text>
+        <text x="116" y="133" text-anchor="end" font-size="12" fill="#6b6b7e">j = 5</text>
+        <rect x="130" y="110" width="36" height="34" rx="5" fill="#dcfce7" stroke="#15803d" stroke-width="1.2"/>
+        <text x="148" y="132" text-anchor="middle" font-size="14" fill="#14532d">a</text>
+        <rect x="170" y="110" width="36" height="34" rx="5" fill="#dcfce7" stroke="#15803d" stroke-width="1.2"/>
+        <text x="188" y="132" text-anchor="middle" font-size="14" fill="#14532d">b</text>
+        <rect x="210" y="110" width="36" height="34" rx="5" fill="#dcfce7" stroke="#15803d" stroke-width="1.2"/>
+        <text x="228" y="132" text-anchor="middle" font-size="14" fill="#14532d">c</text>
+        <rect x="250" y="110" width="36" height="34" rx="5" fill="#dcfce7" stroke="#15803d" stroke-width="1.2"/>
+        <text x="268" y="132" text-anchor="middle" font-size="14" fill="#14532d">a</text>
+        <rect x="290" y="110" width="36" height="34" rx="5" fill="#dcfce7" stroke="#15803d" stroke-width="1.2"/>
+        <text x="308" y="132" text-anchor="middle" font-size="14" fill="#14532d">b</text>
+        <rect x="330" y="110" width="36" height="34" rx="5" fill="#fafaf8" stroke="#ff3d1f" stroke-width="1.8"/>
+        <text x="348" y="132" text-anchor="middle" font-size="14" fill="#ff3d1f">d</text>
+        <text x="380" y="131" font-size="12" fill="#ff3d1f">d ≠ c，失配</text>
+        <text x="116" y="187" text-anchor="end" font-size="12" fill="#6b6b7e">j = 2</text>
+        <rect x="250" y="164" width="36" height="34" rx="5" fill="#ccfbf1" stroke="#0f766e" stroke-width="1.2"/>
+        <text x="268" y="186" text-anchor="middle" font-size="14" fill="#134e4a">a</text>
+        <rect x="290" y="164" width="36" height="34" rx="5" fill="#ccfbf1" stroke="#0f766e" stroke-width="1.2"/>
+        <text x="308" y="186" text-anchor="middle" font-size="14" fill="#134e4a">b</text>
+        <rect x="330" y="164" width="36" height="34" rx="5" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.8"/>
+        <text x="348" y="186" text-anchor="middle" font-size="14" fill="#4c1d95">c</text>
+        <rect x="370" y="164" width="36" height="34" rx="5" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+        <text x="388" y="186" text-anchor="middle" font-size="14" fill="#0a0a0f">a</text>
+        <rect x="410" y="164" width="36" height="34" rx="5" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+        <text x="428" y="186" text-anchor="middle" font-size="14" fill="#0a0a0f">b</text>
+        <rect x="450" y="164" width="36" height="34" rx="5" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+        <text x="468" y="186" text-anchor="middle" font-size="14" fill="#0a0a0f">d</text>
+        <path d="M250,200 L250,206 L326,206 L326,200" fill="none" stroke="#0f766e" stroke-width="1.3"/>
+        <text x="288" y="222" text-anchor="middle" font-size="12" fill="#0f766e">border ab 已知相符</text>
+        <path d="M148,148 Q170,176 244,181" fill="none" stroke="#6b6b7e" stroke-width="1.3" marker-end="url(#c08-kmp-gray)"/>
+        <text x="152" y="196" font-size="11" fill="#6b6b7e">右移 3 格</text>
+        <text x="540" y="70" font-size="12" fill="#0a0a0f" font-weight="700">p 的前綴函數</text>
+        <rect x="540" y="80" width="25" height="26" rx="5" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+        <text x="552.5" y="97.7" text-anchor="middle" font-size="13" fill="#0a0a0f">a</text>
+        <rect x="540" y="110" width="25" height="26" rx="5" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+        <text x="552.5" y="127.7" text-anchor="middle" font-size="13" fill="#0a0a0f">0</text>
+        <rect x="567" y="80" width="25" height="26" rx="5" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+        <text x="579.5" y="97.7" text-anchor="middle" font-size="13" fill="#0a0a0f">b</text>
+        <rect x="567" y="110" width="25" height="26" rx="5" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+        <text x="579.5" y="127.7" text-anchor="middle" font-size="13" fill="#0a0a0f">0</text>
+        <rect x="594" y="80" width="25" height="26" rx="5" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+        <text x="606.5" y="97.7" text-anchor="middle" font-size="13" fill="#0a0a0f">c</text>
+        <rect x="594" y="110" width="25" height="26" rx="5" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+        <text x="606.5" y="127.7" text-anchor="middle" font-size="13" fill="#0a0a0f">0</text>
+        <rect x="621" y="80" width="25" height="26" rx="5" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+        <text x="633.5" y="97.7" text-anchor="middle" font-size="13" fill="#0a0a0f">a</text>
+        <rect x="621" y="110" width="25" height="26" rx="5" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+        <text x="633.5" y="127.7" text-anchor="middle" font-size="13" fill="#0a0a0f">1</text>
+        <rect x="648" y="80" width="25" height="26" rx="5" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+        <text x="660.5" y="97.7" text-anchor="middle" font-size="13" fill="#0a0a0f">b</text>
+        <rect x="648" y="110" width="25" height="26" rx="5" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.2"/>
+        <text x="660.5" y="127.7" text-anchor="middle" font-size="13" fill="#4c1d95">2</text>
+        <rect x="675" y="80" width="25" height="26" rx="5" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+        <text x="687.5" y="97.7" text-anchor="middle" font-size="13" fill="#0a0a0f">d</text>
+        <rect x="675" y="110" width="25" height="26" rx="5" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+        <text x="687.5" y="127.7" text-anchor="middle" font-size="13" fill="#0a0a0f">0</text>
+        <text x="532" y="97" text-anchor="end" font-size="11" fill="#6b6b7e">p</text>
+        <text x="532" y="127" text-anchor="end" font-size="11" fill="#6b6b7e">pi</text>
+        <text x="540" y="160" font-size="12" fill="#6b6b7e">abcab 最長的 border</text>
+        <text x="540" y="178" font-size="12" fill="#6b6b7e">是 ab，pi[4] = 2</text>
+        <text x="540" y="206" font-size="12" fill="#7c3aed">接著比較 t[5] 與 p[2]</text>
+      </g>
+    </svg>
+    <div class="diagram-caption">圖：在 t = abcabcabd 中找 p = abcabd。p 的前 5 個字元相符後，d 與 c 失配。abcab 最長的 border 是 ab，j 從 5 退到 pi[4] = 2，相當於把 p 右移 3 格，接著直接比較 t[5] 與 p[2]，i 不必回頭。</div>
+  </div>
+  <h4>複雜度</h4>
+  <p>每處理一個字元，j 最多加一，而每次往回跳 j 至少減一，j 又不會小於 0，所以往回跳的總次數不超過 j 增加的總次數。計算前綴函數是 O(m)，掃描文字是 O(n)，合計 O(n + m)，額外空間 O(m)。</p>
+  <h4>本章題目的用法</h4>
+  <ul>
+    <li><a href="#p1753">String Matching</a>：直接以 KMP 計算出現次數，完整相符後令 j = <code>pi[m - 1]</code>，重疊的出現也會算到。</li>
+    <li><a href="#p1732">Finding Borders</a>：從 <code>pi[n - 1]</code> 一路往回跳得到所有 border，反轉後由小到大輸出。</li>
+    <li><a href="#p2107">String Functions</a>：題目的 π 函數就是前綴函數，計算後直接輸出。</li>
+    <li><a href="#p1112">Required Substring</a>：把每個相符長度接上每個字元後的結果預先算成 KMP 自動機，再對字串長度做 DP，詳見<a href="#c08-string-dp">字串上的計數 DP</a>。</li>
+  </ul>
+  <h4>變形與注意事項</h4>
+  <ul>
+    <li>週期與 border 互補：p &lt; n 時，長度 p 的前綴是週期，若且唯若長度 n − p 的前綴是 border。最小週期是 n − <code>pi[n - 1]</code>，若它整除 n，字串就是這個前綴重複多次組成。<a href="#p1733">Finding Periods</a> 也可以依此用前綴函數求解。</li>
+    <li>另一種常見寫法是把 p、一個不會出現的分隔字元 <code>#</code> 與 t 接成一個字串，計算整個字串的前綴函數，數值等於 m 的位置就是一次出現的結尾。</li>
+    <li>本章的 <code>pi[i]</code> 描述長度 i + 1 的前綴，部分資料把失配函數定義在長度 i 上，兩種定義的索引相差一，混用時容易出錯。</li>
+  </ul>
+  <div class="callout callout-tip"><div class="callout-icon">i</div><div class="callout-body"><strong>border 的 border 仍是 border</strong>計算前綴函數、KMP 失配時往回跳、列出所有 border，三者都只依賴這一個性質。長度 j 的相符失敗時，下一個值得嘗試的長度一定是 pi[j−1]，介於兩者之間的長度都已確定不可能。</div></div>
+  <p class="cses-related">本章相關題目：<a href="#p1753">String Matching</a>、<a href="#p1732">Finding Borders</a>、<a href="#p1112">Required Substring</a>、<a href="#p2107">String Functions</a>。</p>
+</div>
+
+<div class="cses-tech" id="c08-z-function">
+  <h3>Z 演算法</h3>
+  <p>Z 演算法在 O(n) 時間內算出陣列 <code>z</code>，<code>z[i]</code> 是從位置 i 開始的後綴與整個字串的最長共同前綴長度。它回答的是「從每個位置開始，能與開頭對齊多長」，與前綴函數「在每個位置結束」的觀點互補。逐一比較每個位置需要 O(n<sup>2</sup>)，例如 aaa…a 中每個位置都會一路比到字串結尾。本章依 String Functions 的規定，令 <code>z[0] = 0</code>。</p>
+  <h4>核心想法：重複利用相符區段</h4>
+  <p>計算過程中維護區間 [l, r)，它是目前找到的區段 [i, i + z[i]) 之中右端點最遠的一段，滿足 s[l..r−1] 與 s[0..r−l−1] 相同。計算 <code>z[i]</code> 的步驟如下：</p>
+  <ul>
+    <li>若 i &lt; r，位置 i 落在相符區段內，s[i..r−1] 與開頭的 s[i−l..r−l−1] 相同，而 <code>z[i - l]</code> 已經算過，所以 <code>z[i]</code> 至少是 min(z[i−l], r − i)。取最小值是因為 r 之後的字元還沒有比較過。</li>
+    <li>從這個下界開始逐字元往後比較，相同就把 <code>z[i]</code> 加一。</li>
+    <li>比較結束後若 i + z[i] 超過 r，就把區間更新成 [i, i + z[i])。</li>
+  </ul>
+  <div class="diagram">
+    <svg viewBox="0 0 720 222" xmlns="http://www.w3.org/2000/svg" aria-label="Z 演算法的相符區段：s[4..6] 與開頭 s[0..2] 相同，位置 5 對應到位置 1">
+      <defs>
+        <marker id="c08-z-pur" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#7c3aed"/></marker>
+      </defs>
+      <g font-family="JetBrains Mono, monospace">
+        <text x="24" y="26" font-family="Syne, sans-serif" font-size="14" font-weight="700" fill="#0a0a0f">i 落在 [l, r) 之內時，z[i] 至少是 min(z[i − l], r − i)</text>
+        <text x="101" y="94" text-anchor="middle" font-size="11" fill="#6b6b7e">0</text>
+        <text x="147" y="94" text-anchor="middle" font-size="11" fill="#6b6b7e">1</text>
+        <text x="193" y="94" text-anchor="middle" font-size="11" fill="#6b6b7e">2</text>
+        <text x="239" y="94" text-anchor="middle" font-size="11" fill="#6b6b7e">3</text>
+        <text x="285" y="94" text-anchor="middle" font-size="11" fill="#6b6b7e">4</text>
+        <text x="331" y="94" text-anchor="middle" font-size="11" fill="#6b6b7e">5</text>
+        <text x="377" y="94" text-anchor="middle" font-size="11" fill="#6b6b7e">6</text>
+        <text x="68" y="125" text-anchor="end" font-size="13" fill="#6b6b7e">s</text>
+        <rect x="80" y="102" width="42" height="36" rx="5" fill="#ccfbf1" stroke="#0f766e" stroke-width="1.2"/>
+        <text x="101" y="125" text-anchor="middle" font-size="14" fill="#134e4a">a</text>
+        <rect x="126" y="102" width="42" height="36" rx="5" fill="#ccfbf1" stroke="#7c3aed" stroke-width="2.4"/>
+        <text x="147" y="125" text-anchor="middle" font-size="14" fill="#134e4a">a</text>
+        <rect x="172" y="102" width="42" height="36" rx="5" fill="#ccfbf1" stroke="#0f766e" stroke-width="1.2"/>
+        <text x="193" y="125" text-anchor="middle" font-size="14" fill="#134e4a">b</text>
+        <rect x="218" y="102" width="42" height="36" rx="5" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+        <text x="239" y="125" text-anchor="middle" font-size="14" fill="#0a0a0f">a</text>
+        <rect x="264" y="102" width="42" height="36" rx="5" fill="#ccfbf1" stroke="#0f766e" stroke-width="1.2"/>
+        <text x="285" y="125" text-anchor="middle" font-size="14" fill="#134e4a">a</text>
+        <rect x="310" y="102" width="42" height="36" rx="5" fill="#ccfbf1" stroke="#7c3aed" stroke-width="2.4"/>
+        <text x="331" y="125" text-anchor="middle" font-size="14" fill="#134e4a">a</text>
+        <rect x="356" y="102" width="42" height="36" rx="5" fill="#ccfbf1" stroke="#0f766e" stroke-width="1.2"/>
+        <text x="377" y="125" text-anchor="middle" font-size="14" fill="#134e4a">b</text>
+        <text x="68" y="164" text-anchor="end" font-size="13" fill="#6b6b7e">z</text>
+        <text x="101" y="164" text-anchor="middle" font-size="13" fill="#6b6b7e">0</text>
+        <text x="147" y="164" text-anchor="middle" font-size="13" fill="#6b6b7e">1</text>
+        <text x="193" y="164" text-anchor="middle" font-size="13" fill="#6b6b7e">0</text>
+        <text x="239" y="164" text-anchor="middle" font-size="13" fill="#6b6b7e">2</text>
+        <text x="285" y="164" text-anchor="middle" font-size="13" fill="#6b6b7e">3</text>
+        <text x="331" y="164" text-anchor="middle" font-size="13" fill="#6b6b7e">1</text>
+        <text x="377" y="164" text-anchor="middle" font-size="13" fill="#6b6b7e">0</text>
+        <path d="M264,80 L264,74 L398,74 L398,80" fill="none" stroke="#0f766e" stroke-width="1.3"/>
+        <text x="331" y="67" text-anchor="middle" font-size="12" fill="#0f766e">[l, r) = [4, 7)</text>
+        <path d="M80,80 L80,74 L214,74 L214,80" fill="none" stroke="#0f766e" stroke-width="1.3"/>
+        <text x="147" y="67" text-anchor="middle" font-size="12" fill="#0f766e">s[0..2] 與區段內容相同</text>
+        <path d="M147,174 Q239,214 331,176" fill="none" stroke="#7c3aed" stroke-width="1.4" marker-end="url(#c08-z-pur)"/>
+        <text x="239" y="210" text-anchor="middle" font-size="11" fill="#7c3aed">i − l = 1</text>
+        <text x="430" y="94" font-size="12" fill="#0a0a0f" font-weight="700">計算 z[5]，此時 [l, r) = [4, 7)</text>
+        <text x="430" y="118" font-size="12" fill="#0a0a0f">z[1] = 1，r − i = 7 − 5 = 2</text>
+        <text x="430" y="140" font-size="12" fill="#0a0a0f">下界 min(1, 2) = 1</text>
+        <text x="430" y="162" font-size="12" fill="#6b6b7e">z[1] 小於 r − i，對應位置在區段內</text>
+        <text x="430" y="182" font-size="12" fill="#6b6b7e">就已失配，z[5] 恰好是 1</text>
+      </g>
+    </svg>
+    <div class="diagram-caption">圖：s = aabaaab 計算到 i = 5 時，相符區段是 [4, 7)，內容 aab 與開頭的 s[0..2] 相同，位置 5 對應位置 1。z[1] = 1 小於 r − i = 2，對應位置在區段內就已失配，因此 z[5] 恰好是 1，不必再比較。</div>
+  </div>
+  <h4>逐步推演</h4>
+  <p>以 s = <code>aabaaab</code> 為例，完整的計算過程如下：</p>
+  <table>
+    <thead>
+      <tr><th>i</th><th>與相符區段的關係</th><th>下界</th><th>成功比較次數</th><th>z[i]</th><th>更新後的 [l, r)</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>1</td><td>在 r 之外</td><td>0</td><td>1</td><td>1</td><td>[1, 2)</td></tr>
+      <tr><td>2</td><td>在 r 之外</td><td>0</td><td>0</td><td>0</td><td>[1, 2)</td></tr>
+      <tr><td>3</td><td>在 r 之外</td><td>0</td><td>2</td><td>2</td><td>[3, 5)</td></tr>
+      <tr><td>4</td><td>在 [3, 5) 內，對應 z[1]</td><td>min(1, 1) = 1</td><td>2</td><td>3</td><td>[4, 7)</td></tr>
+      <tr><td>5</td><td>在 [4, 7) 內，對應 z[1]</td><td>min(1, 2) = 1</td><td>0</td><td>1</td><td>[4, 7)</td></tr>
+      <tr><td>6</td><td>在 [4, 7) 內，對應 z[2]</td><td>min(0, 1) = 0</td><td>0</td><td>0</td><td>[4, 7)</td></tr>
+    </tbody>
+  </table>
+  <p>i = 4 時下界恰好等於 r − i，需要繼續往後比較，區段因此推進到字串結尾。i = 5、6 的對應位置在區段內就已失配，結果直接沿用，不需要任何成功的比較。</p>
+  <h4>複雜度</h4>
+  <p>若 z[i−l] &lt; r − i，第一次比較必定失敗。其餘情況的比較都從位置 r 或更右邊開始，每次成功比較都會讓新的右端點往右推進一格。r 只增不減且不超過 n，所以成功比較的總次數不超過 n，失敗的比較每個位置最多一次，總時間 O(n)。</p>
+  <h4>本章題目的用法</h4>
+  <ul>
+    <li><a href="#p1733">Finding Periods</a>：長度 p 的前綴是週期，等價於所有 0 ≤ i &lt; n − p 都有 s[i] = s[i+p]，也就是 <code>z[p]</code> 等於 n − p。整個字串本身一定是週期。</li>
+    <li><a href="#p2107">String Functions</a>：題目的 z 函數直接輸出，z(1) 依題意為 0。</li>
+  </ul>
+  <h4>變形與注意事項</h4>
+  <ul>
+    <li>字串比對：對 p、<code>#</code>、t 接起來的字串計算 <code>z</code>，值等於 m 的位置就是 p 的一次出現。</li>
+    <li><code>z</code> 陣列與前綴函數可以互相轉換，能用其中一個解的題目，通常也能用另一個解。</li>
+    <li><code>z[0]</code> 的慣例不一，本章設為 0，部分資料設為 n。判斷週期時迴圈從 p = 1 開始，不受影響。</li>
+  </ul>
+  <div class="callout callout-info"><div class="callout-icon">i</div><div class="callout-body"><strong>Z 演算法與前綴函數的選擇</strong>需要知道「從每個位置開始，與開頭相符多長」時用 Z 演算法，例如判斷週期。需要知道「在每個位置結束，與開頭相符多長」，或需要比對失敗後的轉移時用前綴函數，例如 KMP 比對與 KMP 自動機。</div></div>
+  <p class="cses-related">本章相關題目：<a href="#p1733">Finding Periods</a>、<a href="#p2107">String Functions</a>。</p>
+</div>
+
+<div class="cses-tech" id="c08-min-rotation">
+  <h3>最小表示法</h3>
+  <p>把字串開頭的字元逐一移到結尾，可以得到字串的 n 個旋轉，最小表示法是指其中字典序最小的旋轉。把 s 複製一份接在後面得到 t = s + s，從位置 i 開始的旋轉就是 t[i..i+n−1]，不需要另外建出每個旋轉。逐一比較 n 個旋轉，每次比較最多 n 個字元，需要 O(n<sup>2</sup>)，n = 10<sup>6</sup> 時無法完成。</p>
+  <h4>核心想法：一次排除一整段起點</h4>
+  <p>同時維護兩個候選起點 i 與 j，並用 k 記錄從 i 與 j 開始的兩個旋轉目前相同的長度，每次比較 t[i+k] 與 t[j+k]：</p>
+  <ul>
+    <li>相等時 k 加一，繼續比較下一個字元。</li>
+    <li>若 t[i+k] &gt; t[j+k]，從 i 開始的旋轉比從 j 開始的大。更進一步，對 0 到 k 之間的每個 d，從 i+d 開始的旋轉與從 j+d 開始的旋轉前 k − d 個字元相同，接著同樣是 t[i+k] &gt; t[j+k]，所以前者一定比較大。因此 i 到 i+k 這 k + 1 個起點都不可能是答案，i 直接跳到 i + k + 1。</li>
+    <li>若 t[i+k] &lt; t[j+k]，同理 j 跳到 j + k + 1。</li>
+    <li>跳完後若 i 與 j 相等，把 j 加一，讓兩個候選起點保持不同，再把 k 歸零。</li>
+  </ul>
+  <p>被跳過的起點都確定大於某個旋轉，不可能是最小值。當 i 或 j 超過 n − 1，0 到 n − 1 之中只剩另一個起點沒有被排除，它就是答案。若 k 達到 n，代表兩個旋轉完全相同，字串具有週期性，兩者都是最小的旋轉。最後的答案是 min(i, j)。</p>
+  <div class="diagram">
+    <svg viewBox="0 0 720 252" xmlns="http://www.w3.org/2000/svg" aria-label="最小表示法：從 0 與 4 開始的旋轉前 3 個字元相同，第 4 個字元 c 大於 b，起點 0 到 3 全部排除">
+      <g font-family="JetBrains Mono, monospace">
+        <text x="24" y="26" font-family="Syne, sans-serif" font-size="14" font-weight="700" fill="#0a0a0f">t[i + k] > t[j + k] 時，起點 i 到 i + k 全部排除</text>
+        <text x="90" y="92" text-anchor="middle" font-size="11" fill="#6b6b7e">0</text>
+        <text x="134" y="92" text-anchor="middle" font-size="11" fill="#6b6b7e">1</text>
+        <text x="178" y="92" text-anchor="middle" font-size="11" fill="#6b6b7e">2</text>
+        <text x="222" y="92" text-anchor="middle" font-size="11" fill="#6b6b7e">3</text>
+        <text x="266" y="92" text-anchor="middle" font-size="11" fill="#6b6b7e">4</text>
+        <text x="310" y="92" text-anchor="middle" font-size="11" fill="#6b6b7e">5</text>
+        <text x="354" y="92" text-anchor="middle" font-size="11" fill="#6b6b7e">6</text>
+        <text x="398" y="92" text-anchor="middle" font-size="11" fill="#6b6b7e">7</text>
+        <text x="442" y="92" text-anchor="middle" font-size="11" fill="#6b6b7e">8</text>
+        <text x="486" y="92" text-anchor="middle" font-size="11" fill="#6b6b7e">9</text>
+        <text x="530" y="92" text-anchor="middle" font-size="11" fill="#6b6b7e">10</text>
+        <text x="574" y="92" text-anchor="middle" font-size="11" fill="#6b6b7e">11</text>
+        <text x="58" y="121" text-anchor="end" font-size="13" fill="#6b6b7e">t</text>
+        <rect x="70" y="100" width="40" height="34" rx="5" fill="#dcfce7" stroke="#15803d" stroke-width="1.2"/>
+        <text x="90" y="122" text-anchor="middle" font-size="14" fill="#14532d">a</text>
+        <rect x="114" y="100" width="40" height="34" rx="5" fill="#dcfce7" stroke="#15803d" stroke-width="1.2"/>
+        <text x="134" y="122" text-anchor="middle" font-size="14" fill="#14532d">b</text>
+        <rect x="158" y="100" width="40" height="34" rx="5" fill="#dcfce7" stroke="#15803d" stroke-width="1.2"/>
+        <text x="178" y="122" text-anchor="middle" font-size="14" fill="#14532d">a</text>
+        <rect x="202" y="100" width="40" height="34" rx="5" fill="#fafaf8" stroke="#ff3d1f" stroke-width="1.8"/>
+        <text x="222" y="122" text-anchor="middle" font-size="14" fill="#ff3d1f">c</text>
+        <rect x="246" y="100" width="40" height="34" rx="5" fill="#dcfce7" stroke="#15803d" stroke-width="1.2"/>
+        <text x="266" y="122" text-anchor="middle" font-size="14" fill="#14532d">a</text>
+        <rect x="290" y="100" width="40" height="34" rx="5" fill="#dcfce7" stroke="#15803d" stroke-width="1.2"/>
+        <text x="310" y="122" text-anchor="middle" font-size="14" fill="#14532d">b</text>
+        <rect x="334" y="100" width="40" height="34" rx="5" fill="#dcfce7" stroke="#15803d" stroke-width="1.2"/>
+        <text x="354" y="122" text-anchor="middle" font-size="14" fill="#14532d">a</text>
+        <rect x="378" y="100" width="40" height="34" rx="5" fill="#fafaf8" stroke="#ff3d1f" stroke-width="1.8"/>
+        <text x="398" y="122" text-anchor="middle" font-size="14" fill="#ff3d1f">b</text>
+        <rect x="422" y="100" width="40" height="34" rx="5" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+        <text x="442" y="122" text-anchor="middle" font-size="14" fill="#0a0a0f">a</text>
+        <rect x="466" y="100" width="40" height="34" rx="5" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+        <text x="486" y="122" text-anchor="middle" font-size="14" fill="#0a0a0f">c</text>
+        <rect x="510" y="100" width="40" height="34" rx="5" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+        <text x="530" y="122" text-anchor="middle" font-size="14" fill="#0a0a0f">a</text>
+        <rect x="554" y="100" width="40" height="34" rx="5" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+        <text x="574" y="122" text-anchor="middle" font-size="14" fill="#0a0a0f">b</text>
+        <line x1="332" y1="52" x2="332" y2="146" stroke="#6b6b7e" stroke-width="1.2" stroke-dasharray="4 3"/>
+        <text x="338" y="56" font-size="11" fill="#6b6b7e">s + s 的分界（n = 6）</text>
+        <path d="M70,80 L70,74 L330,74 L330,80" fill="none" stroke="#0a0a0f" stroke-width="1.3"/>
+        <text x="200" y="67" text-anchor="middle" font-size="12" fill="#0a0a0f">從 i = 0 開始：abacab</text>
+        <path d="M246,138 L246,144 L506,144 L506,138" fill="none" stroke="#0a0a0f" stroke-width="1.3"/>
+        <text x="376" y="160" text-anchor="middle" font-size="12" fill="#0a0a0f">從 j = 4 開始：ababac</text>
+        <text x="222" y="180" text-anchor="middle" font-size="12" fill="#ff3d1f">c > b</text>
+        <line x1="83" y1="197" x2="97" y2="211" stroke="#ff3d1f" stroke-width="1.8"/>
+        <line x1="97" y1="197" x2="83" y2="211" stroke="#ff3d1f" stroke-width="1.8"/>
+        <line x1="127" y1="197" x2="141" y2="211" stroke="#ff3d1f" stroke-width="1.8"/>
+        <line x1="141" y1="197" x2="127" y2="211" stroke="#ff3d1f" stroke-width="1.8"/>
+        <line x1="171" y1="197" x2="185" y2="211" stroke="#ff3d1f" stroke-width="1.8"/>
+        <line x1="185" y1="197" x2="171" y2="211" stroke="#ff3d1f" stroke-width="1.8"/>
+        <line x1="215" y1="197" x2="229" y2="211" stroke="#ff3d1f" stroke-width="1.8"/>
+        <line x1="229" y1="197" x2="215" y2="211" stroke="#ff3d1f" stroke-width="1.8"/>
+        <text x="70" y="236" font-size="12" fill="#0a0a0f">起點 0、1、2、3 的旋轉分別大於起點 4、5、6、7 的旋轉，i 直接跳到 i + k + 1 = 4</text>
+      </g>
+    </svg>
+    <div class="diagram-caption">圖：s = abacab，t = s + s。從 0 與 4 開始的旋轉前 3 個字元都是 aba，第 4 個字元 c 大於 b，因此起點 0 到 3 全部排除，i 直接跳到 4。</div>
+  </div>
+  <h4>逐步推演</h4>
+  <p>以 s = <code>abacab</code> 為例，n = 6：</p>
+  <table>
+    <thead>
+      <tr><th>步驟</th><th>i</th><th>j</th><th>相同長度 k</th><th>比較的字元</th><th>結果</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>1</td><td>0</td><td>1</td><td>0</td><td>t[0] = a &lt; t[1] = b</td><td>j 跳到 2</td></tr>
+      <tr><td>2</td><td>0</td><td>2</td><td>1</td><td>t[1] = b &lt; t[3] = c</td><td>j 跳到 4</td></tr>
+      <tr><td>3</td><td>0</td><td>4</td><td>3</td><td>t[3] = c &gt; t[7] = b</td><td>i 跳到 4，與 j 相同，j 改為 5</td></tr>
+      <tr><td>4</td><td>4</td><td>5</td><td>0</td><td>t[4] = a &lt; t[5] = b</td><td>j 跳到 6，超過 n − 1，結束</td></tr>
+    </tbody>
+  </table>
+  <p>答案是 min(4, 6) = 4，字典序最小的旋轉是 t[4..9] = <code>ababac</code>。</p>
+  <h4>複雜度</h4>
+  <p>每次比較不是讓 k 加一，就是結束這一輪並讓 i 或 j 增加 k + 1，所以每一輪的比較次數恰好等於這一輪跳躍的距離。i 與 j 只增不減，迴圈結束時都不超過 2n，總比較次數是 O(n)。額外空間是長度 2n 的 t。</p>
+  <h4>本章題目的用法</h4>
+  <ul>
+    <li><a href="#p1110">Minimal Rotation</a>：直接套用，輸出 t 從 min(i, j) 開始、長度 n 的子字串。</li>
+  </ul>
+  <h4>變形與注意事項</h4>
+  <ul>
+    <li>兩個字串互為旋轉，若且唯若兩者的最小表示法相同，可以用來判斷兩個環狀字串是否相同。</li>
+    <li>求字典序最大的旋轉時，把比較的方向反過來即可。</li>
+    <li>也可以用 Lyndon 分解的 Duval 演算法在 O(n) 時間求出，或對 s + s 建立後綴數組，取起點小於 n 的最小後綴。</li>
+  </ul>
+  <div class="callout callout-warn"><div class="callout-icon">!</div><div class="callout-body"><strong>迴圈必須在 k 達到 n 時停止</strong>字串有週期時，從 i 與 j 開始的旋轉完全相同，k 會一路增加。迴圈條件缺少 k &lt; n 時，t[i+k] 會讀到長度 2n 的範圍之外。</div></div>
+  <p class="cses-related">本章相關題目：<a href="#p1110">Minimal Rotation</a>。</p>
+</div>
+
+<div class="cses-tech" id="c08-manacher">
+  <h3>Manacher</h3>
+  <p>迴文是正著讀與反著讀都相同的字串。每個迴文都有一個對稱中心，長度為奇數時中心是正中間的字元，長度為偶數時中心落在正中間的兩個字元之間。樸素做法枚舉每個中心並向兩側擴展，但字串全是同一個字母時，每個中心都會擴展到邊界，總計 O(n<sup>2</sup>)，n = 10<sup>6</sup> 時約 5·10<sup>11</sup> 次比較。Manacher 演算法利用已知迴文的對稱性重複使用比較結果，在 O(n) 時間求出以每個位置為中心的最長迴文。</p>
+  <h4>插入分隔字元</h4>
+  <p>先在每兩個字元之間以及頭尾插入 <code>#</code>，得到長度 2n + 1 的字串 t，例如 <code>abaaba</code> 變成 <code>#a#b#a#a#b#a#</code>。原字串中偶數長度的迴文，在 t 中會以兩個字元之間的 <code>#</code> 為中心，因此只需要處理以某個位置為中心、向兩側等長擴展的迴文。</p>
+  <p>定義 <code>p[i]</code> 為 t 中以位置 i 為中心的最長迴文從中心到一端的字元數，包含中心本身。這個迴文一定以 <code>#</code> 開頭與結尾，因為若停在原字串的字元上，兩側的下一個字元都是 <code>#</code>，還能繼續擴展。所以它的 2p[i] − 1 個字元中有 p[i] 個 <code>#</code> 與 p[i] − 1 個原字串的字元，對應到原字串中長度為 p[i] − 1 的迴文，起點是 (i − p[i] + 1) / 2。</p>
+  <h4>鏡射</h4>
+  <p>由左到右計算 <code>p[i]</code>，過程中維護右端點最遠的已知迴文 t[l..r]。若 i 落在 [l, r] 之內，i 以這個迴文的中心為軸的對稱位置是 l + r − i。由於 t[l..r] 左右對稱，在 [l, r] 的範圍內，從 i 向兩側看到的字元與從對稱位置看到的完全相同，只是左右互換，因此 <code>p[i]</code> 至少是 min(p[l+r−i], r − i + 1)。取最小值是因為對稱性只在 [l, r] 之內成立，r 右邊的字元還沒有比較過。若 i 在 r 的右邊，<code>p[i]</code> 從 1 開始。得到下界之後再向兩側逐一比較，若新迴文的右端點 i + p[i] − 1 超過 r，就把 [l, r] 更新成這個迴文。</p>
+  <div class="diagram">
+    <svg viewBox="0 0 720 266" xmlns="http://www.w3.org/2000/svg" aria-label="Manacher 的鏡射：最右迴文 t[0..12] 之內，位置 9 的迴文與對稱位置 3 的迴文相同">
+      <defs>
+        <marker id="c08-manacher-pur" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#7c3aed"/></marker>
+      </defs>
+      <g font-family="JetBrains Mono, monospace">
+        <text x="24" y="26" font-family="Syne, sans-serif" font-size="14" font-weight="700" fill="#0a0a0f">最右迴文 [l, r] 之內，位置 i 與對稱位置 l + r − i 的情況相同</text>
+        <rect x="96" y="116" width="36" height="34" rx="5" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+        <text x="114" y="138" text-anchor="middle" font-size="14" fill="#6b6b7e">#</text>
+        <text x="114" y="166" text-anchor="middle" font-size="11" fill="#6b6b7e">0</text>
+        <text x="114" y="188" text-anchor="middle" font-size="13" fill="#6b6b7e">1</text>
+        <rect x="136" y="116" width="36" height="34" rx="5" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+        <text x="154" y="138" text-anchor="middle" font-size="14" fill="#0a0a0f">a</text>
+        <text x="154" y="166" text-anchor="middle" font-size="11" fill="#6b6b7e">1</text>
+        <text x="154" y="188" text-anchor="middle" font-size="13" fill="#6b6b7e">2</text>
+        <rect x="176" y="116" width="36" height="34" rx="5" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+        <text x="194" y="138" text-anchor="middle" font-size="14" fill="#6b6b7e">#</text>
+        <text x="194" y="166" text-anchor="middle" font-size="11" fill="#6b6b7e">2</text>
+        <text x="194" y="188" text-anchor="middle" font-size="13" fill="#6b6b7e">1</text>
+        <rect x="216" y="116" width="36" height="34" rx="5" fill="#ccfbf1" stroke="#7c3aed" stroke-width="2.4"/>
+        <text x="234" y="138" text-anchor="middle" font-size="14" fill="#134e4a">b</text>
+        <text x="234" y="166" text-anchor="middle" font-size="11" fill="#6b6b7e">3</text>
+        <text x="234" y="188" text-anchor="middle" font-size="13" fill="#7c3aed">4</text>
+        <rect x="256" y="116" width="36" height="34" rx="5" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+        <text x="274" y="138" text-anchor="middle" font-size="14" fill="#6b6b7e">#</text>
+        <text x="274" y="166" text-anchor="middle" font-size="11" fill="#6b6b7e">4</text>
+        <text x="274" y="188" text-anchor="middle" font-size="13" fill="#6b6b7e">1</text>
+        <rect x="296" y="116" width="36" height="34" rx="5" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+        <text x="314" y="138" text-anchor="middle" font-size="14" fill="#0a0a0f">a</text>
+        <text x="314" y="166" text-anchor="middle" font-size="11" fill="#6b6b7e">5</text>
+        <text x="314" y="188" text-anchor="middle" font-size="13" fill="#6b6b7e">2</text>
+        <rect x="336" y="116" width="36" height="34" rx="5" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.2"/>
+        <text x="354" y="138" text-anchor="middle" font-size="14" fill="#4c1d95">#</text>
+        <text x="354" y="166" text-anchor="middle" font-size="11" fill="#6b6b7e">6</text>
+        <text x="354" y="188" text-anchor="middle" font-size="13" fill="#6b6b7e">7</text>
+        <rect x="376" y="116" width="36" height="34" rx="5" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+        <text x="394" y="138" text-anchor="middle" font-size="14" fill="#0a0a0f">a</text>
+        <text x="394" y="166" text-anchor="middle" font-size="11" fill="#6b6b7e">7</text>
+        <text x="394" y="188" text-anchor="middle" font-size="13" fill="#6b6b7e">2</text>
+        <rect x="416" y="116" width="36" height="34" rx="5" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+        <text x="434" y="138" text-anchor="middle" font-size="14" fill="#6b6b7e">#</text>
+        <text x="434" y="166" text-anchor="middle" font-size="11" fill="#6b6b7e">8</text>
+        <text x="434" y="188" text-anchor="middle" font-size="13" fill="#6b6b7e">1</text>
+        <rect x="456" y="116" width="36" height="34" rx="5" fill="#ccfbf1" stroke="#7c3aed" stroke-width="2.4"/>
+        <text x="474" y="138" text-anchor="middle" font-size="14" fill="#134e4a">b</text>
+        <text x="474" y="166" text-anchor="middle" font-size="11" fill="#6b6b7e">9</text>
+        <text x="474" y="188" text-anchor="middle" font-size="13" fill="#7c3aed">4</text>
+        <rect x="496" y="116" width="36" height="34" rx="5" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+        <text x="514" y="138" text-anchor="middle" font-size="14" fill="#6b6b7e">#</text>
+        <text x="514" y="166" text-anchor="middle" font-size="11" fill="#6b6b7e">10</text>
+        <text x="514" y="188" text-anchor="middle" font-size="13" fill="#6b6b7e">1</text>
+        <rect x="536" y="116" width="36" height="34" rx="5" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+        <text x="554" y="138" text-anchor="middle" font-size="14" fill="#0a0a0f">a</text>
+        <text x="554" y="166" text-anchor="middle" font-size="11" fill="#6b6b7e">11</text>
+        <text x="554" y="188" text-anchor="middle" font-size="13" fill="#6b6b7e">2</text>
+        <rect x="576" y="116" width="36" height="34" rx="5" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+        <text x="594" y="138" text-anchor="middle" font-size="14" fill="#6b6b7e">#</text>
+        <text x="594" y="166" text-anchor="middle" font-size="11" fill="#6b6b7e">12</text>
+        <text x="594" y="188" text-anchor="middle" font-size="13" fill="#6b6b7e">1</text>
+        <text x="84" y="138" text-anchor="end" font-size="13" fill="#6b6b7e">t</text>
+        <text x="84" y="166" text-anchor="end" font-size="11" fill="#6b6b7e">i</text>
+        <text x="84" y="188" text-anchor="end" font-size="13" fill="#6b6b7e">p</text>
+        <path d="M96,70 L96,64 L612,64 L612,70" fill="none" stroke="#7c3aed" stroke-width="1.3"/>
+        <text x="354" y="57" text-anchor="middle" font-size="12" fill="#7c3aed">最右迴文 [l, r] = [0, 12]，中心 6</text>
+        <path d="M98,104 L98,98 L351,98 L351,104" fill="none" stroke="#0f766e" stroke-width="1.3"/>
+        <text x="224.5" y="91" text-anchor="middle" font-size="12" fill="#0f766e">以 3 為中心：p[3] = 4</text>
+        <path d="M357,104 L357,98 L610,98 L610,104" fill="none" stroke="#0f766e" stroke-width="1.3"/>
+        <text x="483.5" y="91" text-anchor="middle" font-size="12" fill="#0f766e">以 9 為中心：至少 4</text>
+        <path d="M234,198 Q354,252 474,200" fill="none" stroke="#7c3aed" stroke-width="1.4" marker-end="url(#c08-manacher-pur)"/>
+        <text x="354" y="250" text-anchor="middle" font-size="11" fill="#7c3aed">對稱位置 l + r − i = 0 + 12 − 9 = 3</text>
+      </g>
+    </svg>
+    <div class="diagram-caption">圖：t 的最右迴文是整個 t[0..12]，中心在 6。計算 p[9] 時，對稱位置是 0 + 12 − 9 = 3，以 3 為中心的迴文 #a#b#a# 完整落在 [l, r] 之內，因此以 9 為中心的迴文至少一樣長。</div>
+  </div>
+  <h4>逐步推演</h4>
+  <p>s = <code>abaaba</code> 的計算結果如下，最後一列是對應到原字串的迴文長度：</p>
+  <table>
+    <thead>
+      <tr><th>i</th><th>0</th><th>1</th><th>2</th><th>3</th><th>4</th><th>5</th><th>6</th><th>7</th><th>8</th><th>9</th><th>10</th><th>11</th><th>12</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>t[i]</td><td>#</td><td>a</td><td>#</td><td>b</td><td>#</td><td>a</td><td>#</td><td>a</td><td>#</td><td>b</td><td>#</td><td>a</td><td>#</td></tr>
+      <tr><td>p[i]</td><td>1</td><td>2</td><td>1</td><td>4</td><td>1</td><td>2</td><td>7</td><td>2</td><td>1</td><td>4</td><td>1</td><td>2</td><td>1</td></tr>
+      <tr><td>p[i] − 1</td><td>0</td><td>1</td><td>0</td><td>3</td><td>0</td><td>1</td><td>6</td><td>1</td><td>0</td><td>3</td><td>0</td><td>1</td><td>0</td></tr>
+    </tbody>
+  </table>
+  <p>最大的 p[6] = 7 對應原字串中長度 6 的迴文，起點是 (6 − 7 + 1) / 2 = 0，也就是整個 <code>abaaba</code>。i 從 7 開始都落在 [0, 12] 之內，下界直接取自對稱位置，例如 p[7] 取自 p[5]、p[9] 取自 p[3]，之後向外比較都在第一次就失敗或碰到邊界。</p>
+  <h4>複雜度</h4>
+  <p>若 p[l+r−i] &lt; r − i + 1，對稱位置的迴文在 [l, r] 之內就停止擴展，鏡射過來的 i 也會在第一次比較時失敗。只有下界等於 r − i + 1 或 i 在 r 右邊時才可能比較成功，這時比較的字元都在 r 的右邊，每次成功都讓新的右端點多往右一格。r 只會往右移動，最多移動 2n + 1 次，加上每個位置最多一次失敗的比較，總時間 O(n)。</p>
+  <h4>本章題目的用法</h4>
+  <ul>
+    <li><a href="#p1111">Longest Palindrome</a>：記錄 <code>p</code> 最大的位置 best，答案是原字串從 (best − p[best] + 1) / 2 開始、長度 p[best] − 1 的子字串。</li>
+    <li><a href="#p3138">All Palindromes</a>：要求以每個位置結尾的最長迴文。同一個中心的迴文一層包著一層，把某個中心的最長迴文頭尾各去掉一個字元，就得到同一個中心、結尾往左一格、長度少 2 的迴文。因此先把每個中心的最長迴文長度記在它的結尾位置，再由右往左令 <code>ans[e] = max(ans[e], ans[e + 1] - 2)</code>。</li>
+  </ul>
+  <h4>變形與注意事項</h4>
+  <ul>
+    <li>迴文子字串的個數，不同位置的出現分別計算，等於所有 p[i] / 2 的總和，除法取整數。以 t 的位置 i 為中心、對應到原字串的迴文長度可以是 p[i] − 1、p[i] − 3、…，其中大於 0 的恰好有 p[i] / 2 個。</li>
+    <li>不想插入 <code>#</code> 時，也可以分別計算奇數長度與偶數長度的兩個陣列，原理相同。</li>
+    <li>有修改操作時 Manacher 無法局部更新，<a href="#p2420">Palindrome Queries</a> 因此改用<a href="#c08-hashing">字串雜湊</a>搭配 BIT。</li>
+  </ul>
+  <div class="callout callout-tip"><div class="callout-icon">i</div><div class="callout-body"><strong>維護最右的已知區段</strong>Manacher 與 Z 演算法的共同想法是維護「目前延伸到最右邊的已知區段」。區段內的答案可以從對應位置直接取得，只有超出區段右端的部分才需要真正比較，右端點只會前進 O(n) 次，因此總時間是線性。</div></div>
+  <p class="cses-related">本章相關題目：<a href="#p1111">Longest Palindrome</a>、<a href="#p3138">All Palindromes</a>。</p>
+</div>
+
+<div class="cses-tech" id="c08-string-dp">
+  <h3>字串上的計數 DP</h3>
+  <p>本章有三題計數問題：用字典單字拼出字串的方法數、包含指定樣式的字串個數、相異子序列的個數。候選的數量都是指數級，無法逐一列舉，共同的解法是 DP，也就是動態規劃，把問題拆成規模較小的同類問題並記錄答案。關鍵在於找到足以決定未來的狀態，Word Combinations 是剩下的後綴，Required Substring 是目前與樣式重疊的長度，Distinct Subsequences 是子序列的結尾字元。</p>
+  <h4>切割 DP 搭配 Trie</h4>
+  <p><a href="#p1731">Word Combinations</a> 令 <code>dp[i]</code> 為拼出後綴 s[i..n−1] 的方法數。第一個單字必須是這個後綴的前綴，放完之後剩下更短的後綴，因此 <code>dp[i]</code> 是所有使 s[i..j] 為單字的 <code>dp[j + 1]</code> 總和。從位置 i 沿 <a href="#c08-trie">Trie</a> 往下走一次，就能找出所有這樣的 j。字典中的單字互不相同，第一個單字不同的拼法一定不同，直接相加不會重複計算。</p>
+  <h4>自動機上的 DP</h4>
+  <p><a href="#p1112">Required Substring</a> 要計算長度 n、包含樣式 p 的字串個數。由左到右逐一決定每個字元時，p 之後會不會出現，只取決於目前字串的結尾與 p 的開頭重疊了多少，重疊部分之前的字元不可能成為之後出現的 p 的一部分。因此狀態 j 定義為目前字串的後綴中，同時也是 p 的前綴的最長長度，另外用狀態 m 代表 p 已經出現過。比 j 短的重疊都是 p[0..j−1] 的 border，可以由 j 推得，所以只記錄最長的 j 即可。</p>
+  <p>處於狀態 j 時接上字元 c，若 c 等於 p[j]，狀態變成 j + 1，否則依 <a href="#c08-prefix-function">KMP</a> 的失配規則退回較短的重疊。把每個狀態接上每個字元的結果預先算成表格 <code>nxt[j][c]</code>，這張表稱為 KMP 自動機。</p>
+  <div class="diagram">
+    <svg viewBox="0 0 720 284" xmlns="http://www.w3.org/2000/svg" aria-label="樣式 ABAB 的 KMP 自動機，狀態 0 到 4，狀態 4 代表 ABAB 已經出現">
+      <defs>
+        <marker id="c08-kmpauto-gray" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#6b6b7e"/></marker>
+        <marker id="c08-kmpauto-pur" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#7c3aed"/></marker>
+      </defs>
+      <g font-family="JetBrains Mono, monospace">
+        <text x="24" y="26" font-family="Syne, sans-serif" font-size="14" font-weight="700" fill="#0a0a0f">樣式 ABAB 的 KMP 自動機：狀態 j 代表目前已匹配前 j 個字元</text>
+        <line x1="114" y1="140" x2="199.5" y2="140" stroke="#6b6b7e" stroke-width="1.5" marker-end="url(#c08-kmpauto-gray)"/>
+        <text x="157.5" y="133" text-anchor="middle" font-size="13" fill="#0a0a0f" font-weight="700">A</text>
+        <line x1="249" y1="140" x2="334.5" y2="140" stroke="#6b6b7e" stroke-width="1.5" marker-end="url(#c08-kmpauto-gray)"/>
+        <text x="292.5" y="133" text-anchor="middle" font-size="13" fill="#0a0a0f" font-weight="700">B</text>
+        <line x1="384" y1="140" x2="469.5" y2="140" stroke="#6b6b7e" stroke-width="1.5" marker-end="url(#c08-kmpauto-gray)"/>
+        <text x="427.5" y="133" text-anchor="middle" font-size="13" fill="#0a0a0f" font-weight="700">A</text>
+        <line x1="519" y1="140" x2="604.5" y2="140" stroke="#6b6b7e" stroke-width="1.5" marker-end="url(#c08-kmpauto-gray)"/>
+        <text x="562.5" y="133" text-anchor="middle" font-size="13" fill="#0a0a0f" font-weight="700">B</text>
+        <path d="M215,118 C191,66 259,66 236,117" fill="none" stroke="#7c3aed" stroke-width="1.5" marker-end="url(#c08-kmpauto-pur)"/>
+        <text x="225" y="72" text-anchor="middle" font-size="13" fill="#7c3aed" font-weight="700">A</text>
+        <path d="M620,118 C596,66 664,66 641,117" fill="none" stroke="#6b6b7e" stroke-width="1.5" marker-end="url(#c08-kmpauto-gray)"/>
+        <text x="630" y="72" text-anchor="middle" font-size="11" fill="#6b6b7e">任意字元</text>
+        <path d="M481,160 Q360,258 239,161" fill="none" stroke="#7c3aed" stroke-width="1.5" marker-end="url(#c08-kmpauto-pur)"/>
+        <text x="360" y="226" text-anchor="middle" font-size="13" fill="#7c3aed" font-weight="700">A</text>
+        <text x="360" y="244" text-anchor="middle" font-size="11" fill="#7c3aed">ABA 接上 A，最長的重疊只剩 A</text>
+        <circle cx="90" cy="140" r="24" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.5"/>
+        <text x="90" y="145" text-anchor="middle" font-size="14" fill="#0a0a0f" font-weight="700">0</text>
+        <text x="90" y="186" text-anchor="middle" font-size="12" fill="#6b6b7e">空字串</text>
+        <circle cx="225" cy="140" r="24" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.5"/>
+        <text x="225" y="145" text-anchor="middle" font-size="14" fill="#0a0a0f" font-weight="700">1</text>
+        <text x="225" y="186" text-anchor="middle" font-size="12" fill="#6b6b7e">A</text>
+        <circle cx="360" cy="140" r="24" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.5"/>
+        <text x="360" y="145" text-anchor="middle" font-size="14" fill="#0a0a0f" font-weight="700">2</text>
+        <text x="360" y="186" text-anchor="middle" font-size="12" fill="#6b6b7e">AB</text>
+        <circle cx="495" cy="140" r="24" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.5"/>
+        <text x="495" y="145" text-anchor="middle" font-size="14" fill="#0a0a0f" font-weight="700">3</text>
+        <text x="495" y="186" text-anchor="middle" font-size="12" fill="#6b6b7e">ABA</text>
+        <circle cx="630" cy="140" r="28" fill="none" stroke="#7c3aed" stroke-width="1.4"/>
+        <circle cx="630" cy="140" r="24" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.8"/>
+        <text x="630" y="145" text-anchor="middle" font-size="14" fill="#4c1d95" font-weight="700">4</text>
+        <text x="630" y="186" text-anchor="middle" font-size="12" fill="#6b6b7e">ABAB</text>
+        <text x="24" y="274" font-size="12" fill="#6b6b7e">未畫出的轉移都回到狀態 0，例如狀態 2 讀入 B，或任何狀態讀入 C 到 Z</text>
+      </g>
+    </svg>
+    <div class="diagram-caption">圖：樣式 ABAB 的 KMP 自動機。狀態 3 的結尾是 ABA，接上 A 之後最長的重疊只剩 A，因此退回狀態 1。狀態 4 代表 ABAB 已經出現，之後不論接上什麼都留在狀態 4。</div>
+  </div>
+  <table>
+    <thead>
+      <tr><th>狀態 j</th><th>已匹配的部分</th><th>接上 A</th><th>接上 B</th><th>接上 C 到 Z</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>0</td><td>空字串</td><td>1</td><td>0</td><td>0</td></tr>
+      <tr><td>1</td><td>A</td><td>1</td><td>2</td><td>0</td></tr>
+      <tr><td>2</td><td>AB</td><td>3</td><td>0</td><td>0</td></tr>
+      <tr><td>3</td><td>ABA</td><td>1</td><td>4</td><td>0</td></tr>
+      <tr><td>4</td><td>ABAB 已出現</td><td>4</td><td>4</td><td>4</td></tr>
+    </tbody>
+  </table>
+  <p>失配時的結果等於 <code>nxt[pi[j - 1]][c]</code>，而 pi[j−1] 小於 j，由小到大填表時該列已經算好，整張表只需要 O(26m)。</p>
+  <div class="code-block">
+    <div class="code-block-header"><span class="code-block-lang">cpp</span><button class="code-copy-btn" type="button">複製</button></div>
+<pre><code><span class="tk-cm">// nxt[j][c] 是狀態 j 接上字元 c 之後的狀態，狀態 m 代表 p 已經出現過</span>
+<span class="tk-kw">for</span> (<span class="tk-kw">int</span> j = <span class="tk-num">0</span>; j &lt;= m; j++) {
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> c = <span class="tk-num">0</span>; c &lt; <span class="tk-num">26</span>; c++) {
+        <span class="tk-kw">if</span> (j == m) nxt[j][c] = m;  <span class="tk-cm">// p 出現過之後一直維持在狀態 m</span>
+        <span class="tk-kw">else</span> <span class="tk-kw">if</span> (p[j] - <span class="tk-st">'A'</span> == c) nxt[j][c] = j + <span class="tk-num">1</span>;
+        <span class="tk-kw">else</span> <span class="tk-kw">if</span> (j == <span class="tk-num">0</span>) nxt[j][c] = <span class="tk-num">0</span>;
+        <span class="tk-kw">else</span> nxt[j][c] = nxt[pi[j - <span class="tk-num">1</span>]][c];  <span class="tk-cm">// pi[j - 1] 小於 j，該列已經算好</span>
+    }
+}</code></pre>
+  </div>
+  <p>接著令 <code>dp[j]</code> 為目前長度的所有字串中處於狀態 j 的個數，一開始只有空字串，<code>dp[0] = 1</code>。每多一個字元，就把每個 <code>dp[j]</code> 依 26 種字元分別加到下一步的 <code>dp[nxt[j][c]]</code>，做完 n 步後 <code>dp[m]</code> 即為答案。總計 O(26nm)，n = 1000、m = 100 時約 2.6·10<sup>6</sup> 次運算。</p>
+  <h4>相異子序列</h4>
+  <p><a href="#p1149">Distinct Subsequences</a> 要計算字串的相異子序列個數，子序列是刪除部分字元、其餘字元維持原本順序所得到的字串。難處在於不同的刪法可能得到相同的字串。依結尾字元分類，令 <code>endWith[c]</code> 為目前讀過的部分中以字元 c 結尾的相異子序列個數，<code>total</code> 為它們的總和。</p>
+  <p>讀入新字元 c 時，任何以 c 結尾的子序列都可以讓最後的 c 對應到剛讀入的這個字元，去掉這個 c 之後，剩下的是先前的某個相異子序列或空字串。因此以 c 結尾的相異子序列恰好有 total + 1 個，而舊的 <code>endWith[c]</code> 都包含在其中，所以 <code>endWith[c]</code> 是以新值取代，而不是累加。以 <code>abab</code> 為例：</p>
+  <table>
+    <thead>
+      <tr><th>讀入</th><th>total + 1</th><th>endWith[a]</th><th>endWith[b]</th><th>total</th><th>新的 endWith[c] 包含的子序列</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>a</td><td>1</td><td>1</td><td>0</td><td>1</td><td>a</td></tr>
+      <tr><td>b</td><td>2</td><td>1</td><td>2</td><td>3</td><td>b、ab</td></tr>
+      <tr><td>a</td><td>4</td><td>4</td><td>2</td><td>6</td><td>a、aa、ba、aba</td></tr>
+      <tr><td>b</td><td>7</td><td>4</td><td>7</td><td>11</td><td>b、ab、bb、aab、abb、bab、abab</td></tr>
+    </tbody>
+  </table>
+  <p>表中的 total + 1 以讀入前的 total 計算。讀完後 total = 11，正是 <code>abab</code> 的 11 個相異非空子序列。每個字元只需常數時間，總計 O(n)。</p>
+  <h4>變形與注意事項</h4>
+  <ul>
+    <li>有多個樣式時，把 KMP 自動機換成 <a href="#c08-aho-corasick">AC 自動機</a>，狀態是 AC 自動機的節點，同樣可以計算不包含任何樣式、或至少包含一個樣式的字串個數。</li>
+    <li>Required Substring 也可以先計算不包含 p 的字串個數，再用 26<sup>n</sup> 減去，狀態轉移完全相同。</li>
+    <li>計數 DP 的答案通常很大，每次相加後立即取模，兩個接近 10<sup>9</sup> 的數相加會超過 <code>int</code>，需使用 <code>long long</code>。</li>
+  </ul>
+  <div class="callout callout-warn"><div class="callout-icon">!</div><div class="callout-body"><strong>endWith[c] 要取代，不能累加</strong>舊的 endWith[c] 已經包含在 total + 1 之中，累加會把同一個子序列算兩次。取模之後 total 可能小於 endWith[c]，更新 total 時要先加上 MOD 再取模，避免得到負數。</div></div>
+  <p class="cses-related">本章相關題目：<a href="#p1731">Word Combinations</a>、<a href="#p1112">Required Substring</a>、<a href="#p1149">Distinct Subsequences</a>。</p>
+</div>
+
+<div class="cses-tech" id="c08-aho-corasick">
+  <h3>AC 自動機</h3>
+  <p>給定一段長度 n 的文字與 k 個模式字串，模式字串的總長度為 L，要對每個模式字串回答是否出現、出現幾次或第一次出現的位置。每個模式字串各跑一次 KMP 需要 O(kn + L)，k = 5·10<sup>5</sup>、n = 10<sup>5</sup> 時約 5·10<sup>10</sup> 步。AC 自動機把所有模式字串建成一棵 <a href="#c08-trie">Trie</a>，再加上與 KMP 相同想法的失配指標，只掃描文字一次就能同時處理所有模式字串。</p>
+  <h4>失配指標與轉移</h4>
+  <p>Trie 的每個節點代表從根走到它的字串。節點 v 的失配指標 <code>fail[v]</code> 指向 v 的字串的真後綴中，最長且出現在 Trie 上的節點，真後綴是比原字串短的後綴，空字串對應根。後綴的後綴仍是後綴，因此 v 的字串出現在 Trie 上的所有後綴，由長到短依序是 v、fail[v]、fail[fail[v]]、…，最後是根。</p>
+  <p>掃描文字時維持目前節點 v，讓 v 的字串是已讀入部分的所有後綴中，最長且出現在 Trie 上的那一個。讀入字元 c 時，新的目前節點是在 v、fail[v]、fail[fail[v]]、… 之中，找第一個有沿 c 子節點的節點往下走一步，全部都沒有時回到根。把這個結果記為 <code>go[v][c]</code>，v 有沿 c 的子節點時就是該子節點，否則等於 <code>go[fail[v]][c]</code>。Trie 上 v 沿 c 的子節點 u，它的失配指標同樣是 <code>go[fail[v]][c]</code>。fail[v] 的深度比 v 淺，因此用 BFS，也就是廣度優先搜尋，由淺到深處理節點，處理 v 時 fail[v] 的轉移已經補齊。</p>
+  <div class="diagram">
+    <svg viewBox="0 0 720 292" xmlns="http://www.w3.org/2000/svg" aria-label="模式字串 bab、abc、a 建成的 AC 自動機，以及掃描 aybabtu 時停留的節點">
+      <defs>
+        <marker id="c08-ac-gray" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#6b6b7e"/></marker>
+        <marker id="c08-ac-ora" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#ff3d1f"/></marker>
+      </defs>
+      <g font-family="JetBrains Mono, monospace">
+        <text x="24" y="26" font-family="Syne, sans-serif" font-size="14" font-weight="700" fill="#0a0a0f">模式字串 bab、abc、a 的 AC 自動機</text>
+        <line x1="86.3" y1="137.5" x2="182.3" y2="93.2" stroke="#6b6b7e" stroke-width="1.4" marker-end="url(#c08-ac-gray)"/>
+        <text x="130.4" y="109" text-anchor="middle" font-size="13" fill="#0a0a0f" font-weight="700">a</text>
+        <line x1="218" y1="85" x2="310.5" y2="85" stroke="#6b6b7e" stroke-width="1.4" marker-end="url(#c08-ac-gray)"/>
+        <text x="265" y="78" text-anchor="middle" font-size="13" fill="#0a0a0f" font-weight="700">b</text>
+        <line x1="348" y1="85" x2="440.5" y2="85" stroke="#6b6b7e" stroke-width="1.4" marker-end="url(#c08-ac-gray)"/>
+        <text x="395" y="78" text-anchor="middle" font-size="13" fill="#0a0a0f" font-weight="700">c</text>
+        <line x1="86.3" y1="152.5" x2="182.3" y2="196.8" stroke="#6b6b7e" stroke-width="1.4" marker-end="url(#c08-ac-gray)"/>
+        <text x="139.6" y="169" text-anchor="middle" font-size="13" fill="#0a0a0f" font-weight="700">b</text>
+        <line x1="218" y1="205" x2="310.5" y2="205" stroke="#6b6b7e" stroke-width="1.4" marker-end="url(#c08-ac-gray)"/>
+        <text x="265" y="198" text-anchor="middle" font-size="13" fill="#0a0a0f" font-weight="700">a</text>
+        <line x1="348" y1="205" x2="440.5" y2="205" stroke="#6b6b7e" stroke-width="1.4" marker-end="url(#c08-ac-gray)"/>
+        <text x="395" y="198" text-anchor="middle" font-size="13" fill="#0a0a0f" font-weight="700">b</text>
+        <line x1="316.8" y1="192.8" x2="214.3" y2="98.2" stroke="#ff3d1f" stroke-width="1.4" stroke-dasharray="5 4" marker-end="url(#c08-ac-ora)"/>
+        <line x1="316.8" y1="97.2" x2="214.3" y2="191.8" stroke="#ff3d1f" stroke-width="1.4" stroke-dasharray="5 4" marker-end="url(#c08-ac-ora)"/>
+        <line x1="446.8" y1="192.8" x2="344.3" y2="98.2" stroke="#ff3d1f" stroke-width="1.4" stroke-dasharray="5 4" marker-end="url(#c08-ac-ora)"/>
+        <circle cx="70" cy="145" r="18" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.5"/>
+        <text x="70" y="149.7" text-anchor="middle" font-size="13" fill="#0a0a0f" font-weight="700">0</text>
+        <text x="70" y="181" text-anchor="middle" font-size="12" fill="#6b6b7e">根</text>
+        <circle cx="200" cy="85" r="18" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.8"/>
+        <text x="200" y="89.7" text-anchor="middle" font-size="13" fill="#4c1d95" font-weight="700">4</text>
+        <text x="200" y="58" text-anchor="middle" font-size="12" fill="#6b6b7e">a</text>
+        <circle cx="330" cy="85" r="18" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.5"/>
+        <text x="330" y="89.7" text-anchor="middle" font-size="13" fill="#0a0a0f" font-weight="700">5</text>
+        <text x="330" y="58" text-anchor="middle" font-size="12" fill="#6b6b7e">ab</text>
+        <circle cx="460" cy="85" r="18" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.8"/>
+        <text x="460" y="89.7" text-anchor="middle" font-size="13" fill="#4c1d95" font-weight="700">6</text>
+        <text x="460" y="58" text-anchor="middle" font-size="12" fill="#6b6b7e">abc</text>
+        <circle cx="200" cy="205" r="18" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.5"/>
+        <text x="200" y="209.7" text-anchor="middle" font-size="13" fill="#0a0a0f" font-weight="700">1</text>
+        <text x="200" y="241" text-anchor="middle" font-size="12" fill="#6b6b7e">b</text>
+        <circle cx="330" cy="205" r="18" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.5"/>
+        <text x="330" y="209.7" text-anchor="middle" font-size="13" fill="#0a0a0f" font-weight="700">2</text>
+        <text x="330" y="241" text-anchor="middle" font-size="12" fill="#6b6b7e">ba</text>
+        <circle cx="460" cy="205" r="18" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.8"/>
+        <text x="460" y="209.7" text-anchor="middle" font-size="13" fill="#4c1d95" font-weight="700">3</text>
+        <text x="460" y="241" text-anchor="middle" font-size="12" fill="#6b6b7e">bab</text>
+        <text x="540" y="66" font-size="12" fill="#0a0a0f" font-weight="700">掃描 aybabtu</text>
+        <text x="540" y="92" font-size="12" fill="#7c3aed">讀入 a → 節點 4</text>
+        <text x="540" y="113" font-size="12" fill="#0a0a0f">讀入 y → 節點 0</text>
+        <text x="540" y="134" font-size="12" fill="#0a0a0f">讀入 b → 節點 1</text>
+        <text x="540" y="155" font-size="12" fill="#0a0a0f">讀入 a → 節點 2</text>
+        <text x="540" y="176" font-size="12" fill="#7c3aed">讀入 b → 節點 3</text>
+        <text x="540" y="197" font-size="12" fill="#0a0a0f">讀入 t → 節點 0</text>
+        <text x="540" y="218" font-size="12" fill="#0a0a0f">讀入 u → 節點 0</text>
+        <line x1="24" y1="270" x2="54" y2="270" stroke="#ff3d1f" stroke-width="1.4" stroke-dasharray="5 4"/>
+        <text x="62" y="274" font-size="12" fill="#6b6b7e">失配指標，未畫出的都指向根</text>
+        <circle cx="300" cy="270" r="8" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.6"/>
+        <text x="314" y="274" font-size="12" fill="#6b6b7e">模式字串的結尾節點</text>
+      </g>
+    </svg>
+    <div class="diagram-caption">圖：模式字串 bab、abc、a 建成的 AC 自動機。ba 的最長真後綴中出現在 Trie 上的是 a，ab 的是 b，bab 的是 ab，其餘節點的失配指標都指向根。右側是掃描 aybabtu 時，每讀一個字元後停留的節點。</div>
+  </div>
+  <h4>沿失配指標由深到淺累加</h4>
+  <p>模式字串在目前位置結尾，代表它是已讀入部分的後綴，因此它的結尾節點一定在 v、fail[v]、fail[fail[v]]、… 這條鏈上。若每個位置都沿鏈走到根，鏈很長時會超時。改為先記錄每個位置讀完後停留在哪個節點，<code>counter[v]</code> 是停留在 v 的位置個數，再依 BFS 的反向順序，也就是由深到淺，把 <code>counter[u]</code> 加到 <code>counter[fail[u]]</code>。失配指標指向 u 的節點都比 u 深，處理 u 之前已經把次數加給 u，最後 <code>counter[u]</code> 就是沿失配指標會經過 u 的位置個數，也就是 u 的字串在文字中出現的次數。以上圖為例，BFS 順序是 4、1、5、2、6、3，反向處理如下：</p>
+  <table>
+    <thead>
+      <tr><th>節點</th><th>字串</th><th>停留次數</th><th>累加後</th><th>說明</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>3</td><td>bab</td><td>1</td><td>1</td><td>加給 fail[3] = 5</td></tr>
+      <tr><td>6</td><td>abc</td><td>0</td><td>0</td><td>加給根</td></tr>
+      <tr><td>2</td><td>ba</td><td>1</td><td>1</td><td>加給 fail[2] = 4</td></tr>
+      <tr><td>5</td><td>ab</td><td>0</td><td>1</td><td>收到節點 3 的 1，加給 fail[5] = 1</td></tr>
+      <tr><td>1</td><td>b</td><td>1</td><td>2</td><td>收到節點 5 的 1，加給根</td></tr>
+      <tr><td>4</td><td>a</td><td>1</td><td>2</td><td>收到節點 2 的 1，加給根</td></tr>
+    </tbody>
+  </table>
+  <p>模式字串 bab、abc、a 的出現次數依序是 counter[3] = 1、counter[6] = 0、counter[4] = 2。</p>
+  <h4>複雜度</h4>
+  <p>節點數不超過 L + 1。補齊轉移需要 O(26L)，掃描文字是 O(n)，累加是 O(L)，總計 O(26L + n)。每個節點存 26 個 <code>int</code>，5·10<sup>5</sup> 個節點約佔 52 MB。</p>
+  <h4>本章題目的用法</h4>
+  <ul>
+    <li><a href="#p2102">Finding Patterns</a>：把累加改成標記，節點有標記代表它的字串出現過。</li>
+    <li><a href="#p2103">Counting Patterns</a>：如上所述累加次數。</li>
+    <li><a href="#p2104">Pattern Positions</a>：記錄每個節點第一次被停留的位置，沿失配指標往回取最小值，得到每個模式字串最早的結尾位置，開頭位置等於結尾位置減去長度再加一。</li>
+    <li>三題的輸出都多達 5·10<sup>5</sup> 行，題解改用 <code>"\n"</code> 換行，避免 <code>endl</code> 反覆 flush 輸出緩衝區。</li>
+  </ul>
+  <h4>變形與注意事項</h4>
+  <ul>
+    <li>相同的模式字串會對應到同一個節點，因此答案以結尾節點為單位計算，每個模式字串記下自己的結尾節點即可。</li>
+    <li>只需要判斷是否有任何模式字串出現時，可以在 BFS 時讓節點繼承 fail 所指節點的結尾標記，掃描時遇到標記即可停止。</li>
+    <li>在 AC 自動機上做 DP，可以計算長度 n 且不包含任何模式字串的字串個數，做法與 <a href="#c08-string-dp">KMP 自動機上的 DP</a> 相同。</li>
+  </ul>
+  <div class="callout callout-warn"><div class="callout-icon">!</div><div class="callout-body"><strong>不要在每個位置沿失配指標走到根</strong>這種寫法的時間與失配鏈的總長度成正比。模式字串為 a、aa、aaa、… 且文字全是 a 時，每個位置都要走過所有模式字串，總計 O(nk)。把累加延後到掃描結束後，依深度由深到淺一次完成，總時間才是線性。</div></div>
+  <p class="cses-related">本章相關題目：<a href="#p2102">Finding Patterns</a>、<a href="#p2103">Counting Patterns</a>、<a href="#p2104">Pattern Positions</a>。</p>
+</div>
+
+<div class="cses-tech" id="c08-suffix-array">
+  <h3>後綴數組</h3>
+  <p>後綴是從某個位置一直到字串結尾的子字串。後綴數組 <code>sa</code> 把所有後綴依字典序排序，依序記錄它們的開頭位置，<code>sa[r]</code> 是第 r 小的後綴的起點，名次與位置都從 0 開始。反查表 <code>rk[i]</code> 是後綴 i 的名次。每個子字串都是某個後綴的前綴，排好序的後綴把「子字串出現在哪裡、有幾種」這類問題變成陣列上的區間問題。直接用字串比較來排序，每次比較最壞 O(n)，總計 O(n<sup>2</sup> log n)，在 aaa…a 這類字串上無法通過。</p>
+  <h4>倍增法</h4>
+  <p>倍增法每一輪把比較的長度加倍。假設 <code>rk</code> 已經是每個後綴依前 k 個字元比較的名次，後綴 i 的前 2k 個字元由兩段組成，分別是從 i 開始的 k 個字元與從 i + k 開始的 k 個字元，兩段的名次是 rk[i] 與 rk[i+k]。因此依數對 (rk[i], rk[i+k]) 排序，就得到依前 2k 個字元的順序。後半段超出字串結尾時是空字串，名次視為 −1，因為一個字串是另一個字串的前綴時，較短的字典序較小。</p>
+  <p>排序後依序重新編名次，數對與前一名相同就給相同名次，不同就加一。名次全部不同時排序完成，比較長度達到 n 之後必定全部不同，所以最多約 log n 輪，n = 10<sup>5</sup> 時最多 17 輪。</p>
+  <div class="diagram">
+    <svg viewBox="0 0 720 240" xmlns="http://www.w3.org/2000/svg" aria-label="倍增法中後綴的前 4 個字元由兩段長度 2 的名次組成，超出結尾的部分視為 -1">
+      <g font-family="JetBrains Mono, monospace">
+        <text x="24" y="26" font-family="Syne, sans-serif" font-size="14" font-weight="700" fill="#0a0a0f">k = 2：後綴的前 4 個字元由兩段長度 2 的名次組成</text>
+        <text x="193" y="86" text-anchor="middle" font-size="11" fill="#6b6b7e">0</text>
+        <text x="243" y="86" text-anchor="middle" font-size="11" fill="#6b6b7e">1</text>
+        <text x="293" y="86" text-anchor="middle" font-size="11" fill="#6b6b7e">2</text>
+        <text x="343" y="86" text-anchor="middle" font-size="11" fill="#6b6b7e">3</text>
+        <text x="393" y="86" text-anchor="middle" font-size="11" fill="#6b6b7e">4</text>
+        <text x="443" y="86" text-anchor="middle" font-size="11" fill="#6b6b7e">5</text>
+        <text x="493" y="86" text-anchor="middle" font-size="11" fill="#6b6b7e">6</text>
+        <text x="543" y="86" text-anchor="middle" font-size="11" fill="#6b6b7e">7</text>
+        <text x="156" y="115" text-anchor="end" font-size="13" fill="#6b6b7e">s</text>
+        <rect x="170" y="92" width="46" height="34" rx="5" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+        <text x="193" y="114" text-anchor="middle" font-size="14" fill="#0a0a0f">b</text>
+        <rect x="220" y="92" width="46" height="34" rx="5" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+        <text x="243" y="114" text-anchor="middle" font-size="14" fill="#0a0a0f">a</text>
+        <rect x="270" y="92" width="46" height="34" rx="5" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+        <text x="293" y="114" text-anchor="middle" font-size="14" fill="#0a0a0f">a</text>
+        <rect x="320" y="92" width="46" height="34" rx="5" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+        <text x="343" y="114" text-anchor="middle" font-size="14" fill="#0a0a0f">b</text>
+        <rect x="370" y="92" width="46" height="34" rx="5" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+        <text x="393" y="114" text-anchor="middle" font-size="14" fill="#0a0a0f">a</text>
+        <rect x="420" y="92" width="46" height="34" rx="5" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+        <text x="443" y="114" text-anchor="middle" font-size="14" fill="#0a0a0f">a</text>
+        <rect x="470" y="92" width="46" height="34" rx="5" fill="none" stroke="#6b6b7e" stroke-width="1" stroke-dasharray="4 3"/>
+        <rect x="520" y="92" width="46" height="34" rx="5" fill="none" stroke="#6b6b7e" stroke-width="1" stroke-dasharray="4 3"/>
+        <text x="156" y="147" text-anchor="end" font-size="12" fill="#6b6b7e">rk</text>
+        <text x="193" y="147" text-anchor="middle" font-size="13" fill="#6b6b7e">3</text>
+        <text x="243" y="147" text-anchor="middle" font-size="13" fill="#6b6b7e">1</text>
+        <text x="293" y="147" text-anchor="middle" font-size="13" fill="#6b6b7e">2</text>
+        <text x="343" y="147" text-anchor="middle" font-size="13" fill="#6b6b7e">3</text>
+        <text x="393" y="147" text-anchor="middle" font-size="13" fill="#6b6b7e">1</text>
+        <text x="443" y="147" text-anchor="middle" font-size="13" fill="#6b6b7e">0</text>
+        <path d="M370,72 L370,66 L466,66 L466,72" fill="none" stroke="#0f766e" stroke-width="1.3"/>
+        <text x="418" y="59" text-anchor="middle" font-size="12" fill="#0f766e">rk[4] = 1</text>
+        <path d="M470,72 L470,66 L566,66 L566,72" fill="none" stroke="#ff3d1f" stroke-width="1.3"/>
+        <text x="518" y="59" text-anchor="middle" font-size="12" fill="#ff3d1f">超出結尾，視為 −1</text>
+        <path d="M220,152 L220,158 L316,158 L316,152" fill="none" stroke="#7c3aed" stroke-width="1.3"/>
+        <text x="268" y="174" text-anchor="middle" font-size="12" fill="#7c3aed">rk[1] = 1（aa）</text>
+        <path d="M320,152 L320,158 L416,158 L416,152" fill="none" stroke="#7c3aed" stroke-width="1.3"/>
+        <text x="368" y="174" text-anchor="middle" font-size="12" fill="#7c3aed">rk[3] = 3（ba）</text>
+        <text x="24" y="208" font-size="12" fill="#0a0a0f">後綴 1 的前 4 個字元是 aaba，數對為 (rk[1], rk[3]) = (1, 3)</text>
+        <text x="24" y="230" font-size="12" fill="#0a0a0f">後綴 4 只有 aa，數對為 (1, −1)，比 (1, 3) 小，因此 aa 排在 aabaa 之前</text>
+      </g>
+    </svg>
+    <div class="diagram-caption">圖：s = baabaa、k = 2 時，rk 是依前 2 個字元的名次。後綴 1 的前 4 個字元 aaba 拆成 aa 與 ba，數對是 (1, 3)。後綴 4 只剩 aa，後半段超出結尾，數對是 (1, −1)，排在前面。</div>
+  </div>
+  <h4>逐步推演</h4>
+  <p>以 s = <code>baabaa</code> 為例，第一輪只看第一個字元，a 的名次是 0、b 是 1：</p>
+  <table>
+    <thead>
+      <tr><th>起點 i</th><th>後綴</th><th>依 1 個字元的名次</th><th>數對（k = 1）</th><th>依 2 個字元的名次</th><th>數對（k = 2）</th><th>依 4 個字元的名次</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>0</td><td>baabaa</td><td>1</td><td>(1, 0)</td><td>3</td><td>(3, 2)</td><td>5</td></tr>
+      <tr><td>1</td><td>aabaa</td><td>0</td><td>(0, 0)</td><td>1</td><td>(1, 3)</td><td>2</td></tr>
+      <tr><td>2</td><td>abaa</td><td>0</td><td>(0, 1)</td><td>2</td><td>(2, 1)</td><td>3</td></tr>
+      <tr><td>3</td><td>baa</td><td>1</td><td>(1, 0)</td><td>3</td><td>(3, 0)</td><td>4</td></tr>
+      <tr><td>4</td><td>aa</td><td>0</td><td>(0, 0)</td><td>1</td><td>(1, −1)</td><td>1</td></tr>
+      <tr><td>5</td><td>a</td><td>0</td><td>(0, −1)</td><td>0</td><td>(0, −1)</td><td>0</td></tr>
+    </tbody>
+  </table>
+  <p>依 4 個字元的名次已全部不同，排序完成，<code>sa</code> = [5, 4, 1, 2, 3, 0]，依序是 a、aa、aabaa、abaa、baa、baabaa。</p>
+  <h4>兩種實作</h4>
+  <p>每一輪直接用 <code>sort</code> 搭配比較數對的 lambda 比較函式，每輪 O(n log n)，總計 O(n log<sup>2</sup> n)，n = 10<sup>5</sup> 時約 3·10<sup>7</sup> 次比較，Distinct Substrings 與 Repeating Substring 的題解採用這種寫法。</p>
+  <p>另一種寫法把數對排序拆成兩次穩定的排序，先依第二關鍵字 rk[i+k] 排序，再依第一關鍵字 rk[i] 做穩定的計數排序。第二關鍵字的順序不必另外排序，沒有後半段的後綴最小，排在最前面，其餘後綴 i 的第二關鍵字就是後綴 i + k 的名次，而上一輪的 <code>sa</code> 已依名次排好，依序取出 <code>sa</code> 中每個不小於 k 的起點再減去 k 即可。名次介於 0 到 n − 1，計數排序每輪 O(n)，總計 O(n log n)。Substring Order I、Substring Order II 與 Substring Distribution 的題解採用這種寫法，本章模板速查也收錄這個版本。</p>
+  <h4>應用：以名次區間定位子字串</h4>
+  <p>排序後，以同一個字串 P 開頭的後綴在 <code>sa</code> 中相鄰成一段，因為不以 P 開頭的後綴，要不是比所有以 P 開頭的後綴都小，就是都大。P 出現的次數就是這一段的長度，可以用二分搜找出這一段的兩端，每次比較 O(|P|)，共 O(|P| log n)。</p>
+  <p><a href="#p2109">Substring Order II</a> 要在所有子字串中找第 k 小，內容相同但位置不同的子字串分別計算。答案由短到長逐字決定，過程中保持答案以長度 d 的字串 P 開頭，以 P 開頭的後綴是 sa[l..r]。P 本身出現 r − l + 1 次，是以 P 開頭的子字串中最小的，若 k 不超過 r − l + 1，答案就是 P。否則扣掉這些個數。長度恰好為 d 的後綴只能提供 P 本身，無法再延長，它是這一段中最小的後綴，因此先把它排除。再把剩下的後綴依下一個字元分成若干小段，下一個字元為 c 的小段提供的子字串個數，是這些後綴的長度總和減去後綴數乘以 d，用後綴長度的前綴和可以 O(1) 算出。依 c 由小到大找到 k 落在的小段，把 P 延長一個字元，小段的右界用 <code>upper_bound</code> 對下一個字元二分搜。</p>
+  <p>以 s = <code>baabaa</code>、k = 10 為例，以 a 開頭的子字串共 1 + 2 + 5 + 4 = 12 個，答案以 a 開頭。a 本身出現 4 次，k 變為 6。以 aa 開頭的有 1 + 4 = 5 個，k 變為 1。以 ab 開頭的有 3 個，答案以 ab 開頭，而 ab 本身出現 1 次，所以答案是 ab。</p>
+  <h4>應用：由後綴數組還原字串</h4>
+  <p><a href="#p3225">Inverse Suffix Array</a> 給定後綴數組，要構造一個只由 a 到 z 組成的對應字串。名次相鄰的後綴 sa[k−1] 與 sa[k]，前者必須較小，所以前者的首字元不能比後者大。兩者首字元相同時，大小由去掉首字元後的部分決定，也就是需要 rk[sa[k−1]+1] &lt; rk[sa[k]+1]，其中空後綴的名次 rk[n] 視為 −1。因此只有 rk[sa[k−1]+1] &gt; rk[sa[k]+1] 時，後者的首字元必須嚴格變大。依名次順序從 a 開始填字元，只在被迫時換下一個字母，使用的字母數最少，需要超過 26 個字母時無解。以題目範例的後綴數組 4 1 3 5 6 7 2 為例，位置從 1 起算，只有後綴 1 之後接後綴 3、後綴 6 之後接後綴 7 這兩處被迫換字母，得到 <code>acbabbc</code>。</p>
+  <h4>複雜度</h4>
+  <p>以 <code>sort</code> 實作時是 O(n log<sup>2</sup> n)，以計數排序實作時是 O(n log n)，空間都是 O(n)。Inverse Suffix Array 的構造只需掃過一次，是 O(n)。</p>
+  <h4>變形與注意事項</h4>
+  <ul>
+    <li>字元集很大或處理的是整數序列時，第一輪先排序並把值壓成從 0 開始的名次，之後的流程相同。</li>
+    <li>也有 O(n) 的 SA-IS 演算法，實作較長，競程中較少使用。</li>
+    <li>後綴數組通常與 <a href="#c08-lcp">LCP 陣列</a>一起使用，相鄰後綴的最長共同前綴可以回答多數子字串計數問題。</li>
+  </ul>
+  <div class="callout callout-warn"><div class="callout-icon">!</div><div class="callout-body"><strong>重新編名次的兩個細節</strong>後半段超出結尾的後綴，第二關鍵字要視為 −1，比所有名次都小。新的名次要先寫到暫存陣列，全部算完再複製回 rk，否則比較時會用到改到一半的名次。</div></div>
+  <p class="cses-related">本章相關題目：<a href="#p2105">Distinct Substrings</a>、<a href="#p2106">Repeating Substring</a>、<a href="#p3225">Inverse Suffix Array</a>、<a href="#p2108">Substring Order I</a>、<a href="#p2109">Substring Order II</a>、<a href="#p2110">Substring Distribution</a>。</p>
+</div>
+
+<div class="cses-tech" id="c08-lcp">
+  <h3>LCP 陣列與 Kasai 演算法</h3>
+  <p>LCP 是最長共同前綴，也就是兩個字串從開頭起相同部分的長度。LCP 陣列記錄後綴數組中名次相鄰的兩個後綴的 LCP，<code>lcp[i]</code> 是 sa[i−1] 與 sa[i] 的 LCP，<code>lcp[0]</code> 設為 0。每一對都從頭比較，在 aaa…a 這類字串上需要 O(n<sup>2</sup>)。Kasai 演算法利用起點相鄰的後綴之間的關係，在 O(n) 時間求出整個 LCP 陣列。</p>
+  <h4>Kasai 演算法</h4>
+  <p>依起點 i = 0, 1, …, n − 1 的順序處理，h 是後綴 i 與它在排序中前一名的後綴 j 的 LCP。關鍵性質是，若 h &gt; 0，兩者的首字元相同，去掉首字元後，後綴 j + 1 仍排在後綴 i + 1 之前，而且兩者有 h − 1 個共同字元。夾在後綴 j + 1 與後綴 i + 1 之間的後綴也都以這 h − 1 個字元開頭，所以後綴 i + 1 與它的前一名至少有 h − 1 個共同字元。因此處理下一個起點時，h 只需減一，從原本的位置繼續往後比較即可，不必從 0 開始。名次 0 的後綴沒有前一名，此時把 h 設為 0。</p>
+  <h4>逐步推演</h4>
+  <p>延續 s = <code>baabaa</code>，<code>sa</code> = [5, 4, 1, 2, 3, 0]：</p>
+  <table>
+    <thead>
+      <tr><th>起點 i</th><th>名次 rk[i]</th><th>前一名 j</th><th>起始 h</th><th>比較後的 h</th><th>結果</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>0</td><td>5</td><td>3</td><td>0</td><td>3</td><td>lcp[5] = 3</td></tr>
+      <tr><td>1</td><td>2</td><td>4</td><td>2</td><td>2</td><td>lcp[2] = 2</td></tr>
+      <tr><td>2</td><td>3</td><td>1</td><td>1</td><td>1</td><td>lcp[3] = 1</td></tr>
+      <tr><td>3</td><td>4</td><td>2</td><td>0</td><td>0</td><td>lcp[4] = 0</td></tr>
+      <tr><td>4</td><td>1</td><td>5</td><td>0</td><td>1</td><td>lcp[1] = 1</td></tr>
+      <tr><td>5</td><td>0</td><td>無</td><td>無</td><td>0</td><td>名次 0，跳過</td></tr>
+    </tbody>
+  </table>
+  <p>得到 <code>lcp</code> = [0, 1, 2, 1, 0, 3]。h 從 3 依序遞減到 2、1、0，整個過程只成功比較了 4 次。</p>
+  <h4>複雜度</h4>
+  <p>h 不超過 n，除了名次 0 時歸零一次以外，每處理一個後綴最多減一，因此 h 增加的總次數不超過 2n，Kasai 演算法是 O(n)。</p>
+  <h4>應用：相鄰後綴的 LCP 與子字串計數</h4>
+  <p>排序後擁有相同前綴的後綴相鄰成一段，所以第 i 名後綴的某個前綴若在更前面的後綴出現過，也一定是第 i − 1 名後綴的前綴。因此第 i 名後綴的前綴中，長度不超過 lcp[i] 的都已經出現過，長度從 lcp[i] + 1 到 n − sa[i] 的則是第一次出現，共 n − sa[i] − lcp[i] 個新的相異子字串。</p>
+  <div class="diagram">
+    <svg viewBox="0 0 720 330" xmlns="http://www.w3.org/2000/svg" aria-label="baabaa 排序後的六個後綴，每一列前 lcp 個字元與上一列相同，其餘字元對應新出現的子字串">
+      <g font-family="JetBrains Mono, monospace">
+        <text x="24" y="26" font-family="Syne, sans-serif" font-size="14" font-weight="700" fill="#0a0a0f">baabaa 排序後的後綴：灰色已在上一列出現，紫色是新出現的子字串</text>
+        <text x="40" y="58" text-anchor="middle" font-size="12" fill="#6b6b7e">i</text>
+        <text x="92" y="58" text-anchor="middle" font-size="12" fill="#6b6b7e">sa[i]</text>
+        <text x="152" y="58" text-anchor="middle" font-size="12" fill="#6b6b7e">lcp[i]</text>
+        <text x="200" y="58" font-size="12" fill="#6b6b7e">後綴</text>
+        <text x="468" y="58" text-anchor="middle" font-size="12" fill="#6b6b7e">新增</text>
+        <text x="506" y="58" font-size="12" fill="#6b6b7e">新出現的子字串</text>
+        <text x="40" y="88" text-anchor="middle" font-size="13" fill="#0a0a0f">0</text>
+        <text x="92" y="88" text-anchor="middle" font-size="13" fill="#0a0a0f">5</text>
+        <text x="152" y="88" text-anchor="middle" font-size="13" fill="#0a0a0f">0</text>
+        <rect x="200" y="68" width="30" height="30" rx="5" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.2"/>
+        <text x="215" y="87.7" text-anchor="middle" font-size="13" fill="#4c1d95">a</text>
+        <text x="468" y="88" text-anchor="middle" font-size="13" fill="#7c3aed" font-weight="700">1</text>
+        <text x="506" y="88" font-size="12" fill="#0a0a0f">a</text>
+        <text x="40" y="126" text-anchor="middle" font-size="13" fill="#0a0a0f">1</text>
+        <text x="92" y="126" text-anchor="middle" font-size="13" fill="#0a0a0f">4</text>
+        <text x="152" y="126" text-anchor="middle" font-size="13" fill="#0a0a0f">1</text>
+        <rect x="200" y="106" width="30" height="30" rx="5" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+        <text x="215" y="125.7" text-anchor="middle" font-size="13" fill="#6b6b7e">a</text>
+        <rect x="234" y="106" width="30" height="30" rx="5" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.2"/>
+        <text x="249" y="125.7" text-anchor="middle" font-size="13" fill="#4c1d95">a</text>
+        <text x="468" y="126" text-anchor="middle" font-size="13" fill="#7c3aed" font-weight="700">1</text>
+        <text x="506" y="126" font-size="12" fill="#0a0a0f">aa</text>
+        <text x="40" y="164" text-anchor="middle" font-size="13" fill="#0a0a0f">2</text>
+        <text x="92" y="164" text-anchor="middle" font-size="13" fill="#0a0a0f">1</text>
+        <text x="152" y="164" text-anchor="middle" font-size="13" fill="#0a0a0f">2</text>
+        <rect x="200" y="144" width="30" height="30" rx="5" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+        <text x="215" y="163.7" text-anchor="middle" font-size="13" fill="#6b6b7e">a</text>
+        <rect x="234" y="144" width="30" height="30" rx="5" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+        <text x="249" y="163.7" text-anchor="middle" font-size="13" fill="#6b6b7e">a</text>
+        <rect x="268" y="144" width="30" height="30" rx="5" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.2"/>
+        <text x="283" y="163.7" text-anchor="middle" font-size="13" fill="#4c1d95">b</text>
+        <rect x="302" y="144" width="30" height="30" rx="5" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.2"/>
+        <text x="317" y="163.7" text-anchor="middle" font-size="13" fill="#4c1d95">a</text>
+        <rect x="336" y="144" width="30" height="30" rx="5" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.2"/>
+        <text x="351" y="163.7" text-anchor="middle" font-size="13" fill="#4c1d95">a</text>
+        <text x="468" y="164" text-anchor="middle" font-size="13" fill="#7c3aed" font-weight="700">3</text>
+        <text x="506" y="164" font-size="12" fill="#0a0a0f">aab、aaba、aabaa</text>
+        <text x="40" y="202" text-anchor="middle" font-size="13" fill="#0a0a0f">3</text>
+        <text x="92" y="202" text-anchor="middle" font-size="13" fill="#0a0a0f">2</text>
+        <text x="152" y="202" text-anchor="middle" font-size="13" fill="#0a0a0f">1</text>
+        <rect x="200" y="182" width="30" height="30" rx="5" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+        <text x="215" y="201.7" text-anchor="middle" font-size="13" fill="#6b6b7e">a</text>
+        <rect x="234" y="182" width="30" height="30" rx="5" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.2"/>
+        <text x="249" y="201.7" text-anchor="middle" font-size="13" fill="#4c1d95">b</text>
+        <rect x="268" y="182" width="30" height="30" rx="5" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.2"/>
+        <text x="283" y="201.7" text-anchor="middle" font-size="13" fill="#4c1d95">a</text>
+        <rect x="302" y="182" width="30" height="30" rx="5" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.2"/>
+        <text x="317" y="201.7" text-anchor="middle" font-size="13" fill="#4c1d95">a</text>
+        <text x="468" y="202" text-anchor="middle" font-size="13" fill="#7c3aed" font-weight="700">3</text>
+        <text x="506" y="202" font-size="12" fill="#0a0a0f">ab、aba、abaa</text>
+        <text x="40" y="240" text-anchor="middle" font-size="13" fill="#0a0a0f">4</text>
+        <text x="92" y="240" text-anchor="middle" font-size="13" fill="#0a0a0f">3</text>
+        <text x="152" y="240" text-anchor="middle" font-size="13" fill="#0a0a0f">0</text>
+        <rect x="200" y="220" width="30" height="30" rx="5" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.2"/>
+        <text x="215" y="239.7" text-anchor="middle" font-size="13" fill="#4c1d95">b</text>
+        <rect x="234" y="220" width="30" height="30" rx="5" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.2"/>
+        <text x="249" y="239.7" text-anchor="middle" font-size="13" fill="#4c1d95">a</text>
+        <rect x="268" y="220" width="30" height="30" rx="5" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.2"/>
+        <text x="283" y="239.7" text-anchor="middle" font-size="13" fill="#4c1d95">a</text>
+        <text x="468" y="240" text-anchor="middle" font-size="13" fill="#7c3aed" font-weight="700">3</text>
+        <text x="506" y="240" font-size="12" fill="#0a0a0f">b、ba、baa</text>
+        <text x="40" y="278" text-anchor="middle" font-size="13" fill="#0a0a0f">5</text>
+        <text x="92" y="278" text-anchor="middle" font-size="13" fill="#0a0a0f">0</text>
+        <text x="152" y="278" text-anchor="middle" font-size="13" fill="#7c3aed" font-weight="700">3</text>
+        <rect x="200" y="258" width="30" height="30" rx="5" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+        <text x="215" y="277.7" text-anchor="middle" font-size="13" fill="#6b6b7e">b</text>
+        <rect x="234" y="258" width="30" height="30" rx="5" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+        <text x="249" y="277.7" text-anchor="middle" font-size="13" fill="#6b6b7e">a</text>
+        <rect x="268" y="258" width="30" height="30" rx="5" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+        <text x="283" y="277.7" text-anchor="middle" font-size="13" fill="#6b6b7e">a</text>
+        <rect x="302" y="258" width="30" height="30" rx="5" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.2"/>
+        <text x="317" y="277.7" text-anchor="middle" font-size="13" fill="#4c1d95">b</text>
+        <rect x="336" y="258" width="30" height="30" rx="5" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.2"/>
+        <text x="351" y="277.7" text-anchor="middle" font-size="13" fill="#4c1d95">a</text>
+        <rect x="370" y="258" width="30" height="30" rx="5" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.2"/>
+        <text x="385" y="277.7" text-anchor="middle" font-size="13" fill="#4c1d95">a</text>
+        <text x="468" y="278" text-anchor="middle" font-size="13" fill="#7c3aed" font-weight="700">3</text>
+        <text x="506" y="278" font-size="12" fill="#0a0a0f">baab、baaba、baabaa</text>
+        <text x="24" y="316" font-size="12" fill="#0a0a0f">相異子字串共 1 + 1 + 3 + 3 + 3 + 3 = 14 個，也就是 21 − (0 + 1 + 2 + 1 + 0 + 3)</text>
+      </g>
+    </svg>
+    <div class="diagram-caption">圖：baabaa 排序後的後綴。每一列灰色的前 lcp[i] 個字元與上一列相同，代表這些長度的前綴已經算過，紫色的每個字元各自對應一個新出現的子字串。</div>
+  </div>
+  <ul>
+    <li><a href="#p2105">Distinct Substrings</a>：相異子字串個數是所有後綴的長度總和 n(n+1)/2 減去 <code>lcp</code> 的總和，上例是 21 − 7 = 14。</li>
+    <li><a href="#p2106">Repeating Substring</a>：子字串出現在兩個位置，等同於兩個後綴以它開頭。LCP 最大的一對後綴一定在排序中相鄰，所以最長的重複子字串長度就是 <code>lcp</code> 的最大值。上例的最大值 lcp[5] = 3 對應 baa，它出現在位置 0 與 3。<code>lcp</code> 全為 0 時沒有重複子字串，輸出 <code>-1</code>。</li>
+    <li><a href="#p2108">Substring Order I</a>：依 <code>sa</code> 的順序列出各後綴新增的子字串，每個相異子字串恰好出現一次，而且正好由小到大排列。同一個後綴新增的子字串越長越大。設 X 是第 i 名後綴新增的子字串，Y 是更前面某個後綴新增的子字串，兩個後綴的共同前綴長度 L 不超過 lcp[i]，而 X 比 lcp[i] 長。若 Y 不超過 L 個字元，Y 是 X 的前綴，否則 Y 與 X 在第 L + 1 個字元分出大小，而前面的後綴在該字元較小，兩種情況都是 Y 較小。依序扣掉每個後綴新增的個數，即可找到第 k 小的子字串。例如 baabaa 的第 7 小相異子字串，名次 0、1、2 的後綴共新增 1 + 1 + 3 = 5 個，第 7 小落在名次 3 的後綴，答案是 abaa 長度 lcp[3] + 2 = 3 的前綴 aba。</li>
+    <li><a href="#p2110">Substring Distribution</a>：第 i 名後綴讓長度 lcp[i] + 1 到 n − sa[i] 的相異子字串個數各加 1，用差分在 O(1) 完成區間加值，最後由小到大累加得到每個長度的答案。</li>
+  </ul>
+  <h4>變形與注意事項</h4>
+  <ul>
+    <li>對名次 a &lt; b 的兩個後綴，兩者的 LCP 等於 lcp[a+1..b] 的最小值，搭配稀疏表可以 O(1) 查詢。</li>
+    <li>求兩個字串的最長共同子字串時，以不會出現的分隔字元把兩者接起來建後綴數組，在相鄰且分屬兩個字串的後綴中取 LCP 的最大值。</li>
+  </ul>
+  <div class="callout callout-tip"><div class="callout-icon">i</div><div class="callout-body"><strong>相鄰後綴的 LCP 涵蓋所有重複</strong>排序後，共同前綴最長的兩個後綴一定相鄰。子字串出現在哪裡、出現幾次、是否第一次出現，這類問題都可以只看相鄰後綴的 LCP 回答。</div></div>
+  <p class="cses-related">本章相關題目：<a href="#p2105">Distinct Substrings</a>、<a href="#p2106">Repeating Substring</a>、<a href="#p2108">Substring Order I</a>、<a href="#p2110">Substring Distribution</a>。</p>
+</div>
+
+<div class="cses-tech" id="c08-bwt">
+  <h3>Burrows-Wheeler 轉換</h3>
+  <p>Burrows-Wheeler 轉換簡稱 BWT，做法是在字串 s 的結尾接上一個比所有字元都小、而且只出現一次的字元 <code>#</code>，列出所有旋轉並依字典序排序，再依序取出每個旋轉的最後一個字元組成新字串。<a href="#p1113">String Transform</a> 要從轉換結果還原 s。直接重建整個旋轉表格需要 O(n<sup>2</sup>) 個字元，n = 10<sup>6</sup> 時無法存放，因此要找出表格各列之間的對應關係。</p>
+  <h4>第一行與最後一行</h4>
+  <p>把排序後的所有旋轉由上而下排成表格，第 j 列是第 j 小的旋轉，最後一行 L 就是轉換結果 t。每一行都恰好包含 s 與 <code>#</code> 的每個字元各一次，而各列已依字典序排序，所以第一行 F 是把 t 的字元排序後的結果。把一列向左旋轉一格，也就是把第一個字元移到最後，得到的仍是表格中的某一列，而且它的最後一個字元就是原本那一列的第一個字元。</p>
+  <p>以同一個字元 c 開頭的各列，彼此的大小由 c 之後的部分決定。向左旋轉一格後，這部分移到最前面、c 移到最後，彼此的大小關係不變。因此 F 中第 k 個 c 所在的列，向左旋轉一格後，正好是 L 中第 k 個 c 所在的列。</p>
+  <div class="diagram">
+    <svg viewBox="0 0 720 262" xmlns="http://www.w3.org/2000/svg" aria-label="babc# 所有旋轉排序後的表格，第一行 F 與最後一行 L 中相同字元的對應關係">
+      <g font-family="JetBrains Mono, monospace">
+        <text x="24" y="26" font-family="Syne, sans-serif" font-size="14" font-weight="700" fill="#0a0a0f">babc# 的旋轉依字典序排序，# 最小</text>
+        <text x="92" y="56" text-anchor="end" font-size="11" fill="#6b6b7e">列</text>
+        <text x="127" y="56" text-anchor="middle" font-size="12" fill="#0f766e" font-weight="700">F</text>
+        <text x="279" y="56" text-anchor="middle" font-size="12" fill="#7c3aed" font-weight="700">L</text>
+        <text x="92" y="85" text-anchor="end" font-size="12" fill="#6b6b7e">0</text>
+        <rect x="110" y="64" width="34" height="32" rx="5" fill="#ccfbf1" stroke="#0f766e" stroke-width="1.2"/>
+        <text x="127" y="84.7" text-anchor="middle" font-size="13" fill="#134e4a">#</text>
+        <rect x="148" y="64" width="34" height="32" rx="5" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+        <text x="165" y="84.7" text-anchor="middle" font-size="13" fill="#0a0a0f">b</text>
+        <rect x="186" y="64" width="34" height="32" rx="5" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+        <text x="203" y="84.7" text-anchor="middle" font-size="13" fill="#0a0a0f">a</text>
+        <rect x="224" y="64" width="34" height="32" rx="5" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+        <text x="241" y="84.7" text-anchor="middle" font-size="13" fill="#0a0a0f">b</text>
+        <rect x="262" y="64" width="34" height="32" rx="5" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.2"/>
+        <text x="279" y="84.7" text-anchor="middle" font-size="13" fill="#4c1d95">c</text>
+        <text x="92" y="123" text-anchor="end" font-size="12" fill="#6b6b7e">1</text>
+        <rect x="110" y="102" width="34" height="32" rx="5" fill="#ccfbf1" stroke="#0f766e" stroke-width="1.2"/>
+        <text x="127" y="122.7" text-anchor="middle" font-size="13" fill="#134e4a">a</text>
+        <rect x="148" y="102" width="34" height="32" rx="5" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+        <text x="165" y="122.7" text-anchor="middle" font-size="13" fill="#0a0a0f">b</text>
+        <rect x="186" y="102" width="34" height="32" rx="5" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+        <text x="203" y="122.7" text-anchor="middle" font-size="13" fill="#0a0a0f">c</text>
+        <rect x="224" y="102" width="34" height="32" rx="5" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+        <text x="241" y="122.7" text-anchor="middle" font-size="13" fill="#0a0a0f">#</text>
+        <rect x="262" y="102" width="34" height="32" rx="5" fill="#ede9fe" stroke="#15803d" stroke-width="2.6"/>
+        <text x="279" y="122.7" text-anchor="middle" font-size="13" fill="#4c1d95">b</text>
+        <text x="92" y="161" text-anchor="end" font-size="12" fill="#6b6b7e">2</text>
+        <rect x="110" y="140" width="34" height="32" rx="5" fill="#ccfbf1" stroke="#15803d" stroke-width="2.6"/>
+        <text x="127" y="160.7" text-anchor="middle" font-size="13" fill="#134e4a">b</text>
+        <rect x="148" y="140" width="34" height="32" rx="5" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+        <text x="165" y="160.7" text-anchor="middle" font-size="13" fill="#0a0a0f">a</text>
+        <rect x="186" y="140" width="34" height="32" rx="5" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+        <text x="203" y="160.7" text-anchor="middle" font-size="13" fill="#0a0a0f">b</text>
+        <rect x="224" y="140" width="34" height="32" rx="5" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+        <text x="241" y="160.7" text-anchor="middle" font-size="13" fill="#0a0a0f">c</text>
+        <rect x="262" y="140" width="34" height="32" rx="5" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.2"/>
+        <text x="279" y="160.7" text-anchor="middle" font-size="13" fill="#4c1d95">#</text>
+        <text x="92" y="199" text-anchor="end" font-size="12" fill="#6b6b7e">3</text>
+        <rect x="110" y="178" width="34" height="32" rx="5" fill="#ccfbf1" stroke="#ff3d1f" stroke-width="2.6"/>
+        <text x="127" y="198.7" text-anchor="middle" font-size="13" fill="#134e4a">b</text>
+        <rect x="148" y="178" width="34" height="32" rx="5" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+        <text x="165" y="198.7" text-anchor="middle" font-size="13" fill="#0a0a0f">c</text>
+        <rect x="186" y="178" width="34" height="32" rx="5" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+        <text x="203" y="198.7" text-anchor="middle" font-size="13" fill="#0a0a0f">#</text>
+        <rect x="224" y="178" width="34" height="32" rx="5" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+        <text x="241" y="198.7" text-anchor="middle" font-size="13" fill="#0a0a0f">b</text>
+        <rect x="262" y="178" width="34" height="32" rx="5" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.2"/>
+        <text x="279" y="198.7" text-anchor="middle" font-size="13" fill="#4c1d95">a</text>
+        <text x="92" y="237" text-anchor="end" font-size="12" fill="#6b6b7e">4</text>
+        <rect x="110" y="216" width="34" height="32" rx="5" fill="#ccfbf1" stroke="#0f766e" stroke-width="1.2"/>
+        <text x="127" y="236.7" text-anchor="middle" font-size="13" fill="#134e4a">c</text>
+        <rect x="148" y="216" width="34" height="32" rx="5" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+        <text x="165" y="236.7" text-anchor="middle" font-size="13" fill="#0a0a0f">#</text>
+        <rect x="186" y="216" width="34" height="32" rx="5" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+        <text x="203" y="236.7" text-anchor="middle" font-size="13" fill="#0a0a0f">b</text>
+        <rect x="224" y="216" width="34" height="32" rx="5" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+        <text x="241" y="236.7" text-anchor="middle" font-size="13" fill="#0a0a0f">a</text>
+        <rect x="262" y="216" width="34" height="32" rx="5" fill="#ede9fe" stroke="#ff3d1f" stroke-width="2.6"/>
+        <text x="279" y="236.7" text-anchor="middle" font-size="13" fill="#4c1d95">b</text>
+        <text x="340" y="82" font-size="12" fill="#15803d">第 2 列 babc# 左旋一格 → abc#b，是第 1 列</text>
+        <text x="340" y="104" font-size="12" fill="#ff3d1f">第 3 列 bc#ba 左旋一格 → c#bab，是第 4 列</text>
+        <text x="340" y="134" font-size="12" fill="#0a0a0f">F 中第 k 個 b 所在的列，左旋一格後</text>
+        <text x="340" y="154" font-size="12" fill="#0a0a0f">恰好是 L 中第 k 個 b 所在的列</text>
+        <text x="340" y="188" font-size="13" fill="#0a0a0f" font-weight="700">nxt = [2, 3, 1, 4, 0]</text>
+        <text x="340" y="212" font-size="12" fill="#6b6b7e">從 nxt[0] = 2 出發，依序走過第 2、1、3、4 列</text>
+        <text x="340" y="234" font-size="12" fill="#6b6b7e">每列的第一個字元 b、a、b、c 就是原字串</text>
+      </g>
+    </svg>
+    <div class="diagram-caption">圖：babc# 的五個旋轉依字典序排序。綠框是 F 與 L 中的第 1 個 b，橙框是第 2 個 b。第 2 列 babc# 左旋一格得到第 1 列 abc#b，第 3 列 bc#ba 左旋一格得到第 4 列 c#bab。</div>
+  </div>
+  <h4>還原步驟</h4>
+  <p>把 t 的所有位置依字元做穩定排序，相同字元維持原本的先後順序，排序後的第 j 個位置記為 <code>nxt[j]</code>。F 的第 j 個字元就是 t[nxt[j]]，由上一段的性質，nxt[j] 正是第 j 列向左旋轉一格後所在的列。<code>#</code> 最小，所以第 0 列是 <code>#</code> 接上 s，向左旋轉一格得到 s 接上 <code>#</code>，位於第 nxt[0] 列，它的第一個字元就是 s 的第一個字元。之後每向左旋轉一格，第一個字元就換成 s 的下一個字元，所以從 cur = nxt[0] 開始，反覆取出第 cur 列的第一個字元 t[nxt[cur]]，再令 cur = nxt[cur]，共 n 次即可還原 s。</p>
+  <table>
+    <thead>
+      <tr><th>步驟</th><th>cur</th><th>第 cur 列</th><th>取出 t[nxt[cur]]</th><th>下一個 cur</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>1</td><td>2</td><td>babc#</td><td>b</td><td>1</td></tr>
+      <tr><td>2</td><td>1</td><td>abc#b</td><td>a</td><td>3</td></tr>
+      <tr><td>3</td><td>3</td><td>bc#ba</td><td>b</td><td>4</td></tr>
+      <tr><td>4</td><td>4</td><td>c#bab</td><td>c</td><td>0</td></tr>
+    </tbody>
+  </table>
+  <p>t = <code>cb#ab</code> 時 <code>nxt</code> = [2, 3, 1, 4, 0]，依序取出 b、a、b、c，還原出 <code>babc</code>。穩定排序可以用計數排序完成，ASCII 碼中 <code>#</code> 是 35，小於 a 的 97，直接以 ASCII 碼當索引，排序結果就符合 <code>#</code> 最小的規定。</p>
+  <div class="code-block">
+    <div class="code-block-header"><span class="code-block-lang">cpp</span><button class="code-copy-btn" type="button">複製</button></div>
+<pre><code><span class="tk-cm">// 計數排序，start[c] 是字元 c 在排序結果中的起始位置，相同字元維持原本順序</span>
+vector&lt;<span class="tk-kw">int</span>&gt; <span class="tk-fn">counter</span>(<span class="tk-num">128</span>, <span class="tk-num">0</span>), <span class="tk-fn">start</span>(<span class="tk-num">128</span>, <span class="tk-num">0</span>), <span class="tk-fn">nxt</span>(m);
+<span class="tk-kw">for</span> (<span class="tk-kw">int</span> i = <span class="tk-num">0</span>; i &lt; m; i++) counter[t[i]]++;
+<span class="tk-kw">for</span> (<span class="tk-kw">int</span> c = <span class="tk-num">1</span>; c &lt; <span class="tk-num">128</span>; c++) start[c] = start[c - <span class="tk-num">1</span>] + counter[c - <span class="tk-num">1</span>];
+<span class="tk-kw">for</span> (<span class="tk-kw">int</span> i = <span class="tk-num">0</span>; i &lt; m; i++) nxt[start[t[i]]++] = i;
+<span class="tk-cm">// 第 0 列左旋一格是 s 接上 #，從第 nxt[0] 列開始依序取出每列的第一個字元</span>
+string s;
+<span class="tk-kw">int</span> cur = nxt[<span class="tk-num">0</span>];
+<span class="tk-kw">for</span> (<span class="tk-kw">int</span> i = <span class="tk-num">0</span>; i &lt; m - <span class="tk-num">1</span>; i++) {
+    s += t[nxt[cur]];
+    cur = nxt[cur];
+}</code></pre>
+  </div>
+  <h4>複雜度</h4>
+  <p>計數排序與還原都是 O(n)，字元集的大小視為常數，額外空間是 O(n) 的 <code>nxt</code>。</p>
+  <h4>變形與注意事項</h4>
+  <ul>
+    <li>正向轉換可以由後綴數組求得。<code>#</code> 唯一且最小，排序旋轉等同於排序 s 接上 <code>#</code> 的所有後綴，第 i 列的最後一個字元就是後綴 sa[i] 的前一個字元。</li>
+    <li>BWT 會把相同的字元聚集在一起，是 bzip2 等壓縮工具與 FM-index 全文檢索的基礎。</li>
+  </ul>
+  <div class="callout callout-info"><div class="callout-icon">i</div><div class="callout-body"><strong>為什麼需要唯一且最小的 #</strong>只出現一次的 <code>#</code> 讓所有旋轉互不相同，排序結果唯一。它又比所有字元小，第 0 列固定是 <code>#</code> 接上 s，提供還原的起點。</div></div>
+  <p class="cses-related">本章相關題目：<a href="#p1113">String Transform</a>。</p>
+</div>
+
+<div class="cses-tech" id="c08-suffix-automaton">
+  <h3>後綴自動機</h3>
+  <p>後綴自動機是能辨認一個字串所有子字串的最小自動機，從初始狀態出發沿轉移走，走得通的字元序列恰好就是 s 的所有子字串。它能解決的問題與後綴數組高度重疊，本章的 Distinct Substrings、Repeating Substring、Substring Order I、Substring Order II 與 Substring Distribution，題解都採用後綴數組，但這些也都是後綴自動機的典型應用。後綴自動機可以逐字元線上建構，n ≥ 3 時狀態數不超過 2n − 1，轉移數不超過 3n − 4。</p>
+  <h4>endpos 等價類</h4>
+  <p>對 s 的子字串 x，令 endpos(x) 為 x 在 s 中所有出現位置的結尾集合。endpos 相同的子字串歸為同一個狀態。同一個狀態中的字串互為後綴，長度恰好是一段連續的整數，最長的長度記為 len。狀態 v 的後綴連結 link[v] 指向「v 中最短的字串去掉第一個字元」所在的狀態，這個字串更短、出現的位置更多，endpos 集合包含 v 的 endpos 集合，而 v 中字串的長度恰好是 len[link[v]] + 1 到 len[v]。所有後綴連結構成以初始狀態為根的一棵樹。</p>
+  <div class="diagram">
+    <svg viewBox="0 0 720 448" xmlns="http://www.w3.org/2000/svg" aria-label="abba 的後綴自動機，上半部是狀態之間的轉移，下半部是後綴連結形成的樹">
+      <defs>
+        <marker id="c08-sam-gray" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#6b6b7e"/></marker>
+        <marker id="c08-sam-ora" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#ff3d1f"/></marker>
+      </defs>
+      <g font-family="JetBrains Mono, monospace">
+        <text x="24" y="26" font-family="Syne, sans-serif" font-size="14" font-weight="700" fill="#0a0a0f">abba 的後綴自動機</text>
+        <line x1="88.9" y1="140.8" x2="189.8" y2="91.8" stroke="#6b6b7e" stroke-width="1.4" marker-end="url(#c08-sam-gray)"/>
+        <text x="135.2" y="110.1" text-anchor="middle" font-size="13" fill="#0a0a0f" font-weight="700">a</text>
+        <line x1="231" y1="82" x2="327.5" y2="82" stroke="#6b6b7e" stroke-width="1.4" marker-end="url(#c08-sam-gray)"/>
+        <text x="280" y="75" text-anchor="middle" font-size="13" fill="#0a0a0f" font-weight="700">b</text>
+        <line x1="371" y1="82" x2="467.5" y2="82" stroke="#6b6b7e" stroke-width="1.4" marker-end="url(#c08-sam-gray)"/>
+        <text x="420" y="75" text-anchor="middle" font-size="13" fill="#0a0a0f" font-weight="700">b</text>
+        <line x1="509.1" y1="90.7" x2="619.5" y2="140.7" stroke="#6b6b7e" stroke-width="1.4" marker-end="url(#c08-sam-gray)"/>
+        <text x="569.5" y="110" text-anchor="middle" font-size="13" fill="#0a0a0f" font-weight="700">a</text>
+        <line x1="90.5" y1="154.7" x2="328.1" y2="209" stroke="#6b6b7e" stroke-width="1.4" marker-end="url(#c08-sam-gray)"/>
+        <text x="212.5" y="175.3" text-anchor="middle" font-size="13" fill="#0a0a0f" font-weight="700">b</text>
+        <line x1="365.3" y1="199.6" x2="473.6" y2="97.4" stroke="#6b6b7e" stroke-width="1.4" marker-end="url(#c08-sam-gray)"/>
+        <text x="412.5" y="144" text-anchor="middle" font-size="13" fill="#0a0a0f" font-weight="700">b</text>
+        <line x1="370.5" y1="209.5" x2="618" y2="154.8" stroke="#6b6b7e" stroke-width="1.4" marker-end="url(#c08-sam-gray)"/>
+        <text x="492.6" y="175.3" text-anchor="middle" font-size="13" fill="#0a0a0f" font-weight="700">a</text>
+        <circle cx="70" cy="150" r="21" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.5"/>
+        <text x="70" y="154.7" text-anchor="middle" font-size="13" fill="#0a0a0f" font-weight="700">0</text>
+        <circle cx="210" cy="82" r="21" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.5"/>
+        <text x="210" y="86.7" text-anchor="middle" font-size="13" fill="#0a0a0f" font-weight="700">1</text>
+        <circle cx="350" cy="82" r="21" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.5"/>
+        <text x="350" y="86.7" text-anchor="middle" font-size="13" fill="#0a0a0f" font-weight="700">2</text>
+        <circle cx="490" cy="82" r="21" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.5"/>
+        <text x="490" y="86.7" text-anchor="middle" font-size="13" fill="#0a0a0f" font-weight="700">3</text>
+        <circle cx="640" cy="150" r="21" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.8"/>
+        <text x="640" y="154.7" text-anchor="middle" font-size="13" fill="#4c1d95" font-weight="700">5</text>
+        <circle cx="350" cy="214" r="21" fill="#fafaf8" stroke="#6b6b7e" stroke-width="1.5" stroke-dasharray="4 3"/>
+        <text x="350" y="219" text-anchor="middle" font-size="13" fill="#0a0a0f" font-weight="700">4</text>
+        <text x="70" y="188" text-anchor="middle" font-size="12" fill="#6b6b7e">根</text>
+        <text x="210" y="50" text-anchor="middle" font-size="12" fill="#6b6b7e">a</text>
+        <text x="350" y="50" text-anchor="middle" font-size="12" fill="#6b6b7e">ab</text>
+        <text x="490" y="50" text-anchor="middle" font-size="12" fill="#6b6b7e">bb、abb</text>
+        <text x="640" y="190" text-anchor="middle" font-size="12" fill="#6b6b7e">ba、bba、abba</text>
+        <text x="350" y="252" text-anchor="middle" font-size="12" fill="#6b6b7e">b（複製出的狀態）</text>
+        <text x="696" y="222" text-anchor="end" font-size="11" fill="#6b6b7e">紫色：包含整個字串的狀態</text>
+        <line x1="24" y1="268" x2="696" y2="268" stroke="#d4d3cc" stroke-width="1" stroke-dasharray="4 4"/>
+        <text x="24" y="290" font-size="12" fill="#0a0a0f" font-weight="700">後綴連結：指向較短後綴所在的狀態</text>
+        <line x1="256.3" y1="352.4" x2="342.3" y2="312.2" stroke="#ff3d1f" stroke-width="1.4" stroke-dasharray="5 4" marker-end="url(#c08-sam-ora)"/>
+        <line x1="463.7" y1="352.4" x2="377.7" y2="312.2" stroke="#ff3d1f" stroke-width="1.4" stroke-dasharray="5 4" marker-end="url(#c08-sam-ora)"/>
+        <line x1="240" y1="406" x2="240" y2="379.5" stroke="#ff3d1f" stroke-width="1.4" stroke-dasharray="5 4" marker-end="url(#c08-sam-ora)"/>
+        <line x1="432.3" y1="410.9" x2="466.7" y2="374.2" stroke="#ff3d1f" stroke-width="1.4" stroke-dasharray="5 4" marker-end="url(#c08-sam-ora)"/>
+        <line x1="545.9" y1="412.8" x2="495.2" y2="372.2" stroke="#ff3d1f" stroke-width="1.4" stroke-dasharray="5 4" marker-end="url(#c08-sam-ora)"/>
+        <circle cx="360" cy="304" r="18" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.5"/>
+        <text x="360" y="308.7" text-anchor="middle" font-size="13" fill="#0a0a0f" font-weight="700">0</text>
+        <circle cx="240" cy="360" r="18" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.5"/>
+        <text x="240" y="364.7" text-anchor="middle" font-size="13" fill="#0a0a0f" font-weight="700">1</text>
+        <text x="266" y="365" font-size="12" fill="#6b6b7e">a</text>
+        <circle cx="480" cy="360" r="18" fill="#fafaf8" stroke="#6b6b7e" stroke-width="1.5" stroke-dasharray="4 3"/>
+        <text x="480" y="365" text-anchor="middle" font-size="13" fill="#0a0a0f" font-weight="700">4</text>
+        <text x="506" y="365" font-size="12" fill="#6b6b7e">b</text>
+        <circle cx="240" cy="424" r="18" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.8"/>
+        <text x="240" y="428.7" text-anchor="middle" font-size="13" fill="#4c1d95" font-weight="700">5</text>
+        <text x="266" y="429" font-size="12" fill="#6b6b7e">ba、bba、abba</text>
+        <circle cx="420" cy="424" r="18" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.5"/>
+        <text x="420" y="428.7" text-anchor="middle" font-size="13" fill="#0a0a0f" font-weight="700">2</text>
+        <text x="446" y="429" font-size="12" fill="#6b6b7e">ab</text>
+        <circle cx="560" cy="424" r="18" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.5"/>
+        <text x="560" y="428.7" text-anchor="middle" font-size="13" fill="#0a0a0f" font-weight="700">3</text>
+        <text x="586" y="429" font-size="12" fill="#6b6b7e">bb、abb</text>
+        <text x="386" y="309" font-size="12" fill="#6b6b7e">根</text>
+      </g>
+    </svg>
+    <div class="diagram-caption">圖：abba 的後綴自動機。上半部是轉移，從狀態 0 出發走得通的路徑恰好是 abba 的 8 個相異子字串。下半部是後綴連結形成的樹，狀態 4 是建構時複製出來的狀態。</div>
+  </div>
+  <table>
+    <thead>
+      <tr><th>狀態</th><th>包含的子字串</th><th>len</th><th>link</th><th>endpos，位置從 1 起算</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>1</td><td>a</td><td>1</td><td>0</td><td>{1, 4}</td></tr>
+      <tr><td>2</td><td>ab</td><td>2</td><td>4</td><td>{2}</td></tr>
+      <tr><td>3</td><td>bb、abb</td><td>3</td><td>4</td><td>{3}</td></tr>
+      <tr><td>4</td><td>b</td><td>1</td><td>0</td><td>{2, 3}</td></tr>
+      <tr><td>5</td><td>ba、bba、abba</td><td>4</td><td>1</td><td>{4}</td></tr>
+    </tbody>
+  </table>
+  <h4>建構：在尾端加上一個字元</h4>
+  <p>假設已建好 s 的後綴自動機，last 是整個 s 所在的狀態，現在要在尾端加上字元 c：</p>
+  <ol>
+    <li>建立新狀態 cur 代表整個 s 接上 c，len[cur] = len[last] + 1。</li>
+    <li>從 last 沿後綴連結往回走，沿途還沒有 c 轉移的狀態都加上指向 cur 的 c 轉移，這些狀態的字串接上 c 之後只在新的結尾出現。</li>
+    <li>若一路走完根都沒有遇到已有 c 轉移的狀態，令 link[cur] 為根。</li>
+    <li>否則設第一個已有 c 轉移的狀態是 p，沿 c 轉移到達的狀態是 q。若 len[p] + 1 = len[q]，q 中的字串都是新字串的後綴，令 link[cur] = q。</li>
+    <li>若 len[p] + 1 &lt; len[q]，q 中較短的字串多了新的結尾位置，較長的沒有，必須拆開。複製 q 成新狀態 clone，len[clone] = len[p] + 1，轉移與後綴連結都沿用 q。再把 p 及其後綴連結上原本指向 q 的 c 轉移改指向 clone，最後令 link[q] 與 link[cur] 都等於 clone。</li>
+  </ol>
+  <p>以 abba 為例，加入第三個字元 b 時，從狀態 2 往回走到根，根已有 b 轉移指向狀態 2，但 len[根] + 1 = 1 小於 len[2] = 2。狀態 2 原本包含 ab 與 b，現在 b 也在位置 3 結尾，ab 卻沒有，因此把 b 複製成狀態 4，並讓根的 b 轉移改指向它。</p>
+  <details class="collapse"><summary>建構程式 <span class="collapse-tag">C++ · 39 行</span></summary><div class="collapse-body">
+  <div class="code-block">
+    <div class="code-block-header"><span class="code-block-lang">cpp</span><button class="code-copy-btn" type="button">複製</button></div>
+<pre><code><span class="tk-cm">// nxt[v][c] 是狀態 v 沿字元 c 的轉移，根不會是任何轉移的終點，因此用 0 代表沒有轉移</span>
+vector&lt;array&lt;<span class="tk-kw">int</span>, <span class="tk-num">26</span>&gt;&gt; <span class="tk-fn">nxt</span>(<span class="tk-num">1</span>);
+vector&lt;<span class="tk-kw">int</span>&gt; <span class="tk-fn">sufLink</span>(<span class="tk-num">1</span>, -<span class="tk-num">1</span>), <span class="tk-fn">len</span>(<span class="tk-num">1</span>, <span class="tk-num">0</span>);  <span class="tk-cm">// 後綴連結與狀態中最長字串的長度，根是狀態 0</span>
+<span class="tk-kw">int</span> last = <span class="tk-num">0</span>;  <span class="tk-cm">// 目前整個字串所在的狀態</span>
+
+<span class="tk-cm">// 在目前的字串尾端加上字元 c</span>
+<span class="tk-kw">void</span> <span class="tk-fn">extend</span>(<span class="tk-kw">int</span> c) {
+    <span class="tk-kw">int</span> cur = nxt.<span class="tk-fn">size</span>();
+    nxt.<span class="tk-fn">push_back</span>(array&lt;<span class="tk-kw">int</span>, <span class="tk-num">26</span>&gt;());
+    sufLink.<span class="tk-fn">push_back</span>(<span class="tk-num">0</span>);
+    len.<span class="tk-fn">push_back</span>(len[last] + <span class="tk-num">1</span>);
+    <span class="tk-cm">// 沿後綴連結往回，還沒有 c 轉移的狀態都接到 cur</span>
+    <span class="tk-kw">int</span> p = last;
+    <span class="tk-kw">while</span> (p != -<span class="tk-num">1</span> &amp;&amp; nxt[p][c] == <span class="tk-num">0</span>) {
+        nxt[p][c] = cur;
+        p = sufLink[p];
+    }
+    <span class="tk-kw">if</span> (p != -<span class="tk-num">1</span>) {
+        <span class="tk-kw">int</span> q = nxt[p][c];
+        <span class="tk-kw">if</span> (len[p] + <span class="tk-num">1</span> == len[q]) {
+            sufLink[cur] = q;
+        } <span class="tk-kw">else</span> {
+            <span class="tk-cm">// q 中較短的字串多了新的結尾位置，複製成新狀態 cl</span>
+            <span class="tk-kw">int</span> cl = nxt.<span class="tk-fn">size</span>();
+            array&lt;<span class="tk-kw">int</span>, <span class="tk-num">26</span>&gt; copied = nxt[q];
+            nxt.<span class="tk-fn">push_back</span>(copied);
+            sufLink.<span class="tk-fn">push_back</span>(sufLink[q]);
+            len.<span class="tk-fn">push_back</span>(len[p] + <span class="tk-num">1</span>);
+            <span class="tk-cm">// 原本指向 q 的轉移改指向 cl</span>
+            <span class="tk-kw">while</span> (p != -<span class="tk-num">1</span> &amp;&amp; nxt[p][c] == q) {
+                nxt[p][c] = cl;
+                p = sufLink[p];
+            }
+            sufLink[q] = cl;
+            sufLink[cur] = cl;
+        }
+    }
+    last = cur;
+}</code></pre>
+  </div>
+  </div></details>
+  <p>使用前根是狀態 0，依序對每個字元呼叫 <code>extend(c)</code>。根不會是任何轉移的終點，因此和 Trie 一樣用 0 代表沒有轉移。後綴連結的陣列命名為 <code>sufLink</code>，因為在 Linux 的 g++ 上，名為 <code>link</code> 的全域變數會與系統函式撞名而無法編譯。</p>
+  <h4>複雜度</h4>
+  <p>每加入一個字元最多新增兩個狀態，總狀態數是 O(n)。建構的總時間是 O(n) 次均攤操作，以陣列存 26 個轉移時，時間與空間都是 O(26n)。</p>
+  <h4>本章題目的另一種解法</h4>
+  <ul>
+    <li>Distinct Substrings：每個狀態貢獻 len[v] − len[link[v]] 個相異子字串，全部加總即為答案，abba 的答案是 1 + 1 + 2 + 1 + 3 = 8。</li>
+    <li>Substring Distribution：狀態 v 讓長度 len[link[v]] + 1 到 len[v] 的個數各加 1，同樣用差分處理。</li>
+    <li>Repeating Substring：狀態 v 的出現次數 counter[v] 是 endpos 集合的大小。每個前綴所在的狀態初值為 1，複製出的狀態初值為 0，再依 len 由大到小把 counter[v] 加到 counter[link[v]]。counter[v] 至少為 2 的狀態中，len 最大者就是答案的長度。要輸出字串本身時，另外記錄每個狀態第一次出現的結尾位置。</li>
+    <li>Substring Order I、II：從一個狀態出發的路徑數，就是以該狀態的字串為開頭還能接出的子字串數，依 len 由大到小做 DP 求出，再從根依字典序選擇轉移，逐字決定第 k 小的子字串。Substring Order II 把每個狀態的權重由 1 改成 counter[v]。</li>
+  </ul>
+  <div class="callout callout-info"><div class="callout-icon">i</div><div class="callout-body"><strong>與後綴數組的取捨</strong>兩者能解決的題目高度重疊。只需要排序與相鄰比較時，後綴數組的實作較短，也較不容易出錯。需要逐字元線上加入、在自動機上做 DP，或需要沿轉移比對另一個字串時，後綴自動機較方便。</div></div>
+  <p class="cses-related">本章相關題目（題解採用後綴數組，也可以改用後綴自動機）：<a href="#p2105">Distinct Substrings</a>、<a href="#p2106">Repeating Substring</a>、<a href="#p2108">Substring Order I</a>、<a href="#p2109">Substring Order II</a>、<a href="#p2110">Substring Distribution</a>。</p>
+</div>
+    </section>
+    <section id="templates" class="cses-templates">
+      <span class="section-eyebrow">模板速查</span>
+      <h2>本章模板速查</h2>
+      <p>以下是本章反覆出現的實作，整理成可直接複製的核心片段。片段假設檔案開頭已有 <code>#include &lt;bits/stdc++.h&gt;</code>、<code>using namespace std;</code> 與 <code>typedef long long int llt;</code>。</p>
+      <div class="cses-tpl" id="c08-tpl-1">
+        <h3>Trie（陣列實作）</h3>
+        <p><code>insertWord(w)</code> 把只由小寫字母組成的單字 w 插入 Trie，<code>isWord(w)</code> 回傳 w 是否為插入過的完整單字，兩者的時間複雜度都是 O(|w|)。</p><p><code>trie[v][c]</code> 是節點 v 沿字元 c 往下走的子節點編號，根節點的編號是 0，根不會是任何節點的子節點，因此用 0 代表子節點不存在。</p><p>節點數最多是單字總長度加 1，每個節點佔 26 個 <code>int</code>，總長度 10<sup>6</sup> 時約 100 MB，可以先用 <code>trie.reserve</code> 預留空間，避免擴充時整批複製。</p>
+<div class="code-block">
+  <div class="code-block-header"><span class="code-block-lang">cpp</span><button class="code-copy-btn" type="button">複製</button></div>
+<pre><code><span class="tk-cm">// trie[v][c] 是節點 v 沿字元 c 往下走的子節點編號，0 代表不存在</span>
+vector&lt;array&lt;<span class="tk-kw">int</span>, <span class="tk-num">26</span>&gt;&gt; <span class="tk-fn">trie</span>(<span class="tk-num">1</span>);  <span class="tk-cm">// 只有根節點 0，子節點編號全為 0</span>
+vector&lt;<span class="tk-kw">bool</span>&gt; <span class="tk-fn">isEnd</span>(<span class="tk-num">1</span>, <span class="tk-kw">false</span>);  <span class="tk-cm">// 從根走到該節點的字串是否為完整單字</span>
+
+<span class="tk-cm">// 沿著單字的字元往下走，子節點不存在就新增</span>
+<span class="tk-kw">void</span> <span class="tk-fn">insertWord</span>(<span class="tk-kw">const</span> string&amp; w) {
+    <span class="tk-kw">int</span> v = <span class="tk-num">0</span>;
+    <span class="tk-kw">for</span> (<span class="tk-kw">char</span> ch : w) {
+        <span class="tk-kw">int</span> c = ch - <span class="tk-st">'a'</span>;
+        <span class="tk-kw">if</span> (trie[v][c] == <span class="tk-num">0</span>) {
+            trie[v][c] = trie.<span class="tk-fn">size</span>();  <span class="tk-cm">// 新節點的編號是加入前的節點數</span>
+            trie.<span class="tk-fn">push_back</span>(array&lt;<span class="tk-kw">int</span>, <span class="tk-num">26</span>&gt;());
+            isEnd.<span class="tk-fn">push_back</span>(<span class="tk-kw">false</span>);
+        }
+        v = trie[v][c];
+    }
+    isEnd[v] = <span class="tk-kw">true</span>;
+}
+
+<span class="tk-cm">// 從根沿著 w 往下走，走得完且停在單字結尾才是完整單字</span>
+<span class="tk-kw">bool</span> <span class="tk-fn">isWord</span>(<span class="tk-kw">const</span> string&amp; w) {
+    <span class="tk-kw">int</span> v = <span class="tk-num">0</span>;
+    <span class="tk-kw">for</span> (<span class="tk-kw">char</span> ch : w) {
+        v = trie[v][ch - <span class="tk-st">'a'</span>];
+        <span class="tk-kw">if</span> (v == <span class="tk-num">0</span>) <span class="tk-kw">return</span> <span class="tk-kw">false</span>;  <span class="tk-cm">// 沒有任何單字以這段字串開頭</span>
+    }
+    <span class="tk-kw">return</span> isEnd[v];
+}</code></pre>
+</div>
+      </div>
+      <div class="cses-tpl" id="c08-tpl-2">
+        <h3>字串雜湊</h3>
+        <p><code>Hash hs(s)</code> 以 O(n) 建好前綴雜湊後，<code>hs.get(l, r)</code> 以 O(1) 回傳子字串 s[l..r-1] 的雜湊值，模數是質數 2<sup>61</sup>-1。</p><p>雜湊值不同代表內容一定不同，內容不同而雜湊值相同的機率不超過長度除以 2<sup>61</sup> 左右，因此可以用比較整數取代逐字比較。</p><p>底數 <code>B</code> 在程式開始時隨機選取，判斷迴文時再對反轉後的字串建一個 <code>Hash</code>，需要單點修改時改用 BIT 維護每個字元乘上 B<sup>i</sup> 的總和。</p>
+<div class="code-block">
+  <div class="code-block-header"><span class="code-block-lang">cpp</span><button class="code-copy-btn" type="button">複製</button></div>
+<pre><code><span class="tk-kw">const</span> <span class="tk-kw">llt</span> MOD = (<span class="tk-num">1LL</span> &lt;&lt; <span class="tk-num">61</span>) - <span class="tk-num">1</span>;  <span class="tk-cm">// 質數 2^61 - 1</span>
+mt19937_64 <span class="tk-fn">rng</span>(chrono::steady_clock::<span class="tk-fn">now</span>().<span class="tk-fn">time_since_epoch</span>().<span class="tk-fn">count</span>());
+<span class="tk-kw">const</span> <span class="tk-kw">llt</span> B = uniform_int_distribution&lt;<span class="tk-kw">llt</span>&gt;(<span class="tk-num">256</span>, MOD - <span class="tk-num">1</span>)(rng);  <span class="tk-cm">// 隨機底數，每次執行都不同</span>
+
+<span class="tk-cm">// 兩個小於 MOD 的數相乘可能超過 llt，先轉成 __int128 再取模</span>
+<span class="tk-kw">llt</span> <span class="tk-fn">mul</span>(<span class="tk-kw">llt</span> a, <span class="tk-kw">llt</span> b) {
+    <span class="tk-kw">return</span> (<span class="tk-kw">__int128</span>)a * b % MOD;
+}
+
+<span class="tk-cm">// h[i] 是前 i 個字元的雜湊值，pw[i] 是 B 的 i 次方</span>
+<span class="tk-kw">struct</span> Hash {
+    vector&lt;<span class="tk-kw">llt</span>&gt; h, pw;
+    <span class="tk-fn">Hash</span>(<span class="tk-kw">const</span> string&amp; s) {
+        <span class="tk-kw">int</span> n = s.<span class="tk-fn">size</span>();
+        h.<span class="tk-fn">assign</span>(n + <span class="tk-num">1</span>, <span class="tk-num">0</span>);
+        pw.<span class="tk-fn">assign</span>(n + <span class="tk-num">1</span>, <span class="tk-num">1</span>);
+        <span class="tk-kw">for</span> (<span class="tk-kw">int</span> i = <span class="tk-num">0</span>; i &lt; n; i++) {
+            h[i + <span class="tk-num">1</span>] = (<span class="tk-fn">mul</span>(h[i], B) + s[i]) % MOD;  <span class="tk-cm">// 原本的值乘上 B 再加上新字元</span>
+            pw[i + <span class="tk-num">1</span>] = <span class="tk-fn">mul</span>(pw[i], B);
+        }
+    }
+    <span class="tk-cm">// s[l..r-1] 的雜湊值，從 h[r] 扣掉前 l 個字元的貢獻 h[l] 乘上 B 的 r - l 次方</span>
+    <span class="tk-kw">llt</span> <span class="tk-fn">get</span>(<span class="tk-kw">int</span> l, <span class="tk-kw">int</span> r) {
+        <span class="tk-kw">return</span> (h[r] - <span class="tk-fn">mul</span>(h[l], pw[r - l]) + MOD) % MOD;
+    }
+};</code></pre>
+</div>
+      </div>
+      <div class="cses-tpl" id="c08-tpl-3">
+        <h3>前綴函數與 KMP 比對</h3>
+        <p><code>prefixFunction(s)</code> 回傳前綴函數，<code>pi[i]</code> 是 s[0..i] 最長的 border 長度，border 是同時為前綴與後綴、但不是整段本身的字串，時間複雜度 O(n)。</p><p><code>kmpSearch(t, p)</code> 回傳 p 在 t 中每次出現的開頭位置，出現的位置可以重疊，時間複雜度 O(n + m)，p 不可為空字串。</p><p>所有 border 的長度可由 <code>pi[n - 1]</code>、<code>pi[pi[n - 1] - 1]</code>、… 一路往回跳到 0 依序得到。</p>
+<div class="code-block">
+  <div class="code-block-header"><span class="code-block-lang">cpp</span><button class="code-copy-btn" type="button">複製</button></div>
+<pre><code><span class="tk-cm">// pi[i] 是 s[0..i] 最長的 border 長度</span>
+vector&lt;<span class="tk-kw">int</span>&gt; <span class="tk-fn">prefixFunction</span>(<span class="tk-kw">const</span> string&amp; s) {
+    <span class="tk-kw">int</span> n = s.<span class="tk-fn">size</span>();
+    vector&lt;<span class="tk-kw">int</span>&gt; <span class="tk-fn">pi</span>(n, <span class="tk-num">0</span>);
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> i = <span class="tk-num">1</span>; i &lt; n; i++) {
+        <span class="tk-kw">int</span> j = pi[i - <span class="tk-num">1</span>];
+        <span class="tk-cm">// 無法延長就改試更短的 border，直到相等或 j 為 0</span>
+        <span class="tk-kw">while</span> (j &gt; <span class="tk-num">0</span> &amp;&amp; s[i] != s[j]) j = pi[j - <span class="tk-num">1</span>];
+        <span class="tk-kw">if</span> (s[i] == s[j]) j++;
+        pi[i] = j;
+    }
+    <span class="tk-kw">return</span> pi;
+}
+
+<span class="tk-cm">// 回傳 p 在 t 中每次出現的開頭位置</span>
+vector&lt;<span class="tk-kw">int</span>&gt; <span class="tk-fn">kmpSearch</span>(<span class="tk-kw">const</span> string&amp; t, <span class="tk-kw">const</span> string&amp; p) {
+    vector&lt;<span class="tk-kw">int</span>&gt; pi = <span class="tk-fn">prefixFunction</span>(p), res;
+    <span class="tk-kw">int</span> n = t.<span class="tk-fn">size</span>(), m = p.<span class="tk-fn">size</span>();
+    <span class="tk-kw">int</span> j = <span class="tk-num">0</span>;  <span class="tk-cm">// t 目前的結尾與 p 開頭相符的長度</span>
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> i = <span class="tk-num">0</span>; i &lt; n; i++) {
+        <span class="tk-kw">while</span> (j &gt; <span class="tk-num">0</span> &amp;&amp; t[i] != p[j]) j = pi[j - <span class="tk-num">1</span>];
+        <span class="tk-kw">if</span> (t[i] == p[j]) j++;
+        <span class="tk-cm">// 完整相符一次，退到 pi[m - 1] 繼續掃描，重疊的出現也會找到</span>
+        <span class="tk-kw">if</span> (j == m) {
+            res.<span class="tk-fn">push_back</span>(i - m + <span class="tk-num">1</span>);
+            j = pi[m - <span class="tk-num">1</span>];
+        }
+    }
+    <span class="tk-kw">return</span> res;
+}</code></pre>
+</div>
+      </div>
+      <div class="cses-tpl" id="c08-tpl-4">
+        <h3>Z 演算法</h3>
+        <p><code>zFunction(s)</code> 回傳陣列 <code>z</code>，<code>z[i]</code> 是從位置 i 開始的後綴與整個字串的最長共同前綴長度，<code>z[0]</code> 規定為 0，時間複雜度 O(n)。</p><p>1 ≤ p &lt; n 時，長度 p 的前綴是週期若且唯若 <code>z[p]</code> 等於 n - p，整個字串本身一定是週期。</p><p>找文字 t 中模式字串 <code>pat</code> 的出現位置時，對 <code>pat + "#" + t</code> 求 <code>z</code>，值等於 <code>pat.size()</code> 的位置就是一次出現。</p>
+<div class="code-block">
+  <div class="code-block-header"><span class="code-block-lang">cpp</span><button class="code-copy-btn" type="button">複製</button></div>
+<pre><code><span class="tk-cm">// z[i] 是從 i 開始的後綴與整個字串的最長共同前綴長度</span>
+vector&lt;<span class="tk-kw">int</span>&gt; <span class="tk-fn">zFunction</span>(<span class="tk-kw">const</span> string&amp; s) {
+    <span class="tk-kw">int</span> n = s.<span class="tk-fn">size</span>();
+    vector&lt;<span class="tk-kw">int</span>&gt; <span class="tk-fn">z</span>(n, <span class="tk-num">0</span>);
+    <span class="tk-kw">int</span> l = <span class="tk-num">0</span>, r = <span class="tk-num">0</span>;  <span class="tk-cm">// [l, r) 是右端點最遠的相符區段，s[l..r-1] 與 s[0..r-l-1] 相同</span>
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> i = <span class="tk-num">1</span>; i &lt; n; i++) {
+        <span class="tk-cm">// i 在區段內時，至少與 z[i - l] 相同，但不超過區段右端</span>
+        <span class="tk-kw">if</span> (i &lt; r) z[i] = <span class="tk-fn">min</span>(z[i - l], r - i);
+        <span class="tk-cm">// 逐字元往後比對延長</span>
+        <span class="tk-kw">while</span> (i + z[i] &lt; n &amp;&amp; s[z[i]] == s[i + z[i]]) z[i]++;
+        <span class="tk-cm">// 右端點更遠就更新區段</span>
+        <span class="tk-kw">if</span> (i + z[i] &gt; r) {
+            l = i;
+            r = i + z[i];
+        }
+    }
+    <span class="tk-kw">return</span> z;
+}</code></pre>
+</div>
+      </div>
+      <div class="cses-tpl" id="c08-tpl-5">
+        <h3>最小表示法</h3>
+        <p><code>minRotation(s)</code> 回傳字典序最小的旋轉的起點 i，該旋轉是 <code>(s + s).substr(i, n)</code>，時間複雜度 O(n)。</p><p>字串有週期時，多個起點會得到相同的最小旋轉，回傳其中任意一個。</p>
+<div class="code-block">
+  <div class="code-block-header"><span class="code-block-lang">cpp</span><button class="code-copy-btn" type="button">複製</button></div>
+<pre><code><span class="tk-cm">// 回傳字典序最小的旋轉的起點</span>
+<span class="tk-kw">int</span> <span class="tk-fn">minRotation</span>(<span class="tk-kw">const</span> string&amp; s) {
+    <span class="tk-kw">int</span> n = s.<span class="tk-fn">size</span>();
+    string t = s + s;  <span class="tk-cm">// 從 i 開始的旋轉就是 t[i..i+n-1]</span>
+    <span class="tk-cm">// i、j 是兩個候選起點，k 是兩個旋轉目前相同的長度</span>
+    <span class="tk-kw">int</span> i = <span class="tk-num">0</span>, j = <span class="tk-num">1</span>, k = <span class="tk-num">0</span>;
+    <span class="tk-kw">while</span> (i &lt; n &amp;&amp; j &lt; n &amp;&amp; k &lt; n) {
+        <span class="tk-kw">if</span> (t[i + k] == t[j + k]) {
+            k++;
+            <span class="tk-kw">continue</span>;
+        }
+        <span class="tk-cm">// 較大的一方與其後 k 個起點都不可能是答案，直接跳過</span>
+        <span class="tk-kw">if</span> (t[i + k] &gt; t[j + k]) i += k + <span class="tk-num">1</span>;
+        <span class="tk-kw">else</span> j += k + <span class="tk-num">1</span>;
+        <span class="tk-kw">if</span> (i == j) j++;  <span class="tk-cm">// 讓兩個候選起點保持不同</span>
+        k = <span class="tk-num">0</span>;
+    }
+    <span class="tk-kw">return</span> <span class="tk-fn">min</span>(i, j);
+}</code></pre>
+</div>
+      </div>
+      <div class="cses-tpl" id="c08-tpl-6">
+        <h3>Manacher</h3>
+        <p><code>manacher(s)</code> 先在每兩個字元之間與頭尾插入 <code>#</code> 得到長度 2n+1 的字串 t，回傳 <code>p[i]</code>，也就是 t 中以位置 i 為中心的最長迴文從中心到一端的字元數，時間複雜度 O(n)。</p><p><code>p[i] - 1</code> 是對應到原字串的迴文長度，這個迴文在原字串的起點是 <code>(i - p[i] + 1) / 2</code>，s 本身不可含有 <code>#</code>。</p>
+<div class="code-block">
+  <div class="code-block-header"><span class="code-block-lang">cpp</span><button class="code-copy-btn" type="button">複製</button></div>
+<pre><code><span class="tk-cm">// 回傳插入 # 之後，以每個位置為中心的最長迴文從中心到一端的字元數</span>
+vector&lt;<span class="tk-kw">int</span>&gt; <span class="tk-fn">manacher</span>(<span class="tk-kw">const</span> string&amp; s) {
+    <span class="tk-cm">// 在每兩個字元之間與頭尾插入 #，偶數長度的迴文也會有一個位於 # 上的中心</span>
+    string t = <span class="tk-st">"#"</span>;
+    <span class="tk-kw">for</span> (<span class="tk-kw">char</span> c : s) {
+        t += c;
+        t += <span class="tk-st">'#'</span>;
+    }
+    <span class="tk-kw">int</span> m = t.<span class="tk-fn">size</span>();
+    vector&lt;<span class="tk-kw">int</span>&gt; <span class="tk-fn">p</span>(m);
+    <span class="tk-kw">int</span> l = <span class="tk-num">0</span>, r = -<span class="tk-num">1</span>;  <span class="tk-cm">// 目前右端點最遠的已知迴文是 t[l..r]</span>
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> i = <span class="tk-num">0</span>; i &lt; m; i++) {
+        <span class="tk-cm">// 落在 [l, r] 之內時沿用對稱位置的結果，但不超出 r</span>
+        <span class="tk-kw">int</span> k = <span class="tk-num">1</span>;
+        <span class="tk-kw">if</span> (i &lt;= r) k = <span class="tk-fn">min</span>(p[l + r - i], r - i + <span class="tk-num">1</span>);
+        <span class="tk-cm">// 從下界繼續向兩側逐一比較</span>
+        <span class="tk-kw">while</span> (i - k &gt;= <span class="tk-num">0</span> &amp;&amp; i + k &lt; m &amp;&amp; t[i - k] == t[i + k]) k++;
+        p[i] = k;
+        <span class="tk-cm">// 右端點超過 r 時更新 [l, r]</span>
+        <span class="tk-kw">if</span> (i + k - <span class="tk-num">1</span> &gt; r) {
+            l = i - k + <span class="tk-num">1</span>;
+            r = i + k - <span class="tk-num">1</span>;
+        }
+    }
+    <span class="tk-kw">return</span> p;
+}</code></pre>
+</div>
+      </div>
+      <div class="cses-tpl" id="c08-tpl-7">
+        <h3>AC 自動機</h3>
+        <p>依序呼叫 <code>insertPattern</code> 插入所有模式字串並記下回傳的結尾節點，再呼叫 <code>build()</code> 計算失配指標 <code>fail</code> 並補齊轉移 <code>go</code>，時間複雜度 O(26L)，L 是模式字串的總長度。</p><p><code>countVisits(s)</code> 掃描 s 並沿失配指標由深到淺累加，回傳的 <code>counter[endNode]</code> 就是該模式字串在 s 中出現的次數，時間複雜度 O(n + L)。</p><p>求「是否出現」時把累加改成標記，求「最早出現位置」時把累加改成取最小值，處理順序相同。</p>
+<div class="code-block">
+  <div class="code-block-header"><span class="code-block-lang">cpp</span><button class="code-copy-btn" type="button">複製</button></div>
+<pre><code><span class="tk-cm">// go[v][c] 建 Trie 時是子節點編號，0 代表不存在，build 之後是節點 v 讀入字元 c 後到達的節點</span>
+vector&lt;array&lt;<span class="tk-kw">int</span>, <span class="tk-num">26</span>&gt;&gt; <span class="tk-fn">go</span>(<span class="tk-num">1</span>);  <span class="tk-cm">// 只有根節點 0</span>
+vector&lt;<span class="tk-kw">int</span>&gt; fail, order;  <span class="tk-cm">// 失配指標，以及由淺到深的 BFS 順序</span>
+
+<span class="tk-cm">// 插入模式字串，回傳最後一個字元所在的節點</span>
+<span class="tk-kw">int</span> <span class="tk-fn">insertPattern</span>(<span class="tk-kw">const</span> string&amp; p) {
+    <span class="tk-kw">int</span> v = <span class="tk-num">0</span>;
+    <span class="tk-kw">for</span> (<span class="tk-kw">char</span> ch : p) {
+        <span class="tk-kw">int</span> c = ch - <span class="tk-st">'a'</span>;
+        <span class="tk-kw">if</span> (go[v][c] == <span class="tk-num">0</span>) {
+            go[v][c] = go.<span class="tk-fn">size</span>();  <span class="tk-cm">// 新節點的編號是加入前的節點數</span>
+            go.<span class="tk-fn">push_back</span>(array&lt;<span class="tk-kw">int</span>, <span class="tk-num">26</span>&gt;());
+        }
+        v = go[v][c];
+    }
+    <span class="tk-kw">return</span> v;
+}
+
+<span class="tk-cm">// 由淺到深 BFS，計算失配指標並補齊轉移，order 同時當作佇列</span>
+<span class="tk-kw">void</span> <span class="tk-fn">build</span>() {
+    fail.<span class="tk-fn">assign</span>(go.<span class="tk-fn">size</span>(), <span class="tk-num">0</span>);  <span class="tk-cm">// 根的子節點的失配指標指向根</span>
+    order.<span class="tk-fn">clear</span>();
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> c = <span class="tk-num">0</span>; c &lt; <span class="tk-num">26</span>; c++) {
+        <span class="tk-kw">if</span> (go[<span class="tk-num">0</span>][c] != <span class="tk-num">0</span>) order.<span class="tk-fn">push_back</span>(go[<span class="tk-num">0</span>][c]);
+    }
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> i = <span class="tk-num">0</span>; i &lt; (<span class="tk-kw">int</span>)order.<span class="tk-fn">size</span>(); i++) {
+        <span class="tk-kw">int</span> v = order[i];
+        <span class="tk-kw">for</span> (<span class="tk-kw">int</span> c = <span class="tk-num">0</span>; c &lt; <span class="tk-num">26</span>; c++) {
+            <span class="tk-kw">int</span> u = go[v][c];
+            <span class="tk-kw">if</span> (u == <span class="tk-num">0</span>) {
+                go[v][c] = go[fail[v]][c];  <span class="tk-cm">// 沒有子節點，沿用失配指標所指節點的轉移</span>
+            } <span class="tk-kw">else</span> {
+                fail[u] = go[fail[v]][c];  <span class="tk-cm">// u 的真後綴是 v 的真後綴接上 c</span>
+                order.<span class="tk-fn">push_back</span>(u);
+            }
+        }
+    }
+}
+
+<span class="tk-cm">// 掃描 s，counter[v] 是沿失配指標累加後經過節點 v 的位置個數</span>
+vector&lt;<span class="tk-kw">int</span>&gt; <span class="tk-fn">countVisits</span>(<span class="tk-kw">const</span> string&amp; s) {
+    vector&lt;<span class="tk-kw">int</span>&gt; <span class="tk-fn">counter</span>(go.<span class="tk-fn">size</span>(), <span class="tk-num">0</span>);
+    <span class="tk-kw">int</span> v = <span class="tk-num">0</span>;
+    <span class="tk-kw">for</span> (<span class="tk-kw">char</span> ch : s) {
+        v = go[v][ch - <span class="tk-st">'a'</span>];
+        counter[v]++;
+    }
+    <span class="tk-cm">// 由深到淺處理節點，把次數沿失配指標往回累加</span>
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> i = (<span class="tk-kw">int</span>)order.<span class="tk-fn">size</span>() - <span class="tk-num">1</span>; i &gt;= <span class="tk-num">0</span>; i--) {
+        <span class="tk-kw">int</span> u = order[i];
+        counter[fail[u]] += counter[u];
+    }
+    <span class="tk-kw">return</span> counter;
+}</code></pre>
+</div>
+      </div>
+      <div class="cses-tpl" id="c08-tpl-8">
+        <h3>後綴數組與 LCP</h3>
+        <p><code>suffixArray(s)</code> 以倍增法加上計數排序建立後綴數組，<code>sa[i]</code> 是第 i 小的後綴的起點，時間複雜度 O(n log n)，s 不可為空字串。</p><p><code>lcpArray(s, sa)</code> 以 Kasai 演算法回傳 <code>lcp</code>，<code>lcp[i]</code> 是 <code>sa[i - 1]</code> 與 <code>sa[i]</code> 兩個後綴的最長共同前綴長度，<code>lcp[0]</code> 為 0，時間複雜度 O(n)。</p><p>相異子字串的個數是 n(n+1)/2 減去所有 <code>lcp[i]</code> 的總和，最大約 5·10<sup>9</sup>，需使用 <code>llt</code>。</p>
+<div class="code-block">
+  <div class="code-block-header"><span class="code-block-lang">cpp</span><button class="code-copy-btn" type="button">複製</button></div>
+<pre><code><span class="tk-cm">// 倍增法建後綴數組，sa[i] 是第 i 小的後綴的起點，rk[p] 是後綴 p 的名次</span>
+vector&lt;<span class="tk-kw">int</span>&gt; <span class="tk-fn">suffixArray</span>(<span class="tk-kw">const</span> string&amp; s) {
+    <span class="tk-kw">int</span> n = s.<span class="tk-fn">size</span>();
+    vector&lt;<span class="tk-kw">int</span>&gt; <span class="tk-fn">sa</span>(n), <span class="tk-fn">rk</span>(n), <span class="tk-fn">tmp</span>(n), <span class="tk-fn">order</span>(n);
+    <span class="tk-cm">// 第一輪只看第一個字元</span>
+    <span class="tk-fn">iota</span>(sa.<span class="tk-fn">begin</span>(), sa.<span class="tk-fn">end</span>(), <span class="tk-num">0</span>);
+    <span class="tk-fn">sort</span>(sa.<span class="tk-fn">begin</span>(), sa.<span class="tk-fn">end</span>(), [&amp;](<span class="tk-kw">int</span> a, <span class="tk-kw">int</span> b) { <span class="tk-kw">return</span> s[a] &lt; s[b]; });
+    rk[sa[<span class="tk-num">0</span>]] = <span class="tk-num">0</span>;
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> i = <span class="tk-num">1</span>; i &lt; n; i++) rk[sa[i]] = rk[sa[i - <span class="tk-num">1</span>]] + (s[sa[i - <span class="tk-num">1</span>]] &lt; s[sa[i]]);
+    <span class="tk-cm">// 名次還有重複時把比較長度 len 加倍，依數對 (rk[p], rk[p + len]) 重新排序</span>
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> len = <span class="tk-num">1</span>; rk[sa[n - <span class="tk-num">1</span>]] &lt; n - <span class="tk-num">1</span>; len *= <span class="tk-num">2</span>) {
+        <span class="tk-cm">// 先依第二關鍵字排序，沒有後半段的後綴最小，其餘照上一輪 sa 的順序</span>
+        <span class="tk-kw">int</span> m = <span class="tk-num">0</span>;
+        <span class="tk-kw">for</span> (<span class="tk-kw">int</span> p = n - len; p &lt; n; p++) order[m++] = p;
+        <span class="tk-kw">for</span> (<span class="tk-kw">int</span> i = <span class="tk-num">0</span>; i &lt; n; i++) {
+            <span class="tk-kw">if</span> (sa[i] &gt;= len) order[m++] = sa[i] - len;
+        }
+        <span class="tk-cm">// 再依第一關鍵字做穩定的計數排序，由後往前放入</span>
+        vector&lt;<span class="tk-kw">int</span>&gt; <span class="tk-fn">counter</span>(n, <span class="tk-num">0</span>);
+        <span class="tk-kw">for</span> (<span class="tk-kw">int</span> p = <span class="tk-num">0</span>; p &lt; n; p++) counter[rk[p]]++;
+        <span class="tk-kw">for</span> (<span class="tk-kw">int</span> x = <span class="tk-num">1</span>; x &lt; n; x++) counter[x] += counter[x - <span class="tk-num">1</span>];
+        <span class="tk-kw">for</span> (<span class="tk-kw">int</span> i = n - <span class="tk-num">1</span>; i &gt;= <span class="tk-num">0</span>; i--) sa[--counter[rk[order[i]]]] = order[i];
+        <span class="tk-cm">// 兩個關鍵字都相同的後綴才給相同名次</span>
+        tmp[sa[<span class="tk-num">0</span>]] = <span class="tk-num">0</span>;
+        <span class="tk-kw">for</span> (<span class="tk-kw">int</span> i = <span class="tk-num">1</span>; i &lt; n; i++) {
+            <span class="tk-kw">int</span> a = sa[i - <span class="tk-num">1</span>], b = sa[i];
+            <span class="tk-kw">int</span> ra = -<span class="tk-num">1</span>, rb = -<span class="tk-num">1</span>;  <span class="tk-cm">// 沒有後半段視為最小</span>
+            <span class="tk-kw">if</span> (a + len &lt; n) ra = rk[a + len];
+            <span class="tk-kw">if</span> (b + len &lt; n) rb = rk[b + len];
+            tmp[b] = tmp[a] + (rk[a] != rk[b] || ra != rb);
+        }
+        rk = tmp;
+    }
+    <span class="tk-kw">return</span> sa;
+}
+
+<span class="tk-cm">// Kasai 演算法，lcp[i] 是 sa[i - 1] 與 sa[i] 的最長共同前綴長度</span>
+vector&lt;<span class="tk-kw">int</span>&gt; <span class="tk-fn">lcpArray</span>(<span class="tk-kw">const</span> string&amp; s, <span class="tk-kw">const</span> vector&lt;<span class="tk-kw">int</span>&gt;&amp; sa) {
+    <span class="tk-kw">int</span> n = s.<span class="tk-fn">size</span>();
+    vector&lt;<span class="tk-kw">int</span>&gt; <span class="tk-fn">rk</span>(n), <span class="tk-fn">lcp</span>(n, <span class="tk-num">0</span>);
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> i = <span class="tk-num">0</span>; i &lt; n; i++) rk[sa[i]] = i;
+    <span class="tk-kw">int</span> h = <span class="tk-num">0</span>;  <span class="tk-cm">// 目前後綴與前一名後綴的 LCP</span>
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> p = <span class="tk-num">0</span>; p &lt; n; p++) {
+        <span class="tk-kw">if</span> (rk[p] == <span class="tk-num">0</span>) {  <span class="tk-cm">// 名次 0 的後綴沒有前一名</span>
+            h = <span class="tk-num">0</span>;
+            <span class="tk-kw">continue</span>;
+        }
+        <span class="tk-kw">int</span> q = sa[rk[p] - <span class="tk-num">1</span>];  <span class="tk-cm">// 排在後綴 p 前一名的後綴</span>
+        <span class="tk-kw">while</span> (p + h &lt; n &amp;&amp; q + h &lt; n &amp;&amp; s[p + h] == s[q + h]) h++;
+        lcp[rk[p]] = h;
+        <span class="tk-kw">if</span> (h &gt; <span class="tk-num">0</span>) h--;  <span class="tk-cm">// 後綴 p + 1 與其前一名至少有 h - 1 個共同字元</span>
+    }
+    <span class="tk-kw">return</span> lcp;
+}</code></pre>
+</div>
+      </div>
+    </section>
 
     <section class="references">
       <h2>參考資料</h2>
       <ul class="ref-list">
         <li><div><a href="https://cses.fi/problemset/" target="_blank" rel="noopener">CSES Problem Set</a><span class=ref-meta>本系列全部題目的出處，題目原文與線上判題</span></div></li>
         <li><div><a href="https://cses.fi/book/book.pdf" target="_blank" rel="noopener">Competitive Programmer&#x27;s Handbook（Antti Laaksonen）</a><span class=ref-meta>CSES 官方配套教材</span></div></li>
+        <li><div><a href="https://cp-algorithms.com/string/prefix-function.html" target="_blank" rel="noopener">cp-algorithms：Prefix function. Knuth–Morris–Pratt</a><span class=ref-meta>前綴函數、KMP 比對與 KMP 自動機的完整推導</span></div></li>
+        <li><div><a href="https://cp-algorithms.com/string/manacher.html" target="_blank" rel="noopener">cp-algorithms：Manacher&#x27;s Algorithm</a><span class=ref-meta>以每個位置為中心的最長迴文，含奇偶長度合併的寫法</span></div></li>
+        <li><div><a href="https://cp-algorithms.com/string/aho_corasick.html" target="_blank" rel="noopener">cp-algorithms：Aho-Corasick algorithm</a><span class=ref-meta>AC 自動機的失配指標、補齊轉移與多模式比對</span></div></li>
+        <li><div><a href="https://cp-algorithms.com/string/suffix-array.html" target="_blank" rel="noopener">cp-algorithms：Suffix Array</a><span class=ref-meta>倍增法建構後綴數組，以及 LCP 與子字串計數的應用</span></div></li>
+        <li><div><a href="https://cp-algorithms.com/string/suffix-automaton.html" target="_blank" rel="noopener">cp-algorithms：Suffix Automaton</a><span class=ref-meta>後綴自動機的 endpos 等價類、線上建構與常見應用</span></div></li>
       </ul>
     </section>
 
@@ -1661,6 +3358,9 @@ a</pre></div><div class="cses-sample"><div class="cses-sample-head">Output</div>
           <li><a href="#p2108"><span class="num">19</span><span>Substring Order I</span></a></li>
           <li><a href="#p2109"><span class="num">20</span><span>Substring Order II</span></a></li>
           <li><a href="#p2110"><span class="num">21</span><span>Substring Distribution</span></a></li>
+          <li class="cses-index-sep"></li>
+          <li><a href="#techniques"><span class="num">◆</span><span>技巧總覽</span></a></li>
+          <li><a href="#templates"><span class="num">◆</span><span>模板速查</span></a></li>
       </ul>
     </div>
     <div class="aside-card">

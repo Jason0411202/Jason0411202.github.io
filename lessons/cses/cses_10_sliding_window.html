@@ -21,7 +21,7 @@
     <p class="hero-desc">固定長度的視窗在陣列上移動時，以單調佇列、計數結構、multiset 與 BIT 維護視窗內的統計量。<strong>每次移動只更新進出視窗的元素，避免整個視窗重新計算。</strong></p>
     <div class="hero-badges">
       <span class="hero-badge"><span class="dot"></span>第 10 / 14 堂</span>
-      <span class="hero-badge"><span class="dot"></span>約 40 分鐘</span>
+      <span class="hero-badge"><span class="dot"></span>約 79 分鐘</span>
       <span class="hero-badge"><span class="dot"></span>11 題</span>
     </div>
   </div>
@@ -42,6 +42,8 @@
       <li><a class="toc-link" href="#p1077">09 Sliding Window Cost</a></li>
       <li><a class="toc-link" href="#p3223">10 Sliding Window Inversions</a></li>
       <li><a class="toc-link" href="#p3227">11 Sliding Window Advertisement</a></li>
+      <li><a class="toc-link" href="#techniques">技巧總覽</a></li>
+      <li><a class="toc-link" href="#templates">模板速查</a></li>
     </ul>
   </div>
 </nav>
@@ -49,7 +51,7 @@
 <main class="lesson-main">
   <article class="lesson-article">
 
-    <div class="callout callout-info"><div class="callout-icon">i</div><div class="callout-body"><strong>閱讀方式</strong>本堂收錄 CSES「Sliding Window Problems」全部 11 題，順序與 CSES 題目列表相同。每題的「解題思路」與「AC 程式」預設摺疊，可先自行思考再展開對照。</div></div>
+    <div class="callout callout-info"><div class="callout-icon">i</div><div class="callout-body"><strong>閱讀方式</strong>本堂收錄 CSES「Sliding Window Problems」全部 11 題，順序與 CSES 題目列表相同。每題的「解題思路」與「AC 程式」預設摺疊，可先自行思考再展開對照；本章用到的演算法與資料結構，整理在最後的「技巧總覽」與「模板速查」。</div></div>
 
     <section id="p3220" class="cses-problem">
       <span class="section-eyebrow">第 01 題 · 滑動視窗</span>
@@ -792,12 +794,1357 @@ vector&lt;<span class="tk-kw">int</span>&gt; bit;
       </details>
     </section>
 
+    <section id="techniques" class="cses-techniques">
+      <span class="section-eyebrow">技巧總覽</span>
+      <h2>本章技巧總覽</h2>
+<p>本章 11 題處理的是同一種結構：在長度為 n 的陣列上，由左到右考慮每個由連續 k 個元素組成的視窗，並對每個視窗計算一項資訊。題目之間的差別只在於這項資訊是什麼，而資訊的性質決定了該用哪一種技巧。下表依由淺入深的順序列出本章的 12 個技巧，表中題名省略共同的前綴 Sliding Window，每個技巧區塊都能獨立閱讀。</p>
+<table>
+  <thead><tr><th>技巧</th><th>適用的視窗資訊</th><th>本章題目</th></tr></thead>
+  <tbody>
+    <tr><td><a href="#c10-window-basics">滑動視窗與雙指標</a></td><td>總和、XOR 這類能撤銷的資訊</td><td>Sum、Xor</td></tr>
+    <tr><td><a href="#c10-monotonic-deque">單調佇列</a></td><td>最小值、最大值</td><td>Minimum</td></tr>
+    <tr><td><a href="#c10-block-split">分塊前後綴</a></td><td>OR、AND、gcd 這類無法撤銷的運算</td><td>Or</td></tr>
+    <tr><td><a href="#c10-coord-compress">座標壓縮</a></td><td>值最大到 10<sup>9</sup>，但只需要比較大小或判斷相等</td><td>Distinct Values、Mode、Inversions</td></tr>
+    <tr><td><a href="#c10-window-count">出現次數與不同值個數</a></td><td>每個值出現幾次、共有幾種不同的值</td><td>Distinct Values</td></tr>
+    <tr><td><a href="#c10-window-mex">視窗 mex</a></td><td>沒有出現的最小非負整數</td><td>Mex</td></tr>
+    <tr><td><a href="#c10-lazy-delete">延遲刪除的 priority_queue</a></td><td>眾數，以及會過期、但只需讀取最大值的候選值</td><td>Mode、Advertisement</td></tr>
+    <tr><td><a href="#c10-two-multisets">兩個 multiset 維護中位數</a></td><td>中位數</td><td>Median、Cost</td></tr>
+    <tr><td><a href="#c10-window-cost">中位數與絕對差總和</a></td><td>全部改成同一個值的最小成本</td><td>Cost</td></tr>
+    <tr><td><a href="#c10-bit-inversions">BIT 維護視窗逆序對</a></td><td>逆序對個數</td><td>Inversions</td></tr>
+    <tr><td><a href="#c10-monotonic-stack">單調堆疊與直方圖最大矩形</a></td><td>直方圖中的最大矩形</td><td>Advertisement</td></tr>
+    <tr><td><a href="#c10-lichao">李超線段樹</a></td><td>多條直線在某一點的最大值</td><td>Advertisement</td></tr>
+  </tbody>
+</table>
+
+<div class="cses-tech" id="c10-window-basics">
+  <h3>滑動視窗與雙指標</h3>
+  <p>本章每一題都要對 n-k+1 個視窗各計算一項資訊。最直接的做法是每個視窗重新掃描 k 個元素，總共需要 O(nk) 時間。本章的 n 最大到 10<sup>7</sup>，k = 5·10<sup>6</sup> 時約需 2.5·10<sup>13</sup> 次運算，遠超過 1 秒的時限。</p>
+  <p>關鍵在於相鄰的兩個視窗幾乎相同。視窗從 [i-k, i-1] 右移到 [i-k+1, i] 時，只有 x<sub>i</sub> 從右邊加入、x<sub>i-k</sub> 從左邊離開，其餘 k-1 個元素都不變。只要視窗資訊能以「加入一個元素」與「移除一個元素」兩種操作更新，就不必每次重新計算整個視窗，這種做法稱為滑動視窗。</p>
+<div class="diagram">
+<svg viewBox="0 0 720 180" xmlns="http://www.w3.org/2000/svg" aria-label="長度 8 的陣列 3 0 1 8 2 4 7 6，大小 5 的視窗從索引 0 到 4 右移到索引 1 到 5，離開的 3 以橙色虛線標示，加入的 4 以綠色標示，總和由 14 更新為 15">
+<defs>
+<marker id="c10-mk-move" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#6b6b7e"/></marker>
+</defs>
+<text x="145.0" y="30" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">0</text>
+<text x="195.0" y="30" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">1</text>
+<text x="245.0" y="30" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">2</text>
+<text x="295.0" y="30" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">3</text>
+<text x="345.0" y="30" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">4</text>
+<text x="395.0" y="30" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">5</text>
+<text x="445.0" y="30" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">6</text>
+<text x="495.0" y="30" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">7</text>
+<text x="106" y="62" font-family="JetBrains Mono, monospace" font-size="12" fill="#6b6b7e" text-anchor="end">i = 4</text>
+<rect x="120" y="40" width="50" height="34" rx="0" fill="#ede9fe" stroke="#7c3aed" stroke-width="1"/>
+<text x="145.0" y="61.68" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" text-anchor="middle">3</text>
+<rect x="170" y="40" width="50" height="34" rx="0" fill="#ede9fe" stroke="#7c3aed" stroke-width="1"/>
+<text x="195.0" y="61.68" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" text-anchor="middle">0</text>
+<rect x="220" y="40" width="50" height="34" rx="0" fill="#ede9fe" stroke="#7c3aed" stroke-width="1"/>
+<text x="245.0" y="61.68" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" text-anchor="middle">1</text>
+<rect x="270" y="40" width="50" height="34" rx="0" fill="#ede9fe" stroke="#7c3aed" stroke-width="1"/>
+<text x="295.0" y="61.68" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" text-anchor="middle">8</text>
+<rect x="320" y="40" width="50" height="34" rx="0" fill="#ede9fe" stroke="#7c3aed" stroke-width="1"/>
+<text x="345.0" y="61.68" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" text-anchor="middle">2</text>
+<rect x="370" y="40" width="50" height="34" rx="0" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<text x="395.0" y="61.68" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" text-anchor="middle">4</text>
+<rect x="420" y="40" width="50" height="34" rx="0" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<text x="445.0" y="61.68" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" text-anchor="middle">7</text>
+<rect x="470" y="40" width="50" height="34" rx="0" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<text x="495.0" y="61.68" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" text-anchor="middle">6</text>
+<text x="536" y="62" font-family="JetBrains Mono, monospace" font-size="12" fill="#0a0a0f" text-anchor="start">總和 = 14</text>
+<text x="106" y="134" font-family="JetBrains Mono, monospace" font-size="12" fill="#6b6b7e" text-anchor="end">i = 5</text>
+<rect x="120" y="112" width="50" height="34" rx="0" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<text x="145.0" y="133.68" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" text-anchor="middle">3</text>
+<rect x="170" y="112" width="50" height="34" rx="0" fill="#ede9fe" stroke="#7c3aed" stroke-width="1"/>
+<text x="195.0" y="133.68" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" text-anchor="middle">0</text>
+<rect x="220" y="112" width="50" height="34" rx="0" fill="#ede9fe" stroke="#7c3aed" stroke-width="1"/>
+<text x="245.0" y="133.68" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" text-anchor="middle">1</text>
+<rect x="270" y="112" width="50" height="34" rx="0" fill="#ede9fe" stroke="#7c3aed" stroke-width="1"/>
+<text x="295.0" y="133.68" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" text-anchor="middle">8</text>
+<rect x="320" y="112" width="50" height="34" rx="0" fill="#ede9fe" stroke="#7c3aed" stroke-width="1"/>
+<text x="345.0" y="133.68" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" text-anchor="middle">2</text>
+<rect x="370" y="112" width="50" height="34" rx="0" fill="#dcfce7" stroke="#15803d" stroke-width="1"/>
+<text x="395.0" y="133.68" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" text-anchor="middle">4</text>
+<rect x="420" y="112" width="50" height="34" rx="0" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<text x="445.0" y="133.68" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" text-anchor="middle">7</text>
+<rect x="470" y="112" width="50" height="34" rx="0" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<text x="495.0" y="133.68" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" text-anchor="middle">6</text>
+<rect x="120" y="112" width="50" height="34" rx="0" fill="none" stroke="#ff3d1f" stroke-width="2" stroke-dasharray="4 3"/>
+<rect x="370" y="112" width="50" height="34" rx="0" fill="none" stroke="#15803d" stroke-width="2"/>
+<text x="536" y="134" font-family="JetBrains Mono, monospace" font-size="12" fill="#0a0a0f" text-anchor="start">總和 = 14 − 3 + 4 = 15</text>
+<text x="145.0" y="166" font-family="JetBrains Mono, monospace" font-size="11" fill="#ff3d1f" text-anchor="middle">離開 −3</text>
+<text x="395.0" y="166" font-family="JetBrains Mono, monospace" font-size="11" fill="#15803d" text-anchor="middle">加入 +4</text>
+<line x1="245.0" y1="80" x2="270" y2="106" stroke="#6b6b7e" stroke-width="1" marker-end="url(#c10-mk-move)"/>
+<text x="278" y="97.0" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="start">右移一格</text>
+</svg>
+<div class="diagram-caption">圖：Sliding Window Sum 的範例陣列，k = 5。視窗右移一格時，只需減去離開的 3、加上新加入的 4，其餘 4 個元素不必重新相加。</div>
+</div>
+
+  <h4>固定長度視窗的框架</h4>
+  <p>陣列索引從 0 開始。處理到索引 i 時先加入 <code>x[i]</code>，i ≥ k 時再移除離開的 <code>x[i - k]</code>，此時視窗恰好是 <code>x[i - k + 1]</code> 到 <code>x[i]</code> 這 k 個元素。從 i = k-1 開始，每一步都形成一個完整的視窗，可以計算答案。本章除了 Or 與 Advertisement 兩題，其餘題目都沿用這個框架，差別只在加入、移除與查詢三個操作的實作。</p>
+<div class="code-block">
+  <div class="code-block-header"><span class="code-block-lang">cpp</span><button class="code-copy-btn" type="button">複製</button></div>
+<pre><code><span class="tk-kw">for</span> (<span class="tk-kw">int</span> i = <span class="tk-num">0</span>; i &lt; n; i++) {
+    <span class="tk-fn">add</span>(x[i]);  <span class="tk-cm">// 新元素從右邊加入</span>
+    <span class="tk-kw">if</span> (i &gt;= k) <span class="tk-fn">remove</span>(x[i - k]);  <span class="tk-cm">// 舊元素從左邊離開</span>
+    <span class="tk-kw">if</span> (i &gt;= k - <span class="tk-num">1</span>) ans ^= <span class="tk-fn">query</span>();  <span class="tk-cm">// 視窗 [i - k + 1, i] 已滿</span>
+}</code></pre>
+</div>
+  <p>每個元素恰好加入一次、移除一次，全部只有 2n 次更新。加入與移除都是 O(1) 時，總時間複雜度是 O(n)；兩者是 O(log n) 時，總時間複雜度是 O(n log n)。</p>
+
+  <h4>能撤銷的資訊：總和與 XOR</h4>
+  <p>總和是最單純的情形。加入時加上新元素，移除時減去離開的元素，減法恰好撤銷了當初的加法。以上圖為例，第一個視窗的總和是 14，右移一格後變成 14 - 3 + 4 = 15。視窗總和最大約 10<sup>7</sup> × 10<sup>9</sup> = 10<sup>16</sup>，超過 <code>int</code> 的範圍，總和需使用 <code>llt</code>。</p>
+  <p>XOR 是逐位元比較、相同為 0、相異為 1 的位元運算，C++ 寫成 <code>^</code>。XOR 滿足交換律與結合律，而且任何數與自己 XOR 的結果為 0，所以把視窗的 XOR 值再與離開的元素 XOR 一次，就能抵消該元素的影響。同一個陣列中，第一個視窗的 XOR 值是 8，右移後變成 8 XOR 3 XOR 4 = 15。</p>
+  <p>這兩種資訊能直接維護，是因為運算存在反運算：加法對應減法，XOR 的反運算是它自己。最小值、OR、中位數都沒有這樣的反運算，本章其餘的技巧就是為這些情況準備的。</p>
+
+  <h4>與雙指標的關係</h4>
+  <p>視窗可以看成兩個指標：左端點 l 與右端點 r。固定長度的視窗中 l = r-k+1，兩個指標同步右移。另一類題目的視窗長度不固定，例如「總和不超過 x 的最長子陣列」，r 每次右移一格，若視窗不再滿足條件，l 就持續右移，直到視窗重新滿足條件為止。</p>
+  <p>兩種情形都只用到「右端加入」與「左端移除」兩種操作，而且兩個指標都只往右移動，各自最多移動 n 次，總更新次數仍是 O(n)。長度不固定的版本需要一個前提：合法的視窗縮短之後仍然合法，否則無法保證 l 只往右移動也能找到正確答案。本章的視窗都是固定長度，l 由 r 決定，重點完全落在如何維護視窗資訊。</p>
+
+  <h4>本章的輸入產生器</h4>
+  <p>Sum、Minimum、Xor、Or 四題的 n 最大到 10<sup>7</sup>，讀入這麼多數字本身就很耗時，因此陣列改由產生器給出：x<sub>1</sub> = x，之後 x<sub>i</sub> = (a·x<sub>i-1</sub> + b) mod c。實作時有以下幾點需要注意。</p>
+  <ul>
+    <li>a·x<sub>i-1</sub> 最大約 10<sup>9</sup> × 10<sup>9</sup> = 10<sup>18</sup>，超過 <code>int</code>，因此 x、a、b、c 都宣告為 <code>llt</code>，乘法才會以 <code>long long</code> 計算。</li>
+    <li>取模後的元素都小於 c ≤ 10<sup>9</sup>，以 <code>int</code> 儲存即可。長度 10<sup>7</sup> 的 <code>vector&lt;int&gt;</code> 約佔 40 MB，在 512 MB 的記憶體限制內。</li>
+    <li>每一項只依賴前一項。若維護視窗資訊時不需要回頭讀取舊元素，可以邊產生邊處理，不必存下整個陣列，Sliding Window Minimum 即是如此。</li>
+    <li>題目要求輸出所有視窗答案的 XOR，用意是把 n-k+1 個答案壓縮成一個數字，避免輸出量過大。</li>
+  </ul>
+  <div class="callout callout-tip"><div class="callout-icon">i</div><div class="callout-body"><strong>選擇做法前先判斷能否撤銷</strong>元素離開視窗時，能不能把它的影響撤銷？總和、XOR、出現次數這類能撤銷的資訊，直接加減即可。不能撤銷的資訊，再依需求改用單調佇列、分塊前後綴、有序容器或 BIT。本章其餘的技巧，都在回答「無法直接撤銷時該怎麼辦」。</div></div>
+  <p class="cses-related">本章相關題目：<a href="#p3220">Sliding Window Sum</a>、<a href="#p3426">Sliding Window Xor</a>。</p>
+</div>
+
+<div class="cses-tech" id="c10-monotonic-deque">
+  <h3>單調佇列：視窗最小值</h3>
+  <p>總和能在元素離開時減回去，最小值卻不行。目前的最小值離開視窗後，必須知道剩下 k-1 個元素中的最小值，若重新掃描，總時間又回到 O(nk)。因此要事先保留「之後可能成為最小值」的候選元素，並排除不可能的元素。</p>
+
+  <h4>哪些元素可以永久捨棄</h4>
+  <p>設 j &lt; i 且 x<sub>j</sub> ≥ x<sub>i</sub>。x<sub>i</sub> 比 x<sub>j</sub> 晚離開視窗，之後任何包含 x<sub>j</sub> 的視窗都一定包含 x<sub>i</sub>，而 x<sub>i</sub> 不比 x<sub>j</sub> 大，所以 x<sub>j</sub> 再也不可能是最小值。換句話說，一個元素只要右邊出現不比它大的元素，就可以永久捨棄。</p>
+  <p>捨棄這些元素之後，留下的候選元素由舊到新排列時，值一定嚴格遞增，否則較舊的那一個在較新的元素加入時就已被捨棄。最舊的候選元素同時也是值最小的，因此它就是目前視窗的最小值。</p>
+<div class="diagram">
+<svg viewBox="0 0 720 312" xmlns="http://www.w3.org/2000/svg" aria-label="陣列 3 0 1 8 2 4 7 6 的長條圖，i 等於 6 時視窗是索引 2 到 6，deque 內的候選元素 1、2、4、7 由舊到新嚴格遞增，8 因為後面出現較小的 2 而被淘汰">
+<rect x="120" y="147" width="44" height="39" rx="2" fill="#ffffff" stroke="#d4d3cc" stroke-width="1" stroke-dasharray="4 3"/>
+<text x="142.0" y="141" font-family="JetBrains Mono, monospace" font-size="12" fill="#6b6b7e" text-anchor="middle">3</text>
+<text x="142.0" y="202" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">0</text>
+<text x="198.0" y="180" font-family="JetBrains Mono, monospace" font-size="12" fill="#6b6b7e" text-anchor="middle">0</text>
+<text x="198.0" y="202" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">1</text>
+<rect x="232" y="173" width="44" height="13" rx="2" fill="#ede9fe" stroke="#7c3aed" stroke-width="1"/>
+<text x="254.0" y="167" font-family="JetBrains Mono, monospace" font-size="12" fill="#7c3aed" text-anchor="middle">1</text>
+<text x="254.0" y="202" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">2</text>
+<rect x="288" y="82" width="44" height="104" rx="2" fill="#e4e3dd" stroke="#d4d3cc" stroke-width="1"/>
+<text x="310.0" y="76" font-family="JetBrains Mono, monospace" font-size="12" fill="#6b6b7e" text-anchor="middle">8</text>
+<text x="310.0" y="202" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">3</text>
+<rect x="344" y="160" width="44" height="26" rx="2" fill="#ede9fe" stroke="#7c3aed" stroke-width="1"/>
+<text x="366.0" y="154" font-family="JetBrains Mono, monospace" font-size="12" fill="#7c3aed" text-anchor="middle">2</text>
+<text x="366.0" y="202" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">4</text>
+<rect x="400" y="134" width="44" height="52" rx="2" fill="#ede9fe" stroke="#7c3aed" stroke-width="1"/>
+<text x="422.0" y="128" font-family="JetBrains Mono, monospace" font-size="12" fill="#7c3aed" text-anchor="middle">4</text>
+<text x="422.0" y="202" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">5</text>
+<rect x="456" y="95" width="44" height="91" rx="2" fill="#ede9fe" stroke="#7c3aed" stroke-width="1"/>
+<text x="478.0" y="89" font-family="JetBrains Mono, monospace" font-size="12" fill="#7c3aed" text-anchor="middle">7</text>
+<text x="478.0" y="202" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">6</text>
+<rect x="512" y="108" width="44" height="78" rx="2" fill="#ffffff" stroke="#d4d3cc" stroke-width="1" stroke-dasharray="4 3"/>
+<text x="534.0" y="102" font-family="JetBrains Mono, monospace" font-size="12" fill="#6b6b7e" text-anchor="middle">6</text>
+<text x="534.0" y="202" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">7</text>
+<line x1="112" y1="186" x2="568" y2="186" stroke="#d4d3cc" stroke-width="1"/>
+<text x="310.0" y="136" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">被 2</text>
+<text x="310.0" y="152" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">淘汰</text>
+<polyline points="254.0,173 366.0,160 422.0,134 478.0,95" fill="none" stroke="#7c3aed" stroke-width="1.5" stroke-dasharray="5 4"/>
+<path d="M 232 60 L 232 54 L 500 54 L 500 60" fill="none" stroke="#7c3aed" stroke-width="1.5"/>
+<text x="366.0" y="44" font-family="JetBrains Mono, monospace" font-size="12" fill="#7c3aed" text-anchor="middle">視窗：索引 2 到 6（i = 6）</text>
+<text x="106" y="202" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="end">索引</text>
+<text x="106" y="256" font-family="JetBrains Mono, monospace" font-size="12" fill="#0a0a0f" text-anchor="end">deque</text>
+<rect x="120" y="236" width="56" height="30" rx="4" fill="#ede9fe" stroke="#7c3aed" stroke-width="1"/>
+<text x="148" y="256" font-family="JetBrains Mono, monospace" font-size="13" fill="#7c3aed" text-anchor="middle">1</text>
+<text x="148" y="282" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">索引 2</text>
+<rect x="184" y="236" width="56" height="30" rx="4" fill="#ede9fe" stroke="#7c3aed" stroke-width="1"/>
+<text x="212" y="256" font-family="JetBrains Mono, monospace" font-size="13" fill="#7c3aed" text-anchor="middle">2</text>
+<text x="212" y="282" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">索引 4</text>
+<rect x="248" y="236" width="56" height="30" rx="4" fill="#ede9fe" stroke="#7c3aed" stroke-width="1"/>
+<text x="276" y="256" font-family="JetBrains Mono, monospace" font-size="13" fill="#7c3aed" text-anchor="middle">4</text>
+<text x="276" y="282" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">索引 5</text>
+<rect x="312" y="236" width="56" height="30" rx="4" fill="#ede9fe" stroke="#7c3aed" stroke-width="1"/>
+<text x="340" y="256" font-family="JetBrains Mono, monospace" font-size="13" fill="#7c3aed" text-anchor="middle">7</text>
+<text x="340" y="282" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">索引 6</text>
+<text x="148" y="300" font-family="JetBrains Mono, monospace" font-size="11" fill="#7c3aed" text-anchor="middle">前端：最小值</text>
+<text x="340" y="300" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">後端：最新</text>
+<rect x="590" y="96" width="14" height="14" rx="2" fill="#ede9fe" stroke="#7c3aed" stroke-width="1"/>
+<text x="612" y="107" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="start">候選元素</text>
+<rect x="590" y="118" width="14" height="14" rx="2" fill="#e4e3dd" stroke="#d4d3cc" stroke-width="1"/>
+<text x="612" y="129" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="start">被淘汰</text>
+<rect x="590" y="140" width="14" height="14" rx="2" fill="#ffffff" stroke="#d4d3cc" stroke-width="1" stroke-dasharray="4 3"/>
+<text x="612" y="151" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="start">視窗外</text>
+</svg>
+<div class="diagram-caption">圖：i = 6 時的單調佇列（k = 5）。值 8 之後出現較小的 2，8 不可能再成為最小值而被淘汰。留下的候選元素連成一條遞增的階梯，最前端就是視窗最小值。</div>
+</div>
+
+  <h4>每一步的三個操作</h4>
+  <p>候選元素存在 <code>deque</code> 裡。<code>deque</code> 是兩端都能在 O(1) 時間加入與移除元素的佇列，內容維持單調的佇列稱為單調佇列。每個候選元素存成 <code>{值, 索引}</code>，值用來比較大小，索引用來判斷元素是否已離開視窗。處理索引 i 時依序執行：</p>
+  <ol>
+    <li>從後端彈出所有值不小於 x<sub>i</sub> 的候選元素，再把 x<sub>i</sub> 放到後端。</li>
+    <li>若最前端的索引 ≤ i-k，代表它已離開視窗，從前端移除。每一步只有索引 i-k 離開，而它若還在 <code>deque</code> 中必定位於最前端，所以檢查一次即可。</li>
+    <li>i ≥ k-1 時，最前端的值就是視窗 [i-k+1, i] 的最小值。</li>
+  </ol>
+  <p>下表是 Sliding Window Minimum 範例的完整過程，陣列為 [3, 0, 1, 8, 2, 4, 7, 6]，k = 5，候選元素寫成「值@索引」。</p>
+  <table>
+    <thead><tr><th>i</th><th>x<sub>i</sub></th><th>後端彈出</th><th>前端過期</th><th>deque 內容</th><th>最小值</th></tr></thead>
+    <tbody>
+      <tr><td>0</td><td>3</td><td>無</td><td>無</td><td>3@0</td><td>視窗未滿</td></tr>
+      <tr><td>1</td><td>0</td><td>3@0</td><td>無</td><td>0@1</td><td>視窗未滿</td></tr>
+      <tr><td>2</td><td>1</td><td>無</td><td>無</td><td>0@1, 1@2</td><td>視窗未滿</td></tr>
+      <tr><td>3</td><td>8</td><td>無</td><td>無</td><td>0@1, 1@2, 8@3</td><td>視窗未滿</td></tr>
+      <tr><td>4</td><td>2</td><td>8@3</td><td>無</td><td>0@1, 1@2, 2@4</td><td>0</td></tr>
+      <tr><td>5</td><td>4</td><td>無</td><td>無</td><td>0@1, 1@2, 2@4, 4@5</td><td>0</td></tr>
+      <tr><td>6</td><td>7</td><td>無</td><td>0@1</td><td>1@2, 2@4, 4@5, 7@6</td><td>1</td></tr>
+      <tr><td>7</td><td>6</td><td>7@6</td><td>1@2</td><td>2@4, 4@5, 6@7</td><td>2</td></tr>
+    </tbody>
+  </table>
+  <p>四個視窗的最小值依序是 0、0、1、2，XOR 起來得到範例答案 3。</p>
+
+  <h4>時間複雜度</h4>
+  <p>第一個操作的 <code>while</code> 迴圈單次可能彈出許多元素，單看一步無法保證是常數時間。但每個元素只會被放入一次、最多被移除一次，所有步驟的放入與移除合計不超過 2n 次，因此總時間複雜度是 O(n)。這種把成本分攤到全部操作上計算的分析方式稱為均攤分析。n = 10<sup>7</sup> 時約 3·10<sup>7</sup> 次操作。</p>
+
+  <h4>變形與注意事項</h4>
+  <ul>
+    <li>求視窗最大值時，把彈出條件改成「值不大於新元素」，<code>deque</code> 內的值改為由舊到新嚴格遞減。</li>
+    <li>值相同時彈出較舊的元素、保留較新的元素。較新的元素比較晚離開視窗，最小值不受影響，<code>deque</code> 也比較短。</li>
+    <li>陣列已經存下來時，<code>deque</code> 只存索引即可，值以 <code>x[dq.back()]</code> 讀取，模板速查採用這種寫法。</li>
+  </ul>
+  <div class="callout callout-warn"><div class="callout-icon">!</div><div class="callout-body"><strong>只存值時要改用嚴格的彈出條件</strong>若 <code>deque</code> 只存值，並以「最前端等於 <code>x[i - k]</code>」判斷元素離開，彈出條件必須是嚴格的 <code>&gt;</code>。若用 <code>&gt;=</code>，值相同的舊元素早已被較新的元素取代，比較值時會誤刪仍在視窗內的新元素。存索引並以 <code>&lt;= i - k</code> 判斷過期，就沒有這個問題。</div></div>
+  <p class="cses-related">本章相關題目：<a href="#p3221">Sliding Window Minimum</a>。</p>
+</div>
+
+<div class="cses-tech" id="c10-block-split">
+  <h3>分塊前後綴：無法撤銷的運算</h3>
+  <p>OR 是逐位元比較、只要有一邊為 1 結果就為 1 的位元運算，C++ 寫成 <code>|</code>。OR 沒有反運算：離開的元素在某個位元為 1 時，無從得知視窗內是否還有其他元素在這個位元也是 1，因此無法像總和那樣把離開的元素扣回去。</p>
+  <p>一種補救方式是統計視窗內每個位元為 1 的元素個數，個數大於 0 的位元在 OR 中就是 1。這讓資訊變得可以撤銷，但每一步都要處理 30 個位元，n = 10<sup>7</sup> 時約需 3·10<sup>8</sup> 次運算，常數過大。另一種方式是稀疏表，也就是預先算出所有長度為 2 的冪次的區間答案，查詢時以兩段重疊的區間合成，但它需要 O(n log n) 的記憶體，n = 10<sup>7</sup> 時約 960 MB，超過記憶體限制。分塊前後綴只需要 O(n) 的時間與記憶體。</p>
+
+  <h4>切塊與兩個方向的累積</h4>
+  <p>把陣列從索引 0 開始每 k 個元素切成一塊：索引 0 到 k-1 是第一塊，k 到 2k-1 是第二塊，依此類推，最後一塊可能不足 k 個。視窗與塊的長度同為 k，所以任何視窗最多只碰到相鄰的兩塊。左端點恰好是塊頭時，視窗就是完整的一塊；否則視窗由左塊的一段後綴與右塊的一段前綴組成。</p>
+  <p>在每一塊內由左往右累積得到 <code>pre</code>，由右往左累積得到 <code>suf</code>。<code>pre[i]</code> 是 i 所在的塊從塊頭到 i 的 OR，<code>suf[i]</code> 是從 i 到塊尾的 OR。累積方式與前綴和相同，只是把加法換成 OR，而且每到新的一塊就重新開始。視窗 [i-k+1, i] 的 OR 等於 <code>suf[i - k + 1] | pre[i]</code>，前者涵蓋左塊中屬於視窗的部分，後者涵蓋右塊中屬於視窗的部分。</p>
+<div class="diagram">
+<svg viewBox="0 0 720 252" xmlns="http://www.w3.org/2000/svg" aria-label="陣列 3 0 1 8 2 4 7 6 每 5 個切成一塊，視窗索引 1 到 5 由第 1 塊的後綴與第 2 塊的前綴組成，下方兩列是 pre 與 suf 的值">
+<path d="M 130 36 L 130 30 L 410 30 L 410 36" fill="none" stroke="#6b6b7e" stroke-width="1.5"/>
+<text x="270.0" y="22" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">第 1 塊：索引 0 到 4</text>
+<path d="M 410 36 L 410 30 L 578 30 L 578 36" fill="none" stroke="#6b6b7e" stroke-width="1.5"/>
+<text x="494.0" y="22" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">第 2 塊：索引 5 到 7</text>
+<rect x="130" y="58" width="56" height="34" rx="0" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<text x="158.0" y="79.68" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" text-anchor="middle">3</text>
+<text x="158.0" y="52" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">0</text>
+<rect x="186" y="58" width="56" height="34" rx="0" fill="#ede9fe" stroke="#7c3aed" stroke-width="1"/>
+<text x="214.0" y="79.68" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" text-anchor="middle">0</text>
+<text x="214.0" y="52" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">1</text>
+<rect x="242" y="58" width="56" height="34" rx="0" fill="#ede9fe" stroke="#7c3aed" stroke-width="1"/>
+<text x="270.0" y="79.68" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" text-anchor="middle">1</text>
+<text x="270.0" y="52" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">2</text>
+<rect x="298" y="58" width="56" height="34" rx="0" fill="#ede9fe" stroke="#7c3aed" stroke-width="1"/>
+<text x="326.0" y="79.68" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" text-anchor="middle">8</text>
+<text x="326.0" y="52" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">3</text>
+<rect x="354" y="58" width="56" height="34" rx="0" fill="#ede9fe" stroke="#7c3aed" stroke-width="1"/>
+<text x="382.0" y="79.68" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" text-anchor="middle">2</text>
+<text x="382.0" y="52" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">4</text>
+<rect x="410" y="58" width="56" height="34" rx="0" fill="#dcfce7" stroke="#15803d" stroke-width="1"/>
+<text x="438.0" y="79.68" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" text-anchor="middle">4</text>
+<text x="438.0" y="52" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">5</text>
+<rect x="466" y="58" width="56" height="34" rx="0" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<text x="494.0" y="79.68" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" text-anchor="middle">7</text>
+<text x="494.0" y="52" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">6</text>
+<rect x="522" y="58" width="56" height="34" rx="0" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<text x="550.0" y="79.68" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" text-anchor="middle">6</text>
+<text x="550.0" y="52" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">7</text>
+<text x="116" y="80" font-family="JetBrains Mono, monospace" font-size="12" fill="#0a0a0f" text-anchor="end">x</text>
+<line x1="410" y1="36" x2="410" y2="210" stroke="#0a0a0f" stroke-width="2"/>
+<path d="M 186 94 L 186 100 L 408 100 L 408 94" fill="none" stroke="#7c3aed" stroke-width="1.5"/>
+<text x="298" y="116" font-family="JetBrains Mono, monospace" font-size="11" fill="#7c3aed" text-anchor="middle">左塊的後綴 0 | 1 | 8 | 2</text>
+<path d="M 412 94 L 412 100 L 466 100 L 466 94" fill="none" stroke="#15803d" stroke-width="1.5"/>
+<text x="438.0" y="116" font-family="JetBrains Mono, monospace" font-size="11" fill="#15803d" text-anchor="middle">前綴 4</text>
+<rect x="130" y="136" width="56" height="28" rx="0" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<text x="158.0" y="154.32" font-family="JetBrains Mono, monospace" font-size="12" fill="#0a0a0f" text-anchor="middle">3</text>
+<rect x="186" y="136" width="56" height="28" rx="0" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<text x="214.0" y="154.32" font-family="JetBrains Mono, monospace" font-size="12" fill="#0a0a0f" text-anchor="middle">3</text>
+<rect x="242" y="136" width="56" height="28" rx="0" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<text x="270.0" y="154.32" font-family="JetBrains Mono, monospace" font-size="12" fill="#0a0a0f" text-anchor="middle">3</text>
+<rect x="298" y="136" width="56" height="28" rx="0" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<text x="326.0" y="154.32" font-family="JetBrains Mono, monospace" font-size="12" fill="#0a0a0f" text-anchor="middle">11</text>
+<rect x="354" y="136" width="56" height="28" rx="0" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<text x="382.0" y="154.32" font-family="JetBrains Mono, monospace" font-size="12" fill="#0a0a0f" text-anchor="middle">11</text>
+<rect x="410" y="136" width="56" height="28" rx="0" fill="#dcfce7" stroke="#15803d" stroke-width="1"/>
+<text x="438.0" y="154.32" font-family="JetBrains Mono, monospace" font-size="12" fill="#0a0a0f" text-anchor="middle">4</text>
+<rect x="466" y="136" width="56" height="28" rx="0" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<text x="494.0" y="154.32" font-family="JetBrains Mono, monospace" font-size="12" fill="#0a0a0f" text-anchor="middle">7</text>
+<rect x="522" y="136" width="56" height="28" rx="0" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<text x="550.0" y="154.32" font-family="JetBrains Mono, monospace" font-size="12" fill="#0a0a0f" text-anchor="middle">7</text>
+<rect x="130" y="176" width="56" height="28" rx="0" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<text x="158.0" y="194.32" font-family="JetBrains Mono, monospace" font-size="12" fill="#0a0a0f" text-anchor="middle">11</text>
+<rect x="186" y="176" width="56" height="28" rx="0" fill="#ede9fe" stroke="#7c3aed" stroke-width="1"/>
+<text x="214.0" y="194.32" font-family="JetBrains Mono, monospace" font-size="12" fill="#0a0a0f" text-anchor="middle">11</text>
+<rect x="242" y="176" width="56" height="28" rx="0" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<text x="270.0" y="194.32" font-family="JetBrains Mono, monospace" font-size="12" fill="#0a0a0f" text-anchor="middle">11</text>
+<rect x="298" y="176" width="56" height="28" rx="0" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<text x="326.0" y="194.32" font-family="JetBrains Mono, monospace" font-size="12" fill="#0a0a0f" text-anchor="middle">10</text>
+<rect x="354" y="176" width="56" height="28" rx="0" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<text x="382.0" y="194.32" font-family="JetBrains Mono, monospace" font-size="12" fill="#0a0a0f" text-anchor="middle">2</text>
+<rect x="410" y="176" width="56" height="28" rx="0" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<text x="438.0" y="194.32" font-family="JetBrains Mono, monospace" font-size="12" fill="#0a0a0f" text-anchor="middle">7</text>
+<rect x="466" y="176" width="56" height="28" rx="0" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<text x="494.0" y="194.32" font-family="JetBrains Mono, monospace" font-size="12" fill="#0a0a0f" text-anchor="middle">7</text>
+<rect x="522" y="176" width="56" height="28" rx="0" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<text x="550.0" y="194.32" font-family="JetBrains Mono, monospace" font-size="12" fill="#0a0a0f" text-anchor="middle">6</text>
+<text x="116" y="155" font-family="JetBrains Mono, monospace" font-size="12" fill="#0a0a0f" text-anchor="end">pre</text>
+<text x="116" y="195" font-family="JetBrains Mono, monospace" font-size="12" fill="#0a0a0f" text-anchor="end">suf</text>
+<text x="592" y="155" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="start">塊內由左往右累積</text>
+<text x="592" y="195" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="start">塊內由右往左累積</text>
+<text x="360" y="236" font-family="JetBrains Mono, monospace" font-size="12" fill="#0a0a0f" text-anchor="middle">視窗 [1, 5] 的 OR = suf[1] | pre[5] = 11 | 4 = 15</text>
+</svg>
+<div class="diagram-caption">圖：Sliding Window Or 的範例，k = 5。粗線是塊的分界，pre 與 suf 在每一塊內各自重新累積。視窗 [1, 5] 跨越分界，由 suf[1] 與 pre[5] 兩個值合成。</div>
+</div>
+  <p>視窗恰好是一整塊時，<code>suf[i - k + 1]</code> 與 <code>pre[i]</code> 都等於整塊的 OR，同一個值 OR 兩次結果不變，公式依然成立，不需要特判。範例陣列 [3, 0, 1, 8, 2, 4, 7, 6] 在 k = 5 時，四個視窗的 OR 依序是 11、15、15、15，XOR 起來得到範例答案 4。</p>
+<div class="code-block">
+  <div class="code-block-header"><span class="code-block-lang">cpp</span><button class="code-copy-btn" type="button">複製</button></div>
+<pre><code><span class="tk-kw">for</span> (<span class="tk-kw">int</span> s = <span class="tk-num">0</span>; s &lt; n; s += k) {
+    <span class="tk-kw">int</span> e = <span class="tk-fn">min</span>(s + k, n) - <span class="tk-num">1</span>;  <span class="tk-cm">// 這一塊是 v[s] 到 v[e]，最後一塊可能不足 k 個</span>
+    pre[s] = v[s];
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> i = s + <span class="tk-num">1</span>; i &lt;= e; i++) pre[i] = pre[i - <span class="tk-num">1</span>] | v[i];
+    suf[e] = v[e];
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> i = e - <span class="tk-num">1</span>; i &gt;= s; i--) suf[i] = suf[i + <span class="tk-num">1</span>] | v[i];
+}</code></pre>
+</div>
+
+  <h4>複雜度</h4>
+  <p>計算 <code>pre</code>、<code>suf</code> 時每個元素各處理一次，每個視窗的答案只需一次 OR，總時間複雜度 O(n)。額外的記憶體是兩個長度 n 的陣列，n = 10<sup>7</sup> 時連同原陣列共三個 <code>int</code> 陣列，約 120 MB。</p>
+
+  <h4>適用範圍</h4>
+  <p>這個方法只要求運算滿足結合律，也就是合併的先後順序不影響結果，因此最小值、最大值、AND、gcd 都能套用同樣的寫法。總和、XOR 這類重複計算會改變結果的運算也能使用，但視窗恰好是一整塊時，左右兩部分會重複涵蓋同一塊，只能取 <code>pre[i]</code>。不過這類運算本身可以撤銷，直接用滑動視窗的加減更簡單。</p>
+  <details class="collapse">
+    <summary>延伸：以兩個堆疊模擬佇列 <span class="collapse-tag">長度不固定的視窗</span></summary>
+    <div class="collapse-body">
+      <p>分塊前後綴依賴「視窗長度固定為 k」。視窗長度會變化時，可以改用兩個堆疊模擬佇列。新元素推入後堆疊，每個位置同時記錄堆疊底部到該位置的累積值。需要移除最舊的元素時，若前堆疊是空的，就把後堆疊的元素依序彈出並推入前堆疊，同時重新計算前堆疊的累積值。查詢時把兩個堆疊頂端的累積值合併即可。</p>
+      <p>每個元素最多從後堆疊移到前堆疊一次，均攤後每次操作 O(1)，同樣只要求運算滿足結合律。</p>
+    </div>
+  </details>
+  <p class="cses-related">本章相關題目：<a href="#p3405">Sliding Window Or</a>。</p>
+</div>
+
+<div class="cses-tech" id="c10-coord-compress">
+  <h3>座標壓縮</h3>
+  <p>計數陣列與 BIT（又稱樹狀數組）都以「值」作為索引，但本章題目的值最大到 10<sup>9</sup>，無法直接開這麼長的陣列。另一方面，這些題目只關心值之間的大小與相等關係，不關心值本身是多少，而 n 個元素最多只有 n 種不同的值。座標壓縮就是把每個值換成它在所有值之中的排名，值域因此從 10<sup>9</sup> 縮小到 n 以內。</p>
+
+  <h4>三個步驟</h4>
+  <ol>
+    <li>複製一份陣列 <code>vals</code> 並排序。</li>
+    <li>用 <code>unique</code> 去除重複的值。<code>unique</code> 把不重複的元素依序移到前面，並回傳這一段的結尾，再用 <code>erase</code> 刪掉後面多餘的部分。<code>unique</code> 只處理相鄰的重複，所以必須先排序。</li>
+    <li>每個值以 <code>lower_bound</code> 在 <code>vals</code> 中二分搜。<code>lower_bound</code> 回傳第一個不小於目標的位置，減去 <code>vals.begin()</code> 就是從 0 開始的排名。</li>
+  </ol>
+<div class="code-block">
+  <div class="code-block-header"><span class="code-block-lang">cpp</span><button class="code-copy-btn" type="button">複製</button></div>
+<pre><code>vector&lt;<span class="tk-kw">int</span>&gt; vals = x;
+<span class="tk-fn">sort</span>(vals.<span class="tk-fn">begin</span>(), vals.<span class="tk-fn">end</span>());
+vals.<span class="tk-fn">erase</span>(<span class="tk-fn">unique</span>(vals.<span class="tk-fn">begin</span>(), vals.<span class="tk-fn">end</span>()), vals.<span class="tk-fn">end</span>());
+<span class="tk-kw">for</span> (<span class="tk-kw">int</span> i = <span class="tk-num">0</span>; i &lt; n; i++) x[i] = <span class="tk-fn">lower_bound</span>(vals.<span class="tk-fn">begin</span>(), vals.<span class="tk-fn">end</span>(), x[i]) - vals.<span class="tk-fn">begin</span>();</code></pre>
+</div>
+<div class="diagram">
+<svg viewBox="0 0 720 184" xmlns="http://www.w3.org/2000/svg" aria-label="原始陣列 100 5 1000000000 5 42 經排序去重得到 vals 為 5 42 100 1000000000，每個值換成它在 vals 中的位置，得到 2 0 3 0 1">
+<defs>
+<marker id="c10-mk-comp" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#6b6b7e"/></marker>
+</defs>
+<rect x="96" y="40" width="92" height="34" rx="0" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<text x="142.0" y="61.32" font-family="JetBrains Mono, monospace" font-size="12" fill="#0a0a0f" text-anchor="middle">100</text>
+<text x="142.0" y="32" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">0</text>
+<rect x="188" y="40" width="92" height="34" rx="0" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<text x="234.0" y="61.32" font-family="JetBrains Mono, monospace" font-size="12" fill="#0a0a0f" text-anchor="middle">5</text>
+<text x="234.0" y="32" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">1</text>
+<rect x="280" y="40" width="92" height="34" rx="0" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<text x="326.0" y="61.32" font-family="JetBrains Mono, monospace" font-size="12" fill="#0a0a0f" text-anchor="middle">1000000000</text>
+<text x="326.0" y="32" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">2</text>
+<rect x="372" y="40" width="92" height="34" rx="0" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<text x="418.0" y="61.32" font-family="JetBrains Mono, monospace" font-size="12" fill="#0a0a0f" text-anchor="middle">5</text>
+<text x="418.0" y="32" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">3</text>
+<rect x="464" y="40" width="92" height="34" rx="0" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<text x="510.0" y="61.32" font-family="JetBrains Mono, monospace" font-size="12" fill="#0a0a0f" text-anchor="middle">42</text>
+<text x="510.0" y="32" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">4</text>
+<text x="84" y="62" font-family="JetBrains Mono, monospace" font-size="12" fill="#0a0a0f" text-anchor="end">a</text>
+<rect x="96" y="132" width="92" height="34" rx="0" fill="#ede9fe" stroke="#7c3aed" stroke-width="1"/>
+<text x="142.0" y="153.68" font-family="JetBrains Mono, monospace" font-size="13" fill="#7c3aed" text-anchor="middle">2</text>
+<rect x="188" y="132" width="92" height="34" rx="0" fill="#ede9fe" stroke="#7c3aed" stroke-width="1"/>
+<text x="234.0" y="153.68" font-family="JetBrains Mono, monospace" font-size="13" fill="#7c3aed" text-anchor="middle">0</text>
+<rect x="280" y="132" width="92" height="34" rx="0" fill="#ede9fe" stroke="#7c3aed" stroke-width="1"/>
+<text x="326.0" y="153.68" font-family="JetBrains Mono, monospace" font-size="13" fill="#7c3aed" text-anchor="middle">3</text>
+<rect x="372" y="132" width="92" height="34" rx="0" fill="#ede9fe" stroke="#7c3aed" stroke-width="1"/>
+<text x="418.0" y="153.68" font-family="JetBrains Mono, monospace" font-size="13" fill="#7c3aed" text-anchor="middle">0</text>
+<rect x="464" y="132" width="92" height="34" rx="0" fill="#ede9fe" stroke="#7c3aed" stroke-width="1"/>
+<text x="510.0" y="153.68" font-family="JetBrains Mono, monospace" font-size="13" fill="#7c3aed" text-anchor="middle">1</text>
+<text x="84" y="154" font-family="JetBrains Mono, monospace" font-size="12" fill="#0a0a0f" text-anchor="end">壓縮後</text>
+<line x1="142.0" y1="78" x2="142.0" y2="126" stroke="#6b6b7e" stroke-width="1" marker-end="url(#c10-mk-comp)"/>
+<line x1="234.0" y1="78" x2="234.0" y2="126" stroke="#6b6b7e" stroke-width="1" marker-end="url(#c10-mk-comp)"/>
+<line x1="326.0" y1="78" x2="326.0" y2="126" stroke="#6b6b7e" stroke-width="1" marker-end="url(#c10-mk-comp)"/>
+<line x1="418.0" y1="78" x2="418.0" y2="126" stroke="#6b6b7e" stroke-width="1" marker-end="url(#c10-mk-comp)"/>
+<line x1="510.0" y1="78" x2="510.0" y2="126" stroke="#6b6b7e" stroke-width="1" marker-end="url(#c10-mk-comp)"/>
+<rect x="214.0" y="90" width="224" height="20" rx="0" fill="#ffffff" stroke="#ffffff" stroke-width="1"/>
+<text x="326.0" y="104" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">lower_bound 找出在 vals 中的位置</text>
+<text x="640" y="30" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">vals（排序去重）</text>
+<rect x="580" y="40" width="30" height="30" rx="0" fill="#ede9fe" stroke="#7c3aed" stroke-width="1"/>
+<text x="595" y="60" font-family="JetBrains Mono, monospace" font-size="12" fill="#7c3aed" text-anchor="middle">0</text>
+<rect x="610" y="40" width="98" height="30" rx="0" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<text x="659" y="60" font-family="JetBrains Mono, monospace" font-size="12" fill="#0a0a0f" text-anchor="middle">5</text>
+<rect x="580" y="70" width="30" height="30" rx="0" fill="#ede9fe" stroke="#7c3aed" stroke-width="1"/>
+<text x="595" y="90" font-family="JetBrains Mono, monospace" font-size="12" fill="#7c3aed" text-anchor="middle">1</text>
+<rect x="610" y="70" width="98" height="30" rx="0" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<text x="659" y="90" font-family="JetBrains Mono, monospace" font-size="12" fill="#0a0a0f" text-anchor="middle">42</text>
+<rect x="580" y="100" width="30" height="30" rx="0" fill="#ede9fe" stroke="#7c3aed" stroke-width="1"/>
+<text x="595" y="120" font-family="JetBrains Mono, monospace" font-size="12" fill="#7c3aed" text-anchor="middle">2</text>
+<rect x="610" y="100" width="98" height="30" rx="0" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<text x="659" y="120" font-family="JetBrains Mono, monospace" font-size="12" fill="#0a0a0f" text-anchor="middle">100</text>
+<rect x="580" y="130" width="30" height="30" rx="0" fill="#ede9fe" stroke="#7c3aed" stroke-width="1"/>
+<text x="595" y="150" font-family="JetBrains Mono, monospace" font-size="12" fill="#7c3aed" text-anchor="middle">3</text>
+<rect x="610" y="130" width="98" height="30" rx="0" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<text x="659" y="150" font-family="JetBrains Mono, monospace" font-size="12" fill="#0a0a0f" text-anchor="middle">1000000000</text>
+</svg>
+<div class="diagram-caption">圖：座標壓縮。右側的 <code>vals</code> 是排序去重後的值，上方每個值換成它在 <code>vals</code> 中的位置。大小與相等關係不變，值域從 10<sup>9</sup> 縮小到 0 到 3。</div>
+</div>
+
+  <h4>性質與複雜度</h4>
+  <ul>
+    <li>大小關係不變：x<sub>i</sub> &lt; x<sub>j</sub> 若且唯若壓縮後前者的排名較小，相等的值得到相同的排名。</li>
+    <li>可以換回原值：<code>vals[r]</code> 就是排名 r 對應的原值。Sliding Window Mode 在壓縮後的值中找出眾數，再透過 <code>vals</code> 換回原值輸出。</li>
+    <li>BIT 不使用第 0 格，Sliding Window Inversions 把排名加 1，讓範圍變成 1 到 m，m 是不同值的個數。</li>
+    <li>排序與 n 次二分搜都是 O(n log n)，壓縮後每次存取計數陣列只需 O(1)。</li>
+  </ul>
+  <div class="callout callout-success"><div class="callout-icon">✓</div><div class="callout-body"><strong>壓縮後以 vector 計數</strong>用 <code>map</code> 記錄出現次數也能得到正確答案，但每次存取都是 O(log n)，常數也較大。以 Distinct Values 與 Mode 的最大測資實測，<code>map</code> 版本明顯比壓縮後用 <code>vector</code> 計數慢。值域很大、但只需要判斷相等或比較大小時，建議先壓縮再用 <code>vector</code>。</div></div>
+  <p class="cses-related">本章相關題目：<a href="#p3222">Sliding Window Distinct Values</a>、<a href="#p3224">Sliding Window Mode</a>、<a href="#p3223">Sliding Window Inversions</a>。</p>
+</div>
+
+<div class="cses-tech" id="c10-window-count">
+  <h3>出現次數與不同值個數</h3>
+  <p>Sliding Window Distinct Values 要求每個視窗內有幾種不同的值。每個視窗重新統計需要 O(k)，總共 O(nk)，n = 2·10<sup>5</sup>、k = 10<sup>5</sup> 時約 10<sup>10</sup> 次運算。滑動視窗的做法是維護兩項資訊：每個值在視窗內出現的次數 <code>counter[v]</code>，以及出現次數大於 0 的值有幾種 <code>distinct</code>。</p>
+
+  <h4>只在次數跨過 0 時更新種類數</h4>
+  <p>加入值 v 時 <code>counter[v]</code> 加一，若它從 0 變成 1，代表視窗內多了一種值，<code>distinct</code> 加一。移除值 v 時 <code>counter[v]</code> 減一，若它從 1 變成 0，代表這種值已經不在視窗內，<code>distinct</code> 減一。其他情況下值的種類沒有改變。</p>
+<div class="code-block">
+  <div class="code-block-header"><span class="code-block-lang">cpp</span><button class="code-copy-btn" type="button">複製</button></div>
+<pre><code>counter[x[i]]++;
+<span class="tk-kw">if</span> (counter[x[i]] == <span class="tk-num">1</span>) distinct++;  <span class="tk-cm">// 從 0 變成 1，多一種值</span>
+<span class="tk-kw">if</span> (i &gt;= k) {
+    counter[x[i - k]]--;
+    <span class="tk-kw">if</span> (counter[x[i - k]] == <span class="tk-num">0</span>) distinct--;  <span class="tk-cm">// 從 1 變成 0，少一種值</span>
+}</code></pre>
+</div>
+  <p>下表是範例 [1, 2, 3, 2, 5, 2, 2, 2]、k = 3 的過程。值都很小，這裡直接當作索引。</p>
+  <table>
+    <thead><tr><th>i</th><th>視窗</th><th>加入</th><th>移除</th><th>次數變化</th><th>distinct</th></tr></thead>
+    <tbody>
+      <tr><td>0</td><td>未滿</td><td>1</td><td>無</td><td>1：0 → 1</td><td>1</td></tr>
+      <tr><td>1</td><td>未滿</td><td>2</td><td>無</td><td>2：0 → 1</td><td>2</td></tr>
+      <tr><td>2</td><td>1 2 3</td><td>3</td><td>無</td><td>3：0 → 1</td><td>3</td></tr>
+      <tr><td>3</td><td>2 3 2</td><td>2</td><td>1</td><td>2：1 → 2，1：1 → 0</td><td>2</td></tr>
+      <tr><td>4</td><td>3 2 5</td><td>5</td><td>2</td><td>5：0 → 1，2：2 → 1</td><td>3</td></tr>
+      <tr><td>5</td><td>2 5 2</td><td>2</td><td>3</td><td>2：1 → 2，3：1 → 0</td><td>2</td></tr>
+      <tr><td>6</td><td>5 2 2</td><td>2</td><td>2</td><td>2：2 → 3 → 2</td><td>2</td></tr>
+      <tr><td>7</td><td>2 2 2</td><td>2</td><td>5</td><td>2：2 → 3，5：1 → 0</td><td>1</td></tr>
+    </tbody>
+  </table>
+  <p>六個視窗的答案依序是 3 2 3 2 2 1，與範例輸出相同。值最大到 10<sup>9</sup> 時先做座標壓縮，<code>counter</code> 改用長度為 m 的 <code>vector</code>。每次更新 O(1)，加上壓縮的 O(n log n)，n = 2·10<sup>5</sup> 時約 4·10<sup>6</sup> 次運算。</p>
+
+  <h4>同一套計數的延伸</h4>
+  <p>「次數從 0 變成 1」與「次數從 1 變成 0」恰好是某個值進入視窗與完全離開視窗的時刻。Sliding Window Mex 在這兩個時刻更新缺少值的集合，Sliding Window Mode 則在每次次數改變時放入新的候選紀錄，兩者都建立在同一套計數之上。</p>
+  <p class="cses-related">本章相關題目：<a href="#p3222">Sliding Window Distinct Values</a>、<a href="#p3224">Sliding Window Mode</a>、<a href="#p3219">Sliding Window Mex</a>。</p>
+</div>
+
+<div class="cses-tech" id="c10-window-mex">
+  <h3>視窗 mex：缺少值的集合</h3>
+  <p>mex 是沒有出現在一組數之中的最小非負整數，例如 [3, 1, 4, 3, 0, 5] 的 mex 是 2。直接的做法是從 0 開始逐一檢查每個數是否出現，一個視窗最多檢查 k+1 個數，總共 O(nk)，k 約為 n 的一半時約 10<sup>10</sup> 次運算。</p>
+
+  <h4>mex 不超過 k</h4>
+  <p>視窗只有 k 個元素，最多湊齊 0 到 k-1 這 k 個數，不可能同時包含 0 到 k，所以 mex 一定不超過 k。這帶來兩個簡化。第一，不小於 k 的元素不可能影響答案，可以直接略過。第二，<code>counter</code> 只需記錄 0 到 k-1 的出現次數，即使 x<sub>i</sub> 高達 10<sup>9</sup> 也不需要座標壓縮。</p>
+
+  <h4>維護缺少值的集合</h4>
+  <p>另外用 <code>set</code> 維護 <code>missing</code>，存放 0 到 k 之中目前沒有出現在視窗內的數。<code>set</code> 會自動由小到大排序，最小值 <code>*missing.begin()</code> 就是 mex。一開始放入 0 到 k 全部的數，其中 k 永遠不會被刪除，它對應「0 到 k-1 全部出現時 mex 為 k」的情況，也保證 <code>missing</code> 不會是空的。</p>
+  <p>更新的時機與上一節的種類數相同。加入 v 時，若 <code>counter[v]</code> 從 0 變成 1，從 <code>missing</code> 刪除 v。移除 v 時，若 <code>counter[v]</code> 從 1 變成 0，把 v 放回 <code>missing</code>。</p>
+<div class="diagram">
+<svg viewBox="0 0 720 212" xmlns="http://www.w3.org/2000/svg" aria-label="k 等於 3、視窗為 1 0 5 時，5 不小於 k 被略過，counter 記錄 0 到 2 的次數為 1 1 0，missing 集合只剩 2 與 3，最小值 2 就是 mex">
+<text x="136" y="52" font-family="JetBrains Mono, monospace" font-size="12" fill="#0a0a0f" text-anchor="end">視窗</text>
+<rect x="150" y="30" width="50" height="34" rx="0" fill="#ffffff" stroke="#d4d3cc" stroke-width="1"/>
+<text x="175.0" y="51.68" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" text-anchor="middle">1</text>
+<rect x="200" y="30" width="50" height="34" rx="0" fill="#ffffff" stroke="#d4d3cc" stroke-width="1"/>
+<text x="225.0" y="51.68" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" text-anchor="middle">0</text>
+<rect x="250" y="30" width="50" height="34" rx="0" fill="#e4e3dd" stroke="#d4d3cc" stroke-width="1"/>
+<text x="275.0" y="51.68" font-family="JetBrains Mono, monospace" font-size="13" fill="#6b6b7e" text-anchor="middle">5</text>
+<text x="320" y="52" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="start">5 ≥ k，直接略過</text>
+<text x="136" y="112" font-family="JetBrains Mono, monospace" font-size="12" fill="#0a0a0f" text-anchor="end">counter</text>
+<text x="175" y="84" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">0</text>
+<rect x="150" y="92" width="50" height="30" rx="0" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<text x="175" y="112" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" text-anchor="middle">1</text>
+<text x="235" y="84" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">1</text>
+<rect x="210" y="92" width="50" height="30" rx="0" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<text x="235" y="112" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" text-anchor="middle">1</text>
+<text x="295" y="84" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">2</text>
+<rect x="270" y="92" width="50" height="30" rx="0" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<text x="295" y="112" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" text-anchor="middle">0</text>
+<text x="136" y="182" font-family="JetBrains Mono, monospace" font-size="12" fill="#0a0a0f" text-anchor="end">missing</text>
+<text x="175" y="154" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">0</text>
+<rect x="150" y="162" width="50" height="30" rx="4" fill="#ffffff" stroke="#d4d3cc" stroke-width="1" stroke-dasharray="4 3"/>
+<text x="235" y="154" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">1</text>
+<rect x="210" y="162" width="50" height="30" rx="4" fill="#ffffff" stroke="#d4d3cc" stroke-width="1" stroke-dasharray="4 3"/>
+<text x="295" y="154" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">2</text>
+<rect x="270" y="162" width="50" height="30" rx="4" fill="#ede9fe" stroke="#7c3aed" stroke-width="2"/>
+<text x="295" y="182" font-family="JetBrains Mono, monospace" font-size="13" fill="#7c3aed" text-anchor="middle">2</text>
+<text x="355" y="154" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">3</text>
+<rect x="330" y="162" width="50" height="30" rx="4" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<text x="355" y="182" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" text-anchor="middle">3</text>
+<text x="400" y="172" font-family="JetBrains Mono, monospace" font-size="12" fill="#7c3aed" text-anchor="start">最小值 2 就是 mex</text>
+<text x="400" y="190" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="start">k = 3 永遠留在 missing</text>
+</svg>
+<div class="diagram-caption">圖：Sliding Window Mex 範例的第三個視窗 1 0 5，k = 3。counter 只記錄 0 到 k-1，missing 存放 0 到 k 之中缺少的數，虛線格代表已出現而不在集合內。</div>
+</div>
+  <p>下表是 Sliding Window Mex 範例的過程，陣列為 [1, 2, 1, 0, 5, 1, 1, 0]，k = 3，表中是每一步處理完後的 <code>missing</code>。</p>
+  <table>
+    <thead><tr><th>i</th><th>視窗</th><th>變化</th><th>missing</th><th>mex</th></tr></thead>
+    <tbody>
+      <tr><td>0</td><td>未滿</td><td>1 出現，刪除 1</td><td>{0, 2, 3}</td><td>無</td></tr>
+      <tr><td>1</td><td>未滿</td><td>2 出現，刪除 2</td><td>{0, 3}</td><td>無</td></tr>
+      <tr><td>2</td><td>1 2 1</td><td>1 的次數 1 → 2，集合不變</td><td>{0, 3}</td><td>0</td></tr>
+      <tr><td>3</td><td>2 1 0</td><td>0 出現，刪除 0；1 的次數 2 → 1</td><td>{3}</td><td>3</td></tr>
+      <tr><td>4</td><td>1 0 5</td><td>5 ≥ k，略過；2 離開，放回 2</td><td>{2, 3}</td><td>2</td></tr>
+      <tr><td>5</td><td>0 5 1</td><td>1 的次數 1 → 2 → 1，集合不變</td><td>{2, 3}</td><td>2</td></tr>
+      <tr><td>6</td><td>5 1 1</td><td>1 的次數 1 → 2；0 離開，放回 0</td><td>{0, 2, 3}</td><td>0</td></tr>
+      <tr><td>7</td><td>1 1 0</td><td>0 出現，刪除 0；離開的 5 ≥ k，略過</td><td>{2, 3}</td><td>2</td></tr>
+    </tbody>
+  </table>
+
+  <h4>複雜度與其他做法</h4>
+  <p>建立 <code>missing</code> 需要 O(k log k)，之後每個元素只會加入與移除各一次，<code>set</code> 的插入與刪除是 O(log k)，<code>begin()</code> 是 O(1)，總時間複雜度 O(n log k)，n = 2·10<sup>5</sup> 時約 3.6·10<sup>6</sup> 次運算。也可以把 0 到 k 的出現次數放在線段樹上，查詢第一個次數為 0 的位置，複雜度相同但實作較長。</p>
+  <p class="cses-related">本章相關題目：<a href="#p3219">Sliding Window Mex</a>。</p>
+</div>
+
+<div class="cses-tech" id="c10-lazy-delete">
+  <h3>延遲刪除的 priority_queue</h3>
+  <p>Sliding Window Mode 要求每個視窗的眾數，也就是出現次數最多的值，次數相同時取最小的值。出現次數可以像前兩節那樣用 <code>counter</code> 維護，難處在於每一步都要找出「次數最多、次數相同時值最小」的那一個值。</p>
+  <p><code>priority_queue</code> 能在 O(log n) 時間加入元素或移除最大的元素，並在 O(1) 時間讀取最大的元素，但它不支援修改或刪除內部任意的元素。視窗每移動一步，就有兩個值的次數改變，而這兩個值舊的次數紀錄無法從 <code>priority_queue</code> 中取出。</p>
+
+  <h4>舊紀錄留著，讀到時再丟掉</h4>
+  <p>解決方式是不刪除舊紀錄。每當某個值 v 的次數改變，就放入一筆新的紀錄 <code>{counter[v], -v}</code>，舊的紀錄留在裡面不處理。一筆紀錄 <code>{c, -v}</code> 只有在 <code>counter[v]</code> 仍等於 c 時才反映目前的狀態，稱為有效，否則就是過期的紀錄。查詢時若堆頂的紀錄已經過期就丟掉，直到堆頂是有效的紀錄為止。這種等到需要時才刪除的做法稱為延遲刪除。</p>
+  <p><code>pair</code> 先比較 <code>first</code>，相同時再比較 <code>second</code>。存 -v 而不是 v，次數相同時 -v 較大、也就是 v 較小的紀錄會排在前面，恰好符合題目的規則，不需要自訂比較函式。</p>
+
+  <h4>為什麼堆頂的有效紀錄就是答案</h4>
+  <p>視窗內的每個值，都保有它最後一次改變次數時放入的紀錄，這筆紀錄一定有效，所以有效紀錄涵蓋了視窗內的所有值，其中優先順序最高的就是眾數。過期紀錄只要不在堆頂就不會被讀取，留在裡面不影響答案。次數降為 0 的值不放入新紀錄，它的舊紀錄全部過期，到達堆頂時就會被丟掉。</p>
+<div class="diagram">
+<svg viewBox="0 0 720 240" xmlns="http://www.w3.org/2000/svg" aria-label="視窗 3 2 5 時 priority_queue 內的紀錄依優先順序排列，前兩筆紀錄與目前次數不符而被彈出，第三筆次數 1、值 2 有效，因此眾數為 2">
+<text x="40" y="30" font-family="JetBrains Mono, monospace" font-size="12" fill="#0a0a0f" text-anchor="start">i = 4，視窗 3 2 5</text>
+<rect x="40" y="40" width="44" height="32" rx="0" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<text x="62.0" y="60.68" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" text-anchor="middle">3</text>
+<rect x="84" y="40" width="44" height="32" rx="0" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<text x="106.0" y="60.68" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" text-anchor="middle">2</text>
+<rect x="128" y="40" width="44" height="32" rx="0" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<text x="150.0" y="60.68" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" text-anchor="middle">5</text>
+<text x="40" y="104" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="start">目前的 counter</text>
+<rect x="40" y="112" width="50" height="26" rx="0" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<text x="65" y="129" font-family="JetBrains Mono, monospace" font-size="11" fill="#0a0a0f" text-anchor="middle">值 1</text>
+<rect x="90" y="112" width="60" height="26" rx="0" fill="#ffffff" stroke="#d4d3cc" stroke-width="1"/>
+<text x="120" y="129" font-family="JetBrains Mono, monospace" font-size="11" fill="#0a0a0f" text-anchor="middle">0 次</text>
+<rect x="40" y="138" width="50" height="26" rx="0" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<text x="65" y="155" font-family="JetBrains Mono, monospace" font-size="11" fill="#0a0a0f" text-anchor="middle">值 2</text>
+<rect x="90" y="138" width="60" height="26" rx="0" fill="#ffffff" stroke="#d4d3cc" stroke-width="1"/>
+<text x="120" y="155" font-family="JetBrains Mono, monospace" font-size="11" fill="#0a0a0f" text-anchor="middle">1 次</text>
+<rect x="40" y="164" width="50" height="26" rx="0" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<text x="65" y="181" font-family="JetBrains Mono, monospace" font-size="11" fill="#0a0a0f" text-anchor="middle">值 3</text>
+<rect x="90" y="164" width="60" height="26" rx="0" fill="#ffffff" stroke="#d4d3cc" stroke-width="1"/>
+<text x="120" y="181" font-family="JetBrains Mono, monospace" font-size="11" fill="#0a0a0f" text-anchor="middle">1 次</text>
+<rect x="40" y="190" width="50" height="26" rx="0" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<text x="65" y="207" font-family="JetBrains Mono, monospace" font-size="11" fill="#0a0a0f" text-anchor="middle">值 5</text>
+<rect x="90" y="190" width="60" height="26" rx="0" fill="#ffffff" stroke="#d4d3cc" stroke-width="1"/>
+<text x="120" y="207" font-family="JetBrains Mono, monospace" font-size="11" fill="#0a0a0f" text-anchor="middle">1 次</text>
+<text x="250" y="30" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="start">依優先順序排列的紀錄</text>
+<rect x="250" y="40" width="150" height="26" rx="4" fill="#ffffff" stroke="#ff3d1f" stroke-width="1" stroke-dasharray="4 3"/>
+<text x="325" y="57" font-family="JetBrains Mono, monospace" font-size="12" fill="#6b6b7e" text-anchor="middle">次數 2、值 2</text>
+<line x1="258" y1="53" x2="392" y2="53" stroke="#ff3d1f" stroke-width="1.5"/>
+<text x="416" y="57" font-family="JetBrains Mono, monospace" font-size="11" fill="#ff3d1f" text-anchor="start">過期：值 2 只剩 1 次</text>
+<rect x="250" y="72" width="150" height="26" rx="4" fill="#ffffff" stroke="#ff3d1f" stroke-width="1" stroke-dasharray="4 3"/>
+<text x="325" y="89" font-family="JetBrains Mono, monospace" font-size="12" fill="#6b6b7e" text-anchor="middle">次數 1、值 1</text>
+<line x1="258" y1="85" x2="392" y2="85" stroke="#ff3d1f" stroke-width="1.5"/>
+<text x="416" y="89" font-family="JetBrains Mono, monospace" font-size="11" fill="#ff3d1f" text-anchor="start">過期：值 1 已是 0 次</text>
+<rect x="250" y="104" width="150" height="26" rx="4" fill="#ede9fe" stroke="#7c3aed" stroke-width="2"/>
+<text x="325" y="121" font-family="JetBrains Mono, monospace" font-size="12" fill="#7c3aed" text-anchor="middle">次數 1、值 2</text>
+<text x="416" y="121" font-family="JetBrains Mono, monospace" font-size="11" fill="#7c3aed" text-anchor="start">有效：堆頂，眾數為 2</text>
+<rect x="250" y="136" width="150" height="26" rx="4" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<text x="325" y="153" font-family="JetBrains Mono, monospace" font-size="12" fill="#6b6b7e" text-anchor="middle">次數 1、值 2</text>
+<rect x="250" y="168" width="150" height="26" rx="4" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<text x="325" y="185" font-family="JetBrains Mono, monospace" font-size="12" fill="#6b6b7e" text-anchor="middle">次數 1、值 3</text>
+<rect x="250" y="200" width="150" height="26" rx="4" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<text x="325" y="217" font-family="JetBrains Mono, monospace" font-size="12" fill="#6b6b7e" text-anchor="middle">次數 1、值 5</text>
+<text x="416" y="185" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="start">其餘紀錄不在堆頂，暫時留著</text>
+</svg>
+<div class="diagram-caption">圖：Sliding Window Mode 範例在 i = 4 時的查詢。前兩筆紀錄與 counter 不符，依序彈出。第三筆有效，眾數是 2。堆積內部並非排序好的陣列，圖中依優先順序排列只是為了呈現堆頂被取出的先後。</div>
+</div>
+  <p>下表是範例 [1, 2, 3, 2, 5, 2, 4, 4]、k = 3 的過程，紀錄寫成（次數，值），程式實際存的是 <code>{次數, -值}</code>。i = 0、1 時分別放入 (1, 1) 與 (1, 2)。</p>
+  <table>
+    <thead><tr><th>i</th><th>視窗</th><th>放入的紀錄</th><th>丟掉的過期紀錄</th><th>眾數</th></tr></thead>
+    <tbody>
+      <tr><td>2</td><td>1 2 3</td><td>(1, 3)</td><td>無</td><td>1</td></tr>
+      <tr><td>3</td><td>2 3 2</td><td>(2, 2)，1 的次數歸零不放入</td><td>無</td><td>2</td></tr>
+      <tr><td>4</td><td>3 2 5</td><td>(1, 5)、(1, 2)</td><td>(2, 2)、(1, 1)</td><td>2</td></tr>
+      <tr><td>5</td><td>2 5 2</td><td>(2, 2)，3 的次數歸零不放入</td><td>無</td><td>2</td></tr>
+      <tr><td>6</td><td>5 2 4</td><td>(1, 4)、(1, 2)</td><td>(2, 2)</td><td>2</td></tr>
+      <tr><td>7</td><td>2 4 4</td><td>(2, 4)，5 的次數歸零不放入</td><td>無</td><td>4</td></tr>
+    </tbody>
+  </table>
+
+  <h4>複雜度</h4>
+  <p>每一步最多放入兩筆紀錄，總共不超過 2n 筆，每筆最多被丟掉一次，每次操作 O(log n)，總時間複雜度 O(n log n)，記憶體 O(n)。改用 <code>set</code> 存 <code>{-counter[v], v}</code>，在次數改變時刪除舊紀錄並插入新紀錄，也能得到正確答案，但 <code>set</code> 的常數較大，最大測資下明顯較慢。</p>
+
+  <h4>另一個用途：會過期的候選值</h4>
+  <p>延遲刪除適用於「候選值會在某個時刻失效，而查詢只需要最大值」的情況。Sliding Window Advertisement 的水平段面積在視窗起點 s 超過結束位置 Q 之後失效，程式把面積與 Q 一起放進 <code>priority_queue</code>，查詢前彈出 Q &lt; s 的堆頂，剩下的堆頂就是目前有效的最大面積。</p>
+  <div class="callout callout-warn"><div class="callout-icon">!</div><div class="callout-body"><strong>使用延遲刪除的兩個前提</strong>第一，只讀取堆頂，不需要走訪或統計整個 <code>priority_queue</code>，否則過期紀錄會混入結果。第二，必須能在 O(1) 時間判斷一筆紀錄是否過期，例如比對 <code>counter[v]</code> 或比較結束位置。</div></div>
+  <p class="cses-related">本章相關題目：<a href="#p3224">Sliding Window Mode</a>、<a href="#p3227">Sliding Window Advertisement</a>。</p>
+</div>
+
+<div class="cses-tech" id="c10-two-multisets">
+  <h3>兩個 multiset 維護中位數</h3>
+  <p>Sliding Window Median 要求每個視窗的中位數，也就是排序後第 (k+1)/2 小的元素。k 為偶數時取較小的那一個，整數除法無條件捨去恰好得到這個位置。每個視窗重新排序需要 O(k log k)，總共 O(nk log k)，k 約 10<sup>5</sup> 時會超時。</p>
+  <p><code>multiset</code> 是會自動由小到大排序、並允許重複值的集合，插入與刪除都是 O(log k)。單一個 <code>multiset</code> 雖然維持了順序，卻無法在 O(log k) 時間取得第 (k+1)/2 個元素，因為它的迭代器只能逐步移動。解決方式是把視窗拆成兩半，讓中位數恰好位於兩半的交界。</p>
+
+  <h4>結構與不變量</h4>
+  <p><code>low</code> 存放較小的 (k+1)/2 個元素，<code>high</code> 存放其餘較大的元素，並隨時維持兩個條件：<code>low</code> 的每個元素都不大於 <code>high</code> 的每個元素，而且 <code>low</code> 比 <code>high</code> 多 0 或 1 個元素。在這兩個條件下，<code>low</code> 的最大值就是中位數，以 <code>*low.rbegin()</code> 取得。</p>
+<div class="diagram">
+<svg viewBox="0 0 720 276" xmlns="http://www.w3.org/2000/svg" aria-label="視窗排序後為 1 2 4 5 7 8 9，low 存較小的 1 2 4 5，high 存 7 8 9，low 的最大值 5 是中位數，兩條箭頭表示個數失衡時在兩邊之間移動元素">
+<defs>
+<marker id="c10-mk-ms1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#7c3aed"/></marker>
+<marker id="c10-mk-ms2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#0f766e"/></marker>
+</defs>
+<text x="60" y="30" font-family="JetBrains Mono, monospace" font-size="12" fill="#7c3aed" text-anchor="start">low：較小的 (k+1)/2 個</text>
+<text x="410" y="30" font-family="JetBrains Mono, monospace" font-size="12" fill="#0f766e" text-anchor="start">high：其餘較大的元素</text>
+<text x="280" y="52" font-family="JetBrains Mono, monospace" font-size="11" fill="#7c3aed" text-anchor="middle">最大值 = 中位數</text>
+<text x="450" y="52" font-family="JetBrains Mono, monospace" font-size="11" fill="#0f766e" text-anchor="middle">最小值</text>
+<rect x="60" y="60" width="270" height="54" rx="10" fill="#ffffff" stroke="#7c3aed" stroke-width="1.5"/>
+<rect x="410" y="60" width="230" height="54" rx="10" fill="#ffffff" stroke="#0f766e" stroke-width="1.5"/>
+<rect x="76" y="72" width="48" height="30" rx="4" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<text x="100" y="92" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" text-anchor="middle">1</text>
+<rect x="136" y="72" width="48" height="30" rx="4" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<text x="160" y="92" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" text-anchor="middle">2</text>
+<rect x="196" y="72" width="48" height="30" rx="4" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<text x="220" y="92" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" text-anchor="middle">4</text>
+<rect x="256" y="72" width="48" height="30" rx="4" fill="#ede9fe" stroke="#7c3aed" stroke-width="2"/>
+<text x="280" y="92" font-family="JetBrains Mono, monospace" font-size="13" fill="#7c3aed" text-anchor="middle">5</text>
+<rect x="426" y="72" width="48" height="30" rx="4" fill="#ccfbf1" stroke="#0f766e" stroke-width="2"/>
+<text x="450" y="92" font-family="JetBrains Mono, monospace" font-size="13" fill="#0f766e" text-anchor="middle">7</text>
+<rect x="496" y="72" width="48" height="30" rx="4" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<text x="520" y="92" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" text-anchor="middle">8</text>
+<rect x="566" y="72" width="48" height="30" rx="4" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<text x="590" y="92" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" text-anchor="middle">9</text>
+<text x="370" y="92" font-family="JetBrains Mono, monospace" font-size="14" fill="#6b6b7e" text-anchor="middle">≤</text>
+<path d="M 290 118 C 300 160, 430 160, 440 124" fill="none" stroke="#7c3aed" stroke-width="1.5" marker-end="url(#c10-mk-ms1)"/>
+<path d="M 470 118 C 482 216, 250 216, 262 124" fill="none" stroke="#0f766e" stroke-width="1.5" stroke-dasharray="5 3" marker-end="url(#c10-mk-ms2)"/>
+<line x1="60" y1="236" x2="96" y2="236" stroke="#7c3aed" stroke-width="1.5" marker-end="url(#c10-mk-ms1)"/>
+<text x="106" y="240" font-family="JetBrains Mono, monospace" font-size="11" fill="#7c3aed" text-anchor="start">low 比 high 多超過一個時，low 的最大值移到 high</text>
+<line x1="60" y1="258" x2="96" y2="258" stroke="#0f766e" stroke-width="1.5" stroke-dasharray="5 3" marker-end="url(#c10-mk-ms2)"/>
+<text x="106" y="262" font-family="JetBrains Mono, monospace" font-size="11" fill="#0f766e" text-anchor="start">low 比 high 少時，high 的最小值移到 low</text>
+</svg>
+<div class="diagram-caption">圖：k = 7 的視窗排序後為 1 2 4 5 7 8 9。low 存較小的 4 個，它的最大值 5 就是中位數。插入或刪除後若個數失衡，沿箭頭移動一個元素即可恢復。</div>
+</div>
+
+  <h4>加入、刪除與調整</h4>
+  <ul>
+    <li>加入 x：<code>low</code> 為空或 x 不大於 <code>low</code> 的最大值時放進 <code>low</code>，否則放進 <code>high</code>，大小關係仍然成立。</li>
+    <li>刪除 y：y 不大於 <code>low</code> 的最大值時從 <code>low</code> 刪除，否則從 <code>high</code> 刪除。<code>high</code> 的元素都不小於 <code>low</code> 的最大值，y 只有在恰好等於這個最大值時才可能也出現在 <code>high</code>，而此時 <code>low</code> 本身也有 y，所以刪除一定成功。</li>
+    <li>調整個數：<code>low</code> 比 <code>high</code> 多超過一個時，把 <code>low</code> 的最大值移到 <code>high</code>；<code>low</code> 比 <code>high</code> 少時，把 <code>high</code> 的最小值移到 <code>low</code>。移動的都是交界上的元素，大小關係不會被破壞。</li>
+  </ul>
+  <p>每次移動只加入與刪除各一個元素，個數差最多偏離 2，而搬移一個元素會讓個數差改變 2，因此調整用的 <code>while</code> 迴圈最多執行一次。<code>prev(low.end())</code> 是指向 <code>low</code> 最大值的迭代器，用來刪除最大值，<code>high.begin()</code> 則指向 <code>high</code> 的最小值。</p>
+  <p>下表是範例 [2, 4, 3, 5, 8, 1, 2, 1]、k = 3 每個視窗處理完後的狀態。</p>
+  <table>
+    <thead><tr><th>i</th><th>視窗</th><th>low</th><th>high</th><th>中位數</th></tr></thead>
+    <tbody>
+      <tr><td>2</td><td>2 4 3</td><td>{2, 3}</td><td>{4}</td><td>3</td></tr>
+      <tr><td>3</td><td>4 3 5</td><td>{3, 4}</td><td>{5}</td><td>4</td></tr>
+      <tr><td>4</td><td>3 5 8</td><td>{3, 5}</td><td>{8}</td><td>5</td></tr>
+      <tr><td>5</td><td>5 8 1</td><td>{1, 5}</td><td>{8}</td><td>5</td></tr>
+      <tr><td>6</td><td>8 1 2</td><td>{1, 2}</td><td>{8}</td><td>2</td></tr>
+      <tr><td>7</td><td>1 2 1</td><td>{1, 1}</td><td>{2}</td><td>1</td></tr>
+    </tbody>
+  </table>
+  <p>以 i = 7 為例，加入的 1 放進 <code>low</code>，離開的 8 從 <code>high</code> 刪除，此時 <code>low</code> 有 3 個、<code>high</code> 有 0 個，於是把 <code>low</code> 的最大值 2 移到 <code>high</code>，中位數是 1。</p>
+
+  <h4>複雜度與其他做法</h4>
+  <p>每次移動只做常數次 <code>multiset</code> 操作，總時間複雜度 O(n log k)。另一種做法是座標壓縮後用 BIT 記錄每個值的出現次數，再在 BIT 上二分搜第 (k+1)/2 小的值，複雜度同為 O(n log n)。</p>
+  <div class="callout callout-danger"><div class="callout-icon">!</div><div class="callout-body"><strong>不要寫 low.erase(y)</strong><code>multiset</code> 的 <code>erase</code> 傳入值時，會刪除所有等於該值的元素。視窗內有重複值時，一次刪掉多個元素會讓兩邊的個數與內容全部出錯。只刪除一個時必須傳入迭代器，寫成 <code>low.erase(low.find(y))</code>。</div></div>
+  <p class="cses-related">本章相關題目：<a href="#p1076">Sliding Window Median</a>、<a href="#p1077">Sliding Window Cost</a>。</p>
+</div>
+
+<div class="cses-tech" id="c10-window-cost">
+  <h3>中位數與絕對差總和</h3>
+  <p>Sliding Window Cost 要求把視窗內所有元素改成同一個值的最小總成本，每個元素的成本是新值與原值的差距。把一組數全部改成 t 的成本是 f(t) = Σ|x<sub>j</sub> - t|，問題分成兩部分：t 應該取多少，以及如何快速算出 f(t)。</p>
+
+  <h4>為什麼取中位數</h4>
+  <p>考慮 t 增加 1 時 f(t) 的變化。不大於 t 的數離目標更遠，成本各增加 1；大於 t 的數離目標更近，成本各減少 1。因此 f(t+1) - f(t) 等於「不大於 t 的個數」減去「大於 t 的個數」。不大於 t 的數少於一半時，成本會下降；達到一半以上之後，成本不再下降。</p>
+  <p>所以 f(t) 是一條先降後升的折線，最低點在中位數。k 為奇數時中位數唯一；k 為偶數時，兩個中間值之間的任何 t 成本都相同，取較小的中位數同樣得到最小值，因此可以直接沿用上一節 <code>low</code> 的最大值。</p>
+<div class="diagram">
+<svg viewBox="0 0 720 244" xmlns="http://www.w3.org/2000/svg" aria-label="視窗元素為 3 5 8 時，把所有元素改成 t 的成本 f(t) 是一條折線，斜率依序為負 3、負 1、正 1、正 3，在中位數 5 取得最小值 5">
+<defs>
+<marker id="c10-mk-cost" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#0a0a0f"/></marker>
+</defs>
+<line x1="96" y1="210" x2="640" y2="210" stroke="#0a0a0f" stroke-width="1" marker-end="url(#c10-mk-cost)"/>
+<line x1="96" y1="210" x2="96" y2="40" stroke="#0a0a0f" stroke-width="1" marker-end="url(#c10-mk-cost)"/>
+<text x="652" y="214" font-family="JetBrains Mono, monospace" font-size="12" fill="#0a0a0f" text-anchor="start">t</text>
+<text x="96" y="30" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">成本 f(t)</text>
+<text x="110" y="228" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">1</text>
+<text x="166" y="228" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">2</text>
+<text x="222" y="228" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">3</text>
+<text x="278" y="228" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">4</text>
+<text x="334" y="228" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">5</text>
+<text x="390" y="228" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">6</text>
+<text x="446" y="228" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">7</text>
+<text x="502" y="228" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">8</text>
+<text x="558" y="228" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">9</text>
+<text x="614" y="228" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">10</text>
+<text x="88" y="159" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="end">5</text>
+<line x1="92" y1="155" x2="100" y2="155" stroke="#0a0a0f" stroke-width="1"/>
+<text x="88" y="104" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="end">10</text>
+<line x1="92" y1="100" x2="100" y2="100" stroke="#0a0a0f" stroke-width="1"/>
+<polyline points="110,67 166,100 222,133 278,144 334,155 390,144 446,133 502,122 558,89 614,56" fill="none" stroke="#7c3aed" stroke-width="2"/>
+<circle cx="110" cy="67" r="3" fill="#7c3aed" stroke="none" stroke-width="1"/>
+<circle cx="166" cy="100" r="3" fill="#7c3aed" stroke="none" stroke-width="1"/>
+<circle cx="222" cy="133" r="3" fill="#7c3aed" stroke="none" stroke-width="1"/>
+<circle cx="278" cy="144" r="3" fill="#7c3aed" stroke="none" stroke-width="1"/>
+<circle cx="334" cy="155" r="3" fill="#7c3aed" stroke="none" stroke-width="1"/>
+<circle cx="390" cy="144" r="3" fill="#7c3aed" stroke="none" stroke-width="1"/>
+<circle cx="446" cy="133" r="3" fill="#7c3aed" stroke="none" stroke-width="1"/>
+<circle cx="502" cy="122" r="3" fill="#7c3aed" stroke="none" stroke-width="1"/>
+<circle cx="558" cy="89" r="3" fill="#7c3aed" stroke="none" stroke-width="1"/>
+<circle cx="614" cy="56" r="3" fill="#7c3aed" stroke="none" stroke-width="1"/>
+<circle cx="222" cy="210" r="6" fill="#ccfbf1" stroke="#0f766e" stroke-width="1.5"/>
+<circle cx="334" cy="210" r="6" fill="#ccfbf1" stroke="#0f766e" stroke-width="1.5"/>
+<circle cx="502" cy="210" r="6" fill="#ccfbf1" stroke="#0f766e" stroke-width="1.5"/>
+<circle cx="334" cy="155" r="6" fill="#ede9fe" stroke="#7c3aed" stroke-width="2"/>
+<text x="334" y="181" font-family="JetBrains Mono, monospace" font-size="12" fill="#7c3aed" text-anchor="middle">中位數 5，成本 5</text>
+<text x="180.0" y="92.0" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="start">斜率 −3</text>
+<text x="292.0" y="136.0" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="start">斜率 −1</text>
+<text x="404.0" y="130.5" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="end">斜率 +1</text>
+<text x="544.0" y="81.0" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="end">斜率 +3</text>
+</svg>
+<div class="diagram-caption">圖：視窗 3 5 8 的成本函數 f(t)。底部的圓點是三個元素，每越過一個元素，斜率增加 2。斜率由負轉正的位置就是中位數，最小成本為 2 + 0 + 3 = 5。</div>
+</div>
+
+  <h4>以兩邊的總和在 O(1) 算出成本</h4>
+  <p>逐一計算每個元素與中位數 <code>med</code> 的差距需要 O(k)，總共 O(nk)。沿用上一節的兩個 <code>multiset</code> 可以避免逐一計算：<code>low</code> 存放較小的 (k+1)/2 個元素，<code>high</code> 存放其餘元素，<code>low</code> 的最大值就是 <code>med</code>。<code>low</code> 的元素都不大於 <code>med</code>，它們的差距總和是 <code>med</code> 乘上 <code>low</code> 的個數，再減去 <code>low</code> 的總和 <code>sumLow</code>。<code>high</code> 的元素都不小於 <code>med</code>，差距總和是 <code>high</code> 的總和 <code>sumHigh</code>，再減去 <code>med</code> 乘上 <code>high</code> 的個數。</p>
+<div class="code-block">
+  <div class="code-block-header"><span class="code-block-lang">cpp</span><button class="code-copy-btn" type="button">複製</button></div>
+<pre><code><span class="tk-kw">llt</span> med = *low.<span class="tk-fn">rbegin</span>();
+<span class="tk-kw">llt</span> cost = med * (<span class="tk-kw">llt</span>)low.<span class="tk-fn">size</span>() - sumLow + sumHigh - med * (<span class="tk-kw">llt</span>)high.<span class="tk-fn">size</span>();</code></pre>
+</div>
+  <p>只要在加入、刪除以及兩邊互相搬移元素時同步更新 <code>sumLow</code> 與 <code>sumHigh</code>，每個視窗的成本即可在 O(1) 時間算出，總時間複雜度與中位數相同，都是 O(n log k)。下表沿用上一節的範例。</p>
+  <table>
+    <thead><tr><th>視窗</th><th>low</th><th>high</th><th>med</th><th>sumLow</th><th>sumHigh</th><th>成本</th></tr></thead>
+    <tbody>
+      <tr><td>2 4 3</td><td>{2, 3}</td><td>{4}</td><td>3</td><td>5</td><td>4</td><td>3×2 - 5 + 4 - 3×1 = 2</td></tr>
+      <tr><td>4 3 5</td><td>{3, 4}</td><td>{5}</td><td>4</td><td>7</td><td>5</td><td>4×2 - 7 + 5 - 4×1 = 2</td></tr>
+      <tr><td>3 5 8</td><td>{3, 5}</td><td>{8}</td><td>5</td><td>8</td><td>8</td><td>5×2 - 8 + 8 - 5×1 = 5</td></tr>
+      <tr><td>5 8 1</td><td>{1, 5}</td><td>{8}</td><td>5</td><td>6</td><td>8</td><td>5×2 - 6 + 8 - 5×1 = 7</td></tr>
+      <tr><td>8 1 2</td><td>{1, 2}</td><td>{8}</td><td>2</td><td>3</td><td>8</td><td>2×2 - 3 + 8 - 2×1 = 7</td></tr>
+      <tr><td>1 2 1</td><td>{1, 1}</td><td>{2}</td><td>1</td><td>2</td><td>2</td><td>1×2 - 2 + 2 - 1×1 = 1</td></tr>
+    </tbody>
+  </table>
+  <div class="callout callout-warn"><div class="callout-icon">!</div><div class="callout-body"><strong>溢位與無號整數</strong>總和最大約 2·10<sup>5</sup> × 10<sup>9</sup> = 2·10<sup>14</sup>，<code>sumLow</code>、<code>sumHigh</code> 與 <code>med</code> 都需使用 <code>llt</code>。<code>size()</code> 回傳無號整數，與 <code>llt</code> 相乘時整個式子會轉成無號數運算，因此先寫成 <code>(llt)low.size()</code> 再相乘。</div></div>
+  <p class="cses-related">本章相關題目：<a href="#p1077">Sliding Window Cost</a>。</p>
+</div>
+
+<div class="cses-tech" id="c10-bit-inversions">
+  <h3>BIT 維護視窗逆序對</h3>
+  <p>逆序對是位置 i &lt; j 但 x<sub>i</sub> &gt; x<sub>j</sub> 的一對元素。單一陣列的逆序對可以在 O(k log k) 時間算出，但每個視窗都重新計算需要 O(nk log k)，k 約 10<sup>5</sup> 時會超時。</p>
+
+  <h4>視窗移動時的變化</h4>
+  <p>視窗右移一格時，其餘 k-1 個元素之間的逆序對完全不變，只需計算離開與加入的兩個元素造成的變化。</p>
+  <ul>
+    <li>離開的元素位在視窗最左邊，它參與的逆序對都由「它」與「右邊比它小的元素」組成，個數等於剩下 k-1 個元素中小於它的個數，要從答案扣掉。</li>
+    <li>加入的元素位在視窗最右邊，它參與的逆序對都由「左邊比它大的元素」與「它」組成，個數等於原有 k-1 個元素中大於它的個數，要加進答案。</li>
+  </ul>
+<div class="diagram">
+<svg viewBox="0 0 720 272" xmlns="http://www.w3.org/2000/svg" aria-label="陣列 4 1 5 2 3、k 等於 4，視窗右移時離開的 4 帶走與 1、2 形成的兩個逆序對，加入的 3 帶來與 5 形成的一個逆序對，5 與 2 的逆序對不變">
+<rect x="150" y="150" width="60" height="34" rx="0" fill="#ffffff" stroke="#ff3d1f" stroke-width="1"/>
+<text x="180.0" y="171.68" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" text-anchor="middle">4</text>
+<text x="180.0" y="202" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">0</text>
+<rect x="210" y="150" width="60" height="34" rx="0" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<text x="240.0" y="171.68" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" text-anchor="middle">1</text>
+<text x="240.0" y="202" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">1</text>
+<rect x="270" y="150" width="60" height="34" rx="0" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<text x="300.0" y="171.68" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" text-anchor="middle">5</text>
+<text x="300.0" y="202" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">2</text>
+<rect x="330" y="150" width="60" height="34" rx="0" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<text x="360.0" y="171.68" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" text-anchor="middle">2</text>
+<text x="360.0" y="202" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">3</text>
+<rect x="390" y="150" width="60" height="34" rx="0" fill="#dcfce7" stroke="#15803d" stroke-width="1"/>
+<text x="420.0" y="171.68" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" text-anchor="middle">3</text>
+<text x="420.0" y="202" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">4</text>
+<path d="M 180.0 146 Q 210.0 110 240.0 146" fill="none" stroke="#ff3d1f" stroke-width="1.8" stroke-dasharray="5 3"/>
+<path d="M 180.0 146 Q 270.0 22 360.0 146" fill="none" stroke="#ff3d1f" stroke-width="1.8" stroke-dasharray="5 3"/>
+<path d="M 300.0 146 Q 330.0 110 360.0 146" fill="none" stroke="#6b6b7e" stroke-width="1.8"/>
+<path d="M 300.0 146 Q 360.0 66 420.0 146" fill="none" stroke="#15803d" stroke-width="1.8"/>
+<path d="M 150 208 L 150 214 L 390 214 L 390 208" fill="none" stroke="#ff3d1f" stroke-width="1.5"/>
+<text x="270" y="230" font-family="JetBrains Mono, monospace" font-size="11" fill="#ff3d1f" text-anchor="middle">舊視窗：索引 0 到 3</text>
+<path d="M 210 236 L 210 242 L 450 242 L 450 236" fill="none" stroke="#15803d" stroke-width="1.5"/>
+<text x="330" y="258" font-family="JetBrains Mono, monospace" font-size="11" fill="#15803d" text-anchor="middle">新視窗：索引 1 到 4</text>
+<text x="490" y="60" font-family="JetBrains Mono, monospace" font-size="12" fill="#0a0a0f" text-anchor="start">舊視窗的逆序對：3 個</text>
+<text x="490" y="84" font-family="JetBrains Mono, monospace" font-size="12" fill="#ff3d1f" text-anchor="start">− 2：4 與右邊較小的 1、2</text>
+<text x="490" y="108" font-family="JetBrains Mono, monospace" font-size="12" fill="#15803d" text-anchor="start">+ 1：3 與左邊較大的 5</text>
+<text x="490" y="132" font-family="JetBrains Mono, monospace" font-size="12" fill="#0a0a0f" text-anchor="start">新視窗的逆序對：2 個</text>
+</svg>
+<div class="diagram-caption">圖：視窗右移一格時逆序對的變化。橙色虛線是隨 4 離開而消失的逆序對，綠色是隨 3 加入而新增的逆序對，灰色的 5 與 2 在兩個視窗中都存在，不受影響。</div>
+</div>
+  <p>因此需要一個資料結構，能加入、刪除元素，並查詢小於某個值的元素個數。</p>
+
+  <h4>BIT 的運作方式</h4>
+  <p>BIT 又稱樹狀數組，能在 O(log m) 時間完成單點修改與前綴和查詢，m 是索引的範圍。這裡把 BIT 的第 v 格當作值 v 在視窗內的出現次數，前綴和 <code>query(v)</code> 就是視窗內不大於 v 的元素個數。</p>
+  <p>BIT 的核心是 lowbit(i)，也就是 i 的二進位中最低位的 1 所代表的值，C++ 寫成 <code>i &amp; -i</code>，例如 lowbit(6) = 2、lowbit(8) = 8。<code>bit[i]</code> 負責 i - lowbit(i) + 1 到 i 這一段的總和。查詢前綴和時從 i 開始，每次減去 lowbit 往前跳，每一步都消去最低位的 1；單點修改時從 i 開始，每次加上 lowbit，依序更新所有涵蓋 i 的格子，每一步都讓最低位的 1 往高位移動。兩種操作都最多 O(log m) 步。</p>
+<div class="diagram">
+<svg viewBox="0 0 720 226" xmlns="http://www.w3.org/2000/svg" aria-label="大小 8 的 BIT，bit[i] 涵蓋從 i 減去 lowbit(i) 加 1 到 i 的區間，查詢前 7 項時依序累加 bit[7]、bit[6]、bit[4]">
+<text x="190.0" y="212" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">1</text>
+<text x="250.0" y="212" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">2</text>
+<text x="310.0" y="212" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">3</text>
+<text x="370.0" y="212" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">4</text>
+<text x="430.0" y="212" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">5</text>
+<text x="490.0" y="212" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">6</text>
+<text x="550.0" y="212" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">7</text>
+<text x="610.0" y="212" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">8</text>
+<text x="146" y="212" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="end">索引</text>
+<rect x="163" y="168" width="54" height="26" rx="4" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<text x="190.0" y="185" font-family="JetBrains Mono, monospace" font-size="11" fill="#0a0a0f" text-anchor="middle">bit[1]</text>
+<rect x="163" y="130" width="114" height="26" rx="4" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<text x="220.0" y="147" font-family="JetBrains Mono, monospace" font-size="11" fill="#0a0a0f" text-anchor="middle">bit[2]</text>
+<rect x="283" y="168" width="54" height="26" rx="4" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<text x="310.0" y="185" font-family="JetBrains Mono, monospace" font-size="11" fill="#0a0a0f" text-anchor="middle">bit[3]</text>
+<rect x="163" y="92" width="234" height="26" rx="4" fill="#ede9fe" stroke="#7c3aed" stroke-width="2"/>
+<text x="280.0" y="109" font-family="JetBrains Mono, monospace" font-size="11" fill="#7c3aed" text-anchor="middle">bit[4]</text>
+<rect x="403" y="168" width="54" height="26" rx="4" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<text x="430.0" y="185" font-family="JetBrains Mono, monospace" font-size="11" fill="#0a0a0f" text-anchor="middle">bit[5]</text>
+<rect x="403" y="130" width="114" height="26" rx="4" fill="#ede9fe" stroke="#7c3aed" stroke-width="2"/>
+<text x="460.0" y="147" font-family="JetBrains Mono, monospace" font-size="11" fill="#7c3aed" text-anchor="middle">bit[6]</text>
+<rect x="523" y="168" width="54" height="26" rx="4" fill="#ede9fe" stroke="#7c3aed" stroke-width="2"/>
+<text x="550.0" y="185" font-family="JetBrains Mono, monospace" font-size="11" fill="#7c3aed" text-anchor="middle">bit[7]</text>
+<rect x="163" y="54" width="474" height="26" rx="4" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<text x="400.0" y="71" font-family="JetBrains Mono, monospace" font-size="11" fill="#0a0a0f" text-anchor="middle">bit[8]</text>
+<text x="160" y="34" font-family="JetBrains Mono, monospace" font-size="12" fill="#7c3aed" text-anchor="start">query(7) = bit[7] + bit[6] + bit[4]，涵蓋 1 到 7</text>
+</svg>
+<div class="diagram-caption">圖：m = 8 的 BIT。<code>bit[i]</code> 負責 i - lowbit(i) + 1 到 i 這一段，lowbit(i) 是 i 最低位的 1。<code>query(7)</code> 從 7 開始每次減去 lowbit，只需累加 3 格。</div>
+</div>
+<div class="code-block">
+  <div class="code-block-header"><span class="code-block-lang">cpp</span><button class="code-copy-btn" type="button">複製</button></div>
+<pre><code><span class="tk-kw">void</span> <span class="tk-fn">add</span>(<span class="tk-kw">int</span> v, <span class="tk-kw">int</span> delta) {
+    <span class="tk-kw">for</span> (; v &lt;= m; v += v &amp; -v) bit[v] += delta;
+}
+
+<span class="tk-kw">int</span> <span class="tk-fn">query</span>(<span class="tk-kw">int</span> v) {
+    <span class="tk-kw">int</span> sum = <span class="tk-num">0</span>;
+    <span class="tk-kw">for</span> (; v &gt; <span class="tk-num">0</span>; v -= v &amp; -v) sum += bit[v];
+    <span class="tk-kw">return</span> sum;
+}</code></pre>
+</div>
+
+  <h4>完整流程</h4>
+  <p>值最大到 10<sup>9</sup>，先做座標壓縮，並把排名加 1 讓範圍變成 1 到 m，因為 BIT 不使用第 0 格。第一個視窗由左到右加入元素，加入 <code>x[i]</code> 時前面已有 i 個元素，其中大於它的有 <code>i - query(x[i])</code> 個，全部累加就是第一個視窗的逆序對數。之後每次右移依序執行：</p>
+  <ol>
+    <li>在 BIT 中刪除 <code>x[i - k]</code>，答案減去 <code>query(x[i - k] - 1)</code>，也就是剩下元素中小於它的個數。</li>
+    <li>答案加上 <code>(k - 1) - query(x[i])</code>，也就是剩下 k-1 個元素中大於 <code>x[i]</code> 的個數，再把 <code>x[i]</code> 加入 BIT。</li>
+  </ol>
+  <p>第二步的查詢必須在刪除之後進行，BIT 中才恰好是剩下的 k-1 個元素。以範例 [1, 2, 3, 2, 5, 2, 4, 4]、k = 3 為例，從視窗 2 5 2 移到 5 2 4 時，離開的 2 在剩下的 5、2 中沒有比它小的元素，加入的 4 在 5、2 中有 1 個比它大，逆序對從 1 變成 2。六個視窗的答案依序是 0 1 1 1 2 0。</p>
+  <p>逆序對最多有 k(k-1)/2 個，k = 2·10<sup>5</sup> 時約 2·10<sup>10</sup>，超過 <code>int</code>，答案需使用 <code>llt</code>。每次右移只做常數次 BIT 操作，總時間複雜度 O(n log n)，n = 2·10<sup>5</sup> 時約 10<sup>7</sup> 次運算。</p>
+  <p class="cses-related">本章相關題目：<a href="#p3223">Sliding Window Inversions</a>。</p>
+</div>
+
+<div class="cses-tech" id="c10-monotonic-stack">
+  <h3>單調堆疊與直方圖最大矩形</h3>
+  <p>Sliding Window Advertisement 的單一視窗問題，是直方圖中的最大矩形：k 塊寬度為 1 的木板並排，求能完全貼在木板上的最大矩形面積。最佳矩形的高度一定等於它涵蓋範圍內最矮木板的高度，否則還能再加高。</p>
+
+  <h4>以每塊木板為高度</h4>
+  <p>換個角度，對每塊木板 i，考慮高度恰好是 x<sub>i</sub> 的矩形。矩形從木板 i 往兩側延伸，遇到第一塊比 x<sub>i</sub> 矮的木板就必須停下，令延伸範圍是 l<sub>i</sub> 到 r<sub>i</sub>，面積為 x<sub>i</sub>·(r<sub>i</sub> - l<sub>i</sub> + 1)。最佳矩形的最矮木板 j 一定會被考慮到，所以所有木板的面積取最大值就是答案。</p>
+<div class="diagram">
+<svg viewBox="0 0 720 280" xmlns="http://www.w3.org/2000/svg" aria-label="高度 4 1 5 3 3 2 4 1 的直方圖，高度 2 的木板 5 往兩側延伸到第一塊較矮的木板 1 與 7 之前，範圍是 2 到 6，視窗 s 等於 2 涵蓋木板 2 到 4">
+<defs>
+<marker id="c10-mk-hist" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#0f766e"/></marker>
+</defs>
+<rect x="130" y="110" width="50" height="104" rx="2" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<text x="155.0" y="104" font-family="JetBrains Mono, monospace" font-size="12" fill="#0a0a0f" text-anchor="middle">4</text>
+<text x="155.0" y="230" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">0</text>
+<rect x="188" y="188" width="50" height="26" rx="2" fill="#ccfbf1" stroke="#0f766e" stroke-width="1"/>
+<text x="213.0" y="182" font-family="JetBrains Mono, monospace" font-size="12" fill="#0a0a0f" text-anchor="middle">1</text>
+<text x="213.0" y="230" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">1</text>
+<rect x="246" y="84" width="50" height="130" rx="2" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<text x="271.0" y="78" font-family="JetBrains Mono, monospace" font-size="12" fill="#0a0a0f" text-anchor="middle">5</text>
+<text x="271.0" y="230" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">2</text>
+<rect x="304" y="136" width="50" height="78" rx="2" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<text x="329.0" y="130" font-family="JetBrains Mono, monospace" font-size="12" fill="#0a0a0f" text-anchor="middle">3</text>
+<text x="329.0" y="230" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">3</text>
+<rect x="362" y="136" width="50" height="78" rx="2" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<text x="387.0" y="130" font-family="JetBrains Mono, monospace" font-size="12" fill="#0a0a0f" text-anchor="middle">3</text>
+<text x="387.0" y="230" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">4</text>
+<rect x="420" y="162" width="50" height="52" rx="2" fill="#ede9fe" stroke="#7c3aed" stroke-width="1"/>
+<text x="445.0" y="156" font-family="JetBrains Mono, monospace" font-size="12" fill="#7c3aed" text-anchor="middle">2</text>
+<text x="445.0" y="230" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">5</text>
+<rect x="478" y="110" width="50" height="104" rx="2" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<text x="503.0" y="104" font-family="JetBrains Mono, monospace" font-size="12" fill="#0a0a0f" text-anchor="middle">4</text>
+<text x="503.0" y="230" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">6</text>
+<rect x="536" y="188" width="50" height="26" rx="2" fill="#ccfbf1" stroke="#0f766e" stroke-width="1"/>
+<text x="561.0" y="182" font-family="JetBrains Mono, monospace" font-size="12" fill="#0a0a0f" text-anchor="middle">1</text>
+<text x="561.0" y="230" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">7</text>
+<line x1="122" y1="214" x2="594" y2="214" stroke="#d4d3cc" stroke-width="1"/>
+<rect x="244" y="162" width="286" height="52" rx="0" fill="none" stroke="#7c3aed" stroke-width="2" stroke-dasharray="6 4"/>
+<path d="M 246 62 L 246 56 L 412 56 L 412 62" fill="none" stroke="#15803d" stroke-width="1.5"/>
+<text x="329.0" y="46" font-family="JetBrains Mono, monospace" font-size="11" fill="#15803d" text-anchor="middle">視窗 s = 2：木板 2 到 4</text>
+<line x1="435.0" y1="248" x2="217.0" y2="248" stroke="#0f766e" stroke-width="1" marker-end="url(#c10-mk-hist)"/>
+<line x1="455.0" y1="248" x2="557.0" y2="248" stroke="#0f766e" stroke-width="1" marker-end="url(#c10-mk-hist)"/>
+<text x="329.0" y="266" font-family="JetBrains Mono, monospace" font-size="11" fill="#0f766e" text-anchor="middle">左邊第一塊較矮：木板 1</text>
+<text x="513.0" y="266" font-family="JetBrains Mono, monospace" font-size="11" fill="#0f766e" text-anchor="middle">右邊第一塊較矮：木板 7</text>
+<text x="598" y="178" font-family="JetBrains Mono, monospace" font-size="11" fill="#7c3aed" text-anchor="start">l = 2，r = 6</text>
+</svg>
+<div class="diagram-caption">圖：Sliding Window Advertisement 的範例。木板 5 的高度是 2，兩側第一塊較矮的木板是 1 與 7，因此以高度 2 貼廣告時最遠涵蓋木板 2 到 6，也就是虛線框。</div>
+</div>
+
+  <h4>單調堆疊求最近的較矮木板</h4>
+  <p>l<sub>i</sub> 的前一個位置，是木板 i 左邊第一塊比它矮的木板，這是 Nearest Smaller Values 的經典問題。單調堆疊是由底到頂維持單調的堆疊，這裡存放木板位置，對應的高度由底到頂嚴格遞增。由左到右掃描，處理木板 i 時依序執行：</p>
+  <ol>
+    <li>彈出所有不比 x<sub>i</sub> 矮的木板。對右邊的木板而言，木板 i 比它們更近、高度也不更高，它們不可能成為之後的答案。</li>
+    <li>彈出後，堆疊頂端就是左邊第一塊比 x<sub>i</sub> 矮的木板，l<sub>i</sub> 是它的下一個位置；堆疊為空時 l<sub>i</sub> = 0。</li>
+    <li>把 i 推入堆疊。</li>
+  </ol>
+<div class="code-block">
+  <div class="code-block-header"><span class="code-block-lang">cpp</span><button class="code-copy-btn" type="button">複製</button></div>
+<pre><code>vector&lt;<span class="tk-kw">int</span>&gt; <span class="tk-fn">l</span>(n, <span class="tk-num">0</span>), st;
+<span class="tk-kw">for</span> (<span class="tk-kw">int</span> i = <span class="tk-num">0</span>; i &lt; n; i++) {
+    <span class="tk-kw">while</span> (!st.<span class="tk-fn">empty</span>() &amp;&amp; x[st.<span class="tk-fn">back</span>()] &gt;= x[i]) st.<span class="tk-fn">pop_back</span>();
+    <span class="tk-kw">if</span> (!st.<span class="tk-fn">empty</span>()) l[i] = st.<span class="tk-fn">back</span>() + <span class="tk-num">1</span>;  <span class="tk-cm">// 左邊第一塊比它矮的木板的下一個位置</span>
+    st.<span class="tk-fn">push_back</span>(i);
+}</code></pre>
+</div>
+  <p>r<sub>i</sub> 用同樣的方法由右到左掃描求出，堆疊為空時 r<sub>i</sub> = n-1。每塊木板最多進出堆疊一次，總時間 O(n)。高度相同的木板會得到相同的範圍，重複計算不影響最大值。範例的高度為 [4, 1, 5, 3, 3, 2, 4, 1]，求得的範圍如下表。</p>
+  <table>
+    <thead><tr><th>i</th><th>0</th><th>1</th><th>2</th><th>3</th><th>4</th><th>5</th><th>6</th><th>7</th></tr></thead>
+    <tbody>
+      <tr><td>x<sub>i</sub></td><td>4</td><td>1</td><td>5</td><td>3</td><td>3</td><td>2</td><td>4</td><td>1</td></tr>
+      <tr><td>l<sub>i</sub></td><td>0</td><td>0</td><td>2</td><td>2</td><td>2</td><td>2</td><td>6</td><td>0</td></tr>
+      <tr><td>r<sub>i</sub></td><td>0</td><td>7</td><td>2</td><td>4</td><td>4</td><td>6</td><td>6</td><td>7</td></tr>
+      <tr><td>面積</td><td>4</td><td>8</td><td>5</td><td>9</td><td>9</td><td>10</td><td>4</td><td>8</td></tr>
+    </tbody>
+  </table>
+
+  <h4>視窗版本：面積的梯形變化</h4>
+  <p>每個視窗分別求最大矩形需要 O(k)，總共 O(nk)，k 約為 n 的一半時約 10<sup>10</sup> 次運算，因此要改從木板的角度思考。視窗 s 涵蓋木板 s 到 s+k-1，木板 i 對視窗 s 的貢獻，是延伸範圍 l<sub>i</sub> 到 r<sub>i</sub> 與視窗的交集長度乘上 x<sub>i</sub>。交集內的木板都不比 x<sub>i</sub> 矮，只要交集不是空的，這個面積就對應一張合法的廣告；反過來，視窗內的最佳廣告由它涵蓋的最矮木板 j 決定，面積不超過木板 j 的交集面積。所以視窗 s 的答案，就是所有木板的交集面積取最大值。</p>
+  <p>固定木板 i、讓 s 由小到大移動，令 P = min(l<sub>i</sub>, r<sub>i</sub>-k+1)、Q = max(l<sub>i</sub>, r<sub>i</sub>-k+1)，面積依序經過三段。</p>
+  <ul>
+    <li>s ≤ P：交集是 l<sub>i</sub> 到 s+k-1，面積 x<sub>i</sub>·(s+k-l<sub>i</sub>)，隨 s 增加而上升。</li>
+    <li>P ≤ s ≤ Q：面積固定為 x<sub>i</sub>·min(r<sub>i</sub>-l<sub>i</sub>+1, k)。範圍比視窗短時整段範圍都在視窗內，範圍比視窗長時整個視窗都在範圍內。</li>
+    <li>s ≥ Q：交集是 s 到 r<sub>i</sub>，面積 x<sub>i</sub>·(r<sub>i</sub>+1-s)，隨 s 增加而下降。</li>
+  </ul>
+<div class="diagram">
+<svg viewBox="0 0 720 246" xmlns="http://www.w3.org/2000/svg" aria-label="木板 5 高度 2、範圍 2 到 6、k 等於 3 時，面積隨視窗起點 s 依序為 2 4 6 6 6 4，形成上升、水平、下降三段的梯形，P 等於 2、Q 等於 4">
+<defs>
+<marker id="c10-mk-trap" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#0a0a0f"/></marker>
+</defs>
+<line x1="120" y1="200" x2="640" y2="200" stroke="#0a0a0f" stroke-width="1" marker-end="url(#c10-mk-trap)"/>
+<line x1="120" y1="200" x2="120" y2="40" stroke="#0a0a0f" stroke-width="1" marker-end="url(#c10-mk-trap)"/>
+<text x="652" y="204" font-family="JetBrains Mono, monospace" font-size="12" fill="#0a0a0f" text-anchor="start">s</text>
+<text x="120" y="30" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">以木板 5 為高度的面積</text>
+<text x="170" y="218" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">0</text>
+<text x="246" y="218" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">1</text>
+<text x="322" y="218" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">2</text>
+<text x="398" y="218" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">3</text>
+<text x="474" y="218" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">4</text>
+<text x="550" y="218" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">5</text>
+<text x="112" y="176" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="end">2</text>
+<text x="112" y="148" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="end">4</text>
+<text x="112" y="120" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="end">6</text>
+<text x="112" y="92" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="end">8</text>
+<text x="112" y="64" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="end">10</text>
+<polyline points="322,116 474,60" fill="none" stroke="#6b6b7e" stroke-width="1.5" stroke-dasharray="5 4"/>
+<text x="482" y="64" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="start">上升段的直線在 P 之後不再成立</text>
+<polyline points="170,172 322,116" fill="none" stroke="#7c3aed" stroke-width="2.5"/>
+<polyline points="322,116 474,116" fill="none" stroke="#ff3d1f" stroke-width="2.5"/>
+<polyline points="474,116 550,144" fill="none" stroke="#0f766e" stroke-width="2.5"/>
+<circle cx="170" cy="172" r="4" fill="#0a0a0f" stroke="none" stroke-width="1"/>
+<text x="170" y="162" font-family="JetBrains Mono, monospace" font-size="11" fill="#0a0a0f" text-anchor="middle">2</text>
+<circle cx="246" cy="144" r="4" fill="#0a0a0f" stroke="none" stroke-width="1"/>
+<text x="246" y="134" font-family="JetBrains Mono, monospace" font-size="11" fill="#0a0a0f" text-anchor="middle">4</text>
+<circle cx="322" cy="116" r="4" fill="#0a0a0f" stroke="none" stroke-width="1"/>
+<text x="322" y="106" font-family="JetBrains Mono, monospace" font-size="11" fill="#0a0a0f" text-anchor="middle">6</text>
+<circle cx="398" cy="116" r="4" fill="#0a0a0f" stroke="none" stroke-width="1"/>
+<text x="398" y="106" font-family="JetBrains Mono, monospace" font-size="11" fill="#0a0a0f" text-anchor="middle">6</text>
+<circle cx="474" cy="116" r="4" fill="#0a0a0f" stroke="none" stroke-width="1"/>
+<text x="474" y="106" font-family="JetBrains Mono, monospace" font-size="11" fill="#0a0a0f" text-anchor="middle">6</text>
+<circle cx="550" cy="144" r="4" fill="#0a0a0f" stroke="none" stroke-width="1"/>
+<text x="550" y="134" font-family="JetBrains Mono, monospace" font-size="11" fill="#0a0a0f" text-anchor="middle">4</text>
+<text x="240" y="130" font-family="JetBrains Mono, monospace" font-size="12" fill="#7c3aed" text-anchor="end">上升段</text>
+<text x="398" y="142" font-family="JetBrains Mono, monospace" font-size="12" fill="#ff3d1f" text-anchor="middle">水平段</text>
+<text x="560" y="130" font-family="JetBrains Mono, monospace" font-size="12" fill="#0f766e" text-anchor="start">下降段</text>
+<line x1="322" y1="200" x2="322" y2="116" stroke="#d4d3cc" stroke-width="1" stroke-dasharray="3 3"/>
+<text x="322" y="234" font-family="JetBrains Mono, monospace" font-size="11" fill="#0a0a0f" text-anchor="middle">P = 2</text>
+<line x1="474" y1="200" x2="474" y2="116" stroke="#d4d3cc" stroke-width="1" stroke-dasharray="3 3"/>
+<text x="474" y="234" font-family="JetBrains Mono, monospace" font-size="11" fill="#0a0a0f" text-anchor="middle">Q = 4</text>
+</svg>
+<div class="diagram-caption">圖：木板 5（高度 2，範圍 2 到 6）在各視窗的面積，k = 3。s ≤ P 時沿上升段的直線變化，P 到 Q 之間固定，s ≥ Q 時沿下降段的直線變化。虛線是上升段直線的延伸，超過 P 後高估了面積。</div>
+</div>
+  <p>每個視窗的答案是 n 個梯形在該點的最大值。上升段與下降段都是 s 的一次函數，下一節的李超線段樹能在 O(n log n) 時間內求出所有視窗的最大值。</p>
+  <p class="cses-related">本章相關題目：<a href="#p3227">Sliding Window Advertisement</a>。</p>
+</div>
+
+<div class="cses-tech" id="c10-lichao">
+  <h3>李超線段樹</h3>
+  <p>李超線段樹維護一組直線 y = a·x + b，支援兩種操作：加入一條直線，以及查詢所有直線在整數點 x 的最大值。若只用陣列存放直線，每次查詢都要檢查所有直線，L 條直線、q 次查詢需要 O(qL)。李超線段樹讓兩種操作都只需 O(log m)，m 是 x 的範圍大小。</p>
+
+  <h4>每個節點保存一條直線</h4>
+  <p>李超線段樹是建立在 x 的範圍 [0, m-1] 上的線段樹，每個節點負責一段區間 [lo, hi]，並保存一條直線。加入新直線時從根節點開始，比較新直線與節點直線在中點 mid 的值。</p>
+  <ol>
+    <li>在 mid 較大的直線留在節點，另一條直線繼續往下。</li>
+    <li>兩條直線最多只有一個交點。往下的直線在 mid 已經較小，它只可能在交點的其中一側較大，也就是只可能在左半邊或右半邊勝出。</li>
+    <li>比較兩條直線在 lo 的勝負。若與在 mid 的勝負不同，交點在左半邊，往下的直線進入左子節點；否則進入右子節點。每層只走一個子節點，加入一條直線是 O(log m)。</li>
+  </ol>
+<div class="diagram">
+<svg viewBox="0 0 720 276" xmlns="http://www.w3.org/2000/svg" aria-label="李超線段樹插入示意，節點區間 lo 到 hi，直線 A 在中點較大而留在節點，直線 B 在左端點較大，交點位於左半邊，因此 B 往左子節點遞迴">
+<line x1="140" y1="200" x2="580" y2="200" stroke="#0a0a0f" stroke-width="1"/>
+<line x1="140" y1="196" x2="140" y2="204" stroke="#0a0a0f" stroke-width="1"/>
+<text x="140" y="220" font-family="JetBrains Mono, monospace" font-size="12" fill="#0a0a0f" text-anchor="middle">lo</text>
+<line x1="360" y1="196" x2="360" y2="204" stroke="#0a0a0f" stroke-width="1"/>
+<text x="360" y="220" font-family="JetBrains Mono, monospace" font-size="12" fill="#0a0a0f" text-anchor="middle">mid</text>
+<line x1="580" y1="196" x2="580" y2="204" stroke="#0a0a0f" stroke-width="1"/>
+<text x="580" y="220" font-family="JetBrains Mono, monospace" font-size="12" fill="#0a0a0f" text-anchor="middle">hi</text>
+<line x1="360" y1="40" x2="360" y2="196" stroke="#d4d3cc" stroke-width="1" stroke-dasharray="4 3"/>
+<line x1="140" y1="150.0" x2="580" y2="60.0" stroke="#7c3aed" stroke-width="2.5"/>
+<line x1="140" y1="90.0" x2="580" y2="190.0" stroke="#ff3d1f" stroke-width="2.5"/>
+<circle cx="360" cy="105.0" r="5" fill="#7c3aed" stroke="none" stroke-width="1"/>
+<circle cx="360" cy="140.0" r="5" fill="#ff3d1f" stroke="none" stroke-width="1"/>
+<text x="588" y="64.0" font-family="JetBrains Mono, monospace" font-size="12" fill="#7c3aed" text-anchor="start">直線 A</text>
+<text x="588" y="194.0" font-family="JetBrains Mono, monospace" font-size="12" fill="#ff3d1f" text-anchor="start">直線 B</text>
+<text x="400" y="128" font-family="JetBrains Mono, monospace" font-size="11" fill="#7c3aed" text-anchor="start">A 在 mid 較大，留在節點</text>
+<text x="144" y="78.0" font-family="JetBrains Mono, monospace" font-size="11" fill="#ff3d1f" text-anchor="start">B 在 lo 較大</text>
+<circle cx="278.9473684210526" cy="121.57894736842105" r="4" fill="#ffffff" stroke="#0a0a0f" stroke-width="1.5"/>
+<text x="278.9473684210526" y="145.57894736842104" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">交點在左半邊</text>
+<rect x="140" y="236" width="216" height="28" rx="4" fill="#ede9fe" stroke="#7c3aed" stroke-width="1"/>
+<text x="250.0" y="255" font-family="JetBrains Mono, monospace" font-size="11" fill="#7c3aed" text-anchor="middle">左子節點 [lo, mid]：B 往這裡遞迴</text>
+<rect x="364" y="236" width="216" height="28" rx="4" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<text x="470.0" y="255" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">右子節點：A 全段都較大</text>
+</svg>
+<div class="diagram-caption">圖：李超線段樹的插入。兩條直線最多交於一點，A 在中點較大而留在節點。B 在 lo 較大、在 mid 較小，交點落在左半邊，B 只可能在左半邊勝出，因此只往左子節點遞迴。</div>
+</div>
+  <p>查詢 x 時，從根節點走到葉子 x，沿路計算每個節點的直線在 x 的值並取最大值。正確性來自一個不變量：對任意一點 x，在 x 取得最大值的直線，一定保存在根到葉子 x 的路徑上。加入時被換下的直線只會移往它可能勝出的那一半，在另一半中它處處不大於留在節點的直線，因此不會破壞這個不變量。查詢同樣是 O(log m)。</p>
+<div class="code-block">
+  <div class="code-block-header"><span class="code-block-lang">cpp</span><button class="code-copy-btn" type="button">複製</button></div>
+<pre><code><span class="tk-kw">void</span> <span class="tk-fn">insert</span>(<span class="tk-kw">int</span> id, <span class="tk-kw">int</span> lo, <span class="tk-kw">int</span> hi, <span class="tk-kw">llt</span> na, <span class="tk-kw">llt</span> nb) {
+    <span class="tk-kw">int</span> mid = (lo + hi) / <span class="tk-num">2</span>;
+    <span class="tk-kw">bool</span> leftBetter = na * lo + nb &gt; a[id] * lo + b[id];
+    <span class="tk-kw">bool</span> midBetter = na * mid + nb &gt; a[id] * mid + b[id];
+    <span class="tk-cm">// 中點較大的直線留在節點</span>
+    <span class="tk-kw">if</span> (midBetter) {
+        <span class="tk-fn">swap</span>(a[id], na);
+        <span class="tk-fn">swap</span>(b[id], nb);
+    }
+    <span class="tk-kw">if</span> (lo == hi) <span class="tk-kw">return</span>;
+    <span class="tk-cm">// 左端點與中點的勝負不同代表交點在左半邊</span>
+    <span class="tk-kw">if</span> (leftBetter != midBetter) <span class="tk-fn">insert</span>(id * <span class="tk-num">2</span>, lo, mid, na, nb);
+    <span class="tk-kw">else</span> <span class="tk-fn">insert</span>(id * <span class="tk-num">2</span> + <span class="tk-num">1</span>, mid + <span class="tk-num">1</span>, hi, na, nb);
+}</code></pre>
+</div>
+
+  <h4>在 Sliding Window Advertisement 的用法</h4>
+  <p>上一節以單調堆疊求出每塊木板 i 的延伸範圍 l<sub>i</sub> 到 r<sub>i</sub>，並令 P = min(l<sub>i</sub>, r<sub>i</sub>-k+1)、Q = max(l<sub>i</sub>, r<sub>i</sub>-k+1)。木板 i 在視窗 s 的面積拆成上升、水平、下降三段，分別只在 s ≤ P、P ≤ s ≤ Q、s ≥ Q 時成立。李超線段樹不支援刪除直線，因此要安排掃描方向，讓每條直線一旦加入就一直有效。</p>
+  <table>
+    <thead><tr><th>段</th><th>面積</th><th>成立範圍</th><th>處理方式</th></tr></thead>
+    <tbody>
+      <tr><td>上升段</td><td>斜率 x<sub>i</sub>、截距 x<sub>i</sub>·(k-l<sub>i</sub>) 的直線</td><td>s ≤ P</td><td>s 由 m-1 往 0 掃描，到達 P 時加入第一棵李超線段樹</td></tr>
+      <tr><td>下降段</td><td>斜率 -x<sub>i</sub>、截距 x<sub>i</sub>·(r<sub>i</sub>+1) 的直線</td><td>s ≥ Q</td><td>s 由 0 往 m-1 掃描，到達 Q 時加入第二棵李超線段樹</td></tr>
+      <tr><td>水平段</td><td>常數 x<sub>i</sub>·min(r<sub>i</sub>-l<sub>i</sub>+1, k)</td><td>P ≤ s ≤ Q</td><td>s 由 0 往 m-1 掃描，到達 max(P, 0) 時連同 Q 放進 <code>priority_queue</code>，以延遲刪除丟掉 Q &lt; s 的堆頂</td></tr>
+    </tbody>
+  </table>
+  <p>表中 m = n-k+1 是視窗個數。上升段的公式對所有 s ≤ P 都成立，交集為空時算出的值不大於 0，不影響取最大值，下降段同理。P &lt; 0 時上升段不對應任何視窗，Q &gt; m-1 時下降段也不對應任何視窗，兩者都直接略過。每個節點一開始保存 y = 0 這條直線，答案一定是正數，不受影響。</p>
+  <p>每個視窗的答案是兩棵李超線段樹的查詢結果與 <code>priority_queue</code> 堆頂三者的最大值。以範例的視窗 s = 2 為例，高度 3 的木板 3 範圍恰好是 2 到 4，P = Q = 2，水平段給出面積 9，就是這個視窗的答案。</p>
+
+  <h4>複雜度與注意事項</h4>
+  <p>單調堆疊是 O(n)，每條直線加入一次、每個視窗查詢兩次，加上 <code>priority_queue</code> 的操作，總時間複雜度 O(n log n)。面積最大約 2·10<sup>5</sup> × 10<sup>9</sup> = 2·10<sup>14</sup>，直線的斜率與截距也在這個量級，需使用 <code>llt</code>，計算截距時先用 <code>1LL *</code> 轉型再相乘。</p>
+  <div class="callout callout-info"><div class="callout-icon">i</div><div class="callout-body"><strong>求最小值與加入線段</strong>求最小值時，把斜率與截距都取負號後加入，查詢結果再取負號即可。只加入線段而不是整條直線時，先把線段的定義域拆到 O(log m) 個完整涵蓋的節點，再從這些節點各自以上述方式插入，單次加入變成 O(log<sup>2</sup> m)。</div></div>
+  <p class="cses-related">本章相關題目：<a href="#p3227">Sliding Window Advertisement</a>。</p>
+</div>
+    </section>
+    <section id="templates" class="cses-templates">
+      <span class="section-eyebrow">模板速查</span>
+      <h2>本章模板速查</h2>
+      <p>以下是本章反覆出現的實作，整理成可直接複製的核心片段。片段假設檔案開頭已有 <code>#include &lt;bits/stdc++.h&gt;</code>、<code>using namespace std;</code> 與 <code>typedef long long int llt;</code>。</p>
+      <div class="cses-tpl" id="c10-tpl-1">
+        <h3>單調佇列：視窗最小值</h3>
+        <p><code>slidingMin(a, k)</code> 回傳每個長度為 k 的視窗最小值，共 n-k+1 項，時間複雜度 O(n)。</p><p><code>deque</code> 存索引，對應的值由前往後嚴格遞增，最前端就是視窗最小值，並以索引判斷元素是否已離開視窗。</p><p>求最大值時，把彈出條件改成 <code>a[dq.back()] &lt;= a[i]</code>。</p>
+<div class="code-block">
+  <div class="code-block-header"><span class="code-block-lang">cpp</span><button class="code-copy-btn" type="button">複製</button></div>
+<pre><code><span class="tk-cm">// 回傳每個長度為 k 的視窗最小值，第 s 項對應 a[s] 到 a[s + k - 1]</span>
+vector&lt;<span class="tk-kw">int</span>&gt; <span class="tk-fn">slidingMin</span>(<span class="tk-kw">const</span> vector&lt;<span class="tk-kw">int</span>&gt;&amp; a, <span class="tk-kw">int</span> k) {
+    <span class="tk-kw">int</span> n = a.<span class="tk-fn">size</span>();
+    deque&lt;<span class="tk-kw">int</span>&gt; dq;  <span class="tk-cm">// 存索引，對應的值由前往後嚴格遞增</span>
+    vector&lt;<span class="tk-kw">int</span>&gt; res;
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> i = <span class="tk-num">0</span>; i &lt; n; i++) {
+        <span class="tk-cm">// 不小於 a[i] 的舊元素不可能再成為最小值，從後端彈出</span>
+        <span class="tk-kw">while</span> (!dq.<span class="tk-fn">empty</span>() &amp;&amp; a[dq.<span class="tk-fn">back</span>()] &gt;= a[i]) dq.<span class="tk-fn">pop_back</span>();
+        dq.<span class="tk-fn">push_back</span>(i);
+        <span class="tk-cm">// 最前端的索引離開視窗就移除，每一步最多一個</span>
+        <span class="tk-kw">if</span> (dq.<span class="tk-fn">front</span>() &lt;= i - k) dq.<span class="tk-fn">pop_front</span>();
+        <span class="tk-cm">// 視窗滿 k 個元素後，最前端就是最小值</span>
+        <span class="tk-kw">if</span> (i &gt;= k - <span class="tk-num">1</span>) res.<span class="tk-fn">push_back</span>(a[dq.<span class="tk-fn">front</span>()]);
+    }
+    <span class="tk-kw">return</span> res;
+}</code></pre>
+</div>
+      </div>
+      <div class="cses-tpl" id="c10-tpl-2">
+        <h3>分塊前後綴：視窗 OR</h3>
+        <p><code>slidingOr(a, k)</code> 回傳每個長度為 k 的視窗 OR，時間與額外空間都是 O(n)。</p><p>把 <code>|</code> 換成 <code>&amp;</code>、<code>min</code>、<code>max</code> 或 <code>__gcd</code>，即可處理其他滿足結合律、而且重複計算不影響結果的運算。</p><p>總和、XOR 這類重複計算會改變結果的運算，視窗恰好是一整塊時只能取 <code>pre[i]</code>。</p>
+<div class="code-block">
+  <div class="code-block-header"><span class="code-block-lang">cpp</span><button class="code-copy-btn" type="button">複製</button></div>
+<pre><code><span class="tk-cm">// 回傳每個長度為 k 的視窗 OR，視窗由左塊的後綴與右塊的前綴組成</span>
+vector&lt;<span class="tk-kw">int</span>&gt; <span class="tk-fn">slidingOr</span>(<span class="tk-kw">const</span> vector&lt;<span class="tk-kw">int</span>&gt;&amp; a, <span class="tk-kw">int</span> k) {
+    <span class="tk-kw">int</span> n = a.<span class="tk-fn">size</span>();
+    <span class="tk-cm">// 每 k 個元素切成一塊，pre[i] 是塊頭到 i 的 OR，suf[i] 是 i 到塊尾的 OR</span>
+    vector&lt;<span class="tk-kw">int</span>&gt; <span class="tk-fn">pre</span>(n), <span class="tk-fn">suf</span>(n);
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> s = <span class="tk-num">0</span>; s &lt; n; s += k) {
+        <span class="tk-kw">int</span> e = <span class="tk-fn">min</span>(s + k, n) - <span class="tk-num">1</span>;  <span class="tk-cm">// 這一塊是 a[s] 到 a[e]，最後一塊可能不足 k 個</span>
+        pre[s] = a[s];
+        <span class="tk-kw">for</span> (<span class="tk-kw">int</span> i = s + <span class="tk-num">1</span>; i &lt;= e; i++) pre[i] = pre[i - <span class="tk-num">1</span>] | a[i];
+        suf[e] = a[e];
+        <span class="tk-kw">for</span> (<span class="tk-kw">int</span> i = e - <span class="tk-num">1</span>; i &gt;= s; i--) suf[i] = suf[i + <span class="tk-num">1</span>] | a[i];
+    }
+    <span class="tk-cm">// 視窗 [i - k + 1, i] 的 OR</span>
+    vector&lt;<span class="tk-kw">int</span>&gt; res;
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> i = k - <span class="tk-num">1</span>; i &lt; n; i++) res.<span class="tk-fn">push_back</span>(suf[i - k + <span class="tk-num">1</span>] | pre[i]);
+    <span class="tk-kw">return</span> res;
+}</code></pre>
+</div>
+      </div>
+      <div class="cses-tpl" id="c10-tpl-3">
+        <h3>座標壓縮</h3>
+        <p><code>compress(a)</code> 把 a 的每個值換成 0 到 m-1 的排名，m 是不同值的個數，時間複雜度 O(n log n)。</p><p>回傳的 <code>vals[r]</code> 是排名 r 對應的原值，大小與相等關係都保持不變，壓縮後即可用長度 m 的 <code>vector</code> 計數。</p><p>BIT 需要從 1 開始的索引時，改用排名加 1。</p>
+<div class="code-block">
+  <div class="code-block-header"><span class="code-block-lang">cpp</span><button class="code-copy-btn" type="button">複製</button></div>
+<pre><code><span class="tk-cm">// 把 a 的每個值換成它在排序去重後的位置，回傳排序去重後的所有值</span>
+vector&lt;<span class="tk-kw">int</span>&gt; <span class="tk-fn">compress</span>(vector&lt;<span class="tk-kw">int</span>&gt;&amp; a) {
+    vector&lt;<span class="tk-kw">int</span>&gt; vals = a;
+    <span class="tk-fn">sort</span>(vals.<span class="tk-fn">begin</span>(), vals.<span class="tk-fn">end</span>());
+    vals.<span class="tk-fn">erase</span>(<span class="tk-fn">unique</span>(vals.<span class="tk-fn">begin</span>(), vals.<span class="tk-fn">end</span>()), vals.<span class="tk-fn">end</span>());
+    <span class="tk-cm">// lower_bound 回傳第一個不小於目標的位置，減去 begin 得到從 0 開始的排名</span>
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span>&amp; x : a) x = <span class="tk-fn">lower_bound</span>(vals.<span class="tk-fn">begin</span>(), vals.<span class="tk-fn">end</span>(), x) - vals.<span class="tk-fn">begin</span>();
+    <span class="tk-kw">return</span> vals;
+}</code></pre>
+</div>
+      </div>
+      <div class="cses-tpl" id="c10-tpl-4">
+        <h3>延遲刪除的 priority_queue：視窗眾數</h3>
+        <p><code>slidingMode(a, k, m)</code> 回傳每個長度為 k 的視窗眾數，次數相同時取最小值，時間複雜度 O(n log n)。</p><p>a 的值須先以座標壓縮換成 0 到 m-1，回傳的是壓縮後的值，再以 <code>vals</code> 換回原值。</p><p>紀錄 <code>{c, -v}</code> 只在 <code>counter[v]</code> 仍等於 c 時有效，查詢前先丟掉堆頂的過期紀錄，這種做法稱為延遲刪除。</p>
+<div class="code-block">
+  <div class="code-block-header"><span class="code-block-lang">cpp</span><button class="code-copy-btn" type="button">複製</button></div>
+<pre><code><span class="tk-cm">// 回傳每個長度為 k 的視窗眾數，a 的值須先壓縮成 0 到 m-1，次數相同時取較小的值</span>
+vector&lt;<span class="tk-kw">int</span>&gt; <span class="tk-fn">slidingMode</span>(<span class="tk-kw">const</span> vector&lt;<span class="tk-kw">int</span>&gt;&amp; a, <span class="tk-kw">int</span> k, <span class="tk-kw">int</span> m) {
+    <span class="tk-kw">int</span> n = a.<span class="tk-fn">size</span>();
+    vector&lt;<span class="tk-kw">int</span>&gt; <span class="tk-fn">counter</span>(m, <span class="tk-num">0</span>);  <span class="tk-cm">// counter[v] 是 v 在視窗內出現的次數</span>
+    <span class="tk-cm">// 紀錄 {counter[v], -v}，最大者是次數最多、次數相同時值最小的紀錄</span>
+    priority_queue&lt;pair&lt;<span class="tk-kw">int</span>, <span class="tk-kw">int</span>&gt;&gt; pq;
+    vector&lt;<span class="tk-kw">int</span>&gt; res;
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> i = <span class="tk-num">0</span>; i &lt; n; i++) {
+        <span class="tk-cm">// 次數改變就放入一筆新紀錄，舊紀錄留著不處理</span>
+        counter[a[i]]++;
+        pq.<span class="tk-fn">push</span>({counter[a[i]], -a[i]});
+        <span class="tk-kw">if</span> (i &gt;= k) {
+            <span class="tk-kw">int</span> y = a[i - k];
+            counter[y]--;
+            <span class="tk-kw">if</span> (counter[y] &gt; <span class="tk-num">0</span>) pq.<span class="tk-fn">push</span>({counter[y], -y});  <span class="tk-cm">// 次數歸零就不放入</span>
+        }
+        <span class="tk-kw">if</span> (i &gt;= k - <span class="tk-num">1</span>) {
+            <span class="tk-cm">// 丟掉次數與目前不符的過期紀錄，堆頂的有效紀錄就是眾數</span>
+            <span class="tk-kw">while</span> (pq.<span class="tk-fn">top</span>().first != counter[-pq.<span class="tk-fn">top</span>().second]) pq.<span class="tk-fn">pop</span>();
+            res.<span class="tk-fn">push_back</span>(-pq.<span class="tk-fn">top</span>().second);
+        }
+    }
+    <span class="tk-kw">return</span> res;
+}</code></pre>
+</div>
+      </div>
+      <div class="cses-tpl" id="c10-tpl-5">
+        <h3>視窗 mex</h3>
+        <p><code>slidingMex(a, k)</code> 回傳每個長度為 k 的視窗 mex，也就是沒有出現在視窗內的最小非負整數，時間複雜度 O(n log k)。</p><p>a 的值須為非負整數，視窗只有 k 個元素，mex 不超過 k，因此不小於 k 的值直接略過，不需要座標壓縮。</p>
+<div class="code-block">
+  <div class="code-block-header"><span class="code-block-lang">cpp</span><button class="code-copy-btn" type="button">複製</button></div>
+<pre><code><span class="tk-cm">// 回傳每個長度為 k 的視窗 mex</span>
+vector&lt;<span class="tk-kw">int</span>&gt; <span class="tk-fn">slidingMex</span>(<span class="tk-kw">const</span> vector&lt;<span class="tk-kw">int</span>&gt;&amp; a, <span class="tk-kw">int</span> k) {
+    <span class="tk-kw">int</span> n = a.<span class="tk-fn">size</span>();
+    <span class="tk-cm">// mex 不超過 k，只需記錄 0 到 k-1 的出現次數</span>
+    vector&lt;<span class="tk-kw">int</span>&gt; <span class="tk-fn">counter</span>(k, <span class="tk-num">0</span>);
+    <span class="tk-cm">// missing 存放 0 到 k 之中沒有出現在視窗內的數，k 永遠留在裡面</span>
+    set&lt;<span class="tk-kw">int</span>&gt; missing;
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> v = <span class="tk-num">0</span>; v &lt;= k; v++) missing.<span class="tk-fn">insert</span>(v);
+    vector&lt;<span class="tk-kw">int</span>&gt; res;
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> i = <span class="tk-num">0</span>; i &lt; n; i++) {
+        <span class="tk-cm">// 加入 a[i]，次數從 0 變成 1 時從 missing 刪除</span>
+        <span class="tk-kw">if</span> (a[i] &lt; k) {
+            <span class="tk-kw">if</span> (counter[a[i]] == <span class="tk-num">0</span>) missing.<span class="tk-fn">erase</span>(a[i]);
+            counter[a[i]]++;
+        }
+        <span class="tk-cm">// 移除 a[i - k]，次數從 1 變成 0 時放回 missing</span>
+        <span class="tk-kw">if</span> (i &gt;= k &amp;&amp; a[i - k] &lt; k) {
+            <span class="tk-kw">int</span> v = a[i - k];
+            counter[v]--;
+            <span class="tk-kw">if</span> (counter[v] == <span class="tk-num">0</span>) missing.<span class="tk-fn">insert</span>(v);
+        }
+        <span class="tk-cm">// missing 的最小值就是 mex</span>
+        <span class="tk-kw">if</span> (i &gt;= k - <span class="tk-num">1</span>) res.<span class="tk-fn">push_back</span>(*missing.<span class="tk-fn">begin</span>());
+    }
+    <span class="tk-kw">return</span> res;
+}</code></pre>
+</div>
+      </div>
+      <div class="cses-tpl" id="c10-tpl-6">
+        <h3>兩個 multiset：中位數與成本</h3>
+        <p><code>MedianSet</code> 維護一組可重複的整數，<code>insert</code>、<code>erase</code> 都是 O(log n)，<code>median()</code> 回傳第 (size+1)/2 小的元素，<code>cost()</code> 回傳全部改成中位數的最小總成本。</p><p>滑動視窗中每一步先 <code>insert(x[i])</code>，i ≥ k 時再 <code>erase(x[i - k])</code>，視窗滿 k 個元素後查詢。</p><p><code>erase</code> 的值必須在集合中，<code>median()</code> 與 <code>cost()</code> 只能在集合不為空時呼叫。</p>
+<div class="code-block">
+  <div class="code-block-header"><span class="code-block-lang">cpp</span><button class="code-copy-btn" type="button">複製</button></div>
+<pre><code><span class="tk-cm">// low 存較小的一半，high 存較大的一半，low 的元素都不大於 high 的元素</span>
+<span class="tk-kw">struct</span> MedianSet {
+    multiset&lt;<span class="tk-kw">int</span>&gt; low, high;
+    <span class="tk-kw">llt</span> sumLow = <span class="tk-num">0</span>, sumHigh = <span class="tk-num">0</span>;  <span class="tk-cm">// 兩邊的元素總和，用來計算成本</span>
+    <span class="tk-cm">// 調整個數，使 low 比 high 多 0 或 1 個元素，搬移時同步更新總和</span>
+    <span class="tk-kw">void</span> <span class="tk-fn">balance</span>() {
+        <span class="tk-kw">while</span> (low.<span class="tk-fn">size</span>() &gt; high.<span class="tk-fn">size</span>() + <span class="tk-num">1</span>) {
+            <span class="tk-kw">int</span> v = *low.<span class="tk-fn">rbegin</span>();
+            low.<span class="tk-fn">erase</span>(<span class="tk-fn">prev</span>(low.<span class="tk-fn">end</span>()));
+            high.<span class="tk-fn">insert</span>(v);
+            sumLow -= v;
+            sumHigh += v;
+        }
+        <span class="tk-kw">while</span> (low.<span class="tk-fn">size</span>() &lt; high.<span class="tk-fn">size</span>()) {
+            <span class="tk-kw">int</span> v = *high.<span class="tk-fn">begin</span>();
+            high.<span class="tk-fn">erase</span>(high.<span class="tk-fn">begin</span>());
+            low.<span class="tk-fn">insert</span>(v);
+            sumHigh -= v;
+            sumLow += v;
+        }
+    }
+    <span class="tk-cm">// 不大於 low 的最大值就放進 low，否則放進 high</span>
+    <span class="tk-kw">void</span> <span class="tk-fn">insert</span>(<span class="tk-kw">int</span> x) {
+        <span class="tk-kw">if</span> (low.<span class="tk-fn">empty</span>() || x &lt;= *low.<span class="tk-fn">rbegin</span>()) {
+            low.<span class="tk-fn">insert</span>(x);
+            sumLow += x;
+        } <span class="tk-kw">else</span> {
+            high.<span class="tk-fn">insert</span>(x);
+            sumHigh += x;
+        }
+        <span class="tk-fn">balance</span>();
+    }
+    <span class="tk-cm">// 刪除一個 x，用 find 只刪除一個相同的值</span>
+    <span class="tk-kw">void</span> <span class="tk-fn">erase</span>(<span class="tk-kw">int</span> x) {
+        <span class="tk-kw">if</span> (x &lt;= *low.<span class="tk-fn">rbegin</span>()) {
+            low.<span class="tk-fn">erase</span>(low.<span class="tk-fn">find</span>(x));
+            sumLow -= x;
+        } <span class="tk-kw">else</span> {
+            high.<span class="tk-fn">erase</span>(high.<span class="tk-fn">find</span>(x));
+            sumHigh -= x;
+        }
+        <span class="tk-fn">balance</span>();
+    }
+    <span class="tk-cm">// 第 (size + 1) / 2 小的元素，個數為偶數時是較小的中位數</span>
+    <span class="tk-kw">int</span> <span class="tk-fn">median</span>() {
+        <span class="tk-kw">return</span> *low.<span class="tk-fn">rbegin</span>();
+    }
+    <span class="tk-cm">// low 的元素都增加到中位數，high 的元素都減少到中位數</span>
+    <span class="tk-kw">llt</span> <span class="tk-fn">cost</span>() {
+        <span class="tk-kw">llt</span> med = <span class="tk-fn">median</span>();
+        <span class="tk-kw">return</span> med * (<span class="tk-kw">llt</span>)low.<span class="tk-fn">size</span>() - sumLow + sumHigh - med * (<span class="tk-kw">llt</span>)high.<span class="tk-fn">size</span>();
+    }
+};</code></pre>
+</div>
+      </div>
+      <div class="cses-tpl" id="c10-tpl-7">
+        <h3>BIT：視窗逆序對</h3>
+        <p><code>BIT</code> 支援單點加值與前綴和查詢，兩者都是 O(log m)，索引從 1 到 m。</p><p><code>slidingInversions(a, k, m)</code> 回傳每個長度為 k 的視窗逆序對個數，a 的值須先以座標壓縮換成 1 到 m，時間複雜度 O(n log m)。</p><p>離開的元素扣掉剩餘元素中比它小的個數，加入的元素加上原有元素中比它大的個數。</p>
+<div class="code-block">
+  <div class="code-block-header"><span class="code-block-lang">cpp</span><button class="code-copy-btn" type="button">複製</button></div>
+<pre><code><span class="tk-cm">// BIT，bit[v] 是 v - lowbit(v) + 1 到 v 的出現次數總和，索引從 1 到 m</span>
+<span class="tk-kw">struct</span> BIT {
+    <span class="tk-kw">int</span> m;
+    vector&lt;<span class="tk-kw">int</span>&gt; bit;
+    <span class="tk-fn">BIT</span>(<span class="tk-kw">int</span> size) : <span class="tk-fn">m</span>(size), <span class="tk-fn">bit</span>(size + <span class="tk-num">1</span>, <span class="tk-num">0</span>) {}
+    <span class="tk-cm">// 數值 v 的出現次數加上 delta</span>
+    <span class="tk-kw">void</span> <span class="tk-fn">add</span>(<span class="tk-kw">int</span> v, <span class="tk-kw">int</span> delta) {
+        <span class="tk-kw">for</span> (; v &lt;= m; v += v &amp; -v) bit[v] += delta;
+    }
+    <span class="tk-cm">// 回傳數值不大於 v 的元素個數</span>
+    <span class="tk-kw">int</span> <span class="tk-fn">query</span>(<span class="tk-kw">int</span> v) {
+        <span class="tk-kw">int</span> sum = <span class="tk-num">0</span>;
+        <span class="tk-kw">for</span> (; v &gt; <span class="tk-num">0</span>; v -= v &amp; -v) sum += bit[v];
+        <span class="tk-kw">return</span> sum;
+    }
+};
+
+<span class="tk-cm">// 回傳每個長度為 k 的視窗逆序對個數，a 的值須先壓縮成 1 到 m</span>
+vector&lt;<span class="tk-kw">llt</span>&gt; <span class="tk-fn">slidingInversions</span>(<span class="tk-kw">const</span> vector&lt;<span class="tk-kw">int</span>&gt;&amp; a, <span class="tk-kw">int</span> k, <span class="tk-kw">int</span> m) {
+    <span class="tk-kw">int</span> n = a.<span class="tk-fn">size</span>();
+    BIT <span class="tk-fn">t</span>(m);
+    <span class="tk-kw">llt</span> inv = <span class="tk-num">0</span>;  <span class="tk-cm">// 逆序對最多約 k^2 / 2，超過 int</span>
+    vector&lt;<span class="tk-kw">llt</span>&gt; res;
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> i = <span class="tk-num">0</span>; i &lt; n; i++) {
+        <span class="tk-cm">// 刪除最左邊的元素，扣掉它與右邊比它小的元素形成的逆序對</span>
+        <span class="tk-kw">if</span> (i &gt;= k) {
+            t.<span class="tk-fn">add</span>(a[i - k], -<span class="tk-num">1</span>);
+            inv -= t.<span class="tk-fn">query</span>(a[i - k] - <span class="tk-num">1</span>);
+        }
+        <span class="tk-cm">// 加入新元素，加上它與左邊比它大的元素形成的逆序對</span>
+        <span class="tk-kw">int</span> before = <span class="tk-fn">min</span>(i, k - <span class="tk-num">1</span>);  <span class="tk-cm">// 加入前視窗內的元素個數</span>
+        inv += before - t.<span class="tk-fn">query</span>(a[i]);
+        t.<span class="tk-fn">add</span>(a[i], <span class="tk-num">1</span>);
+        <span class="tk-kw">if</span> (i &gt;= k - <span class="tk-num">1</span>) res.<span class="tk-fn">push_back</span>(inv);
+    }
+    <span class="tk-kw">return</span> res;
+}</code></pre>
+</div>
+      </div>
+      <div class="cses-tpl" id="c10-tpl-8">
+        <h3>李超線段樹</h3>
+        <p><code>LiChao lc(m, init)</code> 建立定義域為整數 0 到 m-1 的李超線段樹，每個節點一開始保存水平線 y = init，init 取答案的下限，例如 0 或 <code>LLONG_MIN / 4</code>。</p><p><code>lc.add(a, b)</code> 加入直線 y = a·x + b，<code>lc.get(x)</code> 回傳所有直線在 x 的最大值，兩者都是 O(log m)。</p><p>求最小值時，把斜率與截距都取負號後加入，查詢結果再取負號。</p>
+<div class="code-block">
+  <div class="code-block-header"><span class="code-block-lang">cpp</span><button class="code-copy-btn" type="button">複製</button></div>
+<pre><code><span class="tk-cm">// 李超線段樹，查詢整數點 x 上所有直線 y = a·x + b 的最大值</span>
+<span class="tk-kw">struct</span> LiChao {
+    <span class="tk-kw">int</span> m;
+    vector&lt;<span class="tk-kw">llt</span>&gt; a, b;  <span class="tk-cm">// 每個節點保存的直線斜率與截距</span>
+    <span class="tk-cm">// 每個節點一開始保存水平線 y = init</span>
+    <span class="tk-fn">LiChao</span>(<span class="tk-kw">int</span> size, <span class="tk-kw">llt</span> init) : <span class="tk-fn">m</span>(size), <span class="tk-fn">a</span>(<span class="tk-num">4</span> * size, <span class="tk-num">0</span>), <span class="tk-fn">b</span>(<span class="tk-num">4</span> * size, init) {}
+    <span class="tk-cm">// 把直線 y = na·x + nb 加入節點 id 負責的區間 [lo, hi]</span>
+    <span class="tk-kw">void</span> <span class="tk-fn">insert</span>(<span class="tk-kw">int</span> id, <span class="tk-kw">int</span> lo, <span class="tk-kw">int</span> hi, <span class="tk-kw">llt</span> na, <span class="tk-kw">llt</span> nb) {
+        <span class="tk-kw">int</span> mid = (lo + hi) / <span class="tk-num">2</span>;
+        <span class="tk-kw">bool</span> leftBetter = na * lo + nb &gt; a[id] * lo + b[id];
+        <span class="tk-kw">bool</span> midBetter = na * mid + nb &gt; a[id] * mid + b[id];
+        <span class="tk-cm">// 中點較大的直線留在節點</span>
+        <span class="tk-kw">if</span> (midBetter) {
+            <span class="tk-fn">swap</span>(a[id], na);
+            <span class="tk-fn">swap</span>(b[id], nb);
+        }
+        <span class="tk-kw">if</span> (lo == hi) <span class="tk-kw">return</span>;
+        <span class="tk-cm">// 左端點與中點的勝負不同代表交點在左半邊，較小的直線往那一側遞迴</span>
+        <span class="tk-kw">if</span> (leftBetter != midBetter) <span class="tk-fn">insert</span>(id * <span class="tk-num">2</span>, lo, mid, na, nb);
+        <span class="tk-kw">else</span> <span class="tk-fn">insert</span>(id * <span class="tk-num">2</span> + <span class="tk-num">1</span>, mid + <span class="tk-num">1</span>, hi, na, nb);
+    }
+    <span class="tk-cm">// 取根到葉子 x 路徑上所有直線在 x 的最大值</span>
+    <span class="tk-kw">llt</span> <span class="tk-fn">query</span>(<span class="tk-kw">int</span> id, <span class="tk-kw">int</span> lo, <span class="tk-kw">int</span> hi, <span class="tk-kw">int</span> x) {
+        <span class="tk-kw">llt</span> res = a[id] * x + b[id];
+        <span class="tk-kw">if</span> (lo == hi) <span class="tk-kw">return</span> res;
+        <span class="tk-kw">int</span> mid = (lo + hi) / <span class="tk-num">2</span>;
+        <span class="tk-kw">if</span> (x &lt;= mid) <span class="tk-kw">return</span> <span class="tk-fn">max</span>(res, <span class="tk-fn">query</span>(id * <span class="tk-num">2</span>, lo, mid, x));
+        <span class="tk-kw">return</span> <span class="tk-fn">max</span>(res, <span class="tk-fn">query</span>(id * <span class="tk-num">2</span> + <span class="tk-num">1</span>, mid + <span class="tk-num">1</span>, hi, x));
+    }
+    <span class="tk-cm">// 加入直線 y = na·x + nb</span>
+    <span class="tk-kw">void</span> <span class="tk-fn">add</span>(<span class="tk-kw">llt</span> na, <span class="tk-kw">llt</span> nb) {
+        <span class="tk-fn">insert</span>(<span class="tk-num">1</span>, <span class="tk-num">0</span>, m - <span class="tk-num">1</span>, na, nb);
+    }
+    <span class="tk-cm">// 回傳所有直線在 x 的最大值</span>
+    <span class="tk-kw">llt</span> <span class="tk-fn">get</span>(<span class="tk-kw">int</span> x) {
+        <span class="tk-kw">return</span> <span class="tk-fn">query</span>(<span class="tk-num">1</span>, <span class="tk-num">0</span>, m - <span class="tk-num">1</span>, x);
+    }
+};</code></pre>
+</div>
+      </div>
+    </section>
 
     <section class="references">
       <h2>參考資料</h2>
       <ul class="ref-list">
         <li><div><a href="https://cses.fi/problemset/" target="_blank" rel="noopener">CSES Problem Set</a><span class=ref-meta>本系列全部題目的出處，題目原文與線上判題</span></div></li>
         <li><div><a href="https://cses.fi/book/book.pdf" target="_blank" rel="noopener">Competitive Programmer&#x27;s Handbook（Antti Laaksonen）</a><span class=ref-meta>CSES 官方配套教材</span></div></li>
+        <li><div><a href="https://usaco.guide/gold/sliding-window" target="_blank" rel="noopener">USACO Guide：Sliding Window</a><span class=ref-meta>固定長度與長度不固定的滑動視窗、單調佇列的題型整理</span></div></li>
+        <li><div><a href="https://cp-algorithms.com/data_structures/stack_queue_modification.html" target="_blank" rel="noopener">cp-algorithms：Minimum Stack / Minimum Queue</a><span class=ref-meta>單調佇列求視窗最小值，以及以兩個堆疊模擬佇列</span></div></li>
+        <li><div><a href="https://cp-algorithms.com/data_structures/fenwick.html" target="_blank" rel="noopener">cp-algorithms：Fenwick Tree</a><span class=ref-meta>BIT 的原理、lowbit 與常見變形</span></div></li>
+        <li><div><a href="https://cp-algorithms.com/geometry/convex_hull_trick.html" target="_blank" rel="noopener">cp-algorithms：Convex hull trick and Li Chao tree</a><span class=ref-meta>李超線段樹的插入、查詢與正確性</span></div></li>
       </ul>
     </section>
 
@@ -829,6 +2176,9 @@ vector&lt;<span class="tk-kw">int</span>&gt; bit;
           <li><a href="#p1077"><span class="num">09</span><span>Sliding Window Cost</span></a></li>
           <li><a href="#p3223"><span class="num">10</span><span>Sliding Window Inversions</span></a></li>
           <li><a href="#p3227"><span class="num">11</span><span>Sliding Window Advertisement</span></a></li>
+          <li class="cses-index-sep"></li>
+          <li><a href="#techniques"><span class="num">◆</span><span>技巧總覽</span></a></li>
+          <li><a href="#templates"><span class="num">◆</span><span>模板速查</span></a></li>
       </ul>
     </div>
     <div class="aside-card">
