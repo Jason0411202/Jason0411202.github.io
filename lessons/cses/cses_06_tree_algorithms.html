@@ -21,7 +21,7 @@
     <p class="hero-desc">子樹統計、樹 DP、直徑與距離、LCA、樹壓平、輕重鏈剖分、啟發式合併與重心剖分。<strong>樹沒有環，任兩點之間的路徑唯一，多數技巧都建立在這個性質上。</strong></p>
     <div class="hero-badges">
       <span class="hero-badge"><span class="dot"></span>第 6 / 14 堂</span>
-      <span class="hero-badge"><span class="dot"></span>約 125 分鐘</span>
+      <span class="hero-badge"><span class="dot"></span>約 130 分鐘</span>
       <span class="hero-badge"><span class="dot"></span>16 題</span>
     </div>
   </div>
@@ -56,7 +56,7 @@
 <main class="lesson-main">
   <article class="lesson-article">
 
-    <div class="callout callout-info"><div class="callout-icon">i</div><div class="callout-body"><strong>閱讀方式</strong>本堂收錄 CSES「Tree Algorithms」全部 16 題，順序與 CSES 題目列表相同。每題的「解題思路」與「AC 程式」預設摺疊，可先自行思考再展開對照；本章用到的演算法與資料結構，整理在最後的「技巧總覽」與「模板速查」。</div></div>
+    <div class="callout callout-info"><div class="callout-icon">i</div><div class="callout-body"><strong>閱讀方式</strong>本堂收錄 CSES「Tree Algorithms」全部 16 題，順序與 CSES 題目列表相同。每題的「解題思路」與「AC 程式」預設摺疊，可先自行思考再展開對照；本章用到的演算法與資料結構，整理在最後的「技巧總覽」與「模板速查」。<br>程式慣例：輸入或輸出量大的題目，在 <code>main</code> 開頭關閉同步；換行一律使用 <code>endl</code>，只有輸出量大到 flush 明顯拖慢時才改用 <code>"\n"</code>，並在該題說明原因。原理見技巧總覽〈<a class="inline-link" href="cses_01_introductory.html#c01-io">輸入輸出加速與多筆測資</a>〉，各題不再重複說明。</div></div>
 
     <section id="p1674" class="cses-problem">
       <span class="section-eyebrow">第 01 題 · DFS · 樹 DP</span>
@@ -74,8 +74,17 @@
 1 1 2 3</pre></div><div class="cses-sample"><div class="cses-sample-head">Output</div><pre>4 1 1 0 0</pre></div></div>
       
       <details class="collapse cses-fold">
-        <summary>解題思路 <span class="collapse-tag">13 個重點</span></summary>
-        <div class="collapse-body"><ul class="cses-ideas"><li>範例中員工 1 的直屬下屬是 2 與 3，員工 2、3 的直屬下屬分別是 4、5，因此員工 1 共有 4 位下屬，員工 2、3 各有 1 位。</li><li>把每位員工看成一個節點，每位員工與直屬上司之間連一條邊，整間公司就形成一棵以員工 1 為根的樹，直屬上司就是父節點。</li><li>以 u 為根的子樹是 u 本身加上 u 底下所有層的節點，員工 u 的下屬恰好是這棵子樹中除了 u 以外的節點，因此答案是子樹大小減 1。</li><li>子樹大小可以由下往上計算，u 的子樹大小等於 1 加上每個子節點的子樹大小。</li><li>讀入員工 i 的直屬上司 <code>boss</code> 時，把 i 加進 <code>children[boss]</code>，這種對每個節點用一個 <code>vector</code> 存下它所連到的節點的儲存方式稱為鄰接串列。</li><li>從根節點 1 開始做 DFS，也就是深度優先搜尋，沿著一條路一直往下走，走到底再退回上一層換下一條路，用遞迴實作最為精簡。</li><li><code>children</code> 與 <code>sub</code> 宣告為全域變數，遞迴函式 <code>dfs</code> 可以直接使用，不需要當作參數傳遞。</li><li><code>dfs(u)</code> 先遞迴處理 u 的每個子節點，等子節點的子樹大小都算好，再加總得到 <code>sub[u]</code>，這種由子節點的結果算出父節點的做法稱為樹 DP。</li><li>題目沒有保證上司的編號比下屬小，若直接由編號大到小累加，可能在下屬的子樹大小還沒算完時就先加到上司身上，因此需要用 DFS 決定計算順序。</li><li>每個節點只會被拜訪一次，時間複雜度是 O(n)。</li><li>n=1 時輸入只有一個數字，讀取上司的迴圈不會執行，輸出 0。</li><li>樹是一條鏈時遞迴深度可達 2·10<sup>5</sup> 層，CSES 的堆疊空間足夠，但部分本機環境的預設堆疊較小，測試這類輸入時可能需要調大堆疊限制。</li><li>輸入有 2·10<sup>5</sup> 個數字，需關閉同步以加快讀取。</li></ul></div>
+        <summary>解題思路 <span class="collapse-tag">約 2 分鐘</span></summary>
+        <div class="collapse-body cses-ideas2">
+<p>把每位員工看成一個節點、直屬上司看成父節點，整間公司是一棵以員工 1 為根的樹。員工 u 的下屬恰好是 u 的子樹中除了 u 以外的節點，因此答案是子樹大小減 1，以 DFS 由下往上算出每個節點的子樹大小即可。</p>
+<h4>下屬人數等於子樹大小減 1</h4>
+<p>以 u 為根的子樹是 u 本身加上 u 底下各層的節點，其中除了 u 以外都是 u 的直屬或間接下屬。u 的子樹大小 <code>sub[u]</code> 等於 1 加上每個子節點的子樹大小，只要子節點先算完，就能由下往上求出所有節點的值。這種由子節點的結果算出父節點的做法稱為樹 DP，見技巧總覽〈<a class="inline-link" href="#c06-tree-dp">子樹大小與樹 DP</a>〉。</p>
+<p>範例中員工 2、3 的直屬下屬分別是 4、5。員工 4、5 沒有下屬，子樹大小為 1；員工 2、3 的子樹大小都是 1 + 1 = 2；員工 1 的直屬下屬是 2 與 3，子樹大小為 1 + 2 + 2 = 5。各自減 1 後得到範例輸出 4 1 1 0 0：員工 1 共有 4 位下屬，員工 2、3 各有 1 位。</p>
+<h4>以 DFS 決定計算順序</h4>
+<p>題目沒有保證上司的編號比下屬小，若直接依編號由大到小累加，可能在下屬的子樹大小還沒算完時就先加到上司身上，因此需要用 DFS 決定計算順序。<code>dfs(u)</code> 先遞迴處理 u 的每個子節點，等子節點的子樹大小都算好，再加總得到 <code>sub[u]</code>。DFS 的寫法見技巧總覽〈<a class="inline-link" href="#c06-tree-traversal">樹的儲存與走訪</a>〉。</p>
+<h4>複雜度與實作細節</h4>
+<ul><li>每個節點只會被拜訪一次，時間複雜度是 O(n)。</li><li>讀入員工 i 的直屬上司 <code>boss</code> 時，把 i 加進 <code>children[boss]</code>。根已經確定，鄰接串列只需要存子節點，<code>dfs(u)</code> 也就不必傳入父節點。</li><li><code>children</code> 與 <code>sub</code> 宣告為全域變數，遞迴函式 <code>dfs</code> 可以直接使用，不需要當作參數傳遞。</li><li>n = 1 時輸入只有一個數字，讀取上司的迴圈不會執行，輸出 0。</li><li>樹是一條鏈時遞迴深度可達 2·10<sup>5</sup> 層，本機測試時的注意事項見技巧總覽〈<a class="inline-link" href="#c06-tree-traversal">樹的儲存與走訪</a>〉。</li></ul>
+        </div>
       </details>
       <details class="collapse cses-fold">
         <summary>AC 程式 <span class="collapse-tag">C++ · 33 行</span></summary>
@@ -139,8 +148,25 @@ vector&lt;<span class="tk-kw">int</span>&gt; sub;  <span class="tk-cm">// sub[u]
 3 5</pre></div><div class="cses-sample"><div class="cses-sample-head">Output</div><pre>2</pre></div></div>
       
       <details class="collapse cses-fold">
-        <summary>解題思路 <span class="collapse-tag">17 個重點</span></summary>
-        <div class="collapse-body"><ul class="cses-ideas"><li>範例中選擇連接節點 1、2 的邊與連接節點 3、4 的邊，每個節點最多只用到一次，共 2 對，這是最多的對數。</li><li>題目給的樹沒有指定根，任選節點 1 當作根之後，除了根以外每個節點都有唯一的父節點，以 u 為根的子樹是 u 本身加上 u 底下所有層的節點。</li><li>u 的子樹內怎麼選邊，對子樹外唯一的影響是 u 有沒有被用掉，這決定了 u 還能不能與父節點配對，因此每個節點記錄兩個狀態。</li><li><code>dp[u][0]</code> 是 u 不與任何子節點配對時，u 的子樹內最多能選幾條邊。</li><li><code>dp[u][1]</code> 是 u 與某一個子節點配對時，u 的子樹內最多能選幾條邊。</li><li>u 不與子節點配對時，各個子節點的子樹互不影響，每個子節點 v 各自取 <code>max(dp[v][0], dp[v][1])</code>，加總即為 <code>dp[u][0]</code>。</li><li>u 與子節點 v 配對時，v 已經被用掉，v 的子樹只能取 <code>dp[v][0]</code>，再加上 u 與 v 這一對。</li><li>其他子節點仍然各自取較大值，所以這種選法的邊數是 <code>dp[u][0] - max(dp[v][0], dp[v][1]) + dp[v][0] + 1</code>，對所有子節點 v 取最大值即為 <code>dp[u][1]</code>。</li><li>葉節點沒有子節點，<code>dp[u][1]</code> 代表不可能發生的情況，設為 0 也不會超過 <code>dp[u][0]</code>，因此不影響父節點取較大值的結果。</li><li><code>dfs(u, p)</code> 先遞迴處理完所有子節點，再計算 u 的兩個狀態，這種由子節點的結果算出父節點的做法稱為樹 DP。</li><li>答案是根節點的 <code>max(dp[1][0], dp[1][1])</code>。</li><li><code>array&lt;int, 2&gt;</code> 是長度固定為 2 的陣列，<code>vector&lt;array&lt;int, 2&gt;&gt;</code> 讓每個節點各有兩格狀態，整張表只需配置一次記憶體，比 <code>vector&lt;vector&lt;int&gt;&gt;</code> 為每個節點各配置一個小 <code>vector</code> 更快。</li><li>每個節點只會被拜訪一次，計算兩個狀態時也只看自己的子節點，時間複雜度是 O(n)。</li><li>邊是無向的，建圖時兩個方向都要存，DFS 時傳入父節點 p，遇到 p 就跳過，避免沿著來時的邊走回父節點。</li><li>n=1 時沒有邊，DFS 只拜訪節點 1，答案是 0，不需要特別處理。</li><li>樹是一條鏈時遞迴深度可達 2·10<sup>5</sup> 層，CSES 的堆疊空間足夠，但部分本機環境的預設堆疊較小，測試這類輸入時可能需要調大堆疊限制。</li><li>輸入有 2·10<sup>5</sup> 行，需關閉同步以加快讀取。</li></ul></div>
+        <summary>解題思路 <span class="collapse-tag">約 3 分鐘</span></summary>
+        <div class="collapse-body cses-ideas2">
+<p>以節點 1 為根做樹 DP，替每個節點記錄兩個狀態：自己不與子節點配對、自己與某個子節點配對時，子樹內最多能選幾條邊。由葉節點往上計算，答案是根節點兩個狀態的較大值。</p>
+<h4>兩個狀態</h4>
+<p>u 的子樹內怎麼選邊，對子樹外唯一的影響是 u 有沒有被用掉，因為這決定了 u 還能不能與父節點配對。因此每個節點只需要記錄兩個狀態：</p>
+<ul><li><code>dp[u][0]</code>：u 不與任何子節點配對時，u 的子樹內最多能選幾條邊。</li><li><code>dp[u][1]</code>：u 與某一個子節點配對時，u 的子樹內最多能選幾條邊。</li></ul>
+<p>先問父節點需要子樹提供什麼資訊，再據此定義狀態，是設計樹 DP 的第一步，完整的步驟見技巧總覽〈<a class="inline-link" href="#c06-tree-dp">子樹大小與樹 DP</a>〉。</p>
+<h4>狀態轉移</h4>
+<p>u 不與子節點配對時，各個子節點的子樹互不影響，每個子節點 v 各自取 <code>max(dp[v][0], dp[v][1])</code>，加總即為 <code>dp[u][0]</code>。</p>
+<p>u 與子節點 v 配對時，v 已經被用掉，v 的子樹只能取 <code>dp[v][0]</code>，再加上 u 與 v 這一對；其他子節點仍然各自取較大值。也就是從 <code>dp[u][0]</code> 扣掉 v 原本的貢獻，換成 v 不配對的值再加 1，邊數為 <code>dp[u][0] - max(dp[v][0], dp[v][1]) + dp[v][0] + 1</code>。對所有子節點 v 取最大值即為 <code>dp[u][1]</code>。</p>
+<p>葉節點沒有子節點，<code>dp[u][1]</code> 代表不可能發生的情況。程式中它維持初始值 0，不會超過 <code>dp[u][0]</code>，因此不影響父節點取較大值的結果，不需要特別處理。</p>
+<h4>範例推演</h4>
+<p>範例的邊為 1–2、1–3、3–4、3–5，以節點 1 為根由葉節點往上計算：</p>
+<table><thead><tr><th>節點</th><th>子節點</th><th><code>dp[u][0]</code></th><th><code>dp[u][1]</code></th></tr></thead><tbody><tr><td>2、4、5</td><td>無</td><td>0</td><td>0，葉節點不可能配對</td></tr><tr><td>3</td><td>4、5</td><td>0 + 0 = 0</td><td>與 4 或 5 配對：0 − 0 + 0 + 1 = 1</td></tr><tr><td>1</td><td>2、3</td><td>0 + 1 = 1</td><td>與 2 配對：1 − 0 + 0 + 1 = 2；與 3 配對：1 − 1 + 0 + 1 = 1</td></tr></tbody></table>
+<p>答案是 <code>max(dp[1][0], dp[1][1])</code> = 2，例如選擇 1–2 與 3–4 兩條邊，每個節點最多只用到一次。</p>
+<h4>複雜度與實作細節</h4>
+<ul><li>每個節點只會被拜訪一次，計算兩個狀態時也只看自己的子節點，時間複雜度是 O(n)。</li><li><code>dfs(u, p)</code> 先遞迴處理完所有子節點，再計算 u 的兩個狀態。邊是無向的，建圖時兩個方向都要存，DFS 時傳入父節點 p 並跳過它，見技巧總覽〈<a class="inline-link" href="#c06-tree-traversal">樹的儲存與走訪</a>〉。</li><li><code>array&lt;int, 2&gt;</code> 是長度固定為 2 的陣列，<code>vector&lt;array&lt;int, 2&gt;&gt;</code> 讓每個節點各有兩格狀態，整張表只需配置一次記憶體，比 <code>vector&lt;vector&lt;int&gt;&gt;</code> 替每個節點各配置一個小 <code>vector</code> 更快。</li><li>n = 1 時沒有邊，DFS 只拜訪節點 1，答案是 0，不需要特別處理。</li><li>樹是一條鏈時遞迴深度可達 2·10<sup>5</sup> 層，見技巧總覽〈<a class="inline-link" href="#c06-tree-traversal">樹的儲存與走訪</a>〉。</li></ul>
+<div class="callout callout-info"><div class="callout-icon">i</div><div class="callout-body"><strong>另一種做法：貪心</strong>樹上的最大匹配也有貪心解法：依 DFS 完成計算的順序處理節點，若節點與父節點都還沒配對，就把兩者配成一對。</div></div>
+        </div>
       </details>
       <details class="collapse cses-fold">
         <summary>AC 程式 <span class="collapse-tag">C++ · 37 行</span></summary>
@@ -208,8 +234,20 @@ vector&lt;array&lt;<span class="tk-kw">int</span>, <span class="tk-num">2</span>
 3 5</pre></div><div class="cses-sample"><div class="cses-sample-head">Output</div><pre>3</pre></div></div>
       
       <details class="collapse cses-fold">
-        <summary>解題思路 <span class="collapse-tag">17 個重點</span></summary>
-        <div class="collapse-body"><ul class="cses-ideas"><li>範例中最長的路徑是 2 → 1 → 3 → 5，共經過 3 條邊，因此直徑為 3。</li><li>樹上任兩個節點之間恰好有一條路徑，兩點的距離就是這條路徑上的邊數。</li><li>從每個節點各做一次 BFS 可以求出所有距離，但總共需要 O(n<sup>2</sup>) 的時間，n=2·10<sup>5</sup> 時會超時。</li><li>求直徑只需要兩次 BFS，先從節點 1 出發找出最遠的節點 x，再從 x 出發找出最遠的距離，這個距離就是直徑。</li><li>這個做法成立的關鍵是一個性質，從任意節點 s 出發的最遠點 x，必定是某一條直徑的端點。</li><li>證明這個性質時，設 a 到 b 是一條直徑，長度為 D，並把直徑上離 s 最近的點記為 c、離 x 最近的點記為 w。</li><li>a 與 b 的角色對稱，不妨假設 w 落在直徑上 c 到 b 的這一段，此時 s 到 b 的路徑依序經過 c 與 w，距離等於 s 到 c、c 到 w、w 到 b 三段的和。</li><li>從 s 依序走到 c、w、x 也能到達 x，所以 s 到 x 的距離不超過 s 到 c、c 到 w、w 到 x 三段的和。</li><li>x 是離 s 最遠的點，s 到 x 不短於 s 到 b，比較兩個三段和可得 w 到 x 不短於 w 到 b。</li><li>從 x 走到直徑上的任何一點都會先經過 w，所以 a 到 x 的距離等於 a 到 w 加上 w 到 x，至少是 a 到 w 加上 w 到 b，也就是 D。</li><li>因此 a 到 x 也是一條直徑，x 是直徑的端點，從 x 出發的最遠距離就是直徑的長度。</li><li>BFS 從起點出發，先找出距離為 1 的節點，再由它們找出距離為 2 的節點，一層一層往外擴散，每個節點第一次被走到時的層數就是它與起點的距離。</li><li><code>bfs(s)</code> 回傳從 s 到每個節點的距離，<code>dist</code> 的初始值 -1 代表尚未走到，樹上沒有環，這個判斷同時能避免走回父節點。</li><li><code>max_element</code> 回傳指向最大值的迭代器，減去 <code>begin()</code> 即可得到最遠節點的編號。</li><li>每次 BFS 都只把每個節點放進佇列一次，時間複雜度是 O(n)。</li><li>n=1 時兩次 BFS 都只走到節點 1，直徑為 0，不需要特別處理。</li><li>輸入有 2·10<sup>5</sup> 行，需關閉同步以加快讀取。</li></ul></div>
+        <summary>解題思路 <span class="collapse-tag">約 2 分鐘</span></summary>
+        <div class="collapse-body cses-ideas2">
+<p>用兩次 BFS 求直徑：先從節點 1 出發找出最遠的節點 x，再從 x 出發求出最遠的距離，這個距離就是直徑。若對每個節點都做一次 BFS，總時間是 O(n<sup>2</sup>)，n = 2·10<sup>5</sup> 時會超時。</p>
+<h4>為什麼兩次 BFS 即可</h4>
+<p>樹上兩點之間的路徑唯一，兩點的距離就是這條路徑的邊數。兩次 BFS 依賴直徑的一個性質：不論從哪個節點 s 出發，BFS 找到的最遠點 x 都是某一條直徑的端點。</p>
+<p>證明的想法：設 a 到 b 是一條直徑，x 在直徑上最近的點是 w。由 x 離 s 最遠可以推出，w 到 x 不短於 w 到直徑的某一端，記這一端為 b；把直徑上 w 到 b 這一段換成 w 到 x，得到的 a 到 x 不比直徑短，所以 x 也是直徑的端點。完整的證明與圖見技巧總覽〈<a class="inline-link" href="#c06-diameter">樹直徑</a>〉。</p>
+<p>有了這個性質，第二次 BFS 從直徑的端點 x 出發，最遠的節點就是直徑的另一端，最遠距離就是直徑的長度。</p>
+<h4>範例推演</h4>
+<p>兩次 BFS 求出的距離如下：</p>
+<table><thead><tr><th>節點</th><th>1</th><th>2</th><th>3</th><th>4</th><th>5</th></tr></thead><tbody><tr><td>與節點 1 的距離</td><td>0</td><td>1</td><td>1</td><td>2</td><td>2</td></tr><tr><td>與節點 4 的距離</td><td>2</td><td>3</td><td>1</td><td>0</td><td>2</td></tr></tbody></table>
+<p>從節點 1 出發，最遠的是距離 2 的節點 4 與 5，程式取編號較小的節點 4 當作 x。從節點 4 出發，最遠的是距離 3 的節點 2，因此直徑為 3，對應的路徑是 4 → 3 → 1 → 2。另一條路徑 2 → 1 → 3 → 5 的長度也是 3，直徑的路徑不一定唯一，但長度都相同。</p>
+<h4>複雜度與實作細節</h4>
+<ul><li>每次 BFS 都只把每個節點放進佇列一次，時間複雜度是 O(n)。</li><li><code>bfs(s)</code> 回傳從 s 到每個節點的距離。BFS 從起點一層一層往外擴散，每個節點第一次被走到時的層數就是它與起點的距離，見技巧總覽〈<a class="inline-link" href="#c06-tree-traversal">樹的儲存與走訪</a>〉。</li><li><code>dist</code> 的初始值 -1 代表尚未走到。樹上沒有環，處理節點 u 時已經走過的鄰居只有它的父節點，因此這個判斷同時能避免走回父節點。</li><li><code>max_element</code> 回傳指向最大值的迭代器，減去 <code>begin()</code> 即可得到最遠節點的編號；最大值有多個時回傳最前面的一個。</li><li>n = 1 時兩次 BFS 都只走到節點 1，直徑為 0，不需要特別處理。</li></ul>
+        </div>
       </details>
       <details class="collapse cses-fold">
         <summary>AC 程式 <span class="collapse-tag">C++ · 43 行</span></summary>
@@ -283,8 +321,56 @@ vector&lt;<span class="tk-kw">int</span>&gt; <span class="tk-fn">bfs</span>(<spa
 3 5</pre></div><div class="cses-sample"><div class="cses-sample-head">Output</div><pre>2 3 2 3 3</pre></div></div>
       
       <details class="collapse cses-fold">
-        <summary>解題思路 <span class="collapse-tag">19 個重點</span></summary>
-        <div class="collapse-body"><ul class="cses-ideas"><li>範例中節點 2 到節點 4 或 5 的距離都是 3，是節點 2 能走到的最遠距離，因此節點 2 的答案是 3。</li><li>從每個節點各做一次 BFS 需要 O(n<sup>2</sup>) 的時間，n=2·10<sup>5</sup> 時會超時，需要利用樹直徑的性質。</li><li>直徑是樹上距離最遠的兩個節點之間的路徑，設 a 與 b 是某一條直徑的兩個端點，直徑長度為 D。</li><li>關鍵性質是，對任意節點 u，離 u 最遠的距離必定等於 u 到 a 與 u 到 b 兩者的較大值。</li><li>證明這個性質時，任取一個節點 v，並把直徑上離 u 最近的點記為 c、離 v 最近的點記為 w。</li><li>從 v 走到直徑上的任何一點都會先經過 w，所以 a 到 v 的距離等於 a 到 w 加上 w 到 v。</li><li>a 到 v 的距離不超過直徑長度 D，也就是 a 到 w 加上 w 到 b，因此 w 到 v 不超過 w 到 b，同理 w 到 v 也不超過 w 到 a。</li><li>若 w 落在直徑上 c 到 b 的這一段，從 u 依序走到 c、w、v 也能到達 v，所以 u 到 v 的距離不超過 u 到 c、c 到 w、w 到 v 三段的和。</li><li>把其中的 w 到 v 換成不短於它的 w 到 b，三段的和恰好是 u 到 b 的距離，因此 u 到 v 的距離不超過 u 到 b 的距離。</li><li>若 w 落在直徑上 c 到 a 的這一段，同理可得 u 到 v 的距離不超過 u 到 a 的距離。</li><li>因此任何節點與 u 的距離都不超過 u 到 a、u 到 b 的較大值，而這個較大值本身就是 u 到某個節點的距離，所以它就是答案。</li><li>直徑的端點可以用兩次 BFS 求出，從節點 1 出發的最遠點 a 是某一條直徑的端點，理由見 Tree Diameter 這一題。</li><li>a 是直徑的端點，從 a 出發的最遠點 b 與 a 的距離等於直徑長度 D，因此 a 到 b 就是一條直徑。</li><li>從 a 出發的 BFS 同時求出每個節點到 a 的距離 <code>da</code>，再從 b 出發做一次 BFS 求出每個節點到 b 的距離 <code>db</code>，節點 i 的答案是 <code>max(da[i], db[i])</code>。</li><li>BFS 從起點一層一層往外擴散，每個節點第一次被走到時的層數就是它與起點的距離，<code>dist</code> 的初始值 -1 代表尚未走到。</li><li><code>max_element</code> 回傳指向最大值的迭代器，減去 <code>begin()</code> 即可得到最遠節點的編號。</li><li>共做三次 BFS，每次都是 O(n)，時間複雜度是 O(n)。</li><li>n=1 時沒有其他節點，三次 BFS 都只走到節點 1，輸出 0。</li><li>輸入有 2·10<sup>5</sup> 行，需關閉同步以加快讀取。</li></ul></div>
+        <summary>解題思路 <span class="collapse-tag">圖解 · 約 3 分鐘</span></summary>
+        <div class="collapse-body cses-ideas2">
+<p>設 a 與 b 是某一條直徑的兩個端點，每個節點的最遠距離等於它到 a 與到 b 兩個距離的較大值。用三次 BFS 求出 a、b，以及每個節點到 a、到 b 的距離，逐一取較大值即為答案。</p>
+<h4>為什麼只看直徑的兩端</h4>
+<p>對每個節點各做一次 BFS 需要 O(n<sup>2</sup>) 的時間，n = 2·10<sup>5</sup> 時會超時，因此改用直徑的性質。直徑是樹上距離最遠的兩個節點之間的路徑，設 a 與 b 是某一條直徑的兩個端點，直徑長度為 D。關鍵性質是：對任意節點 u，離 u 最遠的距離等於 u 到 a 與 u 到 b 兩者的較大值。</p>
+<p>證明時任取一個節點 v，把直徑上離 u 最近的點記為 c、離 v 最近的點記為 w，目標是證明 u 到 v 不超過 u 到 a、u 到 b 的較大值：</p>
+<div class="diagram">
+<svg viewBox="0 0 720 330" xmlns="http://www.w3.org/2000/svg" aria-label="證明示意：直徑 a 到 b，u 經由 c 接上直徑，v 經由 w 接上直徑，w 位於 c 與 b 之間，比較 u 經 c、w 到 v 的走法與 u 到 b 的路徑">
+  <text x="80" y="34" text-anchor="start" font-family="JetBrains Mono, monospace" font-size="12" fill="#6b6b7e">a 到 b 是一條直徑，長度為 D</text>
+  <line x1="80" y1="170" x2="250" y2="170" stroke="#d4d3cc" stroke-width="3"/>
+  <line x1="250" y1="170" x2="450" y2="170" stroke="#0f766e" stroke-width="4"/>
+  <line x1="450" y1="170" x2="640" y2="170" stroke="#ff3d1f" stroke-width="4"/>
+  <line x1="250" y1="170" x2="250" y2="262" stroke="#0f766e" stroke-width="4"/>
+  <line x1="450" y1="170" x2="450" y2="78" stroke="#7c3aed" stroke-width="4"/>
+  <circle cx="80" cy="170" r="15" fill="#fafaf8" stroke="#6b6b7e" stroke-width="1.5"/>
+  <text x="80" y="174.68" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" font-weight="600">a</text>
+  <circle cx="250" cy="170" r="15" fill="#fafaf8" stroke="#6b6b7e" stroke-width="1.5"/>
+  <text x="250" y="174.68" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" font-weight="600">c</text>
+  <circle cx="450" cy="170" r="15" fill="#fafaf8" stroke="#6b6b7e" stroke-width="1.5"/>
+  <text x="450" y="174.68" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" font-weight="600">w</text>
+  <circle cx="640" cy="170" r="15" fill="#fafaf8" stroke="#6b6b7e" stroke-width="1.5"/>
+  <text x="640" y="174.68" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" font-weight="600">b</text>
+  <circle cx="250" cy="262" r="15" fill="#ccfbf1" stroke="#0f766e" stroke-width="2"/>
+  <text x="250" y="266.68" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" font-weight="600">u</text>
+  <circle cx="450" cy="78" r="15" fill="#ede9fe" stroke="#7c3aed" stroke-width="2"/>
+  <text x="450" y="82.68" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" font-weight="600">v</text>
+  <text x="262" y="222" text-anchor="start" font-family="JetBrains Mono, monospace" font-size="12" fill="#0f766e" font-weight="600">u 到 c</text>
+  <text x="350" y="194" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="12" fill="#0f766e" font-weight="600">c 到 w</text>
+  <text x="462" y="128" text-anchor="start" font-family="JetBrains Mono, monospace" font-size="12" fill="#7c3aed" font-weight="600">w 到 v</text>
+  <text x="545" y="194" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="12" fill="#ff3d1f" font-weight="600">w 到 b</text>
+  <text x="272" y="266" text-anchor="start" font-family="JetBrains Mono, monospace" font-size="12" fill="#0f766e">u：求最遠距離的節點</text>
+  <text x="472" y="82" text-anchor="start" font-family="JetBrains Mono, monospace" font-size="12" fill="#7c3aed">v：任取的一個節點</text>
+  <text x="80" y="306" text-anchor="start" font-family="JetBrains Mono, monospace" font-size="12" fill="#6b6b7e">c、w：直徑上分別離 u、v 最近的點</text>
+  <text x="640" y="290" text-anchor="end" font-family="JetBrains Mono, monospace" font-size="12" fill="#7c3aed" font-weight="600">w 到 v ≤ w 到 b</text>
+  <text x="640" y="312" text-anchor="end" font-family="JetBrains Mono, monospace" font-size="12" fill="#7c3aed" font-weight="600">⇒ u 到 v ≤ u 到 b</text>
+</svg>
+<div class="diagram-caption">圖：w 落在 c 到 b 這一段的情況。u 經過 c、w 走到 v，與 u 到 b 的路徑共用青色的部分；由 a 到 b 是直徑可知紫色的 w 到 v 不超過橙色的 w 到 b，因此 u 到 v 不超過 u 到 b。</div>
+</div>
+<p>先比較 w 到 v 與 w 到直徑兩端的距離。從 v 走到直徑上的任何一點都會先經過 w，所以 a 到 v 的距離等於 a 到 w 加上 w 到 v。a 到 v 不超過直徑長度 D，也就是 a 到 w 加上 w 到 b，因此 w 到 v 不超過 w 到 b；同理，w 到 v 也不超過 w 到 a。接著依 w 的位置分成兩種情況：</p>
+<ul><li>w 落在直徑上 c 到 b 的這一段：從 u 依序走到 c、w、v 也能到達 v，所以 u 到 v 的距離不超過 u 到 c、c 到 w、w 到 v 三段的和。把 w 到 v 換成不短於它的 w 到 b，三段的和恰好是 u 到 b 的距離，因此 u 到 v 不超過 u 到 b。</li><li>w 落在直徑上 c 到 a 的這一段：同理可得 u 到 v 不超過 u 到 a。</li></ul>
+<p>因此任何節點與 u 的距離都不超過 u 到 a、u 到 b 的較大值，而這個較大值本身就是 u 到 a 或 b 的距離，所以它就是答案。</p>
+<h4>三次 BFS</h4>
+<ul><li>第一次從節點 1 出發，最遠點 a 是某一條直徑的端點，理由見技巧總覽〈<a class="inline-link" href="#c06-diameter">樹直徑</a>〉。</li><li>第二次從 a 出發，求出每個節點到 a 的距離 <code>da</code>。a 是直徑的端點，從 a 出發的最遠點 b 與 a 的距離等於直徑長度 D，因此 a 到 b 就是一條直徑。</li><li>第三次從 b 出發，求出每個節點到 b 的距離 <code>db</code>，節點 i 的答案是 <code>max(da[i], db[i])</code>。</li></ul>
+<h4>範例推演</h4>
+<p>從節點 1 出發，最遠的是距離 2 的節點 4 與 5，程式取編號較小的節點 4 當作 a；從節點 4 出發，最遠的是距離 3 的節點 2，因此 b = 2。兩組距離逐欄取較大值：</p>
+<table><thead><tr><th>節點</th><th>1</th><th>2</th><th>3</th><th>4</th><th>5</th></tr></thead><tbody><tr><td>到 a = 4 的距離 <code>da</code></td><td>2</td><td>3</td><td>1</td><td>0</td><td>2</td></tr><tr><td>到 b = 2 的距離 <code>db</code></td><td>1</td><td>0</td><td>2</td><td>3</td><td>3</td></tr><tr><td>答案</td><td>2</td><td>3</td><td>2</td><td>3</td><td>3</td></tr></tbody></table>
+<p>例如節點 2 到節點 4 或 5 的距離都是 3，是節點 2 能走到的最遠距離，因此節點 2 的答案是 3。</p>
+<h4>複雜度與實作細節</h4>
+<ul><li>共做三次 BFS，每次都是 O(n)，時間複雜度是 O(n)。</li><li>BFS 從起點一層一層往外擴散，每個節點第一次被走到時的層數就是它與起點的距離，<code>dist</code> 的初始值 -1 代表尚未走到，見技巧總覽〈<a class="inline-link" href="#c06-tree-traversal">樹的儲存與走訪</a>〉。</li><li><code>max_element</code> 回傳指向最大值的迭代器，減去 <code>begin()</code> 即可得到最遠節點的編號；最大值有多個時回傳最前面的一個。</li><li>n = 1 時沒有其他節點，三次 BFS 都只走到節點 1，輸出 0。</li></ul>
+        </div>
       </details>
       <details class="collapse cses-fold">
         <summary>AC 程式 <span class="collapse-tag">C++ · 47 行</span></summary>
@@ -362,8 +448,81 @@ vector&lt;<span class="tk-kw">int</span>&gt; <span class="tk-fn">bfs</span>(<spa
 3 5</pre></div><div class="cses-sample"><div class="cses-sample-head">Output</div><pre>6 9 5 8 8</pre></div></div>
       
       <details class="collapse cses-fold">
-        <summary>解題思路 <span class="collapse-tag">18 個重點</span></summary>
-        <div class="collapse-body"><ul class="cses-ideas"><li>範例中節點 1 到節點 2、3、4、5 的距離分別是 1、1、2、2，總和為 6。</li><li>從每個節點各做一次 BFS 需要 O(n<sup>2</sup>) 的時間，n=2·10<sup>5</sup> 時會超時。</li><li>改為先算出一個節點的答案，再利用相鄰兩個節點答案之間的關係，推出其他所有節點的答案。</li><li>以節點 1 為根，節點到根的距離稱為深度，節點 1 的答案就是所有節點的深度總和。</li><li>第一次 DFS 把每個節點的深度累加到 <code>ans[1]</code>，同時求出子樹大小 <code>sub[u]</code>，也就是以 u 為根的子樹所包含的節點數。</li><li>設 v 是 u 的子節點，比較從 u 出發與從 v 出發的距離總和。</li><li>v 的子樹內共有 <code>sub[v]</code> 個節點，它們到 v 的距離都比到 u 少 1。</li><li>其餘 <code>n - sub[v]</code> 個節點到 v 的路徑都會經過 u，距離都比到 u 多 1。</li><li>因此 <code>ans[v] = ans[u] - sub[v] + (n - sub[v])</code>，整理後是 <code>ans[v] = ans[u] + n - 2 * sub[v]</code>。</li><li>第二次 DFS 從根往下走，父節點的答案先算好，再用這個式子推出每個子節點的答案。</li><li>這種先求出一個根的答案，再把根移到相鄰節點、利用相鄰關係推出所有節點答案的技巧稱為換根 DP。</li><li>兩次 DFS 都只拜訪每個節點一次，時間複雜度是 O(n)。</li><li>n=1 時兩次 DFS 都只拜訪節點 1，輸出 0。</li><li>距離總和最大的情況是鏈狀樹的端點，約為 n<sup>2</sup>/2，也就是 2·10<sup>10</sup>，超過 <code>int</code> 的範圍，答案需使用 <code>long long</code>。</li><li><code>ans[u] + n - 2 * sub[v]</code> 由左往右計算，<code>ans[u]</code> 是 <code>llt</code>，整個式子都會以 <code>llt</code> 計算，不會溢位。</li><li>邊是無向的，建圖時兩個方向都要存，DFS 時傳入父節點 p，遇到 p 就跳過，避免沿著來時的邊走回父節點。</li><li>樹是一條鏈時遞迴深度可達 2·10<sup>5</sup> 層，CSES 的堆疊空間足夠，但部分本機環境的預設堆疊較小，測試這類輸入時可能需要調大堆疊限制。</li><li>輸入有 2·10<sup>5</sup> 行，需關閉同步以加快讀取。</li></ul></div>
+        <summary>解題思路 <span class="collapse-tag">圖解 · 約 3 分鐘</span></summary>
+        <div class="collapse-body cses-ideas2">
+<p>先以節點 1 為根，用第一次 DFS 求出節點 1 的答案與每個節點的子樹大小，再利用父子兩點答案之間的關係 <code>ans[v] = ans[u] + n - 2 * sub[v]</code>，以第二次 DFS 由上往下推出所有節點的答案。這種沿著邊移動根、由相鄰節點推出答案的技巧稱為換根 DP，一般架構見技巧總覽〈<a class="inline-link" href="#c06-rerooting">換根 DP</a>〉。</p>
+<h4>節點 1 的答案</h4>
+<p>對每個節點各做一次 BFS 需要 O(n<sup>2</sup>) 的時間，n = 2·10<sup>5</sup> 時會超時，因此只直接計算節點 1 的答案。以節點 1 為根時，每個節點到根的距離就是它的深度，節點 1 的答案是所有節點的深度總和。第一次 DFS 把每個節點的深度累加到 <code>ans[1]</code>，同時求出子樹大小 <code>sub[u]</code>，也就是以 u 為根的子樹所包含的節點數，求法見技巧總覽〈<a class="inline-link" href="#c06-tree-dp">子樹大小與樹 DP</a>〉。</p>
+<h4>根移到子節點時的變化</h4>
+<p>設 v 是 u 的子節點，比較從 u 出發與從 v 出發的距離總和：</p>
+<ul><li>v 的子樹內共有 <code>sub[v]</code> 個節點，它們到 v 的距離都比到 u 少 1。</li><li>其餘 <code>n - sub[v]</code> 個節點到 v 的路徑都會經過 u，距離都比到 u 多 1。</li></ul>
+<p>因此 <code>ans[v] = ans[u] - sub[v] + (n - sub[v])</code>，整理後是 <code>ans[v] = ans[u] + n - 2 * sub[v]</code>。式子只用到第一次 DFS 算好的 <code>sub[v]</code>，第二次 DFS 從根往下走，父節點的答案先算好，再以 O(1) 時間推出每個子節點的答案。</p>
+<h4>範例推演</h4>
+<p>以下面這棵 8 個節點的樹為例，n = 8，以節點 1 為根時深度總和為 0 + 1 + 1 + 2 + 2 + 2 + 2 + 3 = 13。根從節點 1 移到子節點 2 時，兩側的距離變化如下：</p>
+<div class="diagram">
+<svg viewBox="0 0 720 308" xmlns="http://www.w3.org/2000/svg" aria-label="換根示意：根從節點 1 移到節點 2，節點 2 子樹中的 5 個節點各近 1，其餘 3 個節點各遠 1">
+  <defs>
+    <marker id="c06-reroot-arr1" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="9" markerHeight="9" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#7c3aed"/></marker>
+  </defs>
+  <line x1="221.2" y1="70" x2="153" y2="134" stroke="#d4d3cc" stroke-width="2.5"/>
+  <line x1="221.2" y1="70" x2="289.4" y2="134" stroke="#d4d3cc" stroke-width="2.5"/>
+  <line x1="153" y1="134" x2="97.2" y2="198" stroke="#d4d3cc" stroke-width="2.5"/>
+  <line x1="153" y1="134" x2="153" y2="198" stroke="#d4d3cc" stroke-width="2.5"/>
+  <line x1="153" y1="134" x2="208.8" y2="198" stroke="#d4d3cc" stroke-width="2.5"/>
+  <line x1="289.4" y1="134" x2="289.4" y2="198" stroke="#d4d3cc" stroke-width="2.5"/>
+  <line x1="208.8" y1="198" x2="208.8" y2="262" stroke="#d4d3cc" stroke-width="2.5"/>
+  <circle cx="221.2" cy="70" r="16" fill="#ffffff" stroke="#ff3d1f" stroke-width="2"/>
+  <text x="221.2" y="74.68" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" font-weight="600">1</text>
+  <circle cx="153" cy="134" r="16" fill="#dcfce7" stroke="#15803d" stroke-width="2"/>
+  <text x="153" y="138.68" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" font-weight="600">2</text>
+  <circle cx="289.4" cy="134" r="16" fill="#ffffff" stroke="#ff3d1f" stroke-width="2"/>
+  <text x="289.4" y="138.68" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" font-weight="600">3</text>
+  <circle cx="97.2" cy="198" r="16" fill="#dcfce7" stroke="#15803d" stroke-width="2"/>
+  <text x="97.2" y="202.68" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" font-weight="600">4</text>
+  <circle cx="153" cy="198" r="16" fill="#dcfce7" stroke="#15803d" stroke-width="2"/>
+  <text x="153" y="202.68" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" font-weight="600">5</text>
+  <circle cx="208.8" cy="198" r="16" fill="#dcfce7" stroke="#15803d" stroke-width="2"/>
+  <text x="208.8" y="202.68" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" font-weight="600">6</text>
+  <circle cx="289.4" cy="198" r="16" fill="#ffffff" stroke="#ff3d1f" stroke-width="2"/>
+  <text x="289.4" y="202.68" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" font-weight="600">7</text>
+  <circle cx="208.8" cy="262" r="16" fill="#dcfce7" stroke="#15803d" stroke-width="2"/>
+  <text x="208.8" y="266.68" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" font-weight="600">8</text>
+  <rect x="241.2" y="62" width="22" height="16" rx="4" fill="#ffffff" stroke="#ff3d1f" stroke-width="1"/>
+  <text x="252.2" y="73.96" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="11" fill="#ff3d1f" font-weight="600">+1</text>
+  <rect x="111" y="126" width="22" height="16" rx="4" fill="#dcfce7" stroke="#15803d" stroke-width="1"/>
+  <text x="122" y="137.96" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="11" fill="#15803d" font-weight="600">−1</text>
+  <rect x="309.4" y="126" width="22" height="16" rx="4" fill="#ffffff" stroke="#ff3d1f" stroke-width="1"/>
+  <text x="320.4" y="137.96" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="11" fill="#ff3d1f" font-weight="600">+1</text>
+  <rect x="86.2" y="218" width="22" height="16" rx="4" fill="#dcfce7" stroke="#15803d" stroke-width="1"/>
+  <text x="97.2" y="229.96" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="11" fill="#15803d" font-weight="600">−1</text>
+  <rect x="142" y="218" width="22" height="16" rx="4" fill="#dcfce7" stroke="#15803d" stroke-width="1"/>
+  <text x="153" y="229.96" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="11" fill="#15803d" font-weight="600">−1</text>
+  <rect x="228.8" y="190" width="22" height="16" rx="4" fill="#dcfce7" stroke="#15803d" stroke-width="1"/>
+  <text x="239.8" y="201.96" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="11" fill="#15803d" font-weight="600">−1</text>
+  <rect x="278.4" y="218" width="22" height="16" rx="4" fill="#ffffff" stroke="#ff3d1f" stroke-width="1"/>
+  <text x="289.4" y="229.96" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="11" fill="#ff3d1f" font-weight="600">+1</text>
+  <rect x="197.8" y="282" width="22" height="16" rx="4" fill="#dcfce7" stroke="#15803d" stroke-width="1"/>
+  <text x="208.8" y="293.96" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="11" fill="#15803d" font-weight="600">−1</text>
+  <path d="M217.2,54.0 Q131.2,30.0 146.8,116.0" fill="none" stroke="#7c3aed" stroke-width="2" marker-end="url(#c06-reroot-arr1)"/>
+  <text x="70" y="44" text-anchor="start" font-family="JetBrains Mono, monospace" font-size="12" fill="#7c3aed" font-weight="600">根從 1 移到 2</text>
+  <rect x="418" y="40" width="282" height="214" rx="8" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.5"/>
+  <text x="434" y="70" text-anchor="start" font-family="JetBrains Mono, monospace" font-size="12" fill="#0a0a0f">以節點 1 為根：ans[1] = 13</text>
+  <text x="434" y="96" text-anchor="start" font-family="JetBrains Mono, monospace" font-size="12" fill="#0a0a0f">根移到子節點 2：</text>
+  <text x="434" y="122" text-anchor="start" font-family="JetBrains Mono, monospace" font-size="12" fill="#15803d" font-weight="600">綠色 5 個節點 sub[2] = 5</text>
+  <text x="434" y="148" text-anchor="start" font-family="JetBrains Mono, monospace" font-size="12" fill="#15803d">　各近 1，合計 −5</text>
+  <text x="434" y="174" text-anchor="start" font-family="JetBrains Mono, monospace" font-size="12" fill="#ff3d1f" font-weight="600">橙色 3 個節點 n − sub[2] = 3</text>
+  <text x="434" y="200" text-anchor="start" font-family="JetBrains Mono, monospace" font-size="12" fill="#ff3d1f">　各遠 1，合計 +3</text>
+  <text x="434" y="226" text-anchor="start" font-family="JetBrains Mono, monospace" font-size="12" fill="#7c3aed" font-weight="600">ans[2] = 13 − 5 + 3 = 11</text>
+</svg>
+<div class="diagram-caption">圖：根從節點 1 移到子節點 2。綠色是節點 2 的子樹，共 sub[2] = 5 個節點，到新根的距離各減 1；橙色是其餘 3 個節點，距離各加 1，因此 ans[2] = ans[1] + n − 2·sub[2] = 11。</div>
+</div>
+<p>第二次 DFS 依 1、2、4、5、6、8、3、7 的順序推出其他節點的答案：</p>
+<table><thead><tr><th>節點</th><th>父節點</th><th>子樹大小</th><th>計算</th><th>距離總和</th></tr></thead><tbody><tr><td>1</td><td>無</td><td>8</td><td>深度總和</td><td>13</td></tr><tr><td>2</td><td>1</td><td>5</td><td>13 + 8 − 2 × 5</td><td>11</td></tr><tr><td>4</td><td>2</td><td>1</td><td>11 + 8 − 2 × 1</td><td>17</td></tr><tr><td>5</td><td>2</td><td>1</td><td>11 + 8 − 2 × 1</td><td>17</td></tr><tr><td>6</td><td>2</td><td>2</td><td>11 + 8 − 2 × 2</td><td>15</td></tr><tr><td>8</td><td>6</td><td>1</td><td>15 + 8 − 2 × 1</td><td>21</td></tr><tr><td>3</td><td>1</td><td>2</td><td>13 + 8 − 2 × 2</td><td>17</td></tr><tr><td>7</td><td>3</td><td>1</td><td>17 + 8 − 2 × 1</td><td>23</td></tr></tbody></table>
+<p>以節點 2 驗算：它到節點 1、3、4、5、6、7、8 的距離分別是 1、2、1、1、1、3、2，總和確實是 11。題目範例的樹中，節點 1 到節點 2、3、4、5 的距離分別是 1、1、2、2，答案是 6；節點 3 的子樹大小為 3，答案是 6 + 5 − 2 × 3 = 5，與範例輸出 6 9 5 8 8 相符。</p>
+<h4>複雜度與實作細節</h4>
+<ul><li>兩次 DFS 都只拜訪每個節點一次，時間複雜度是 O(n)。</li><li>邊是無向的，建圖時兩個方向都要存，DFS 時傳入父節點 p 並跳過它，見技巧總覽〈<a class="inline-link" href="#c06-tree-traversal">樹的儲存與走訪</a>〉。</li><li>n = 1 時兩次 DFS 都只拜訪節點 1，輸出 0。</li><li>樹是一條鏈時遞迴深度可達 2·10<sup>5</sup> 層，見技巧總覽〈<a class="inline-link" href="#c06-tree-traversal">樹的儲存與走訪</a>〉。</li></ul>
+<div class="callout callout-warn"><div class="callout-icon">!</div><div class="callout-body"><strong>答案的範圍</strong>距離總和最大出現在鏈狀樹的端點，約為 n<sup>2</sup>/2，n = 2·10<sup>5</sup> 時約 2·10<sup>10</sup>，超過 <code>int</code> 的範圍，<code>ans</code> 宣告為 <code>vector&lt;llt&gt;</code>。計算 <code>ans[u] + n - 2 * sub[v]</code> 時由左往右進行，<code>ans[u]</code> 是 <code>llt</code>，整個式子都以 <code>llt</code> 計算，不會溢位，見第 01 堂〈<a class="inline-link" href="cses_01_introductory.html#c01-overflow">整數溢位與 <code>long long</code></a>〉。</div></div>
+        </div>
       </details>
       <details class="collapse cses-fold">
         <summary>AC 程式 <span class="collapse-tag">C++ · 49 行</span></summary>
@@ -446,8 +605,22 @@ vector&lt;<span class="tk-kw">llt</span>&gt; ans;  <span class="tk-cm">// ans[u]
 -1</pre></div></div>
       
       <details class="collapse cses-fold">
-        <summary>解題思路 <span class="collapse-tag">16 個重點</span></summary>
-        <div class="collapse-body"><ul class="cses-ideas"><li>範例中員工 4 的上司是 3，員工 3 的上司是 1，員工 1 是總經理，沒有上司，因此往上 1、2、3 層的答案分別是 3、1、<code>-1</code>。</li><li>沿著上司一層一層往上走，每筆詢問最多需要 k 步，k 與 q 都可達 2·10<sup>5</sup>，最壞情況共需 4·10<sup>10</sup> 步，會超時。</li><li>任何正整數 k 都能拆成若干個 2 的冪次的和，例如 13 = 8 + 4 + 1，因此往上 13 層可以拆成往上 8 層、4 層、1 層三次跳躍。</li><li>若事先算好每位員工往上 2<sup>j</sup> 層的上司，每筆詢問只需依照 k 的二進位表示跳躍，最多跳 log k 次，這種技巧稱為倍增。</li><li><code>up[j][x]</code> 代表員工 x 往上 2<sup>j</sup> 層的上司，<code>up[0][x]</code> 就是直屬上司 e<sub>x</sub>。</li><li>往上 2<sup>j</sup> 層等於先往上 2<sup>j-1</sup> 層，再從那裡往上 2<sup>j-1</sup> 層，因此 <code>up[j][x] = up[j - 1][up[j - 1][x]]</code>，依 j 由小到大建表即可。</li><li>以 0 代表不存在的上司，總經理的 <code>up[0][1]</code> 為 0，並讓 <code>up[j][0]</code> 一律為 0，跳過總經理之後會一直停在 0，不需要另外判斷邊界。</li><li>k ≤ n ≤ 2·10<sup>5</sup> &lt; 2<sup>18</sup>，因此 j 只需要 0 到 17，共 18 層。</li><li>詢問時從低位到高位檢查 k 的每個位元，將 1 左移 j 位後與 k 做 AND，結果不為 0 代表第 j 個位元為 1，此時把 x 換成 <code>up[j][x]</code>。</li><li>各段跳躍的層數加起來固定是 k，跳躍的先後順序不影響最後停下的位置。</li><li>跳完之後 x 為 0 代表往上 k 層已經超過總經理，輸出 <code>-1</code>，否則輸出 x。</li><li><code>while (q--)</code> 先判斷 q 是否不為 0 再把 q 減 1，迴圈恰好執行 q 次。</li><li>n=1 時第二行沒有任何數字，讀取上司的迴圈不會執行，每筆詢問都會跳到 0，輸出 <code>-1</code>。</li><li>建表需要 18n 次運算，每筆詢問需要 18 次運算，總計約 (2·10<sup>5</sup> + 2·10<sup>5</sup>) × 18，也就是 7.2·10<sup>6</sup> 次運算。</li><li>輸入有 6·10<sup>5</sup> 個數字，需關閉同步以加快讀取。</li><li>輸出多達 2·10<sup>5</sup> 行，<code>endl</code> 每次都會 flush，也就是立刻把輸出緩衝區的內容寫出，實測在最大測資上會讓執行時間增加一倍以上，因此詢問的答案改用 <code>"\n"</code> 換行。</li></ul></div>
+        <summary>解題思路 <span class="collapse-tag">約 3 分鐘</span></summary>
+        <div class="collapse-body cses-ideas2">
+<p>以倍增預先算出每位員工往上 2<sup>j</sup> 層的上司 <code>up[j][x]</code>，每筆詢問依 k 的二進位往上跳，最多跳 18 次。跳過總經理時會停在代表「不存在」的 0，此時輸出 <code>-1</code>。</p>
+<h4>拆成 2 的冪次</h4>
+<p>沿著上司一層一層往上走，每筆詢問最多需要 k 步，k 與 q 都可達 2·10<sup>5</sup>，最壞情況共需 4·10<sup>10</sup> 步，會超時。k 的二進位表示把它寫成若干個 2 的冪次相加，例如 13 = 8 + 4 + 1，往上 13 層就是往上 8 層、4 層、1 層三次跳躍。事先算好每位員工往上 1、2、4、8、… 層的上司，每筆詢問最多跳 log k 次，這種技巧稱為倍增，原理見技巧總覽〈<a class="inline-link" href="#c06-binary-lifting">倍增</a>〉。</p>
+<h4>建表與查詢</h4>
+<ul><li><code>up[0][x]</code> 就是直屬上司 e<sub>x</sub>，程式直接把輸入讀進 <code>up[0]</code>。往上 2<sup>j</sup> 層等於連續兩次往上 2<sup>j-1</sup> 層，因此 <code>up[j][x] = up[j - 1][up[j - 1][x]]</code>，依 j 由小到大建表。</li><li>以 0 代表不存在的上司。總經理的 <code>up[0][1]</code> 為 0，<code>up[j][0]</code> 也一律為 0，超過總經理之後就一直停在 0，不必檢查是否越界。</li><li>詢問時從低位到高位檢查 k 的每個位元：將 1 左移 j 位後與 k 做 AND，也就是 <code>k &amp; (1 &lt;&lt; j)</code>，結果不為 0 代表第 j 個位元為 1，此時把 x 換成 <code>up[j][x]</code>。</li><li>跳完之後 x 為 0 代表往上 k 層已經超過總經理，輸出 <code>-1</code>，否則輸出 x。</li></ul>
+<h4>範例推演</h4>
+<p>範例中員工 2、3 的上司是 1，員工 4、5 的上司是 3。表格的前兩層如下，往上 4 層以上的 <code>up[j]</code> 全部是 0：</p>
+<table><thead><tr><th>員工 x</th><th>1</th><th>2</th><th>3</th><th>4</th><th>5</th></tr></thead><tbody><tr><td>往上 1 層 <code>up[0][x]</code></td><td>0</td><td>1</td><td>1</td><td>3</td><td>3</td></tr><tr><td>往上 2 層 <code>up[1][x]</code></td><td>0</td><td>0</td><td>0</td><td>1</td><td>1</td></tr></tbody></table>
+<p>三筆詢問都從員工 4 出發：</p>
+<table><thead><tr><th>k</th><th>k 的二進位</th><th>跳躍</th><th>答案</th></tr></thead><tbody><tr><td>1</td><td>1</td><td><code>up[0][4]</code> = 3</td><td>3</td></tr><tr><td>2</td><td>10</td><td><code>up[1][4]</code> = 1</td><td>1</td></tr><tr><td>3</td><td>11</td><td><code>up[0][4]</code> = 3，再 <code>up[1][3]</code> = 0</td><td><code>-1</code></td></tr></tbody></table>
+<p>員工 4 往上 2 層就到了總經理 1，往上 3 層已經超過總經理，因此停在 0，輸出 <code>-1</code>。</p>
+<h4>複雜度與實作細節</h4>
+<ul><li>k ≤ n ≤ 2·10<sup>5</sup> &lt; 2<sup>18</sup>，因此 j 只需要 0 到 17，程式中 <code>LOG = 18</code>。</li><li>建表需要 18n 次運算，每筆詢問需要 18 次運算，總計約 (2·10<sup>5</sup> + 2·10<sup>5</sup>) × 18，也就是 7.2·10<sup>6</sup> 次運算。</li><li>n = 1 時第二行沒有任何數字，讀取上司的迴圈不會執行，每筆詢問都會跳到 0，輸出 <code>-1</code>。</li><li>輸出多達 2·10<sup>5</sup> 行，<code>endl</code> 每次換行都會 flush 輸出緩衝區，實測在最大測資上會讓執行時間增加一倍以上，因此詢問的答案改用 <code>"\n"</code> 換行，見第 01 堂〈<a class="inline-link" href="cses_01_introductory.html#c01-io">輸入輸出加速與多筆測資</a>〉。</li></ul>
+        </div>
       </details>
       <details class="collapse cses-fold">
         <summary>AC 程式 <span class="collapse-tag">C++ · 28 行</span></summary>
@@ -509,8 +682,24 @@ vector&lt;<span class="tk-kw">llt</span>&gt; ans;  <span class="tk-cm">// ans[u]
 1</pre></div></div>
       
       <details class="collapse cses-fold">
-        <summary>解題思路 <span class="collapse-tag">25 個重點</span></summary>
-        <div class="collapse-body"><ul class="cses-ideas"><li>把總經理當成根節點、每位員工的上司當成父節點，公司的階層就是一棵以節點 1 為根的樹。</li><li>員工 a 與 b 的最低共同上司，就是 a 與 b 的 LCA，也就是最低共同祖先，指兩者的共同祖先中深度最大的節點。</li><li>範例中詢問 1 與 4 的答案是 1，可知每個節點本身也算是自己的祖先，因此 a 是 b 的祖先時答案就是 a。</li><li>節點的深度是它與根節點之間的邊數，根節點的深度為 0。</li><li>題目保證 e<sub>i</sub> ≤ i-1，也就是上司的編號一定比自己小，依編號由小到大處理時，上司的深度已經先算好，節點 i 的深度等於上司的深度加 1。</li><li>最直接的做法是先讓較深的節點往上走到與另一點同一層，再讓兩者一起一層一層往上走直到相遇，但鏈狀的樹深度可達 2·10<sup>5</sup>，q 筆詢問總共可能要走約 4·10<sup>10</sup> 步，會超時。</li><li>改用倍增，也就是預先算出每個節點往上 2<sup>j</sup> 層的祖先，查詢時把要走的層數拆成 2 的冪次相加，每次跳一大段。</li><li>以 <code>up[j][v]</code> 表示節點 v 往上 2<sup>j</sup> 層的祖先，<code>up[0][v]</code> 就是 v 的上司。</li><li>往上 2<sup>j</sup> 層等於先往上 2<sup>j-1</sup> 層、再往上 2<sup>j-1</sup> 層，因此 <code>up[j][v] = up[j - 1][up[j - 1][v]]</code>，依 j 由小到大逐層填表。</li><li>節點 0 當作根節點上方的虛擬節點，根節點的上司記為 0，<code>up[j][0]</code> 永遠是 0，往上跳超過根節點時會停在 0，不會越界。</li><li>深度差最大為 n-1，小於 2<sup>18</sup> = 262144，因此 j 只需要 0 到 17，程式中以 <code>LOG = 18</code> 表示。</li><li>查詢時先讓 a 是較深的節點，把兩者的深度差 <code>diff</code> 寫成二進位，第 j 個位元為 1 就讓 a 往上跳 2<sup>j</sup> 層，跳完後 a 與 b 位於同一層。</li><li>例如深度差為 5，二進位是 101，a 先往上跳 1 層，再往上跳 4 層。</li><li>此時若 a 等於 b，代表原本較淺的 b 就是 a 的祖先，答案就是 b。</li><li>否則設 k 為兩者往上到 LCA 的層數，兩者各自往上 t 層所到的節點，在 t 小於 k 時一定不同，在 t 大於等於 k 時一定相同。</li><li>目標是讓兩者一起往上恰好 k-1 層，停在 LCA 正下方。</li><li>讓 j 由大到小嘗試，<code>up[j][a]</code> 與 <code>up[j][b]</code> 不同代表跳完仍在 LCA 下方，兩者一起往上跳 2<sup>j</sup> 層，相同代表這一跳會到達 LCA 或更上方，可能跳過頭，所以不跳。</li><li>這個過程等於從最高位元開始逐位湊出 k-1，全部嘗試完後，a 與 b 停在 LCA 正下方的兩個子節點，答案是 <code>up[0][a]</code>。</li><li>以範例的詢問 2 與 5 為例，5 比 2 深一層，5 先往上跳 1 層到 3，此時 3 與 2 的上司都是 1，任何一跳都不會讓兩者不同，因此不再跳，答案是 3 的上司 1。</li><li>n=1 時第二行沒有任何數字，讀取上司的迴圈不會執行，所有詢問的答案都是 1，不需要特別處理。</li><li>建表需要 O(n log n) 時間，每筆詢問需要 O(log n) 時間，總共約 4·10<sup>5</sup> × 18 ≈ 7.2·10<sup>6</sup> 次運算，不會超時。</li><li>表格 <code>up</code> 共有 18 × (n+1) 個 <code>int</code>，約 14 MB，在記憶體限制內。</li><li>詢問以 <code>while (q--)</code> 逐筆處理，每執行一次 q 就減 1，迴圈剛好執行 q 次。</li><li>輸入與輸出都多達 2·10<sup>5</sup> 行，需關閉同步以加快讀寫。</li><li><code>endl</code> 除了換行還會 flush 輸出緩衝區，也就是立刻把緩衝區的內容寫出，輸出多達 2·10<sup>5</sup> 行時每行都 flush 會明顯拖慢速度，因此這裡改用 <code>"\n"</code>。</li></ul></div>
+        <summary>解題思路 <span class="collapse-tag">約 3 分鐘</span></summary>
+        <div class="collapse-body cses-ideas2">
+<p>公司的階層是一棵以員工 1 為根的樹，員工 a 與 b 的最低共同上司就是兩者的 LCA。依編號順序算出每個節點的深度，以倍增建出 <code>up</code> 表；每筆詢問先把較深的點跳到與另一點同一層，再讓兩點從最大的跳躍層數開始嘗試一起往上跳，最後停在 LCA 的正下方。</p>
+<h4>最低共同上司就是 LCA</h4>
+<p>把總經理當成根節點、每位員工的上司當成父節點，最低共同上司就是兩點的 LCA，也就是最低共同祖先，定義與求法見技巧總覽〈<a class="inline-link" href="#c06-lca">LCA 與樹上距離</a>〉。範例中詢問 1 與 4 的答案是 1，可知每個節點本身也算是自己的祖先，因此 a 是 b 的祖先時答案就是 a。</p>
+<h4>深度與 <code>up</code> 表</h4>
+<p>節點的深度是它與根節點之間的邊數，根節點的深度為 0。題目保證 e<sub>i</sub> ≤ i-1，也就是上司的編號一定比自己小，依編號由小到大處理時，上司的深度已經先算好，節點 i 的深度等於上司的深度加 1。</p>
+<p>逐層往上走的做法在鏈狀的樹上每筆詢問可能要走 2·10<sup>5</sup> 步，q 筆詢問共約 4·10<sup>10</sup> 步，會超時，因此改用倍增每次跳一大段：</p>
+<ul><li><code>up[j][v]</code> 是節點 v 往上 2<sup>j</sup> 層的祖先，<code>up[0][v]</code> 就是 v 的上司；<code>up[j][v]</code> 由兩次往上 2<sup>j-1</sup> 層組成，依 j 由小到大逐層填表，見技巧總覽〈<a class="inline-link" href="#c06-binary-lifting">倍增</a>〉。</li><li>節點 0 當作根節點上方的虛擬節點：根節點的上司記為 0，<code>up[j][0]</code> 永遠是 0，往上跳超過根節點時停在 0，不會越界。</li><li>深度差最大為 n-1，小於 2<sup>18</sup> = 262144，因此 j 只需要 0 到 17，程式中以 <code>LOG = 18</code> 表示。</li></ul>
+<h4>查詢的兩個步驟</h4>
+<ol><li>調整到同一層：讓 a 是較深的節點，把深度差 <code>diff</code> 寫成二進位，第 j 個位元為 1 就讓 a 往上跳 2<sup>j</sup> 層。例如深度差為 5，二進位是 101，a 先往上跳 1 層，再往上跳 4 層。跳完後若 a 等於 b，代表原本較淺的 b 就是 a 的祖先，立即回傳 b。</li><li>一起往上跳：j 由大到小嘗試，只有 <code>up[j][a]</code> 與 <code>up[j][b]</code> 不同時才讓兩者一起往上跳 2<sup>j</sup> 層；相同代表這一跳會到達 LCA 或更上方，所以不跳。全部嘗試完後，a 與 b 停在 LCA 正下方的兩個子節點，答案是 <code>up[0][a]</code>。</li></ol>
+<p>第 2 步等於從最高位元開始，逐位湊出兩點到 LCA 的層數減 1；為什麼不同才跳就能恰好停在 LCA 正下方，完整的論證與走查見技巧總覽〈<a class="inline-link" href="#c06-lca">LCA 與樹上距離</a>〉。</p>
+<h4>範例推演</h4>
+<p>範例中員工 2、3 的上司是 1，員工 4、5 的上司是 3，員工 1 到 5 的深度依序為 0、1、1、2、2。三筆詢問的過程如下：</p>
+<table><thead><tr><th>詢問</th><th>調整到同一層</th><th>一起往上跳</th><th>答案</th></tr></thead><tbody><tr><td>4、5</td><td>深度相同，不跳</td><td>每個 j 的 <code>up[j][4]</code> 與 <code>up[j][5]</code> 都相同，不跳</td><td><code>up[0][4]</code> = 3</td></tr><tr><td>2、5</td><td>5 往上 1 層到 3</td><td>3 與 2 的上司都是 1，任何一跳都相同，不跳</td><td><code>up[0][3]</code> = 1</td></tr><tr><td>1、4</td><td>4 往上 2 層到 1</td><td>與 1 相等，立即回傳</td><td>1</td></tr></tbody></table>
+<h4>複雜度與實作細節</h4>
+<ul><li>建表需要 O(n log n) 時間，每筆詢問需要 O(log n) 時間，總共約 4·10<sup>5</sup> × 18 ≈ 7.2·10<sup>6</sup> 次運算。</li><li>表格 <code>up</code> 共有 18 × (n+1) 個 <code>int</code>，約 14 MB，在記憶體限制內。</li><li>n = 1 時第二行沒有任何數字，讀取上司的迴圈不會執行，所有詢問的答案都是 1，不需要特別處理。</li><li>輸出多達 2·10<sup>5</sup> 行，<code>endl</code> 每次換行都會 flush 輸出緩衝區，明顯拖慢速度，因此詢問的答案改用 <code>"\n"</code> 換行，見第 01 堂〈<a class="inline-link" href="cses_01_introductory.html#c01-io">輸入輸出加速與多筆測資</a>〉。</li></ul>
+        </div>
       </details>
       <details class="collapse cses-fold">
         <summary>AC 程式 <span class="collapse-tag">C++ · 48 行</span></summary>
@@ -595,8 +784,23 @@ vector&lt;<span class="tk-kw">int</span>&gt; depth;
 2</pre></div></div>
       
       <details class="collapse cses-fold">
-        <summary>解題思路 <span class="collapse-tag">24 個重點</span></summary>
-        <div class="collapse-body"><ul class="cses-ideas"><li>樹上任兩點之間只有一條路徑，兩點的距離就是這條路徑上的邊數。</li><li>每筆詢問都從 a 走訪整棵樹找 b，q 筆詢問總共可能要做約 4·10<sup>10</sup> 次，會超時，因此需要能快速回答每筆詢問的做法。</li><li>任選節點 1 當作根，把樹變成有根樹，節點的深度是它與根之間的邊數。</li><li>設 c 為 a 與 b 的 LCA，也就是最低共同祖先，指兩者的共同祖先中深度最大的節點，a 到 b 的路徑會先從 a 往上走到 c，再從 c 往下走到 b。</li><li>a 往上走到 c 需要 <code>depth[a] - depth[c]</code> 步，c 往下走到 b 需要 <code>depth[b] - depth[c]</code> 步，因此距離為 <code>depth[a] + depth[b] - 2 * depth[c]</code>。</li><li>範例中 2 與 5 的 LCA 是 1，三者的深度分別為 1、2、0，距離為 1 + 2 - 2 × 0 = 3。</li><li>問題因此轉換成快速求出兩點的 LCA。</li><li>樹以鄰接串列儲存，也就是對每個節點記錄與它相鄰的所有節點。</li><li>深度與父節點用 BFS 求出，BFS 也就是廣度優先搜尋，從根開始一層一層往外拜訪節點，子節點的深度等於父節點的深度加 1。</li><li>樹上沒有環，從根往外拜訪時，與節點 v 相鄰的節點中只有父節點已經拜訪過，因此只需要跳過父節點，不需要另外記錄哪些節點拜訪過。</li><li>LCA 用倍增求出，倍增也就是預先算出每個節點往上 2<sup>j</sup> 層的祖先，查詢時把要走的層數拆成 2 的冪次相加，每次跳一大段。</li><li>以 <code>up[j][v]</code> 表示節點 v 往上 2<sup>j</sup> 層的祖先，<code>up[0][v]</code> 就是 BFS 求出的父節點。</li><li>往上 2<sup>j</sup> 層等於先往上 2<sup>j-1</sup> 層、再往上 2<sup>j-1</sup> 層，因此 <code>up[j][v] = up[j - 1][up[j - 1][v]]</code>，依 j 由小到大逐層填表。</li><li>根節點的父節點記為 0，節點 0 當作根節點上方的虛擬節點，<code>up[j][0]</code> 永遠是 0，往上跳超過根節點時會停在 0，不會越界。</li><li>深度最大為 n-1，小於 2<sup>18</sup> = 262144，因此 j 只需要 0 到 17，程式中以 <code>LOG = 18</code> 表示。</li><li>求 LCA 時先讓 a 是較深的節點，把深度差 <code>diff</code> 寫成二進位，第 j 個位元為 1 就讓 a 往上跳 2<sup>j</sup> 層，跳完後 a 與 b 位於同一層。</li><li>此時若 a 等於 b，代表原本較淺的 b 就是 a 的祖先，LCA 就是 b。</li><li>否則設 k 為兩者往上到 LCA 的層數，兩者各自往上 t 層所到的節點，在 t 小於 k 時一定不同，在 t 大於等於 k 時一定相同。</li><li>目標是讓兩者一起往上恰好 k-1 層，因此讓 j 由大到小嘗試，<code>up[j][a]</code> 與 <code>up[j][b]</code> 不同時才一起往上跳 2<sup>j</sup> 層，相同代表這一跳會到達 LCA 或更上方，所以不跳。</li><li>這個過程等於從最高位元開始逐位湊出 k-1，最後 a 與 b 停在 LCA 正下方的兩個子節點，LCA 是 <code>up[0][a]</code>。</li><li>BFS 需要 O(n) 時間，建表需要 O(n log n) 時間，每筆詢問需要 O(log n) 時間，總共約 4·10<sup>5</sup> × 18 ≈ 7.2·10<sup>6</sup> 次運算，不會超時。</li><li>距離最大為 n-1，<code>int</code> 即可容納。</li><li>輸入與輸出都多達 2·10<sup>5</sup> 行，需關閉同步以加快讀寫。</li><li><code>endl</code> 除了換行還會 flush 輸出緩衝區，也就是立刻把緩衝區的內容寫出，輸出多達 2·10<sup>5</sup> 行時每行都 flush 會明顯拖慢速度，因此這裡改用 <code>"\n"</code>。</li></ul></div>
+        <summary>解題思路 <span class="collapse-tag">約 3 分鐘</span></summary>
+        <div class="collapse-body cses-ideas2">
+<p>樹上兩點之間只有一條路徑，距離就是這條路徑上的邊數。以節點 1 為根，a 到 b 的路徑會先往上走到兩者的 LCA c，再往下走到 b，因此距離可以由三個深度算出：<code>depth[a] + depth[b] - 2 * depth[c]</code>。程式先以 BFS 求出深度與父節點、建立倍增表，每筆詢問再以 O(log n) 時間求出 LCA。</p>
+<h4>把距離轉成 LCA</h4>
+<p>每筆詢問都從 a 出發走訪整棵樹尋找 b，單筆需要 O(n) 時間，q 筆詢問總共可能要做約 4·10<sup>10</sup> 次，會超時，因此需要能快速回答每筆詢問的做法。</p>
+<p>LCA 是兩點的共同祖先中深度最大的節點。從 a 往上到 c 經過 <code>depth[a] - depth[c]</code> 條邊，從 c 往下到 b 經過 <code>depth[b] - depth[c]</code> 條邊，相加即得上面的公式，見技巧總覽〈<a class="inline-link" href="#c06-lca">LCA 與樹上距離</a>〉。a 等於 b，或其中一點是另一點的祖先時，LCA 就是較淺的那一點，公式同樣成立。深度可以預先算好，問題因此轉換成快速求出兩點的 LCA。</p>
+<h4>以倍增求 LCA</h4>
+<p>程式分成三個步驟：</p>
+<ol><li>樹以鄰接串列 <code>adj</code> 儲存。以節點 1 為根做 BFS，父節點直接存進 <code>up[0]</code>，子節點的深度 <code>depth</code> 等於父節點的深度加 1。樹上沒有環，與 v 相鄰的節點中只有父節點已經拜訪過，因此只需跳過 <code>up[0][v]</code>，不必另外記錄拜訪標記，見技巧總覽〈<a class="inline-link" href="#c06-tree-traversal">樹的儲存與走訪</a>〉。</li><li>依 j 由小到大建立倍增表，<code>up[j][v]</code> 是 v 往上 2<sup>j</sup> 層的祖先，由兩段 2<sup>j-1</sup> 層的跳躍組成，也就是 <code>up[j][v] = up[j - 1][up[j - 1][v]]</code>。根的父節點記為 0，<code>up[j][0]</code> 一律為 0，往上跳過根時會停在 0，不會越界，見技巧總覽〈<a class="inline-link" href="#c06-binary-lifting">倍增</a>〉。</li><li>每筆詢問以 <code>lca(a, b)</code> 求出 c 再代入公式。<code>lca</code> 先讓較深的點依深度差的二進位往上跳到同一層，此時兩點相等就直接回傳；否則 j 由大到小嘗試，兩點往上 2<sup>j</sup> 層後仍不相同才一起跳，最後兩點停在 LCA 的正下方，回傳 <code>up[0][a]</code>。兩個步驟的正確性見技巧總覽〈<a class="inline-link" href="#c06-lca">LCA 與樹上距離</a>〉。</li></ol>
+<p><code>lca</code> 與 <a class="inline-link" href="#p1688">Company Queries II</a> 的函式完全相同。該題直接給出每位員工的上司，本題只給無向的邊，所以多了第 1 步的 BFS。</p>
+<h4>範例推演</h4>
+<p>以節點 1 為根時，節點 2、3 的深度為 1，節點 4、5 的深度為 2。三筆詢問的 LCA 都是深度 0 的節點 1：</p>
+<table><thead><tr><th>詢問</th><th>兩點的深度</th><th><code>lca</code> 的過程</th><th>距離</th></tr></thead><tbody><tr><td>1、3</td><td>0、1</td><td>節點 3 往上 1 層到節點 1，與另一點相等，直接回傳 1</td><td>0 + 1 - 2 × 0 = 1</td></tr><tr><td>2、5</td><td>1、2</td><td>節點 5 往上 1 層到節點 3；<code>up[j][3]</code> 與 <code>up[j][2]</code> 對每個 j 都相同，不跳，回傳 <code>up[0][3]</code> = 1</td><td>1 + 2 - 2 × 0 = 3</td></tr><tr><td>1、4</td><td>0、2</td><td>節點 4 往上 2 層到節點 1，與另一點相等，直接回傳 1</td><td>0 + 2 - 2 × 0 = 2</td></tr></tbody></table>
+<p>第一筆與第三筆詢問中，節點 1 是另一點的祖先，<code>lca</code> 在調整到同一層時就結束；第二筆才需要嘗試一起往上跳。三個距離與範例輸出相符。</p>
+<h4>複雜度與實作細節</h4>
+<ul><li>BFS 需要 O(n) 時間，建表需要 O(n log n) 時間，每筆詢問需要 O(log n) 時間；n 與 q 最大時總共約 4·10<sup>5</sup> × 18 ≈ 7.2·10<sup>6</sup> 次運算。</li><li>深度最大為 n-1，小於 2<sup>18</sup> = 262144，j 只需要 0 到 17，因此 <code>LOG = 18</code>。</li><li>距離最大為 n-1，<code>int</code> 即可容納。</li><li>輸出多達 2·10<sup>5</sup> 行，每行都用 <code>endl</code> 會反覆 flush 輸出緩衝區而明顯拖慢速度，因此改用 <code>"\n"</code>，見第 01 堂〈<a class="inline-link" href="cses_01_introductory.html#c01-io">輸入輸出加速與多筆測資</a>〉。</li></ul>
+        </div>
       </details>
       <details class="collapse cses-fold">
         <summary>AC 程式 <span class="collapse-tag">C++ · 66 行</span></summary>
@@ -696,8 +900,26 @@ vector&lt;<span class="tk-kw">int</span>&gt; depth;
 1 4</pre></div><div class="cses-sample"><div class="cses-sample-head">Output</div><pre>3 1 3 1 1</pre></div></div>
       
       <details class="collapse cses-fold">
-        <summary>解題思路 <span class="collapse-tag">30 個重點</span></summary>
-        <div class="collapse-body"><ul class="cses-ideas"><li>路徑包含兩個端點本身，例如範例中 2 到 5 的路徑包含節點 2、1、3、5。</li><li>逐條路徑把經過的節點各加 1，每條路徑最多有 n 個節點，總共可能要做約 m × n = 4·10<sup>10</sup> 次，會超時。</li><li>改用樹上的差分，差分在陣列上的用法是把「區間內每個位置都加 1」改成只在區間兩端各做一個記號，最後用一次累加還原出每個位置的值，樹上也可以用類似的方式。</li><li>任選節點 1 當作根，在每個節點放一個標記值 <code>diff[v]</code>，並規定節點 v 的答案等於 v 的子樹中所有標記值的總和。</li><li>節點 x 在 v 的子樹中，等價於 v 位在 x 到根的路徑上，因此在 x 加 1，等於讓 x 到根的路徑上每個節點的答案都加 1。</li><li>設 c 為 a 與 b 的 LCA，也就是最低共同祖先，指兩者的共同祖先中深度最大的節點，a 到 b 的路徑由 a 往上走到 c、再由 c 往下走到 b 組成。</li><li>在 a 與 b 各加 1 後，a 到根與 b 到根的路徑都加了 1，其中 c 與 c 以上的節點被加了兩次。</li><li>在 c 減 1 後，c 與 c 以上的節點變成只加 1。</li><li>在 c 的父節點減 1 後，c 以上的節點變成不加，只剩 a 到 b 路徑上的節點各加 1。</li><li>根節點沒有父節點，程式中把根的父節點記為虛擬節點 0，減在 <code>diff[0]</code> 上不影響任何答案。</li><li>以範例中 2 到 5 的路徑為例，LCA 是 1，在節點 2、5 各加 1，節點 1 與虛擬節點 0 各減 1，子樹總和為 1 的節點恰好是 2、1、3、5。</li><li>a 等於 b，或 a 是 b 的祖先時，c 會是 a 本身，同樣的標記方式仍然正確，不需要特別處理。</li><li>樹以鄰接串列儲存，也就是對每個節點記錄與它相鄰的所有節點。</li><li>全部路徑標記完後，還要算出每個節點的子樹總和，子樹總和等於自己的標記值加上所有子節點的子樹總和，因此要先算完子節點，再算父節點。</li><li>以節點 1 為根做 BFS，BFS 也就是廣度優先搜尋，從根開始一層一層往外拜訪，拜訪順序存在 <code>order</code> 裡，父節點一定排在子節點前面。</li><li>實作上直接把 <code>order</code> 當作佇列，用索引 <code>i</code> 依序往後讀，讀到的節點把子節點接到 <code>order</code> 尾端，BFS 結束時 <code>order</code> 就是完整的拜訪順序。</li><li>樹上沒有環，從根往外拜訪時，與節點 v 相鄰的節點中只有父節點已經拜訪過，因此只需要跳過父節點，不需要另外記錄哪些節點拜訪過。</li><li>依 <code>order</code> 倒過來處理，處理到節點 v 時它的子節點都已經處理完，把 <code>diff[v]</code> 加到父節點上，全部處理完後 <code>diff[v]</code> 就是 v 的答案。</li><li>LCA 用倍增求出，倍增也就是預先算出每個節點往上 2<sup>j</sup> 層的祖先，查詢時把要走的層數拆成 2 的冪次相加，每次跳一大段。</li><li>以 <code>up[j][v]</code> 表示節點 v 往上 2<sup>j</sup> 層的祖先，<code>up[0][v]</code> 是 BFS 求出的父節點。</li><li>往上 2<sup>j</sup> 層等於先往上 2<sup>j-1</sup> 層、再往上 2<sup>j-1</sup> 層，因此 <code>up[j][v] = up[j - 1][up[j - 1][v]]</code>，依 j 由小到大逐層填表。</li><li>虛擬節點 0 的祖先永遠是 0，往上跳超過根節點時會停在 0，不會越界。</li><li>深度最大為 n-1，小於 2<sup>18</sup> = 262144，因此 j 只需要 0 到 17，程式中以 <code>LOG = 18</code> 表示。</li><li>求 LCA 時先讓 a 是較深的節點，把深度差 <code>diff</code> 寫成二進位，第 j 個位元為 1 就讓 a 往上跳 2<sup>j</sup> 層，跳完後 a 與 b 位於同一層。</li><li>此時若 a 等於 b，代表原本較淺的 b 就是 a 的祖先，LCA 就是 b。</li><li>否則讓 j 由大到小嘗試，<code>up[j][a]</code> 與 <code>up[j][b]</code> 不同時才一起往上跳 2<sup>j</sup> 層，相同代表這一跳會到達 LCA 或更上方，所以不跳。</li><li>這個過程從最高位元開始逐位湊出兩者到 LCA 的層數減 1，最後 a 與 b 停在 LCA 正下方的兩個子節點，LCA 是 <code>up[0][a]</code>。</li><li>建表需要 O(n log n) 時間，每條路徑求 LCA 需要 O(log n) 時間，總共約 4·10<sup>5</sup> × 18 ≈ 7.2·10<sup>6</sup> 次運算，不會超時。</li><li>每個節點的答案最多為 m，<code>int</code> 即可容納。</li><li>輸入多達 4·10<sup>5</sup> 行，需關閉同步以加快讀取。</li></ul></div>
+        <summary>解題思路 <span class="collapse-tag">約 3 分鐘</span></summary>
+        <div class="collapse-body cses-ideas2">
+<p>路徑包含兩個端點本身，例如範例中 2 到 5 的路徑包含節點 2、1、3、5。本題以樹上差分處理：每條路徑只在四個節點做標記，a、b 各加 1，兩者的 LCA c 與 c 的父節點各減 1；全部路徑標記完後由下往上累加，每個節點的子樹標記總和就是包含它的路徑數。</p>
+<h4>用四個標記取代逐點加值</h4>
+<p>逐條路徑把經過的節點各加 1，每條路徑最多有 n 個節點，總共可能要做約 m × n = 4·10<sup>10</sup> 次，會超時。</p>
+<p>陣列上的差分把「區間內每個位置都加 1」改成只在區間兩端各做一個記號，最後以一次累加還原，樹上則把累加換成子樹總和。以節點 1 為根，每個節點放一個標記值 <code>diff[v]</code>，並規定 v 的答案是 v 子樹中所有標記值的總和。x 到根的路徑上每個節點的子樹都包含 x，所以在 x 加 1，等於讓這條路徑上每個節點的答案都加 1。</p>
+<p>設 c 為 a 與 b 的 LCA，也就是兩者的共同祖先中深度最大的節點，a 到 b 的路徑是 a 往上走到 c、c 往下走到 b 這兩段。a、b 各加 1 之後，c 與 c 上方的節點都被算了兩次；c 減 1 讓它們只剩一次，c 的父節點再減 1，c 上方的節點就不再被計入，最後恰好是 a 到 b 路徑上的每個節點各加 1，推導見技巧總覽〈<a class="inline-link" href="#c06-tree-diff">樹上差分</a>〉。</p>
+<p>以下兩種情況不需要另外處理：</p>
+<ul><li>a 等於 b，或 a 是 b 的祖先時，c 就是 a 本身，a 的加 1 與 c 的減 1 互相抵銷，標記的結果仍然正確。</li><li>c 是根時，c 的父節點是根節點上方的虛擬節點 0，第二個減 1 落在 <code>diff[0]</code>，它不屬於任何節點的子樹，不影響答案。</li></ul>
+<h4>求 LCA 與累加子樹總和</h4>
+<ul><li>樹以鄰接串列 <code>adj</code> 儲存，BFS 求父節點 <code>up[0]</code> 與深度 <code>depth</code> 的方式與 <a class="inline-link" href="#p1135">Distance Queries</a> 相同，差別在於改用 <code>order</code> 同時當作佇列與拜訪順序：以索引 <code>i</code> 由前往後讀，讀到的節點把子節點接到 <code>order</code> 尾端，BFS 結束時 <code>order</code> 就是完整的拜訪順序，父節點一定排在子節點前面。</li><li>倍增表與 <code>lca</code> 函式也與 <a class="inline-link" href="#p1135">Distance Queries</a> 相同，原理見技巧總覽〈<a class="inline-link" href="#c06-binary-lifting">倍增</a>〉與〈<a class="inline-link" href="#c06-lca">LCA 與樹上距離</a>〉。</li><li>子樹總和要先算完子節點再算父節點，因此全部路徑標記完後依 <code>order</code> 倒序處理：處理到節點 v 時它的子節點都已處理完，把 <code>diff[v]</code> 加到父節點 <code>diff[up[0][v]]</code> 上，最後 <code>diff[v]</code> 就是 v 的答案，這種由下往上的順序見技巧總覽〈<a class="inline-link" href="#c06-tree-traversal">樹的儲存與走訪</a>〉。</li></ul>
+<h4>範例推演</h4>
+<p>三條路徑的 LCA 都是根節點 1，它的父節點是虛擬節點 0：</p>
+<table><thead><tr><th>路徑</th><th>LCA c</th><th>加 1</th><th>減 1</th></tr></thead><tbody><tr><td>1 到 3</td><td>1</td><td><code>diff[1]</code>、<code>diff[3]</code></td><td><code>diff[1]</code>、<code>diff[0]</code></td></tr><tr><td>2 到 5</td><td>1</td><td><code>diff[2]</code>、<code>diff[5]</code></td><td><code>diff[1]</code>、<code>diff[0]</code></td></tr><tr><td>1 到 4</td><td>1</td><td><code>diff[1]</code>、<code>diff[4]</code></td><td><code>diff[1]</code>、<code>diff[0]</code></td></tr></tbody></table>
+<p>路徑 1 到 3 與 1 到 4 的 a 就是 LCA，加 1 與減 1 在節點 1 互相抵銷。標記完後 <code>diff[0]</code> 為 -3，不會輸出。BFS 的順序是 1、2、3、4、5，倒序處理時節點 5、4 的值先加到節點 3，節點 3、2 的值再加到節點 1：</p>
+<table><thead><tr><th>節點</th><th>1</th><th>2</th><th>3</th><th>4</th><th>5</th></tr></thead><tbody><tr><td>標記值</td><td>-1</td><td>1</td><td>1</td><td>1</td><td>1</td></tr><tr><td>子樹總和</td><td>-1 + 1 + 3 = 3</td><td>1</td><td>1 + 1 + 1 = 3</td><td>1</td><td>1</td></tr></tbody></table>
+<p>子樹總和 3、1、3、1、1 與範例輸出相符。</p>
+<h4>複雜度與實作細節</h4>
+<ul><li>建表需要 O(n log n) 時間，每條路徑求 LCA 需要 O(log n) 時間，最後的累加只需 O(n)；n 與 m 最大時總共約 4·10<sup>5</sup> × 18 ≈ 7.2·10<sup>6</sup> 次運算。</li><li>深度最大為 n-1，小於 2<sup>18</sup> = 262144，因此 <code>LOG = 18</code>。</li><li>每個節點的答案最多為 m，<code>int</code> 即可容納。</li></ul>
+        </div>
       </details>
       <details class="collapse cses-fold">
         <summary>AC 程式 <span class="collapse-tag">C++ · 75 行</span></summary>
@@ -812,8 +1034,24 @@ vector&lt;<span class="tk-kw">int</span>&gt; depth;
 10</pre></div></div>
       
       <details class="collapse cses-fold">
-        <summary>解題思路 <span class="collapse-tag">20 個重點</span></summary>
-        <div class="collapse-body"><ul class="cses-ideas"><li>每次詢問都走訪整棵子樹求和，子樹最多有 n 個節點，q 筆詢問總共可能要做約 4·10<sup>10</sup> 次，會超時。</li><li>樹以鄰接串列儲存，也就是對每個節點記錄與它相鄰的所有節點。</li><li>DFS 也就是深度優先搜尋，從根出發，每到一個節點就先把它的子樹全部走完，再回到父節點。</li><li>樹壓平是依 DFS 第一次拜訪節點的順序替節點重新編號，節點 v 的新編號記為 <code>tin[v]</code>。</li><li>DFS 進入 v 之後，會把 v 的子樹全部走完才離開 v，這段期間拿到編號的節點恰好是 v 子樹中的節點，所以 v 的子樹會拿到一段連續的編號。</li><li>這段編號從 <code>tin[v]</code> 開始，離開 v 時目前用到的最大編號 <code>timer</code> 就是這段的結尾，記為 <code>tout[v]</code>。</li><li>範例中依 1、2、3、4、5 的順序拜訪，節點 3 的子樹包含 3、4、5，新編號恰好是連續的 3 到 5。</li><li>把每個節點的值放在新編號的位置上，樹就壓平成一個長度為 n 的陣列，子樹總和變成陣列上區間 <code>tin[s]</code> 到 <code>tout[s]</code> 的總和。</li><li>問題因此變成單點修改與區間總和查詢，可以用 BIT 處理，BIT 又稱樹狀數組，可以在 O(log n) 時間內完成單點加值與前綴和查詢。</li><li><code>bit[i]</code> 負責一段以 i 結尾、長度為 <code>i &amp; -i</code> 的區間，<code>i &amp; -i</code> 取出 i 的二進位中最低位的 1，例如 12 的二進位是 1100，<code>12 &amp; -12</code> 是 4。</li><li>加值時 i 每次加上 <code>i &amp; -i</code>，跳到下一個包含位置 i 的區間，查詢前綴和時 i 每次減去 <code>i &amp; -i</code>，跳到前一段區間，兩者都只需要 O(log n) 步。</li><li>區間 l 到 r 的總和等於兩個前綴和相減，也就是 <code>query(r) - query(l - 1)</code>。</li><li>新編號從 1 開始，恰好對應 BIT 的位置 1 到 n，<code>tin[s]</code> 為 1 時 <code>query(0)</code> 不進入迴圈，回傳 0，結果仍然正確。</li><li>將節點 s 的值改為 x 時，BIT 只支援加值，因此在位置 <code>tin[s]</code> 加上新舊值的差 <code>x - val[s]</code>，再把 <code>val[s]</code> 更新為 x。</li><li>DFS 以遞迴實作，鏈狀的樹遞迴深度可達 2·10<sup>5</sup>，CSES 的 stack 足夠大，可以正常執行。</li><li>Linux 預設的 stack 只有 8 MB，本機測試鏈狀的樹時可能發生 stack overflow，可先執行 <code>ulimit -s unlimited</code> 放寬限制。</li><li>DFS 需要 O(n) 時間，建立 BIT 需要 O(n log n) 時間，每筆詢問需要 O(log n) 時間，總共約 4·10<sup>5</sup> × 18 ≈ 7.2·10<sup>6</sup> 次運算，不會超時。</li><li>子樹總和最大約 2·10<sup>5</sup> × 10<sup>9</sup> = 2·10<sup>14</sup>，超過 <code>int</code> 的範圍，BIT 與答案需使用 <code>long long</code>。</li><li>輸入與輸出都多達 2·10<sup>5</sup> 行，需關閉同步以加快讀寫。</li><li><code>endl</code> 除了換行還會 flush 輸出緩衝區，也就是立刻把緩衝區的內容寫出，輸出多達 2·10<sup>5</sup> 行時每行都 flush 會明顯拖慢速度，因此這裡改用 <code>"\n"</code>。</li></ul></div>
+        <summary>解題思路 <span class="collapse-tag">約 3 分鐘</span></summary>
+        <div class="collapse-body cses-ideas2">
+<p>以 DFS 第一次拜訪節點的順序重新編號後，每棵子樹的節點會拿到一段連續的新編號，子樹總和因此變成陣列上的區間總和。問題成為單點修改與區間總和查詢，交給又稱樹狀數組的 BIT 處理，每筆詢問只需要 O(log n) 時間。</p>
+<h4>把子樹換成區間</h4>
+<p>每次詢問都走訪整棵子樹求和，子樹最多有 n 個節點，q 筆詢問總共可能要做約 4·10<sup>10</sup> 次，會超時。</p>
+<p>樹以鄰接串列 <code>adj</code> 儲存。<code>dfs</code> 每進入一個節點，就把 <code>timer</code> 加 1 當作它的新編號 <code>tin[v]</code>。DFS 一旦進入 v，要把 v 的子樹全部走完才會離開，v 子樹中的節點因此在這段時間內連續拿到編號；離開 v 時的 <code>timer</code> 正是最後一個編號，記為 <code>tout[v]</code>。這種重新編號的技巧稱為樹壓平，見技巧總覽〈<a class="inline-link" href="#c06-euler-tour">樹壓平</a>〉。</p>
+<p>節點 v 的值放到陣列的第 <code>tin[v]</code> 格之後，節點 s 的子樹總和便等於這個陣列從第 <code>tin[s]</code> 格到第 <code>tout[s]</code> 格的總和。</p>
+<h4>以 BIT 維護區間總和</h4>
+<p>BIT 支援單點加值與前綴和查詢，兩者都只需要 O(log n) 時間，運作方式見第 05 堂〈<a class="inline-link" href="cses_05_range_queries.html#c05-bit">BIT</a>〉。套用到本題的方式如下：</p>
+<ul><li>新編號從 1 開始，恰好對應 BIT 的位置 1 到 n。建立時對每個節點 v 呼叫一次 <code>add(tin[v], val[v])</code>。</li><li>子樹總和是兩個前綴和相減，也就是 <code>query(tout[s]) - query(tin[s] - 1)</code>。<code>tin[s]</code> 為 1 時 <code>query(0)</code> 不進入迴圈，回傳 0，結果仍然正確。</li><li>BIT 只支援加值，修改詢問 <code>1 s x</code> 改成在位置 <code>tin[s]</code> 加上差值 <code>x - val[s]</code>，再把 <code>val[s]</code> 更新為 x，因此 <code>val</code> 必須隨時保存每個節點目前的值。</li></ul>
+<h4>範例推演</h4>
+<p>範例的 DFS 依 1、2、3、4、5 的順序拜訪，新編號恰好與原編號相同：</p>
+<table><thead><tr><th>節點</th><th>1</th><th>2</th><th>3</th><th>4</th><th>5</th></tr></thead><tbody><tr><td>值</td><td>4</td><td>2</td><td>5</td><td>2</td><td>1</td></tr><tr><td><code>tin</code></td><td>1</td><td>2</td><td>3</td><td>4</td><td>5</td></tr><tr><td><code>tout</code></td><td>5</td><td>2</td><td>5</td><td>4</td><td>5</td></tr></tbody></table>
+<p>節點 3 的子樹包含 3、4、5，對應位置 3 到 5。三筆詢問的處理如下：</p>
+<table><thead><tr><th>詢問</th><th>處理方式</th><th>結果</th></tr></thead><tbody><tr><td><code>2 3</code></td><td>查詢位置 3 到 5 的總和</td><td>5 + 2 + 1 = 8</td></tr><tr><td><code>1 5 3</code></td><td>在位置 <code>tin[5]</code> = 5 加上 <code>x - val[5]</code> = 3 - 1 = 2，再把 <code>val[5]</code> 改為 3</td><td>不輸出</td></tr><tr><td><code>2 3</code></td><td>再次查詢位置 3 到 5 的總和</td><td>5 + 2 + 3 = 10</td></tr></tbody></table>
+<h4>複雜度與實作細節</h4>
+<ul><li>DFS 需要 O(n) 時間，建立 BIT 需要 n 次 <code>add</code>，共 O(n log n)，每筆詢問需要 O(log n) 時間；n 與 q 最大時總共約 4·10<sup>5</sup> × 18 ≈ 7.2·10<sup>6</sup> 次運算。</li><li>一棵子樹最多有 2·10<sup>5</sup> 個節點，每個值最大 10<sup>9</sup>，總和可達 2·10<sup>14</sup>，超過 <code>int</code> 的範圍，因此 <code>bit</code> 與 <code>query</code> 的回傳值使用 <code>llt</code>。差值 <code>x - val[s]</code> 介於 -10<sup>9</sup> 與 10<sup>9</sup> 之間，以 <code>int</code> 計算不會溢位。</li><li><code>dfs</code> 以遞迴實作，鏈狀的樹遞迴深度可達 2·10<sup>5</sup>，CSES 上可以正常執行，本機測試的注意事項見技巧總覽〈<a class="inline-link" href="#c06-tree-traversal">樹的儲存與走訪</a>〉。</li><li>輸出多達 2·10<sup>5</sup> 行，每行都用 <code>endl</code> 會反覆 flush 輸出緩衝區而明顯拖慢速度，因此改用 <code>"\n"</code>，見第 01 堂〈<a class="inline-link" href="cses_01_introductory.html#c01-io">輸入輸出加速與多筆測資</a>〉。</li></ul>
+        </div>
       </details>
       <details class="collapse cses-fold">
         <summary>AC 程式 <span class="collapse-tag">C++ · 72 行</span></summary>
@@ -925,8 +1163,22 @@ vector&lt;<span class="tk-kw">llt</span>&gt; bit;  <span class="tk-cm">// 總和
 8</pre></div></div>
       
       <details class="collapse cses-fold">
-        <summary>解題思路 <span class="collapse-tag">25 個重點</span></summary>
-        <div class="collapse-body"><ul class="cses-ideas"><li>每次詢問都從 s 往上走到根求和，鏈狀的樹路徑長度可達 2·10<sup>5</sup>，q 筆詢問總共可能要做約 4·10<sup>10</sup> 次，會超時。</li><li>換個角度看，節點 v 的值會算進 v 子樹中每個節點的答案，因為正是這些節點到根的路徑會經過 v。</li><li>因此 v 的值改變 d，等於 v 子樹中每個節點的答案都改變 d，問題變成子樹整體加值、查詢單一節點的值。</li><li>樹以鄰接串列儲存，也就是對每個節點記錄與它相鄰的所有節點。</li><li>DFS 也就是深度優先搜尋，從根出發，每到一個節點就先把它的子樹全部走完，再回到父節點。</li><li>樹壓平是依 DFS 第一次拜訪節點的順序替節點重新編號，節點 v 的新編號記為 <code>tin[v]</code>。</li><li>DFS 進入 v 之後，會把 v 的子樹全部走完才離開 v，這段期間拿到編號的節點恰好是 v 子樹中的節點，所以 v 的子樹會拿到一段連續的編號。</li><li>這段編號從 <code>tin[v]</code> 開始，離開 v 時目前用到的最大編號 <code>timer</code> 就是這段的結尾，記為 <code>tout[v]</code>。</li><li>把節點 v 的答案放在新編號 <code>tin[v]</code> 的位置上，子樹整體加值變成區間 <code>tin[v]</code> 到 <code>tout[v]</code> 加值，查詢節點 s 變成查詢位置 <code>tin[s]</code> 的值。</li><li>區間加值、單點查詢可以用差分處理，差分陣列記錄每個位置與前一個位置的差，區間 l 到 r 全部加 d 時，只需要在位置 l 加 d、在位置 r+1 減 d。</li><li>某個位置的值等於差分陣列從開頭到該位置的前綴和，因此把差分陣列存在 BIT 裡，區間加值與單點查詢都能快速完成。</li><li>BIT 又稱樹狀數組，可以在 O(log n) 時間內完成單點加值與前綴和查詢。</li><li>新編號從 1 開始，恰好對應 BIT 的位置 1 到 n。</li><li><code>bit[i]</code> 負責一段以 i 結尾、長度為 <code>i &amp; -i</code> 的區間，<code>i &amp; -i</code> 取出 i 的二進位中最低位的 1，例如 12 的二進位是 1100，<code>12 &amp; -12</code> 是 4。</li><li>加值時 i 每次加上 <code>i &amp; -i</code>，跳到下一個包含位置 i 的區間，查詢前綴和時 i 每次減去 <code>i &amp; -i</code>，跳到前一段區間，兩者都只需要 O(log n) 步。</li><li>一開始所有答案都是 0，對每個節點 v 把區間 <code>tin[v]</code> 到 <code>tout[v]</code> 加上 v 的值，即可建立初始狀態。</li><li>將節點 s 的值改為 x 時，對區間 <code>tin[s]</code> 到 <code>tout[s]</code> 加上新舊值的差 <code>x - val[s]</code>，再把 <code>val[s]</code> 更新為 x。</li><li>範例中節點 3 的子樹包含 3、4、5，把節點 3 的值從 5 改為 2 後，節點 3、4、5 的答案都減少 3，節點 4 的答案從 11 變成 8。</li><li>區間右端 <code>tout[v]</code> 等於 n 時，<code>rangeAdd</code> 會在位置 n+1 減值，這個位置超出 BIT 的範圍，<code>add</code> 的迴圈條件 <code>i &lt;= n</code> 會直接略過，而查詢最多只到位置 n，不受影響。</li><li>DFS 以遞迴實作，鏈狀的樹遞迴深度可達 2·10<sup>5</sup>，CSES 的 stack 足夠大，可以正常執行。</li><li>Linux 預設的 stack 只有 8 MB，本機測試鏈狀的樹時可能發生 stack overflow，可先執行 <code>ulimit -s unlimited</code> 放寬限制。</li><li>DFS 需要 O(n) 時間，建立初始狀態需要 2n 次 BIT 加值，每筆詢問最多 2 次 BIT 操作，每次操作需要 O(log n) 時間，總共不超過約 8·10<sup>5</sup> × 18 ≈ 1.5·10<sup>7</sup> 次運算，不會超時。</li><li>路徑總和最大約 2·10<sup>5</sup> × 10<sup>9</sup> = 2·10<sup>14</sup>，超過 <code>int</code> 的範圍，BIT 與答案需使用 <code>long long</code>。</li><li>輸入與輸出都多達 2·10<sup>5</sup> 行，需關閉同步以加快讀寫。</li><li><code>endl</code> 除了換行還會 flush 輸出緩衝區，也就是立刻把緩衝區的內容寫出，輸出多達 2·10<sup>5</sup> 行時每行都 flush 會明顯拖慢速度，因此這裡改用 <code>"\n"</code>。</li></ul></div>
+        <summary>解題思路 <span class="collapse-tag">約 3 分鐘</span></summary>
+        <div class="collapse-body cses-ideas2">
+<p>節點 s 的答案是根到 s 的路徑總和。反過來從每個值的角度看，節點 v 的值會出現在 v 子樹內每個節點的答案中，所以修改一個節點的值，等於把整棵子樹的答案加上同一個差值，查詢則是讀取單一節點的答案。以樹壓平把子樹換成區間後，再把差分存進 BIT，也就是樹狀數組，區間加值與單點查詢都只需要 O(log n) 時間。</p>
+<h4>每個值影響一整棵子樹</h4>
+<p>每次詢問都從 s 往上走到根求和，鏈狀的樹路徑長度可達 2·10<sup>5</sup>，q 筆詢問總共可能要做約 4·10<sup>10</sup> 次，會超時。</p>
+<p>節點 s 的答案包含節點 v 的值，條件是 s 往根走的路上會經過 v，也就是 s 位在 v 的子樹中。因此 v 的值改變 d 時，受影響的恰好是 v 子樹中的每個節點，它們的答案都改變 d，子樹以外的答案不變。把每個節點的答案當成要維護的數值，修改就成為子樹整體加值，查詢成為讀取一個節點目前的數值。</p>
+<h4>區間加值、單點查詢</h4>
+<ul><li>樹壓平：樹以鄰接串列 <code>adj</code> 儲存，<code>dfs</code> 與 <a class="inline-link" href="#p1137">Subtree Queries</a> 相同，依第一次拜訪的順序給出新編號 <code>tin[v]</code>，v 的子樹恰好占據新編號 <code>tin[v]</code> 到 <code>tout[v]</code>，見技巧總覽〈<a class="inline-link" href="#c06-euler-tour">樹壓平</a>〉。節點 v 的答案放在位置 <code>tin[v]</code>，子樹加值就成為區間加值，查詢 s 就是讀取位置 <code>tin[s]</code>。</li><li>差分：差分記錄每個位置與前一個位置的差。整段 l 到 r 都加 d 時，相鄰兩數的差只在兩處改變，在差分的位置 l 加 d、位置 r+1 減 d 即可；某個位置的值則是差分從開頭累加到該位置的結果，見第 05 堂〈<a class="inline-link" href="cses_05_range_queries.html#c05-prefix-sum">前綴和與差分</a>〉。</li><li>BIT：修改與查詢交錯出現，每次查詢都要差分的前綴和，所以把差分存進 BIT。新編號從 1 開始，恰好對應 BIT 的位置 1 到 n。<code>rangeAdd(l, r, x)</code> 依序呼叫 <code>add(l, x)</code> 與 <code>add(r + 1, -x)</code>，<code>query(tin[s])</code> 求出的前綴和就是 s 的答案，這個變形見第 05 堂〈<a class="inline-link" href="cses_05_range_queries.html#c05-bit">BIT</a>〉。</li></ul>
+<p>一開始所有答案都是 0，對每個節點 v 呼叫 <code>rangeAdd(tin[v], tout[v], val[v])</code>，即可建立初始狀態。修改詢問 <code>1 s x</code> 則對區間 <code>tin[s]</code> 到 <code>tout[s]</code> 加上差值 <code>x - val[s]</code>，再把 <code>val[s]</code> 更新為 x。<code>tout[v]</code> 等於 n 時，<code>rangeAdd</code> 的第二次 <code>add</code> 落在超出範圍的位置 n+1，<code>add</code> 的迴圈條件 <code>i &lt;= n</code> 一開始就不成立而直接略過，查詢最多只到位置 n，不受影響。</p>
+<h4>範例推演</h4>
+<p>範例的 DFS 依 1、2、3、4、5 的順序拜訪，新編號與原編號相同。每個節點的值加在自己子樹的區間上：</p>
+<table><thead><tr><th>節點</th><th>1</th><th>2</th><th>3</th><th>4</th><th>5</th></tr></thead><tbody><tr><td>值</td><td>4</td><td>2</td><td>5</td><td>2</td><td>1</td></tr><tr><td>子樹的區間</td><td>1 到 5</td><td>2 到 2</td><td>3 到 5</td><td>4 到 4</td><td>5 到 5</td></tr><tr><td>根到節點的總和</td><td>4</td><td>6</td><td>9</td><td>11</td><td>10</td></tr><tr><td>節點 3 改為 2 之後</td><td>4</td><td>6</td><td>6</td><td>8</td><td>7</td></tr></tbody></table>
+<p>位置 4 落在節點 1、3、4 的區間內，所以節點 4 的答案是 4 + 5 + 2 = 11，即第一筆詢問的輸出。接著節點 3 的值從 5 改為 2，對區間 3 到 5 加上 -3，節點 3、4、5 的答案都減少 3，節點 4 的答案從 11 變成 8。這次 <code>rangeAdd(3, 5, -3)</code> 的第二次 <code>add</code> 落在位置 6，也就是 n+1，被迴圈條件略過。</p>
+<h4>複雜度與實作細節</h4>
+<ul><li>DFS 需要 O(n) 時間，建立初始狀態需要 2n 次 BIT 加值，每筆詢問最多 2 次 BIT 操作，每次操作需要 O(log n) 時間；總共不超過約 8·10<sup>5</sup> × 18 ≈ 1.5·10<sup>7</sup> 次運算。</li><li>路徑最多經過 2·10<sup>5</sup> 個節點，每個值最大 10<sup>9</sup>，總和可達 2·10<sup>14</sup>，超過 <code>int</code> 的範圍，因此 <code>bit</code> 與 <code>query</code> 的回傳值使用 <code>llt</code>。</li><li><code>dfs</code> 以遞迴實作，鏈狀的樹遞迴深度可達 2·10<sup>5</sup>，CSES 上可以正常執行，本機測試的注意事項見技巧總覽〈<a class="inline-link" href="#c06-tree-traversal">樹的儲存與走訪</a>〉。</li><li>輸出多達 2·10<sup>5</sup> 行，每行都用 <code>endl</code> 會反覆 flush 輸出緩衝區而明顯拖慢速度，因此改用 <code>"\n"</code>，見第 01 堂〈<a class="inline-link" href="cses_01_introductory.html#c01-io">輸入輸出加速與多筆測資</a>〉。</li></ul>
+        </div>
       </details>
       <details class="collapse cses-fold">
         <summary>AC 程式 <span class="collapse-tag">C++ · 78 行</span></summary>
@@ -1039,8 +1291,33 @@ vector&lt;<span class="tk-kw">llt</span>&gt; bit;  <span class="tk-cm">// 存差
 2 3 5</pre></div><div class="cses-sample"><div class="cses-sample-head">Output</div><pre>4 3</pre></div></div>
       
       <details class="collapse cses-fold">
-        <summary>解題思路 <span class="collapse-tag">26 個重點</span></summary>
-        <div class="collapse-body"><ul class="cses-ideas"><li>若每筆詢問都沿著路徑逐一走過每個節點，一筆詢問最多經過 n 個節點，總計約 n × q = 4·10<sup>10</sup> 次運算，會超時。</li><li>若樹是一條鏈，把節點依鏈上的順序放進陣列，任一條路徑都是陣列上連續的一段，問題就變成單點修改與區間最大值查詢。</li><li>這兩種操作可以用線段樹完成，線段樹是把陣列不斷對半切分而成的二元樹，每個節點存一段區間的最大值，修改與查詢都只需要 O(log n) 時間。</li><li>輕重鏈剖分把一般的樹拆成許多條鏈，每條鏈在陣列中佔據連續的位置，並保證任一條路徑只會跨過 O(log n) 條鏈。</li><li>以節點 1 為根，<code>sz[u]</code> 是以 u 為根的子樹節點數，u 的子節點中子樹最大的那一個稱為重兒子 <code>heavy[u]</code>，其餘的子節點稱為輕兒子。</li><li>每個節點連向重兒子的邊串起來，形成許多條由上往下的重鏈，每個節點恰好屬於一條重鏈，<code>head[u]</code> 記錄 u 所在重鏈最上方的節點，也就是鏈頭。</li><li>輕兒子 v 的子樹不比重兒子的子樹大，兩者相加又小於 <code>sz[u]</code>，所以 <code>sz[v]</code> 不到 <code>sz[u]</code> 的一半。</li><li>從任一節點往根走，每跨過一條連向輕兒子的邊，所在子樹的大小至少加倍，而子樹大小不超過 n，所以最多跨過 log n 條這樣的邊，也就最多經過 O(log n) 條重鏈。</li><li>第一次 DFS 求出每個節點的父節點 <code>par</code>、深度 <code>depth</code>、子樹大小 <code>sz</code> 與重兒子 <code>heavy</code>，DFS 是沿著一條路一直往下走，走到底再退回上一層換下一條路的走訪方式。</li><li>第二次 DFS 依走訪順序分配陣列位置 <code>pos</code>，每個節點先走重兒子、再走輕兒子，同一條重鏈上的節點因此拿到連續的位置，而且越靠近鏈頭位置越小。</li><li>走到輕兒子時，它是一條新重鏈的鏈頭，因此把鏈頭換成它自己。</li><li>查詢 a 到 b 的路徑時，若兩點的鏈頭不同，就讓鏈頭較深的一點往上跳。</li><li>程式先用 <code>swap</code> 讓 a 成為鏈頭較深的一點，a 到 <code>head[a]</code> 這一段在陣列中是 <code>pos[head[a]]</code> 到 <code>pos[a]</code> 的區間，查詢這段的最大值後，把 a 移到 <code>par[head[a]]</code>，也就是跳到上一條重鏈。</li><li>LCA 是兩點的共同祖先中深度最大的節點，若兩個鏈頭都不在 LCA 下方，兩點所在的重鏈都會經過 LCA，就會是同一條重鏈，因此鏈頭不同時至少有一個鏈頭位在 LCA 下方。</li><li>鏈頭較深的那一個一定位在 LCA 下方，往上跳到它的父節點不會越過 LCA，所以路徑上的節點不會被漏掉，也不會被重複查詢。</li><li>兩點來到同一條重鏈後，深度較淺的一點位置較小，最後再查詢兩點之間的區間即可。</li><li>修改節點 s 的值時，只需修改線段樹中位置 <code>pos[s]</code> 的葉子，再往上更新它的祖先。</li><li>線段樹採用由下往上的迭代寫法，陣列位置 i 的葉子放在 <code>seg[n + i]</code>，節點 i 的兩個子節點是 2i 與 2i+1，n 不必補成 2 的冪次，程式比遞迴寫法更短也更快。</li><li>建樹時先把節點 u 的值放進葉子 <code>seg[n + pos[u]]</code>，再由 n-1 往 1 依序算出每個內部節點，內部節點的值是兩個子節點的最大值。</li><li>查詢時把範圍改成左閉右開的 [l, r+1)，若左邊界是右子節點，它的父節點會涵蓋範圍外的位置，因此先取走這個節點並讓左邊界往右一格，右邊界的處理方式對稱，接著兩個邊界都除以 2 往上一層。</li><li>每筆詢問最多跨過 O(log n) 條重鏈，每條做一次 O(log n) 的區間查詢，總時間複雜度是 O(n + q log<sup>2</sup> n)，n 與 q 最大 2·10<sup>5</sup> 時約 6·10<sup>7</sup> 次基本運算，不會超時。</li><li>樹是一條鏈時遞迴深度可達 2·10<sup>5</sup> 層，CSES 的堆疊空間足夠，但部分本機環境的預設堆疊較小，測試這類輸入時可能需要調大堆疊限制。</li><li>節點值最大為 10<sup>9</sup>，在 <code>int</code> 的範圍內。</li><li>詢問以 <code>while (q--)</code> 逐筆處理，每執行一次 q 就減 1，迴圈剛好執行 q 次。</li><li>輸入量大，需關閉同步以加快讀取。</li><li>答案之間以空白隔開，最後再輸出一次 <code>endl</code>，格式與範例相同。</li></ul></div>
+        <summary>解題思路 <span class="collapse-tag">約 5 分鐘</span></summary>
+        <div class="collapse-body cses-ideas2">
+<p>以輕重鏈剖分把樹拆成許多條重鏈，每條重鏈在陣列中占據連續的位置，而且任一條路徑只會跨過 O(log n) 條重鏈。節點的值依位置放進線段樹後，路徑最大值就是幾段區間最大值中的最大者，修改則是線段樹的單點修改。</p>
+<h4>從鏈推廣到一般的樹</h4>
+<p>若每筆詢問都沿著路徑逐一走過每個節點，一筆詢問最多經過 n 個節點，總計約 n × q = 4·10<sup>10</sup> 次運算，會超時。</p>
+<p>樹若只是一條鏈，依鏈上的順序把節點排進陣列，每條路徑都對應陣列中相鄰的一段，問題就變成單點修改與區間最大值查詢。線段樹把陣列反覆對半切分成一棵二元樹，每個節點記錄一段區間的最大值，修改與查詢都只需要 O(log n) 時間，見第 05 堂〈<a class="inline-link" href="cses_05_range_queries.html#c05-segment-tree">線段樹</a>〉。最大值無法像總和那樣以相減扣掉多算的部分，所以 <a class="inline-link" href="#p1138">Path Queries</a> 的樹壓平加差分在這裡不適用。</p>
+<p>輕重鏈剖分讓一般的樹也能套用鏈的做法。以節點 1 為根，<code>sz[u]</code> 是 u 的子樹大小，u 的子節點中子樹最大的一個稱為重兒子 <code>heavy[u]</code>，其餘是輕兒子；連向重兒子的邊串成由上往下的重鏈，<code>head[u]</code> 是 u 所在重鏈最上方的節點，稱為鏈頭。輕兒子的子樹不到父節點子樹的一半，從任一節點往根走，每換一次重鏈，所在子樹的大小至少加倍，因此最多經過 O(log n) 條重鏈，見技巧總覽〈<a class="inline-link" href="#c06-hld">輕重鏈剖分</a>〉。</p>
+<h4>兩次 DFS</h4>
+<ul><li><code>dfs1</code> 求出每個節點的父節點 <code>par</code>、深度 <code>depth</code>、子樹大小 <code>sz</code> 與重兒子 <code>heavy</code>。<code>heavy[u]</code> 為 0 代表還沒選定，比較時用嚴格的大於，子樹一樣大時保留先遇到的子節點。</li><li><code>dfs2</code> 依走訪順序分配陣列位置 <code>pos</code>，每個節點先走重兒子、再走輕兒子，同一條重鏈上的節點因此拿到連續的位置，而且越靠近鏈頭位置越小。輕兒子是一條新重鏈的鏈頭，因此以 <code>dfs2(v, v)</code> 把鏈頭換成它自己。</li></ul>
+<h4>路徑查詢不會越過 LCA</h4>
+<p>查詢 a 到 b 時，只要兩點的鏈頭不同，就先以 <code>swap</code> 讓 a 成為鏈頭較深的一點，查詢 a 到鏈頭這一段，也就是位置 <code>pos[head[a]]</code> 到 <code>pos[a]</code>，再把 a 移到 <code>par[head[a]]</code>，跳到上一條重鏈。兩點來到同一條重鏈後，深度較淺的一點位置較小，最後查詢兩點之間的區間。</p>
+<p>這個過程正確的關鍵，是 a 每次往上跳都不會越過兩點的 LCA，也就是兩點的共同祖先中深度最大的節點：</p>
+<ul><li>鏈頭不同時，至少有一個鏈頭位在 LCA 下方。若兩個鏈頭都不在 LCA 下方，兩條重鏈都會從鏈頭往下經過 LCA，而每個節點只屬於一條重鏈，兩點就位在同一條重鏈上，與鏈頭不同矛盾。</li><li><code>swap</code> 之後 a 的鏈頭不比 b 的鏈頭淺。若 a 的鏈頭不在 LCA 下方，它的深度至多等於 LCA 的深度，b 的鏈頭不比它深，同樣不在 LCA 下方，與上一點矛盾，所以 a 的鏈頭一定在 LCA 下方。</li><li>因此 a 到鏈頭這一段都在 a 到 LCA 的路徑上，跳到 <code>par[head[a]]</code> 最多來到 LCA 本身，路徑上的節點不會被漏掉，也不會被重複查詢。</li></ul>
+<p>決定誰往上跳時比較的必須是鏈頭的深度，而不是節點本身的深度，原因見技巧總覽〈<a class="inline-link" href="#c06-hld">輕重鏈剖分</a>〉結尾的提醒。</p>
+<h4>線段樹的寫法</h4>
+<p>本題的線段樹採用由下往上的迭代寫法，原理與第 05 堂〈<a class="inline-link" href="cses_05_range_queries.html#c05-segment-tree">線段樹</a>〉相同，但有三點不同：陣列位置從 0 開始，位置 i 的葉子放在 <code>seg[n + i]</code>；n 不補成 2 的冪次；查詢改用左閉右開的區間。節點 i 的兩個子節點仍是 2i 與 2i+1，程式比遞迴寫法更短也更快。</p>
+<ul><li>建樹：先把節點 u 的值放進葉子 <code>seg[n + pos[u]]</code>，再由 n-1 往 1 依序算出每個內部節點，內部節點的值是兩個子節點的最大值。</li><li>修改：節點 s 對應位置 <code>pos[s]</code>，改掉這個葉子後，再往上重算它的每個祖先。</li><li>查詢：範圍改成左閉右開的 [l, r+1)。l 是奇數時，它是右子節點，父節點會涵蓋範圍左側以外的位置，因此先取走 <code>seg[l]</code> 並讓 l 加 1；r 是奇數時，r - 1 是左子節點，父節點會涵蓋到範圍外的 r，因此先取走 <code>seg[r - 1]</code> 並讓 r 減 1；接著兩個邊界都除以 2 往上一層，直到 l 不小於 r。</li></ul>
+<p>n 不是 2 的冪次時，部分內部節點會同時涵蓋陣列尾端與開頭的位置，例如範例 n = 5 時，<code>seg[2]</code> 涵蓋位置 3、4 與 0。查詢過程只會取用完全落在範圍內的節點，不會用到這類節點，所以不需要補齊。</p>
+<h4>範例推演</h4>
+<p>範例的樹以節點 1 為根，節點 2 的子樹有 3 個節點，是節點 1 的重兒子；節點 2 的兩個子節點 4、5 的子樹一樣大，保留先遇到的節點 4。重鏈 1–2–4 占據位置 0 到 2，節點 5 與節點 3 各自是只有一個節點的重鏈：</p>
+<table><thead><tr><th>位置 <code>pos</code></th><th>0</th><th>1</th><th>2</th><th>3</th><th>4</th></tr></thead><tbody><tr><td>節點</td><td>1</td><td>2</td><td>4</td><td>5</td><td>3</td></tr><tr><td>值</td><td>2</td><td>4</td><td>3</td><td>3</td><td>1</td></tr></tbody></table>
+<p>第一筆詢問 3 到 5 的路徑是 3–1–2–5，查詢過程如下：</p>
+<table><thead><tr><th>步驟</th><th>目前兩點</th><th>兩點的鏈頭</th><th>動作</th><th>查詢位置</th><th>這段的最大值</th></tr></thead><tbody><tr><td>1</td><td>3、5</td><td>3（深度 1）、5（深度 2）</td><td>節點 5 的鏈頭較深，查完後移到 <code>par[5]</code> = 2</td><td>3 到 3</td><td>3</td></tr><tr><td>2</td><td>3、2</td><td>3（深度 1）、1（深度 0）</td><td>節點 3 的鏈頭較深，查完後移到 <code>par[3]</code> = 1</td><td>4 到 4</td><td>1</td></tr><tr><td>3</td><td>1、2</td><td>都是 1</td><td>位於同一條重鏈，查詢兩點之間</td><td>0 到 1</td><td>4</td></tr></tbody></table>
+<p>三段分別是節點 5、節點 3、節點 1 與 2，合起來恰好是整條路徑，答案為 4。接著把節點 2 的值改為 2，只更新位置 1 的葉子與它的祖先；再次查詢時前兩段不變，第三段的最大值變成 2，答案為 3，與範例輸出 <code>4 3</code> 相符。</p>
+<h4>複雜度與實作細節</h4>
+<ul><li>兩次 DFS 與建樹需要 O(n) 時間。每筆詢問最多跨過 O(log n) 條重鏈，每條做一次 O(log n) 的區間查詢，總時間複雜度是 O(n + q log<sup>2</sup> n)，n 與 q 最大 2·10<sup>5</sup> 時約 6·10<sup>7</sup> 次基本運算。</li><li><code>dfs1</code> 與 <code>dfs2</code> 以遞迴實作，樹是一條鏈時遞迴深度可達 2·10<sup>5</sup> 層，CSES 上可以正常執行，本機測試的注意事項見技巧總覽〈<a class="inline-link" href="#c06-tree-traversal">樹的儲存與走訪</a>〉。</li><li>節點值最大為 10<sup>9</sup>，在 <code>int</code> 的範圍內。所有值至少為 1，<code>query</code> 與 <code>pathMax</code> 的 <code>res</code> 從 0 開始不會影響最大值。</li><li>答案之間以空白隔開，全部輸出後再輸出一次 <code>endl</code>，格式與範例相同。</li></ul>
+        </div>
       </details>
       <details class="collapse cses-fold">
         <summary>AC 程式 <span class="collapse-tag">C++ · 104 行</span></summary>
@@ -1174,8 +1451,28 @@ vector&lt;<span class="tk-kw">int</span>&gt; par, depth, sz, heavy, head, pos, s
 3 5</pre></div><div class="cses-sample"><div class="cses-sample-head">Output</div><pre>3 1 2 1 1</pre></div></div>
       
       <details class="collapse cses-fold">
-        <summary>解題思路 <span class="collapse-tag">22 個重點</span></summary>
-        <div class="collapse-body"><ul class="cses-ideas"><li>節點 u 的子樹包含 u 本身與 u 的所有後代，範例中節點 3 的子樹是 3、4、5，顏色為 2、2、1，共 2 種。</li><li>對每個節點各自走訪整棵子樹再計數，在鏈狀的樹上總共要走 1 + 2 + … + n 步，也就是 O(n<sup>2</sup>)，會超時。</li><li>統計一群節點有幾種顏色時，用計數陣列 <code>counter</code> 記錄每種顏色出現的次數，並用 <code>distinct</code> 記錄出現次數大於 0 的顏色數，加入一個節點時若它的顏色原本出現 0 次，<code>distinct</code> 就加 1。</li><li>顏色最大為 10<sup>9</sup>，無法直接當作陣列索引，因此先做座標壓縮，也就是把所有顏色排序去重後，把每個顏色換成它在排序結果中的位置，編號會落在 0 到 n-1 之間。</li><li>實作上先 <code>sort</code>，<code>unique</code> 會把不重複的值依序留在前面並回傳新的結尾，再用 <code>erase</code> 刪掉之後多餘的部分，最後用 <code>lower_bound</code> 找出每個顏色的位置，回傳的迭代器減去 <code>vals.begin()</code> 就是編號。</li><li>樹上啟發式合併的核心想法是，算完 u 的所有子節點之後，子樹最大的那個子節點的統計結果直接留給 u 繼續使用，其他子樹的節點則重新加入一次。</li><li>u 的子節點中子樹最大的那一個稱為重兒子 <code>heavy[u]</code>，其餘的子節點稱為輕兒子。</li><li>第一次 DFS 求出每個節點的子樹大小 <code>sz</code> 與重兒子 <code>heavy</code>，DFS 是沿著一條路一直往下走，走到底再退回上一層換下一條路的走訪方式。</li><li>同一次 DFS 也做樹壓平，也就是依 DFS 的拜訪順序替節點編號，<code>tin[u]</code> 是 u 的編號，<code>ver[t]</code> 是編號為 t 的節點。</li><li>DFS 進入 u 之後，會先拜訪完 u 的整棵子樹才離開，<code>tout[u]</code> 記錄離開 u 時下一個要分配的編號，因此 u 的子樹恰好是編號 <code>tin[u]</code> 到 <code>tout[u] - 1</code> 的連續區間，走訪整棵子樹只需要一個迴圈。</li><li>第二次 DFS 的 <code>dfs2(u, p, keep)</code> 會算出 u 子樹中每個節點的答案，進入時計數陣列是空的，結束時若 <code>keep</code> 為 true 就保留 u 子樹的統計，否則清空。</li><li>處理 u 時，先對每個輕兒子呼叫 <code>dfs2</code> 並傳入 false，算完它們子樹內的答案後統計會被清空。</li><li>接著對重兒子呼叫 <code>dfs2</code> 並傳入 true，結束後計數陣列中正好是重兒子子樹的統計。</li><li>再把每個輕兒子子樹中的所有節點與 u 本身加進來，計數陣列就成為 u 子樹的統計，此時的 <code>distinct</code> 就是 u 的答案。</li><li>輕兒子必須在重兒子之前處理，因為重兒子結束時統計會留在計數陣列中，若之後才處理輕兒子，進入時計數陣列就不是空的。</li><li>清空時把 u 子樹中每個節點的顏色計數設為 0，再把 <code>distinct</code> 設為 0 即可，因為進入 <code>dfs2(u)</code> 時計數陣列是空的，裡面只有 u 子樹的節點。</li><li>輕兒子 v 的子樹不比重兒子的子樹大，兩者相加又小於 <code>sz[u]</code>，所以 <code>sz[v]</code> 不到 <code>sz[u]</code> 的一半。</li><li>節點 x 被加入的時機有兩種，一種是處理 x 本身時，另一種是處理 x 的某個祖先 u 時，x 位在 u 的某個輕兒子的子樹中。</li><li>後者的次數等於從 x 往根走時跨過連向輕兒子的邊的次數，每跨過一條這樣的邊，所在子樹的大小至少加倍，所以最多 log n 次。</li><li>清除只發生在輕兒子的子樹處理完的時候，次數同樣不超過 log n，因此總時間複雜度是 O(n log n)，n 最大 2·10<sup>5</sup> 時約 3.6·10<sup>6</sup> 次加入，不會超時。</li><li>樹是一條鏈時遞迴深度可達 2·10<sup>5</sup> 層，CSES 的堆疊空間足夠，但部分本機環境的預設堆疊較小，測試這類輸入時可能需要調大堆疊限制。</li><li>輸入量大，需關閉同步以加快讀取。</li></ul></div>
+        <summary>解題思路 <span class="collapse-tag">約 4 分鐘</span></summary>
+        <div class="collapse-body cses-ideas2">
+<p>每個節點的答案取決於子樹中出現過哪些顏色，因此要維護整棵子樹的顏色統計，以計數陣列記錄每種顏色出現的次數。為了不替每棵子樹各自從頭建立統計，改用啟發式合併：重兒子子樹的統計直接留給父節點沿用，只把輕兒子的子樹重新加入，每個節點最多被加入 O(log n) 次。</p>
+<h4>子節點的答案不能直接相加</h4>
+<p>範例中節點 3 的子樹是 3、4、5，顏色為 2、2、1，共 2 種。節點 1 的兩個子節點答案分別是 1 與 2，再加上節點 1 本身的顏色會得到 4，正確答案卻是 3：顏色 2 同時出現在節點 1 與節點 3 的子樹中，相加時被算了兩次。因此答案無法只由子節點的答案合併，必須知道子樹中實際出現了哪些顏色。</p>
+<p>若替每個節點重新走訪整棵子樹計數，在鏈狀的樹上總共要走 1 + 2 + … + n 步，也就是 O(n<sup>2</sup>)，會超時。</p>
+<h4>計數陣列與座標壓縮</h4>
+<p>一群節點的顏色統計由兩部分組成：<code>counter[x]</code> 是顏色 x 出現的次數，<code>distinct</code> 是出現次數大於 0 的顏色數。<code>add(u)</code> 加入節點 u 時，若 u 的顏色原本出現 0 次，<code>distinct</code> 就加 1，因此隨時都能直接讀出目前有幾種顏色。</p>
+<p>顏色最大為 10<sup>9</sup>，無法直接當作 <code>counter</code> 的索引。n 個節點最多只有 n 種顏色，先做座標壓縮，把每個顏色換成它在排序去重後的位置，編號落在 0 到 n-1 之間，原理見第 02 堂〈<a class="inline-link" href="cses_02_sorting_searching.html#c02-coordinate-compression">座標壓縮</a>〉。</p>
+<p>程式把顏色複製到 <code>vals</code>，以 <code>sort</code> 排序、<code>unique</code> 搭配 <code>erase</code> 去除重複，再以 <code>lower_bound</code> 找出每個顏色的位置，回傳的迭代器減去 <code>vals.begin()</code> 就是編號。範例的顏色 2、3、2、2、1 壓縮後為 1、2、1、1、0。</p>
+<h4>兩次 DFS</h4>
+<p>第一次 DFS <code>dfs1</code> 求出子樹大小 <code>sz</code> 與重兒子 <code>heavy</code>。重兒子是子樹最大的子節點，其餘子節點是輕兒子，名詞見技巧總覽〈<a class="inline-link" href="#c06-hld">輕重鏈剖分</a>〉。同一次 DFS 也做樹壓平：<code>tin[u]</code> 是 u 的編號，<code>ver[t]</code> 是編號為 t 的節點，編號從 0 開始，子樹對應到連續區間的理由見技巧總覽〈<a class="inline-link" href="#c06-euler-tour">樹壓平</a>〉。</p>
+<p>本題的 <code>tout[u]</code> 記錄離開 u 時下一個要分配的編號，所以 u 的子樹是編號 <code>tin[u]</code> 到 <code>tout[u] - 1</code>，比總覽主要寫法中的 <code>tout</code> 多 1。走訪一整棵輕子樹只需要一個迴圈：<code>t</code> 由 <code>tin[v]</code> 遞增到 <code>tout[v] - 1</code>，依序加入 <code>ver[t]</code>，不必遞迴。</p>
+<p>第二次 DFS <code>dfs2(u, p, keep)</code> 算出 u 子樹中每個節點的答案：先以 <code>false</code> 處理每個輕兒子，處理完統計即清空；再以 <code>true</code> 處理重兒子，保留它的統計；最後加入每棵輕子樹的節點與 u 本身，此時的 <code>distinct</code> 就是 <code>ans[u]</code>。輕兒子必須排在重兒子之前，各步驟與順序的理由見技巧總覽〈<a class="inline-link" href="#c06-small-to-large">啟發式合併</a>〉。</p>
+<p><code>keep</code> 為 <code>false</code> 時要清空 u 子樹的統計。呼叫 <code>dfs2(u)</code> 時計數陣列是空的，之後加入的只有 u 子樹中的節點，因此只要把子樹中每個節點的顏色計數設為 0，再把 <code>distinct</code> 直接設為 0 即可。這樣不必掃過整個 <code>counter</code>，清空所花的時間與子樹大小成正比。</p>
+<h4>範例推演</h4>
+<p>範例的 DFS 依 1、2、3、4、5 的順序拜訪，節點 1 到 5 的 <code>tin</code> 依序為 0 到 4，節點 3 的子樹 3、4、5 對應編號 2 到 4，<code>tout[3] = 5</code>。節點 1 的子節點 2、3 的子樹大小為 1、3，重兒子是 3；節點 3 的子節點 4、5 的子樹大小相同，程式只在 <code>sz[v]</code> 較大時才更換重兒子，所以重兒子是先走到的 4。<code>dfs2</code> 的執行過程如下，括號內是節點的原始顏色：</p>
+<table><thead><tr><th>步驟</th><th>執行</th><th>依序加入的節點</th><th>記錄的答案</th><th>結束時的統計</th></tr></thead><tbody><tr><td>1</td><td><code>dfs2(2, 1, false)</code></td><td>2（3）</td><td><code>ans[2] = 1</code></td><td>清空</td></tr><tr><td>2</td><td><code>dfs2(5, 3, false)</code></td><td>5（1）</td><td><code>ans[5] = 1</code></td><td>清空</td></tr><tr><td>3</td><td><code>dfs2(4, 3, true)</code></td><td>4（2）</td><td><code>ans[4] = 1</code></td><td>保留，<code>distinct = 1</code></td></tr><tr><td>4</td><td>回到 <code>dfs2(3, 1, true)</code></td><td>5（1）、3（2）</td><td><code>ans[3] = 2</code></td><td>保留，<code>distinct = 2</code></td></tr><tr><td>5</td><td>回到 <code>dfs2(1, 0, true)</code></td><td>2（3）、1（2）</td><td><code>ans[1] = 3</code></td><td>根節點不清空</td></tr></tbody></table>
+<p>輕兒子 2 與 5 各被加入兩次，其餘節點只在處理自己時加入一次。依節點編號輸出 3 1 2 1 1，與範例相符。</p>
+<h4>複雜度與實作細節</h4>
+<ul><li>每個節點除了處理自己時加入一次，只在往根走經過輕邊時被重新加入，輕邊不超過 log_2 n 條，清空的次數也受同樣的限制，證明見技巧總覽〈<a class="inline-link" href="#c06-small-to-large">啟發式合併</a>〉。總時間複雜度是 O(n log n)，n 最大 2·10<sup>5</sup> 時約 3.6·10<sup>6</sup> 次加入；座標壓縮的排序同樣是 O(n log n)。</li><li><code>heavy[u]</code> 以 0 代表尚未找到重兒子，葉節點的 <code>heavy</code> 維持 0，<code>dfs2</code> 因此只在 <code>heavy[u] != 0</code> 時處理重兒子。根節點以 <code>dfs2(1, 0, true)</code> 開始，統計不必清空。</li><li>樹是一條鏈時 <code>dfs1</code> 與 <code>dfs2</code> 的遞迴深度可達 2·10<sup>5</sup> 層，本機測試的注意事項見技巧總覽〈<a class="inline-link" href="#c06-tree-traversal">樹的儲存與走訪</a>〉。</li></ul>
+        </div>
       </details>
       <details class="collapse cses-fold">
         <summary>AC 程式 <span class="collapse-tag">C++ · 82 行</span></summary>
@@ -1286,8 +1583,19 @@ vector&lt;<span class="tk-kw">int</span>&gt; c, sz, heavy, tin, tout, ver, count
 3 5</pre></div><div class="cses-sample"><div class="cses-sample-head">Output</div><pre>3</pre></div></div>
       
       <details class="collapse cses-fold">
-        <summary>解題思路 <span class="collapse-tag">17 個重點</span></summary>
-        <div class="collapse-body"><ul class="cses-ideas"><li>範例中以節點 3 為根時，三棵子樹的節點分別是 {1, 2}、{4}、{5}，大小為 2、1、1，都不超過 ⌊5/2⌋ = 2。</li><li>樹以鄰接串列儲存，也就是對每個節點用一個 <code>vector</code> 記錄與它相鄰的所有節點。</li><li>先以節點 1 為根做 DFS，求出每個節點的子樹大小 <code>sz[u]</code>，也就是以 u 為根的子樹所包含的節點數，DFS 是沿著一條路一直往下走，走到底再退回上一層換下一條路的走訪方式。</li><li>改以 u 為根時，原本 u 的每個子節點 v 各自成為一棵大小為 <code>sz[v]</code> 的子樹，u 上方的其餘節點則合成一棵大小為 <code>n - sz[u]</code> 的子樹。</li><li>從根出發，若目前節點有某個子節點的子樹大小超過 ⌊n/2⌋，就移動到那個子節點，直到所有子節點的子樹大小都不超過 ⌊n/2⌋ 為止。</li><li>子樹大小超過 ⌊n/2⌋ 的子節點最多只有一個，因為兩棵這樣的子樹加起來會超過 n 個節點，所以每一步要移動的方向是唯一的。</li><li>停下來的節點 u，往下的每棵子樹都不超過 ⌊n/2⌋。</li><li>若 u 不是根，u 是因為 <code>sz[u]</code> 超過 ⌊n/2⌋ 才被走到，所以上方那棵子樹的大小 <code>n - sz[u]</code> 小於 n/2，同樣不超過 ⌊n/2⌋。</li><li>若 u 是根，上方沒有其他節點，因此停下來的節點一定符合重心的定義。</li><li>每移動一步子樹大小都會變小，所以一定會停下來，這也說明了每棵樹都至少有一個重心。</li><li>程式中的 <code>n / 2</code> 是整數除法，結果就是 ⌊n/2⌋。</li><li>移動時需要分辨子節點與父節點，因此 DFS 時用 <code>par</code> 記錄每個節點的父節點，鄰居中不是父節點的就是子節點。</li><li>移動的過程用 <code>while (1)</code> 搭配 <code>break</code> 撰寫，<code>next</code> 為 0 代表找不到可以移動的子節點，此時跳出迴圈。</li><li>DFS 只拜訪每個節點一次，移動的過程也只會檢查路徑上每個節點的鄰居各一次，時間複雜度是 O(n)。</li><li>n=1 時根節點沒有子節點，迴圈直接結束並輸出 1。</li><li>樹是一條鏈時遞迴深度可達 2·10<sup>5</sup> 層，CSES 的堆疊空間足夠，但部分本機環境的預設堆疊較小，測試這類輸入時可能需要調大堆疊限制。</li><li>輸入量大，需關閉同步以加快讀取。</li></ul></div>
+        <summary>解題思路 <span class="collapse-tag">約 2 分鐘</span></summary>
+        <div class="collapse-body cses-ideas2">
+<p>以節點 1 為根求出每個節點的子樹大小 <code>sz</code>，再從根出發，只要目前節點有子樹大小超過 ⌊n/2⌋ 的子節點，就移動到那個子節點，走不動時所在的節點就是重心。</p>
+<h4>為什麼停下的節點是重心</h4>
+<p>改以 u 為根時，往下的各子樹大小就是子節點的 <code>sz[v]</code>，往上的部分則有 <code>n - sz[u]</code> 個節點。往超過 ⌊n/2⌋ 的子樹移動時，方向唯一而且一定會停，停下的節點上下兩側都不超過 ⌊n/2⌋，論證見技巧總覽〈<a class="inline-link" href="#c06-centroid">樹重心</a>〉。</p>
+<p>題目接受任意一個重心。樹有兩個重心時兩者相鄰，較深的那一個子樹恰好有 n/2 個節點，不滿足「超過 ⌊n/2⌋」的條件，因此程式停在較靠近根的那一個，例如 1–2–3–4 這條鏈的重心是 2 與 3，程式輸出 2。</p>
+<h4>範例推演</h4>
+<p>範例以節點 1 為根時，節點 1 到 5 的子樹大小依序為 5、4、3、1、1，⌊5/2⌋ = 2，移動過程如下：</p>
+<table><thead><tr><th>目前節點</th><th>子節點的子樹大小</th><th>超過 2 的子節點</th><th>動作</th></tr></thead><tbody><tr><td>1</td><td><code>sz[2] = 4</code></td><td>2</td><td>移動到 2</td></tr><tr><td>2</td><td><code>sz[3] = 3</code></td><td>3</td><td>移動到 3</td></tr><tr><td>3</td><td><code>sz[4] = 1</code>、<code>sz[5] = 1</code></td><td>無</td><td>停下</td></tr></tbody></table>
+<p>以節點 3 為根時，三棵子樹的節點分別是 {1, 2}、{4}、{5}，大小為 2、1、1，其中 {1, 2} 正是上方的 5 − 3 = 2 個節點，都不超過 2，因此輸出 3。</p>
+<h4>複雜度與實作細節</h4>
+<ul><li>DFS 只拜訪每個節點一次；移動時經過的每個節點只掃描一次鄰居，掃描總數不超過 2(n-1)。時間複雜度是 O(n)。</li><li>移動時要分辨子節點與父節點，因此 DFS 同時以 <code>par</code> 記錄父節點，鄰居中不是 <code>par[u]</code> 的就是子節點。</li><li>移動的過程以 <code>while (1)</code> 搭配 <code>break</code> 撰寫：<code>next</code> 記錄子樹大小超過 <code>n / 2</code> 的子節點，仍為 0 代表沒有可以移動的子節點，跳出迴圈。<code>n / 2</code> 是整數除法，結果就是 ⌊n/2⌋。</li><li>n = 1 時根節點沒有子節點，迴圈第一次檢查就結束並輸出 1；停在根時上方沒有其他節點，同樣符合重心的定義。</li><li>樹是一條鏈時遞迴深度可達 2·10<sup>5</sup> 層，本機測試的注意事項見技巧總覽〈<a class="inline-link" href="#c06-tree-traversal">樹的儲存與走訪</a>〉。</li></ul>
+        </div>
       </details>
       <details class="collapse cses-fold">
         <summary>AC 程式 <span class="collapse-tag">C++ · 44 行</span></summary>
@@ -1360,8 +1668,33 @@ vector&lt;<span class="tk-kw">int</span>&gt; sz, par;
 3 5</pre></div><div class="cses-sample"><div class="cses-sample-head">Output</div><pre>4</pre></div></div>
       
       <details class="collapse cses-fold">
-        <summary>解題思路 <span class="collapse-tag">31 個重點</span></summary>
-        <div class="collapse-body"><ul class="cses-ideas"><li>範例中恰好有 2 條邊的路徑是 1-2-3、2-3-4、2-3-5、4-3-5，共 4 條，同一對端點之間的路徑只算一次。</li><li>枚舉所有點對再計算距離，點對數量約 n<sup>2</sup>/2，n 最大 2·10<sup>5</sup> 時約 2·10<sup>10</sup> 對，會超時。</li><li>這題使用重心剖分，做法是找出樹的重心 c，計算所有經過 c 的路徑，再把 c 刪除，對剩下的每個連通塊重複同樣的步驟。</li><li>重心是刪除後每個連通塊都不超過原本一半大小的節點，找法與 Finding a Centroid 相同。</li><li><code>calcSize</code> 用 DFS 求出連通塊中每個節點的子樹大小，<code>findCentroid</code> 從起點出發，往子樹大小超過一半的子節點移動，走不動的節點就是重心，DFS 是沿著一條路一直往下走，走到底再退回上一層換下一條路的走訪方式。</li><li>被刪除的節點以 <code>removed</code> 標記，所有 DFS 都不走進被刪除的節點，刪除重心後各個連通塊就自然分開。</li><li>任一條路徑會在路徑上第一個被選為重心的節點處被計算，在那之前路徑上沒有節點被刪除，整條路徑都在同一個連通塊中並經過這個重心，之後重心被刪除，路徑就被切斷，因此每條路徑恰好被計算一次。</li><li>刪除重心後每個連通塊的大小都不超過原本的一半，所以最多遞迴 log n 層，同一層的連通塊互不重疊，每一層合計只處理 O(n) 個節點，總時間複雜度是 O(n log n)。</li><li>經過重心 c 的路徑，兩個端點分別位於 c 的兩棵不同子樹中，或是其中一個端點就是 c 本身。</li><li><code>collect</code> 用 DFS 走訪 c 的一棵子樹，以 <code>cur[d]</code> 記錄這棵子樹中與 c 距離為 d 的節點數。</li><li>DFS 走到距離 d 之前一定已經走過距離 d-1，所以 <code>cur</code> 的長度不夠時只會差一格，在尾端加一格即可。</li><li><code>counter[d]</code> 記錄 c 本身與先前已處理過的子樹中，與 c 距離為 d 的節點數，一開始只有 c 本身，所以 <code>counter</code> 從 <code>counter[0] = 1</code> 開始，程式寫成 <code>vector&lt;int&gt; counter(1, 1)</code>，代表長度為 1、內容為 1 的陣列。</li><li>新子樹中距離為 d 的每個節點，都能與先前距離為 k-d 的每個節點組成恰好 k 條邊的路徑，因此答案加上 <code>cur[d] * counter[k - d]</code>。</li><li>與 c 距離超過 k 的節點無法配對，所以 <code>collect</code> 走到距離 k 的節點就不再往下走，這種提前停止不可能產生答案的走訪稱為剪枝。</li><li>剪枝後 <code>cur</code> 的長度不超過 k+1，k-d 不會是負數，k-d 超出 <code>counter</code> 的範圍時代表先前沒有那麼遠的節點，直接略過。</li><li>一棵子樹要先用來查詢，查詢完才加進 <code>counter</code>，這樣配對的兩個端點一定來自不同的子樹，同一棵子樹中兩點之間的路徑不經過 c，不能用距離相加計算。</li><li>每棵子樹的查詢與加入都只花 <code>cur</code> 的長度的時間，而 <code>cur</code> 的長度不超過子樹節點數加一，所以每個重心的計算時間與連通塊大小成正比。</li><li>刪除 c 之後，c 的每個鄰居各自屬於一個新的連通塊，對它們分別呼叫 <code>decompose</code> 即可。</li><li>連通塊只有 <code>total</code> 個節點時，最長的路徑只有 <code>total - 1</code> 條邊，<code>total</code> 不超過 k 就不可能有 k 條邊的路徑，<code>decompose</code> 直接結束，不必再找重心，這也是一種剪枝。</li><li>n 最大 2·10<sup>5</sup>，log n 約 18，總共約 3.6·10<sup>6</sup> 次節點拜訪，不會超時。</li><li>複雜度雖然足夠，但重心剖分會對整棵樹反覆走訪約 log n 輪，記憶體存取的效率仍會影響執行時間。</li><li>CPU 快取會保留最近存取過的記憶體附近的資料，連續存取相近位置的資料很快，跳到很遠的位置則常常要等待主記憶體。</li><li>節點編號隨機打亂時，樹上相鄰的節點在 <code>adj</code> 與 <code>sz</code> 中的位置相距很遠，DFS 每走一步都要跳到記憶體中很遠的位置，快取難以發揮作用。</li><li>因此讀入後先依 BFS 順序重新編號，BFS 是從起點出發一層一層往外拜訪的走訪方式，先拜訪距離為 1 的節點，再拜訪距離為 2 的節點。</li><li><code>order</code> 依序記錄 BFS 拜訪到的節點，<code>id[v]</code> 是原始節點 v 的新編號，新編號 x 對應的原始節點是 <code>order[x - 1]</code>，依 x 由小到大複製它在 <code>g</code> 中的鄰居並換成新編號，就得到新的 <code>adj</code>。</li><li>重新編號後，樹上相鄰的節點編號相近，資料在記憶體中也相近，路徑的數量與節點編號無關，答案不受影響。</li><li>剪枝與重新編號都不改變時間複雜度，只降低常數。</li><li>答案最大約為 n<sup>2</sup>/2，例如星狀樹且 k=2 時約 2·10<sup>10</sup>，超過 <code>int</code> 的範圍，因此答案需使用 <code>long long</code>。</li><li><code>cur[d]</code> 與 <code>counter[k - d]</code> 都可能達到 10<sup>5</sup>，乘積可達 10<sup>10</sup>，相乘前需用 <code>1LL *</code> 先轉型。</li><li>樹是一條鏈時遞迴深度可達 2·10<sup>5</sup> 層，CSES 的堆疊空間足夠，但部分本機環境的預設堆疊較小，測試這類輸入時可能需要調大堆疊限制。</li><li>輸入量大，需關閉同步以加快讀取。</li></ul></div>
+        <summary>解題思路 <span class="collapse-tag">約 5 分鐘</span></summary>
+        <div class="collapse-body cses-ideas2">
+<p>枚舉所有點對約有 n<sup>2</sup>/2 對，n 最大 2·10<sup>5</sup> 時約 2·10<sup>10</sup> 對，會超時。改用重心剖分：找出重心 c，計算所有經過 c 的路徑，刪除 c 後對剩下的每個連通塊重複同樣的步驟。經過 c 的路徑長度是兩個端點到 c 的距離之和，因此與 c 距離為 d 的節點，配上另一側距離為 k-d 的節點，就是一條恰好 k 條邊的路徑。</p>
+<h4>程式的分工</h4>
+<p>重心剖分的三個步驟、每條路徑恰好被計算一次的理由與 O(log n) 的遞迴層數，見技巧總覽〈<a class="inline-link" href="#c06-centroid-decomp">重心剖分</a>〉。程式以 <code>decompose(u)</code> 處理 u 所在的連通塊：</p>
+<ul><li><code>calcSize</code> 以 DFS 求出連通塊中每個節點的子樹大小，<code>findCentroid</code> 從 u 出發，往子樹大小超過一半的子節點移動，走不動的節點就是重心 c。找法與 <a class="inline-link" href="#p2079">Finding a Centroid</a> 相同，見技巧總覽〈<a class="inline-link" href="#c06-centroid">樹重心</a>〉。</li><li>c 以 <code>removed</code> 標記為已刪除，所有 DFS 都不走進被刪除的節點，連通塊因此自然分開。</li><li>算完經過 c 的路徑後，c 的每個鄰居各自屬於一個新的連通塊，對它們分別呼叫 <code>decompose</code>。</li></ul>
+<h4>長度恰為 k 的配對</h4>
+<p>經過 c 的路徑若不以 c 為端點，兩端一定落在 c 的兩棵不同子樹。程式依序處理 c 的每棵子樹，以兩個陣列統計距離：</p>
+<ul><li><code>collect</code> 以 DFS 走訪一棵子樹，<code>cur[d]</code> 累計其中與 c 距離為 d 的節點數。子樹中的節點與 c 的距離至少為 1，<code>cur[0]</code> 不使用。走到距離 d 之前一定已經走過距離 d-1，所以 <code>cur</code> 的長度不夠時只差一格，在尾端補一格即可。</li><li><code>counter[d]</code> 是 c 本身與先前處理過的子樹中，與 c 距離為 d 的節點數。一開始只有 c 本身，寫成 <code>vector&lt;int&gt; counter(1, 1)</code>，也就是長度為 1、內容為 1 的陣列，代表 <code>counter[0] = 1</code>。</li></ul>
+<p>新子樹中距離為 d 的每個節點，與先前距離為 k-d 的每個節點都組成恰好 k 條邊的路徑，因此答案加上 <code>cur[d] * counter[k - d]</code>；k-d 超出 <code>counter</code> 的範圍時，代表先前沒有那麼遠的節點，直接略過。一棵子樹查詢完才把 <code>cur</code> 加進 <code>counter</code>，配對的兩個端點因此來自不同的子樹，理由見技巧總覽〈<a class="inline-link" href="#c06-centroid-decomp">重心剖分</a>〉。</p>
+<h4>兩處剪枝</h4>
+<p>與 c 距離太遠的節點與節點太少的連通塊，都不可能產生恰好 k 條邊的路徑，程式以兩處剪枝提早略過，一般說法見技巧總覽〈<a class="inline-link" href="#c06-centroid-decomp">重心剖分</a>〉：</p>
+<ul><li><code>collect</code> 走到距離 k 的節點就返回，因為再往下的節點與 c 的距離超過 k，無法配對。剪枝後 <code>cur</code> 的長度不超過 k+1，d 不超過 k，k-d 不會是負數。</li><li><code>decompose</code> 求出連通塊的節點數 <code>total</code> 後，若 <code>total &lt;= k</code> 就直接結束：連通塊中最長的路徑只有 <code>total - 1</code> 條邊，不到 k 條，不必再找重心。</li></ul>
+<p>兩處剪枝都不改變時間複雜度，只降低常數。</p>
+<h4>範例推演</h4>
+<p>範例的節點依 BFS 順序重新編號後與原本的編號相同，重新編號的理由見最後一節。整棵樹的 <code>total</code> 為 5，重心是節點 3，k = 2，依 <code>adj[3]</code> 的順序處理子樹 2、4、5。表中的 <code>cur</code> 與 <code>counter</code> 依距離 0、1、2 的順序列出：</p>
+<table><thead><tr><th>子樹</th><th>與節點 3 的距離</th><th><code>cur</code></th><th>新增的路徑</th><th>處理後的 <code>counter</code></th></tr></thead><tbody><tr><td>節點 2 的子樹</td><td>2 為 1、1 為 2</td><td>0、1、1</td><td>1 與節點 3 本身配對，即 1–2–3，共 1 條</td><td>1、1、1</td></tr><tr><td>節點 4 的子樹</td><td>4 為 1</td><td>0、1</td><td>4 與距離 1 的 2 配對，即 2–3–4，共 1 條</td><td>1、2、1</td></tr><tr><td>節點 5 的子樹</td><td>5 為 1</td><td>0、1</td><td>5 與距離 1 的 2、4 配對，即 2–3–5、4–3–5，共 2 條</td><td>1、3、1</td></tr></tbody></table>
+<p>經過節點 3 的路徑共 4 條。子樹的處理順序不影響結果：兩個來自不同子樹的端點，一定在兩棵子樹中較晚處理的那一棵查詢時被計算，而且只計算這一次。</p>
+<p>刪除節點 3 後剩下的連通塊 {1, 2}、{4}、{5} 都不超過 k = 2 個節點，<code>decompose</code> 直接結束，答案為 4，也就是 1–2–3、2–3–4、2–3–5、4–3–5 這 4 條路徑。同一對端點之間的路徑只算一次。</p>
+<h4>複雜度與溢位</h4>
+<ul><li>每棵子樹的查詢與加入只花 <code>cur</code> 的長度的時間，<code>cur</code> 的長度不超過子樹的節點數加一，所以每個重心的計算時間與連通塊大小成正比。遞迴約 log n 層、每層合計 O(n)，總時間複雜度是 O(n log n)；n 最大 2·10<sup>5</sup>、log n 約 18，總共約 3.6·10<sup>6</sup> 次節點拜訪。</li><li>答案最大約 n<sup>2</sup>/2，例如星狀樹且 k = 2 時約 2·10<sup>10</sup>，超過 <code>int</code> 的範圍，需使用 <code>long long</code>。<code>cur[d]</code> 與 <code>counter[k - d]</code> 都可能達到 10<sup>5</sup>，乘積可達 10<sup>10</sup>，相乘前以 <code>1LL *</code> 先轉型，見第 01 堂〈<a class="inline-link" href="cses_01_introductory.html#c01-overflow">整數溢位與 <code>long long</code></a>〉。</li><li>樹是一條鏈時 <code>calcSize</code> 與 <code>collect</code> 的遞迴深度可達 2·10<sup>5</sup> 層，本機測試的注意事項見技巧總覽〈<a class="inline-link" href="#c06-tree-traversal">樹的儲存與走訪</a>〉。</li></ul>
+<h4>依 BFS 順序重新編號</h4>
+<p>複雜度雖然足夠，重心剖分會對整棵樹反覆走訪約 log n 輪，記憶體存取的效率仍明顯影響執行時間。CPU 快取會保留最近存取過的記憶體附近的資料，連續存取相近位置的資料很快，跳到很遠的位置則常常要等待主記憶體。節點編號隨機打亂時，樹上相鄰的節點在 <code>adj</code> 與 <code>sz</code> 中的位置相距很遠，DFS 每走一步都要跳到很遠的位置，快取難以發揮作用。</p>
+<p>因此讀入後先依 BFS 順序重新編號，BFS 的走訪方式見技巧總覽〈<a class="inline-link" href="#c06-tree-traversal">樹的儲存與走訪</a>〉：</p>
+<ul><li><code>order</code> 依序記錄 BFS 拜訪到的節點，<code>id[v]</code> 是原始節點 v 的新編號。</li><li>新編號 x 對應的原始節點是 <code>order[x - 1]</code>，依 x 由小到大複製它在原始鄰接串列 <code>g</code> 中的鄰居，並把鄰居換成新編號，就得到新的 <code>adj</code>。</li></ul>
+<p>重新編號後，樹上相鄰的節點編號相近，資料在記憶體中也相近。路徑的數量與節點編號無關，答案不受影響；重新編號與剪枝一樣只降低常數，不改變時間複雜度。</p>
+        </div>
       </details>
       <details class="collapse cses-fold">
         <summary>AC 程式 <span class="collapse-tag">C++ · 95 行</span></summary>
@@ -1485,8 +1818,30 @@ vector&lt;<span class="tk-kw">bool</span>&gt; removed;  <span class="tk-cm">// �
 3 5</pre></div><div class="cses-sample"><div class="cses-sample-head">Output</div><pre>6</pre></div></div>
       
       <details class="collapse cses-fold">
-        <summary>解題思路 <span class="collapse-tag">35 個重點</span></summary>
-        <div class="collapse-body"><ul class="cses-ideas"><li>範例中有 2 條邊的路徑是 1-2-3、2-3-4、2-3-5、4-3-5，有 3 條邊的路徑是 1-2-3-4 與 1-2-3-5，共 6 條，同一對端點之間的路徑只算一次。</li><li>整體架構與 Fixed-Length Paths I 相同，使用重心剖分，也就是找出樹的重心 c，計算所有經過 c 的路徑後刪除 c，再對剩下的每個連通塊重複同樣的步驟。</li><li>重心是刪除後每個連通塊都不超過原本一半大小的節點，<code>calcSize</code> 求出子樹大小 <code>sz</code> 後，<code>findCentroid</code> 從起點往子樹大小超過一半的子節點移動，走不動的節點就是重心。</li><li>每條路徑會在路徑上第一個被選為重心的節點處被計算恰好一次，連通塊每往下一層大小至少減半，最多遞迴 log n 層，每一層合計只處理 O(n) 個節點。</li><li>經過 c 的路徑，兩個端點分別位於 c 的兩棵不同子樹中，或是其中一個端點就是 c 本身。</li><li><code>collect</code> 用 DFS 走訪 c 的一棵子樹，以 <code>cur[d]</code> 記錄這棵子樹中與 c 距離為 d 的節點數，DFS 是沿著一條路一直往下走，走到底再退回上一層換下一條路的走訪方式。</li><li><code>counter[d]</code> 記錄 c 本身與先前已處理過的子樹中，與 c 距離為 d 的節點數，一開始只有 c 本身，所以 <code>counter</code> 從 <code>counter[0] = 1</code> 開始。</li><li>新子樹中距離為 d 的節點，可以與先前距離在 k<sub>1</sub>-d 到 k<sub>2</sub>-d 之間的節點配對，需要的是 <code>counter</code> 在一段區間內的總和。</li><li>區間總和用前綴和求出，前綴和 <code>pre[i]</code> 是 <code>counter[0]</code> 到 <code>counter[i - 1]</code> 的總和，<code>pre[0]</code> 為 0，區間 <code>lo</code> 到 <code>hi</code> 的總和就是 <code>pre[hi + 1] - pre[lo]</code>。</li><li>區間要限制在 <code>counter</code> 的範圍內，<code>lo</code> 取 0 與 k<sub>1</sub>-d 的較大者，<code>hi</code> 取 <code>counter</code> 的最後一個索引與 k<sub>2</sub>-d 的較小者，<code>lo</code> 大於 <code>hi</code> 時沒有可以配對的節點。</li><li>一棵子樹要先用來查詢，查詢完才加進 <code>counter</code>，這樣配對的兩個端點一定來自不同的子樹。</li><li>每加入一棵子樹 <code>counter</code> 就會改變，下一棵子樹必須重新計算前綴和，成本是 <code>counter</code> 的長度，也就是先前子樹的最大深度加一。</li><li>若先處理很深的子樹，之後每棵很淺的子樹都要重算一次很長的前綴和，例如重心連著一條長度約 n/2 的長鏈與約 n/2 片葉子時，總成本約 n<sup>2</sup>/4，會超時。</li><li>因此先收集所有子樹的 <code>cur</code> 放進 <code>subs</code>，依長度由小到大排序後再處理，這樣 <code>counter</code> 的長度不會超過目前這棵子樹的 <code>cur</code> 的長度。</li><li>收集時先用 <code>subs.push_back(vector&lt;int&gt;(1, 0))</code> 放入一個只有 <code>cur[0]</code> 的陣列，再把 <code>subs.back()</code> 以參考傳給 <code>collect</code> 直接填寫，不必另外複製。</li><li><code>cur</code> 的長度是子樹最大深度加一，最大深度不超過子樹的節點數，所以重算前綴和的成本可以算在目前這棵子樹上，每個重心的計算時間仍與連通塊大小成正比，另外加上排序的時間。</li><li>排序後 <code>cur</code> 不比 <code>counter</code> 短，加入時用 <code>resize</code> 把 <code>counter</code> 延長到與 <code>cur</code> 相同的長度，新增的位置補 0。</li><li>排序使用 lambda 比較函式，lambda 是直接寫在呼叫處的匿名函式，這裡依 <code>vector</code> 的 <code>size</code> 由小到大排列。</li><li>排序的對象是重心的子樹，個數不超過重心的鄰居數，全部重心合計的排序時間是 O(n log n)。</li><li>Fixed-Length Paths I 用剪枝讓 <code>collect</code> 走到距離 k 就停止，剪枝是提前停止不可能產生答案的走訪，但這題的 k<sub>2</sub> 可以大到 n，限制深度的剪枝幫助不大。</li><li>這題改為讓 <code>collect</code> 走完整棵子樹並順便求出子樹大小 <code>sz</code>，刪除 c 之後，鄰居 v 所在的連通塊恰好就是以 v 為根的這棵子樹，<code>sz</code> 正是下一層找重心需要的子樹大小。</li><li>因此只有一開始需要呼叫 <code>calcSize</code>，之後 <code>decompose</code> 直接以 <code>sz[v]</code> 作為連通塊的節點數 <code>total</code>，每一層少走訪一次整個連通塊。</li><li>不同的連通塊互不重疊，處理其中一塊時不會改動另一塊的 <code>sz</code>，所以先處理其他鄰居也不影響 <code>sz[v]</code>。</li><li>連通塊只有 <code>total</code> 個節點時，最長的路徑只有 <code>total - 1</code> 條邊，<code>total</code> 不超過 k<sub>1</sub> 就不可能有符合長度的路徑，<code>decompose</code> 直接結束。</li><li>總時間複雜度是 O(n log n)，n 最大 2·10<sup>5</sup> 時約 3.6·10<sup>6</sup> 次節點拜訪，不會超時。</li><li>複雜度雖然足夠，但重心剖分會對整棵樹反覆走訪約 log n 輪，記憶體存取的效率仍會影響執行時間。</li><li>CPU 快取會保留最近存取過的記憶體附近的資料，連續存取相近位置的資料很快，跳到很遠的位置則常常要等待主記憶體。</li><li>節點編號隨機打亂時，樹上相鄰的節點在 <code>adj</code> 與 <code>sz</code> 中的位置相距很遠，DFS 每走一步都要跳到記憶體中很遠的位置，快取難以發揮作用。</li><li>因此讀入後先依 BFS 順序重新編號，BFS 是從起點出發一層一層往外拜訪的走訪方式，先拜訪距離為 1 的節點，再拜訪距離為 2 的節點。</li><li><code>order</code> 依序記錄 BFS 拜訪到的節點，<code>id[v]</code> 是原始節點 v 的新編號，新編號 x 對應的原始節點是 <code>order[x - 1]</code>，依 x 由小到大複製它在 <code>g</code> 中的鄰居並換成新編號，就得到新的 <code>adj</code>。</li><li>重新編號後，樹上相鄰的節點編號相近，資料在記憶體中也相近，路徑的數量與節點編號無關，答案不受影響。</li><li>省略重複的 <code>calcSize</code>、提前結束過小的連通塊與重新編號，都不改變時間複雜度，只降低常數。</li><li><code>cur[d]</code> 與區間總和都可能達到 10<sup>5</sup>，相乘前需用 <code>1LL *</code> 先轉型，答案最大約為 n<sup>2</sup>/2，也就是約 2·10<sup>10</sup>，需使用 <code>long long</code>。</li><li>樹是一條鏈時遞迴深度可達 2·10<sup>5</sup> 層，CSES 的堆疊空間足夠，但部分本機環境的預設堆疊較小，測試這類輸入時可能需要調大堆疊限制。</li><li>輸入量大，需關閉同步以加快讀取。</li></ul></div>
+        <summary>解題思路 <span class="collapse-tag">約 5 分鐘</span></summary>
+        <div class="collapse-body cses-ideas2">
+<p>架構與 <a class="inline-link" href="#p2080">Fixed-Length Paths I</a> 相同，以重心剖分統計經過每個重心的路徑。差別在於路徑的長度是一個範圍：與重心距離為 d 的節點，要配上先前距離在 k<sub>1</sub>-d 到 k<sub>2</sub>-d 之間的節點，以 <code>counter</code> 的前綴和求出這段區間的總和；各子樹則依深度由小到大處理，避免重算前綴和的成本累積。</p>
+<h4>程式的分工</h4>
+<p>重心剖分的步驟與正確性見技巧總覽〈<a class="inline-link" href="#c06-centroid-decomp">重心剖分</a>〉，<code>calcSize</code> 與 <code>findCentroid</code> 的找法見技巧總覽〈<a class="inline-link" href="#c06-centroid">樹重心</a>〉。對每個重心 c，<code>collect</code> 以 DFS 求出一棵子樹中與 c 距離為 d 的節點數 <code>cur[d]</code>；<code>counter[d]</code> 累計 c 本身與先前處理過的子樹中距離為 d 的節點數，從 <code>counter[0] = 1</code> 開始。每棵子樹先查詢、再加進 <code>counter</code>，與 <a class="inline-link" href="#p2080">Fixed-Length Paths I</a> 相同。</p>
+<h4>區間配對與前綴和</h4>
+<p>新子樹中距離為 d 的節點，可以配上先前距離在 k<sub>1</sub>-d 到 k<sub>2</sub>-d 之間的節點，需要的是 <code>counter</code> 在一段區間內的總和。每處理一棵子樹之前，先對目前的 <code>counter</code> 建前綴和，原理見第 05 堂〈<a class="inline-link" href="cses_05_range_queries.html#c05-prefix-sum">前綴和與差分</a>〉：</p>
+<ul><li><code>pre[i]</code> 是 <code>counter[0]</code> 到 <code>counter[i - 1]</code> 的總和，<code>pre[0]</code> 為 0，區間 <code>lo</code> 到 <code>hi</code> 的總和就是 <code>pre[hi + 1] - pre[lo]</code>。</li><li>區間要限制在 <code>counter</code> 的範圍內：<code>lo</code> 取 0 與 k<sub>1</sub>-d 的較大者，<code>hi</code> 取 <code>counter</code> 的最後一個索引 <code>m - 1</code> 與 k<sub>2</sub>-d 的較小者，<code>lo</code> 大於 <code>hi</code> 時沒有可以配對的節點。</li><li>答案加上 <code>cur[d]</code> 乘以這段區間的總和。</li></ul>
+<h4>依深度由小到大處理子樹</h4>
+<p>每加入一棵子樹，<code>counter</code> 就會改變，下一棵子樹必須重新計算前綴和，成本是 <code>counter</code> 的長度，也就是先前子樹的最大深度加一。若先處理很深的子樹，之後每棵很淺的子樹都要重算一次很長的前綴和，例如重心連著一條長度約 n/2 的長鏈與約 n/2 片葉子時，先處理長鏈的總成本約 n<sup>2</sup>/4，會超時。</p>
+<p>因此先收集所有子樹的 <code>cur</code> 放進 <code>subs</code>，依長度由小到大排序後再處理。如此 <code>counter</code> 的長度不會超過目前這棵子樹的 <code>cur</code> 的長度，而 <code>cur</code> 的長度是子樹的最大深度加一，不超過子樹的節點數加一，所以重算前綴和的成本可以算在目前這棵子樹上，每個重心的計算時間仍與連通塊大小成正比，另外加上排序的時間。實作的細節如下：</p>
+<ul><li>收集時先以 <code>subs.push_back(vector&lt;int&gt;(1, 0))</code> 放入只有 <code>cur[0]</code> 的陣列，再把 <code>subs.back()</code> 以參考傳給 <code>collect</code> 直接填寫，不必另外複製。</li><li>排序使用 lambda 比較函式，依 <code>vector</code> 的 <code>size</code> 由小到大排列，寫法見第 02 堂〈<a class="inline-link" href="cses_02_sorting_searching.html#c02-sorting">排序與自訂比較</a>〉。排序的對象是重心的子樹，個數不超過重心的鄰居數，全部重心合計的排序時間是 O(n log n)。</li><li>排序後 <code>cur</code> 不比 <code>counter</code> 短，加入時以 <code>resize</code> 把 <code>counter</code> 延長到與 <code>cur</code> 相同的長度，新增的位置補 0。</li></ul>
+<h4>以 <code>collect</code> 順便求出子樹大小</h4>
+<p><a class="inline-link" href="#p2080">Fixed-Length Paths I</a> 讓 <code>collect</code> 走到距離 k 就停止，本題的 k<sub>2</sub> 卻可以大到 n，限制深度的剪枝幫助不大。因此改為讓 <code>collect</code> 走完整棵子樹，並順便求出子樹大小 <code>sz</code>：刪除 c 之後，鄰居 v 所在的連通塊恰好就是以 v 為根的這棵子樹，<code>sz</code> 正是下一層找重心需要的子樹大小。</p>
+<p>只有一開始需要呼叫 <code>calcSize</code>，之後 <code>decompose</code> 直接以 <code>sz[v]</code> 作為連通塊的節點數 <code>total</code>，每一層少走訪一次整個連通塊。不同的連通塊互不重疊，處理其中一塊時不會改動另一塊的 <code>sz</code>，所以先處理其他鄰居也不影響 <code>sz[v]</code>。</p>
+<p>連通塊只有 <code>total</code> 個節點時，最長的路徑只有 <code>total - 1</code> 條邊，<code>total</code> 不超過 k<sub>1</sub> 就不可能有符合長度的路徑，<code>decompose</code> 直接結束。</p>
+<h4>範例推演</h4>
+<p>範例中長度為 2 的路徑是 1–2–3、2–3–4、2–3–5、4–3–5，長度為 3 的路徑是 1–2–3–4 與 1–2–3–5，共 6 條，同一對端點之間的路徑只算一次。</p>
+<p>範例的節點依 BFS 順序重新編號後與原本的編號相同，程式的第一個重心是節點 3。三棵子樹依 <code>cur</code> 的長度排序後，先處理子樹 4 與 5，長度都是 2，兩者的先後不影響結果；最後處理長度為 3 的子樹 2。k<sub>1</sub> = 2、k<sub>2</sub> = 3 時的計算如下，<code>cur</code> 與 <code>counter</code> 依距離 0、1、2 的順序列出：</p>
+<table><thead><tr><th>順序</th><th>子樹</th><th><code>cur</code></th><th>配對</th><th>新增的路徑數</th><th>處理後的 <code>counter</code></th></tr></thead><tbody><tr><td>1</td><td>節點 4 的子樹</td><td>0、1</td><td>d = 1 需要距離 1 到 2 的節點，<code>counter</code> 只有距離 0</td><td>0</td><td>1、1</td></tr><tr><td>2</td><td>節點 5 的子樹</td><td>0、1</td><td>d = 1 配上距離 1 的節點 4</td><td>1</td><td>1、2</td></tr><tr><td>3</td><td>節點 2 的子樹</td><td>0、1、1</td><td>d = 1 配上距離 1 的 4、5；d = 2 配上距離 0 到 1 的 3、4、5</td><td>2 + 3 = 5</td><td>1、3、1</td></tr></tbody></table>
+<p>合計 0 + 1 + 5 = 6 條。刪除節點 3 後剩下的連通塊 {1, 2}、{4}、{5}，<code>total</code> 都不超過 k<sub>1</sub> = 2，<code>decompose</code> 直接結束，答案為 6。</p>
+<h4>複雜度與實作細節</h4>
+<ul><li>總時間複雜度是 O(n log n)，n 最大 2·10<sup>5</sup> 時約 3.6·10<sup>6</sup> 次節點拜訪。</li><li>讀入後同樣依 BFS 順序重新編號，讓樹上相鄰的節點在記憶體中也相近，原因與做法見 <a class="inline-link" href="#p2080">Fixed-Length Paths I</a>。</li><li>省略重複的 <code>calcSize</code>、提前結束過小的連通塊與重新編號，都不改變時間複雜度，只降低常數。</li><li><code>cur[d]</code> 與區間總和都可能達到 10<sup>5</sup>，相乘前以 <code>1LL *</code> 先轉型；答案最大約 n<sup>2</sup>/2，也就是約 2·10<sup>10</sup>，需使用 <code>long long</code>，見第 01 堂〈<a class="inline-link" href="cses_01_introductory.html#c01-overflow">整數溢位與 <code>long long</code></a>〉。</li><li>樹是一條鏈時 <code>calcSize</code> 與 <code>collect</code> 的遞迴深度可達 2·10<sup>5</sup> 層，本機測試的注意事項見技巧總覽〈<a class="inline-link" href="#c06-tree-traversal">樹的儲存與走訪</a>〉。</li></ul>
+        </div>
       </details>
       <details class="collapse cses-fold">
         <summary>AC 程式 <span class="collapse-tag">C++ · 109 行</span></summary>
@@ -1610,7 +1965,7 @@ vector&lt;<span class="tk-kw">bool</span>&gt; removed;  <span class="tk-cm">// �
     <section id="techniques" class="cses-techniques">
       <span class="section-eyebrow">技巧總覽</span>
       <h2>本章技巧總覽</h2>
-<p>本章 16 題的解法可以歸納成以下 12 個技巧，依由淺入深的順序排列，每個區塊都能獨立閱讀。下表列出各技巧的適用訊號，也就是題目出現哪些特徵時，值得優先考慮該技巧。</p>
+<p>本章 16 題的解法可以歸納成以下 12 個技巧，依由淺入深的順序排列，每個區塊都能獨立閱讀。總覽只講技巧本身的原理、變化與注意事項，以不綁定題目的小例子推演，多數區塊共用同一棵 8 個節點的樹；各題的範例推演、證明與圖解寫在該題的解題思路，區塊結尾整理本章使用該技巧的題目。下表列出各技巧的適用訊號，也就是題目出現哪些特徵時，值得優先考慮該技巧。</p>
 <table>
   <thead><tr><th>技巧</th><th>適用訊號</th></tr></thead>
   <tbody>
@@ -1842,31 +2197,39 @@ vector&lt;<span class="tk-kw">int</span>&gt; order = {<span class="tk-num">1</sp
   </table>
   <h4>多個狀態的樹 DP</h4>
   <p>子樹大小只需要一個數字，較複雜的問題則要替每個節點記錄多個狀態。設計狀態時的關鍵問題是：父節點需要知道子樹的哪些資訊，才能做出正確的選擇。</p>
-  <p>Tree Matching 要在樹上選出最多條邊，且每個節點最多是一條被選邊的端點。u 的子樹內怎麼選邊，對子樹外唯一的影響是 u 有沒有被用掉，因為這決定了 u 還能不能與父節點配對。因此每個節點記錄兩個狀態：</p>
+  <p>以最大獨立集為例：在樹上選出最多的節點，任兩個被選的節點都不相鄰。對父節點而言，u 的子樹只需要提供一項資訊：u 本身有沒有被選，因為被選的 u 會讓父節點不能再選；子樹內其他節點的選法不影響子樹以外。因此每個節點記錄兩個狀態：</p>
   <ul>
-    <li><code>dp[u][0]</code>：u 不與任何子節點配對時，u 的子樹內最多能選幾條邊。各個子節點的子樹互不影響，每個子節點 v 各自取 <code>max(dp[v][0], dp[v][1])</code> 再加總。</li>
-    <li><code>dp[u][1]</code>：u 與某一個子節點 v 配對時，u 的子樹內最多能選幾條邊。從 <code>dp[u][0]</code> 中扣掉 v 原本的貢獻 <code>max(dp[v][0], dp[v][1])</code>，改成 v 不配對的 <code>dp[v][0]</code>，再加上 u 與 v 這一對，對所有子節點 v 取最大值。</li>
+    <li><code>dp[u][0]</code>：u 不選時，u 的子樹內最多能選幾個節點。子節點不受限制，每個子節點 v 各自取 <code>max(dp[v][0], dp[v][1])</code> 再加總。</li>
+    <li><code>dp[u][1]</code>：u 選時，u 的子樹內最多能選幾個節點。子節點都不能選，因此是 1 加上每個子節點的 <code>dp[v][0]</code>。</li>
   </ul>
-  <p>以題目範例的樹為例，邊為 1–2、1–3、3–4、3–5，以節點 1 為根由葉節點往上計算：</p>
+  <p>以上圖的樹為例，由葉節點往上計算：</p>
   <table>
-    <thead><tr><th>節點</th><th>子節點</th><th>不與子節點配對</th><th>與某個子節點配對</th></tr></thead>
+    <thead><tr><th>節點</th><th>子節點</th><th>u 不選</th><th>u 選</th></tr></thead>
     <tbody>
-      <tr><td>2、4、5</td><td>無</td><td>0</td><td>0，葉節點不可能配對，設為 0 不影響父節點取較大值</td></tr>
-      <tr><td>3</td><td>4、5</td><td>0 + 0 = 0</td><td>與 4 配對：0 − 0 + 0 + 1 = 1</td></tr>
-      <tr><td>1</td><td>2、3</td><td>0 + 1 = 1</td><td>與 2 配對：1 − 0 + 0 + 1 = 2；與 3 配對：1 − 1 + 0 + 1 = 1</td></tr>
+      <tr><td>4、5、7、8</td><td>無</td><td>0</td><td>1</td></tr>
+      <tr><td>6</td><td>8</td><td>max(0, 1) = 1</td><td>1 + 0 = 1</td></tr>
+      <tr><td>3</td><td>7</td><td>max(0, 1) = 1</td><td>1 + 0 = 1</td></tr>
+      <tr><td>2</td><td>4、5、6</td><td>1 + 1 + 1 = 3</td><td>1 + 0 + 0 + 1 = 2</td></tr>
+      <tr><td>1</td><td>2、3</td><td>3 + 1 = 4</td><td>1 + 3 + 1 = 5</td></tr>
     </tbody>
   </table>
-  <p>答案是根節點兩個狀態的較大值 2，例如選擇 1–2 與 3–4 兩條邊。</p>
+  <p>答案是根節點兩個狀態的較大值 5，例如選擇節點 1、4、5、6、7。</p>
   <h4>複雜度</h4>
   <p>每個節點的狀態只由自己的子節點算出，所有節點的子節點數加起來是 n-1，因此總時間複雜度是 O(n)；每個節點的狀態數為常數時，空間也是 O(n)。</p>
   <h4>變形與注意事項</h4>
   <ul>
-    <li>最大獨立集、最小點覆蓋這類「每個節點選或不選」的問題，都可以用 <code>dp[u][0]</code>、<code>dp[u][1]</code> 兩個狀態處理，轉移方式與 Tree Matching 類似。</li>
-    <li>樹上的最大匹配也有貪心解法：依 DFS 完成計算的順序處理節點，若節點與父節點都還沒配對，就把兩者配成一對。</li>
+    <li>最小點覆蓋也是「每個節點選或不選」的問題，同樣以 <code>dp[u][0]</code>、<code>dp[u][1]</code> 兩個狀態處理；不同的是 u 不選時，連向子節點的邊都要由子節點覆蓋，因此每個子節點都必須選。</li>
     <li>子樹大小是後續許多技巧的基礎，換根 DP、樹重心、輕重鏈剖分與啟發式合併都會用到。</li>
   </ul>
+  <h4>本章題目</h4>
+  <table>
+    <thead><tr><th>題目</th><th>狀態</th><th>答案</th></tr></thead>
+    <tbody>
+      <tr><td><a href="#p1674">Subordinates</a></td><td><code>sub[u]</code>：u 的子樹大小</td><td>員工 u 的下屬人數是 <code>sub[u] - 1</code></td></tr>
+      <tr><td><a href="#p1130">Tree Matching</a></td><td><code>dp[u][0]</code>、<code>dp[u][1]</code>：u 不與子節點配對、與某個子節點配對時，子樹內最多能選幾條邊</td><td>根節點兩個狀態的較大值</td></tr>
+    </tbody>
+  </table>
   <div class="callout callout-tip"><div class="callout-icon">i</div><div class="callout-body"><strong>設計樹 DP 的步驟</strong>先確定父節點需要子樹提供哪些資訊，並把這些資訊定義成狀態；再寫出如何由子節點的狀態算出自己的狀態；最後由根節點的狀態得到答案。狀態定義正確時，轉移通常只需要掃過一次子節點。</div></div>
-  <p class="cses-related">本章相關題目：<a href="#p1674">Subordinates</a>、<a href="#p1130">Tree Matching</a>。</p>
 </div>
 
 <div class="cses-tech" id="c06-diameter">
@@ -2035,85 +2398,74 @@ vector&lt;<span class="tk-kw">int</span>&gt; order = {<span class="tk-num">1</sp
   <p>有些問題要求以每個節點為根各算一次答案，例如 Tree Distances II 要求每個節點到所有其他節點的距離總和。對每個節點各做一次 O(n) 的走訪，總共需要 O(n<sup>2</sup>)，會超時。</p>
   <h4>核心想法</h4>
   <p>先用一次 DFS 算出某一個根的答案，再找出相鄰兩個節點的答案之間的關係，把根沿著邊移到相鄰的節點，以 O(1) 時間推出新根的答案。這種技巧稱為換根 DP。</p>
-  <p>以距離總和為例，以節點 1 為根時，節點 1 的答案就是所有節點的深度總和，第一次 DFS 可以同時求出這個總和與每個節點的子樹大小 <code>sub[u]</code>。接著比較 u 與它的子節點 v 的答案：</p>
+  <p>第一次 DFS 以節點 1 為根，算出節點 1 的答案，以及每個節點的子樹大小 <code>sub[u]</code> 等子樹內的資訊。第二次 DFS 從節點 1 往下走，根每次從目前的節點 u 移到它的子節點 v。移動時樹本身沒有改變，改變的只有 u 與 v 之間的上下關係，所有節點可以分成兩側：</p>
   <ul>
-    <li>v 的子樹內共有 <code>sub[v]</code> 個節點，它們到 v 的距離都比到 u 少 1。</li>
-    <li>其餘 <code>n - sub[v]</code> 個節點到 v 的路徑都會經過 u，距離都比到 u 多 1。</li>
+    <li>v 這一側：v 原本的子樹，共 <code>sub[v]</code> 個節點。換根後這些節點仍然掛在 v 底下，彼此的上下關係都不變。</li>
+    <li>u 這一側：其餘 <code>n - sub[v]</code> 個節點，原本位在 v 的上方。換根後它們由 u 帶頭，成為 v 的一棵新子樹。</li>
   </ul>
-  <p>因此 <code>ans[v] = ans[u] - sub[v] + (n - sub[v])</code>，整理後是 <code>ans[v] = ans[u] + n - 2 * sub[v]</code>。第二次 DFS 從根往下走，父節點的答案先算好，再用這個式子推出每個子節點的答案。</p>
 <div class="diagram">
-<svg viewBox="0 0 720 308" xmlns="http://www.w3.org/2000/svg" aria-label="換根示意：根從節點 1 移到節點 2，節點 2 子樹中的 5 個節點各近 1，其餘 3 個節點各遠 1">
-  <defs>
-    <marker id="c06-reroot-arr1" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="9" markerHeight="9" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#7c3aed"/></marker>
-  </defs>
-  <line x1="221.2" y1="70" x2="153" y2="134" stroke="#d4d3cc" stroke-width="2.5"/>
-  <line x1="221.2" y1="70" x2="289.4" y2="134" stroke="#d4d3cc" stroke-width="2.5"/>
-  <line x1="153" y1="134" x2="97.2" y2="198" stroke="#d4d3cc" stroke-width="2.5"/>
-  <line x1="153" y1="134" x2="153" y2="198" stroke="#d4d3cc" stroke-width="2.5"/>
-  <line x1="153" y1="134" x2="208.8" y2="198" stroke="#d4d3cc" stroke-width="2.5"/>
-  <line x1="289.4" y1="134" x2="289.4" y2="198" stroke="#d4d3cc" stroke-width="2.5"/>
-  <line x1="208.8" y1="198" x2="208.8" y2="262" stroke="#d4d3cc" stroke-width="2.5"/>
-  <circle cx="221.2" cy="70" r="16" fill="#ffffff" stroke="#ff3d1f" stroke-width="2"/>
-  <text x="221.2" y="74.68" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" font-weight="600">1</text>
-  <circle cx="153" cy="134" r="16" fill="#dcfce7" stroke="#15803d" stroke-width="2"/>
-  <text x="153" y="138.68" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" font-weight="600">2</text>
-  <circle cx="289.4" cy="134" r="16" fill="#ffffff" stroke="#ff3d1f" stroke-width="2"/>
-  <text x="289.4" y="138.68" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" font-weight="600">3</text>
-  <circle cx="97.2" cy="198" r="16" fill="#dcfce7" stroke="#15803d" stroke-width="2"/>
-  <text x="97.2" y="202.68" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" font-weight="600">4</text>
-  <circle cx="153" cy="198" r="16" fill="#dcfce7" stroke="#15803d" stroke-width="2"/>
-  <text x="153" y="202.68" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" font-weight="600">5</text>
-  <circle cx="208.8" cy="198" r="16" fill="#dcfce7" stroke="#15803d" stroke-width="2"/>
-  <text x="208.8" y="202.68" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" font-weight="600">6</text>
-  <circle cx="289.4" cy="198" r="16" fill="#ffffff" stroke="#ff3d1f" stroke-width="2"/>
-  <text x="289.4" y="202.68" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" font-weight="600">7</text>
-  <circle cx="208.8" cy="262" r="16" fill="#dcfce7" stroke="#15803d" stroke-width="2"/>
-  <text x="208.8" y="266.68" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" font-weight="600">8</text>
-  <rect x="241.2" y="62" width="22" height="16" rx="4" fill="#ffffff" stroke="#ff3d1f" stroke-width="1"/>
-  <text x="252.2" y="73.96" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="11" fill="#ff3d1f" font-weight="600">+1</text>
-  <rect x="111" y="126" width="22" height="16" rx="4" fill="#dcfce7" stroke="#15803d" stroke-width="1"/>
-  <text x="122" y="137.96" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="11" fill="#15803d" font-weight="600">−1</text>
-  <rect x="309.4" y="126" width="22" height="16" rx="4" fill="#ffffff" stroke="#ff3d1f" stroke-width="1"/>
-  <text x="320.4" y="137.96" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="11" fill="#ff3d1f" font-weight="600">+1</text>
-  <rect x="86.2" y="218" width="22" height="16" rx="4" fill="#dcfce7" stroke="#15803d" stroke-width="1"/>
-  <text x="97.2" y="229.96" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="11" fill="#15803d" font-weight="600">−1</text>
-  <rect x="142" y="218" width="22" height="16" rx="4" fill="#dcfce7" stroke="#15803d" stroke-width="1"/>
-  <text x="153" y="229.96" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="11" fill="#15803d" font-weight="600">−1</text>
-  <rect x="228.8" y="190" width="22" height="16" rx="4" fill="#dcfce7" stroke="#15803d" stroke-width="1"/>
-  <text x="239.8" y="201.96" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="11" fill="#15803d" font-weight="600">−1</text>
-  <rect x="278.4" y="218" width="22" height="16" rx="4" fill="#ffffff" stroke="#ff3d1f" stroke-width="1"/>
-  <text x="289.4" y="229.96" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="11" fill="#ff3d1f" font-weight="600">+1</text>
-  <rect x="197.8" y="282" width="22" height="16" rx="4" fill="#dcfce7" stroke="#15803d" stroke-width="1"/>
-  <text x="208.8" y="293.96" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="11" fill="#15803d" font-weight="600">−1</text>
-  <path d="M217.2,54.0 Q131.2,30.0 146.8,116.0" fill="none" stroke="#7c3aed" stroke-width="2" marker-end="url(#c06-reroot-arr1)"/>
-  <text x="70" y="44" text-anchor="start" font-family="JetBrains Mono, monospace" font-size="12" fill="#7c3aed" font-weight="600">根從 1 移到 2</text>
-  <rect x="418" y="40" width="282" height="214" rx="8" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.5"/>
-  <text x="434" y="70" text-anchor="start" font-family="JetBrains Mono, monospace" font-size="12" fill="#0a0a0f">以節點 1 為根：ans[1] = 13</text>
-  <text x="434" y="96" text-anchor="start" font-family="JetBrains Mono, monospace" font-size="12" fill="#0a0a0f">根移到子節點 2：</text>
-  <text x="434" y="122" text-anchor="start" font-family="JetBrains Mono, monospace" font-size="12" fill="#15803d" font-weight="600">綠色 5 個節點 sub[2] = 5</text>
-  <text x="434" y="148" text-anchor="start" font-family="JetBrains Mono, monospace" font-size="12" fill="#15803d">　各近 1，合計 −5</text>
-  <text x="434" y="174" text-anchor="start" font-family="JetBrains Mono, monospace" font-size="12" fill="#ff3d1f" font-weight="600">橙色 3 個節點 n − sub[2] = 3</text>
-  <text x="434" y="200" text-anchor="start" font-family="JetBrains Mono, monospace" font-size="12" fill="#ff3d1f">　各遠 1，合計 +3</text>
-  <text x="434" y="226" text-anchor="start" font-family="JetBrains Mono, monospace" font-size="12" fill="#7c3aed" font-weight="600">ans[2] = 13 − 5 + 3 = 11</text>
+<svg viewBox="0 0 720 344" xmlns="http://www.w3.org/2000/svg" aria-label="換根示意：根從節點 1 移到子節點 2，節點 2 原本的子樹 5 個節點仍掛在 2 底下，其餘 3 個節點由節點 1 帶頭成為 2 的新子樹，只有 1 與 2 的上下關係反轉">
+  <text x="196" y="26" text-anchor="middle" font-family="Syne, sans-serif" font-size="13" fill="#0a0a0f" font-weight="600">以節點 1 為根</text>
+  <text x="540" y="26" text-anchor="middle" font-family="Syne, sans-serif" font-size="13" fill="#0a0a0f" font-weight="600">根移到子節點 2</text>
+  <line x1="360" y1="44" x2="360" y2="282" stroke="#d4d3cc" stroke-width="1" stroke-dasharray="4 4"/>
+  <line x1="196" y1="76" x2="128" y2="138" stroke="#ff3d1f" stroke-width="3"/>
+  <line x1="196" y1="76" x2="264" y2="138" stroke="#d4d3cc" stroke-width="2.5"/>
+  <line x1="128" y1="138" x2="72" y2="200" stroke="#d4d3cc" stroke-width="2.5"/>
+  <line x1="128" y1="138" x2="128" y2="200" stroke="#d4d3cc" stroke-width="2.5"/>
+  <line x1="128" y1="138" x2="184" y2="200" stroke="#d4d3cc" stroke-width="2.5"/>
+  <line x1="264" y1="138" x2="264" y2="200" stroke="#d4d3cc" stroke-width="2.5"/>
+  <line x1="184" y1="200" x2="184" y2="262" stroke="#d4d3cc" stroke-width="2.5"/>
+  <line x1="640" y1="138" x2="540" y2="76" stroke="#ff3d1f" stroke-width="3"/>
+  <line x1="640" y1="138" x2="640" y2="200" stroke="#d4d3cc" stroke-width="2.5"/>
+  <line x1="540" y1="76" x2="432" y2="138" stroke="#d4d3cc" stroke-width="2.5"/>
+  <line x1="540" y1="76" x2="488" y2="138" stroke="#d4d3cc" stroke-width="2.5"/>
+  <line x1="540" y1="76" x2="544" y2="138" stroke="#d4d3cc" stroke-width="2.5"/>
+  <line x1="640" y1="200" x2="640" y2="262" stroke="#d4d3cc" stroke-width="2.5"/>
+  <line x1="544" y1="138" x2="544" y2="200" stroke="#d4d3cc" stroke-width="2.5"/>
+  <circle cx="196" cy="76" r="16" fill="#ccfbf1" stroke="#0f766e" stroke-width="2"/>
+  <text x="196" y="80.68" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" font-weight="600">1</text>
+  <circle cx="128" cy="138" r="16" fill="#ede9fe" stroke="#7c3aed" stroke-width="2"/>
+  <text x="128" y="142.68" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" font-weight="600">2</text>
+  <circle cx="264" cy="138" r="16" fill="#ccfbf1" stroke="#0f766e" stroke-width="2"/>
+  <text x="264" y="142.68" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" font-weight="600">3</text>
+  <circle cx="72" cy="200" r="16" fill="#ede9fe" stroke="#7c3aed" stroke-width="2"/>
+  <text x="72" y="204.68" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" font-weight="600">4</text>
+  <circle cx="128" cy="200" r="16" fill="#ede9fe" stroke="#7c3aed" stroke-width="2"/>
+  <text x="128" y="204.68" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" font-weight="600">5</text>
+  <circle cx="184" cy="200" r="16" fill="#ede9fe" stroke="#7c3aed" stroke-width="2"/>
+  <text x="184" y="204.68" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" font-weight="600">6</text>
+  <circle cx="264" cy="200" r="16" fill="#ccfbf1" stroke="#0f766e" stroke-width="2"/>
+  <text x="264" y="204.68" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" font-weight="600">7</text>
+  <circle cx="184" cy="262" r="16" fill="#ede9fe" stroke="#7c3aed" stroke-width="2"/>
+  <text x="184" y="266.68" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" font-weight="600">8</text>
+  <circle cx="540" cy="76" r="16" fill="#ede9fe" stroke="#7c3aed" stroke-width="2"/>
+  <text x="540" y="80.68" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" font-weight="600">2</text>
+  <circle cx="432" cy="138" r="16" fill="#ede9fe" stroke="#7c3aed" stroke-width="2"/>
+  <text x="432" y="142.68" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" font-weight="600">4</text>
+  <circle cx="488" cy="138" r="16" fill="#ede9fe" stroke="#7c3aed" stroke-width="2"/>
+  <text x="488" y="142.68" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" font-weight="600">5</text>
+  <circle cx="544" cy="138" r="16" fill="#ede9fe" stroke="#7c3aed" stroke-width="2"/>
+  <text x="544" y="142.68" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" font-weight="600">6</text>
+  <circle cx="640" cy="138" r="16" fill="#ccfbf1" stroke="#0f766e" stroke-width="2"/>
+  <text x="640" y="142.68" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" font-weight="600">1</text>
+  <circle cx="544" cy="200" r="16" fill="#ede9fe" stroke="#7c3aed" stroke-width="2"/>
+  <text x="544" y="204.68" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" font-weight="600">8</text>
+  <circle cx="640" cy="200" r="16" fill="#ccfbf1" stroke="#0f766e" stroke-width="2"/>
+  <text x="640" y="204.68" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" font-weight="600">3</text>
+  <circle cx="640" cy="262" r="16" fill="#ccfbf1" stroke="#0f766e" stroke-width="2"/>
+  <text x="640" y="266.68" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" font-weight="600">7</text>
+  <rect x="606" y="114" width="96" height="172" rx="12" fill="none" stroke="#0f766e" stroke-width="1.2" stroke-dasharray="5 4"/>
+  <text x="598" y="300" text-anchor="start" font-family="JetBrains Mono, monospace" font-size="11" fill="#0f766e">2 的新子樹</text>
+  <circle cx="70" cy="314" r="7" fill="#ede9fe" stroke="#7c3aed" stroke-width="2"/>
+  <text x="84" y="318" text-anchor="start" font-family="JetBrains Mono, monospace" font-size="12" fill="#7c3aed" font-weight="600">v = 2 這一側：sub[2] = 5 個節點</text>
+  <circle cx="338" cy="314" r="7" fill="#ccfbf1" stroke="#0f766e" stroke-width="2"/>
+  <text x="352" y="318" text-anchor="start" font-family="JetBrains Mono, monospace" font-size="12" fill="#0f766e" font-weight="600">u = 1 這一側：n − sub[2] = 3 個節點</text>
+  <line x1="70" y1="336" x2="96" y2="336" stroke="#ff3d1f" stroke-width="3"/>
+  <text x="106" y="340" text-anchor="start" font-family="JetBrains Mono, monospace" font-size="12" fill="#ff3d1f">上下關係反轉的邊</text>
 </svg>
-<div class="diagram-caption">圖：綠色是節點 2 的子樹，距離各減 1；橙色是其餘節點，距離各加 1；ans[2] = ans[1] + n − 2·sub[2]</div>
+<div class="diagram-caption">圖：根從節點 1 移到子節點 2。紫色是 2 原本的子樹，換根後仍掛在 2 底下；青色是其餘節點，換根後由 1 帶頭成為 2 的新子樹；只有 1–2 這條邊的上下關係反轉</div>
 </div>
-  <h4>逐步推演</h4>
-  <p>以圖中的樹為例，n=8，以節點 1 為根時深度總和為 0 + 1 + 1 + 2 + 2 + 2 + 2 + 3 = 13。第二次 DFS 依 1、2、4、5、6、8、3、7 的順序推出其他節點的答案：</p>
-  <table>
-    <thead><tr><th>節點</th><th>父節點</th><th>子樹大小</th><th>計算</th><th>距離總和</th></tr></thead>
-    <tbody>
-      <tr><td>1</td><td>無</td><td>8</td><td>深度總和</td><td>13</td></tr>
-      <tr><td>2</td><td>1</td><td>5</td><td>13 + 8 − 2 × 5</td><td>11</td></tr>
-      <tr><td>4</td><td>2</td><td>1</td><td>11 + 8 − 2 × 1</td><td>17</td></tr>
-      <tr><td>5</td><td>2</td><td>1</td><td>11 + 8 − 2 × 1</td><td>17</td></tr>
-      <tr><td>6</td><td>2</td><td>2</td><td>11 + 8 − 2 × 2</td><td>15</td></tr>
-      <tr><td>8</td><td>6</td><td>1</td><td>15 + 8 − 2 × 1</td><td>21</td></tr>
-      <tr><td>3</td><td>1</td><td>2</td><td>13 + 8 − 2 × 2</td><td>17</td></tr>
-      <tr><td>7</td><td>3</td><td>1</td><td>17 + 8 − 2 × 1</td><td>23</td></tr>
-    </tbody>
-  </table>
-  <p>以節點 2 驗算：它到節點 1、3、4、5、6、7、8 的距離分別是 1、2、1、1、1、3、2，總和確實是 11。</p>
+  <p>除了 u 與 v，每個節點的子節點都沒有改變，因此新根的答案通常可以寫成舊根的答案加上兩側各自的變化量。v 這一側的資訊就是第一次 DFS 算出的 v 子樹資訊；u 這一側是整棵樹扣掉 v 的子樹，簡單的情況只需要它的節點數 <code>n - sub[v]</code>，較複雜的情況則由父節點在第二次 DFS 中傳給子節點。父節點的答案先算好，再依這個關係推出每個子節點的答案。</p>
   <h4>複雜度</h4>
   <p>兩次 DFS 都只拜訪每個節點一次，時間複雜度是 O(n)。</p>
   <h4>變形與注意事項</h4>
@@ -2122,9 +2474,14 @@ vector&lt;<span class="tk-kw">int</span>&gt; order = {<span class="tk-num">1</sp
     <li>當答案不能像距離總和這樣直接加減時，例如求每個節點的最遠距離，父節點要提供扣掉子節點 v 那一支之後、往其他方向的最佳值。常見做法是記錄每個節點往下的最大值與次大值，或對子節點做前綴與後綴的最大值。</li>
     <li><a href="#p1132">Tree Distances I</a> 也能以換根 DP 求解，本章的題解則利用樹直徑的性質，程式較短。</li>
   </ul>
+  <h4>本章題目</h4>
+  <table>
+    <thead><tr><th>題目</th><th>每個根的答案</th><th>根從 u 移到子節點 v 時的變化</th></tr></thead>
+    <tbody>
+      <tr><td><a href="#p1133">Tree Distances II</a></td><td>到所有節點的距離總和</td><td>v 這一側的 <code>sub[v]</code> 個節點各近 1，u 這一側的 <code>n - sub[v]</code> 個節點各遠 1，因此 <code>ans[v] = ans[u] + n - 2 * sub[v]</code></td></tr>
+    </tbody>
+  </table>
   <div class="callout callout-tip"><div class="callout-icon">i</div><div class="callout-body"><strong>換根的關鍵</strong>找出根移到相鄰節點時答案的變化量，並確認這個變化量只需要第一次 DFS 算好的子樹資訊，即可在 O(1) 時間求出。</div></div>
-  <div class="callout callout-warn"><div class="callout-icon">!</div><div class="callout-body"><strong>答案的範圍</strong>距離總和最大出現在鏈狀樹的端點，約為 n<sup>2</sup>/2，n=2·10<sup>5</sup> 時約 2·10<sup>10</sup>，超過 <code>int</code> 的範圍，需使用 <code>long long</code>。</div></div>
-  <p class="cses-related">本章相關題目：<a href="#p1133">Tree Distances II</a>。</p>
 </div>
 
 <div class="cses-tech" id="c06-binary-lifting">
@@ -2940,7 +3297,7 @@ diff[par[c]]--;
   <h4>性質與注意事項</h4>
   <ul>
     <li>一棵樹最多有兩個重心，有兩個時它們相鄰。例如 n 為偶數且某條邊把樹分成兩半、各 n/2 個節點時，這條邊的兩個端點都是重心。題目要求輸出任意一個時，上面的方法找到的即可。</li>
-    <li>重心也是到所有節點距離總和最小的節點。<a href="#c06-rerooting">換根 DP</a> 的例子使用同一棵樹，距離總和最小的節點 2 正是重心。</li>
+    <li>重心也是到所有節點距離總和最小的節點。以圖中的樹為例，節點 2 到其他節點的距離總和為 11，在所有節點中最小，正是上面找到的重心。各節點的距離總和可以用<a href="#c06-rerooting">換根 DP</a> 一次求出。</li>
     <li>程式中的 <code>n / 2</code> 是整數除法，結果就是 ⌊n/2⌋。</li>
   </ul>
   <p class="cses-related">本章相關題目：<a href="#p2079">Finding a Centroid</a>、<a href="#p2080">Fixed-Length Paths I</a>、<a href="#p2081">Fixed-Length Paths II</a>。</p>
@@ -3024,50 +3381,26 @@ diff[par[c]]--;
   <p>經過重心 c 的路徑，兩個端點分別位於 c 的兩棵不同子樹中，或其中一個端點就是 c 本身。依序處理 c 的每棵子樹：</p>
   <ol>
     <li>用 DFS 走訪這棵子樹，以 <code>cur[d]</code> 記錄其中與 c 距離為 d 的節點數。</li>
-    <li>先查詢：<code>counter[d]</code> 記錄 c 本身與先前已處理過的子樹中，與 c 距離為 d 的節點數。新子樹中距離為 d 的每個節點，都能與先前距離為 k-d 的每個節點組成長度為 k 的路徑，答案加上 <code>cur[d] * counter[k - d]</code>。</li>
+    <li>先查詢：<code>counter[d]</code> 記錄 c 本身與先前已處理過的子樹中，與 c 距離為 d 的節點數。新子樹中距離為 d 的節點與先前距離為 e 的節點，可以組成長度為 d + e 的路徑；依題目要求的長度找出可以配對的 e，從 <code>counter</code> 取出對應的節點數，乘上 <code>cur[d]</code> 加進答案。</li>
     <li>再加入：把 <code>cur</code> 加進 <code>counter</code>。</li>
   </ol>
   <p><code>counter</code> 一開始只有 c 本身，也就是 <code>counter[0] = 1</code>。先查詢再加入，保證配對的兩個端點來自不同的子樹；同一棵子樹中兩點之間的路徑不經過 c，不能用兩段距離相加計算。</p>
-<div class="code-block">
-  <div class="code-block-header"><span class="code-block-lang">cpp</span><button class="code-copy-btn" type="button">複製</button></div>
-<pre><code>vector&lt;<span class="tk-kw">int</span>&gt; <span class="tk-fn">counter</span>(<span class="tk-num">1</span>, <span class="tk-num">1</span>);  <span class="tk-cm">// counter[d] 是先前與 c 距離為 d 的節點數，c 本身距離為 0</span>
-<span class="tk-kw">for</span> (<span class="tk-kw">int</span> v : adj[c]) {
-    <span class="tk-kw">if</span> (removed[v]) <span class="tk-kw">continue</span>;
-    vector&lt;<span class="tk-kw">int</span>&gt; <span class="tk-fn">cur</span>(<span class="tk-num">1</span>, <span class="tk-num">0</span>);
-    <span class="tk-fn">collect</span>(v, c, <span class="tk-num">1</span>, cur);  <span class="tk-cm">// cur[d] 是這棵子樹中與 c 距離為 d 的節點數，只收集到距離 k</span>
-    <span class="tk-cm">// 先與先前的子樹配對</span>
-    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> d = <span class="tk-num">1</span>; d &lt; (<span class="tk-kw">int</span>)cur.<span class="tk-fn">size</span>(); d++) {
-        <span class="tk-kw">if</span> (k - d &lt; (<span class="tk-kw">int</span>)counter.<span class="tk-fn">size</span>()) ans += <span class="tk-num">1LL</span> * cur[d] * counter[k - d];
-    }
-    <span class="tk-cm">// 再把這棵子樹加進 counter</span>
-    <span class="tk-kw">if</span> (counter.<span class="tk-fn">size</span>() &lt; cur.<span class="tk-fn">size</span>()) counter.<span class="tk-fn">resize</span>(cur.<span class="tk-fn">size</span>(), <span class="tk-num">0</span>);
-    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> d = <span class="tk-num">1</span>; d &lt; (<span class="tk-kw">int</span>)cur.<span class="tk-fn">size</span>(); d++) counter[d] += cur[d];
-}</code></pre>
-</div>
-  <h4>逐步推演</h4>
-  <p>以圖中的樹、k=3 為例，第一個重心是節點 2，它的四棵子樹依序處理如下，子樹的處理順序不影響結果：</p>
-  <table>
-    <thead><tr><th>子樹</th><th>各節點與節點 2 的距離</th><th>新增的路徑</th><th>處理後距離 0、1、2、3 的節點數</th></tr></thead>
-    <tbody>
-      <tr><td>節點 4 的子樹</td><td>4 為 1</td><td>需要距離 2 的節點，目前沒有</td><td>1、1、0、0</td></tr>
-      <tr><td>節點 5 的子樹</td><td>5 為 1</td><td>需要距離 2 的節點，目前沒有</td><td>1、2、0、0</td></tr>
-      <tr><td>節點 6 的子樹</td><td>6 為 1、8 為 2</td><td>8 與距離 1 的 4、5 配對，共 2 條</td><td>1、3、1、0</td></tr>
-      <tr><td>節點 1 的子樹</td><td>1 為 1、3 為 2、7 為 3</td><td>1 配 8，3 配 4、5、6，7 配節點 2 本身，共 5 條</td><td>1、4、2、1</td></tr>
-    </tbody>
-  </table>
-  <p>經過節點 2 的路徑共 7 條。刪除節點 2 後剩下的連通塊 {4}、{5}、{6, 8}、{1, 3, 7} 中，最長的路徑只有 2 條邊，不會再產生長度 3 的路徑，因此答案為 7。</p>
   <h4>複雜度</h4>
-  <p>每個重心的計算時間與連通塊大小成正比，遞迴 O(log n) 層、每層合計 O(n)，總時間複雜度是 O(n log n)，n=2·10<sup>5</sup> 時約 3.6·10<sup>6</sup> 次節點拜訪。答案最大約 n<sup>2</sup>/2，需使用 <code>long long</code>；<code>cur[d]</code> 與 <code>counter[k - d]</code> 都可能達到 10<sup>5</sup>，相乘前也要用 <code>1LL *</code> 先轉型。</p>
-  <h4>長度在一個範圍內</h4>
-  <p>Fixed-Length Paths II 要計算長度介於 k<sub>1</sub> 與 k<sub>2</sub> 之間的路徑數。新子樹中距離為 d 的節點，可以與先前距離在 k<sub>1</sub>-d 到 k<sub>2</sub>-d 之間的節點配對，需要的是 <code>counter</code> 在一段區間內的總和，可以對 <code>counter</code> 做前綴和後相減求出。</p>
-  <p>每加入一棵子樹，<code>counter</code> 就會改變，下一棵子樹必須重新計算前綴和，成本是 <code>counter</code> 的長度。若先處理很深的子樹，之後每棵很淺的子樹都要重算一次很長的前綴和，例如重心連著一條長度約 n/2 的長鏈與約 n/2 片葉子時，總成本約 n<sup>2</sup>/4。因此先收集所有子樹的距離分布，依最大深度由小到大處理，<code>counter</code> 的長度就不會超過目前這棵子樹的最大深度加一，重算的成本可以算在這棵子樹上，總時間複雜度仍是 O(n log n)。</p>
+  <p>每個重心的計算時間與連通塊大小成正比，遞迴 O(log n) 層、每層合計 O(n)，總時間複雜度是 O(n log n)，n=2·10<sup>5</sup> 時約 3.6·10<sup>6</sup> 次節點拜訪。答案最大約 n<sup>2</sup>/2，需使用 <code>long long</code>；配對時相乘的兩個節點數都可能達到 10<sup>5</sup>，相乘前也要用 <code>1LL *</code> 先轉型。</p>
   <h4>變形與注意事項</h4>
   <ul>
     <li>剪枝：與重心距離超過 k 的節點無法配對，DFS 走到距離 k 即可停止；連通塊的節點數不超過 k 時，最長的路徑不到 k 條邊，可以直接結束。</li>
     <li>重心剖分會對整棵樹反覆走訪約 log n 輪，記憶體存取的效率影響明顯。讀入後依 BFS 順序重新編號，讓樹上相鄰的節點在記憶體中也相近，可以有效降低執行時間，本章兩題的題解都採用這個做法。</li>
   </ul>
+  <h4>本章題目</h4>
+  <table>
+    <thead><tr><th>題目</th><th>統計的路徑</th><th>與距離 d 配對的節點</th></tr></thead>
+    <tbody>
+      <tr><td><a href="#p2080">Fixed-Length Paths I</a></td><td>恰好 k 條邊</td><td>先前距離為 k-d 的節點，答案加上 <code>cur[d] * counter[k - d]</code></td></tr>
+      <tr><td><a href="#p2081">Fixed-Length Paths II</a></td><td>k<sub>1</sub> 到 k<sub>2</sub> 條邊</td><td>先前距離在 k<sub>1</sub>-d 到 k<sub>2</sub>-d 之間的節點，以 <code>counter</code> 的前綴和求區間總和；各子樹依最大深度由小到大處理，避免重算前綴和的成本累積到約 n<sup>2</sup>/4</td></tr>
+    </tbody>
+  </table>
   <div class="callout callout-tip"><div class="callout-icon">i</div><div class="callout-body"><strong>正確性與效率的來源</strong>重心剖分的正確性來自每條路徑恰好在它經過的第一個重心被計算，效率則來自連通塊每往下一層至少減半。設計時只需專注於一件事：如何在與連通塊大小成正比的時間內，統計經過重心的路徑。</div></div>
-  <p class="cses-related">本章相關題目：<a href="#p2080">Fixed-Length Paths I</a>、<a href="#p2081">Fixed-Length Paths II</a>。</p>
 </div>
     </section>
     <section id="templates" class="cses-templates">
