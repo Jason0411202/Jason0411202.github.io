@@ -21,7 +21,7 @@
     <p class="hero-desc">前綴和、稀疏表、BIT、線段樹與懶標記，從靜態查詢一路到帶修改的區間操作與離線技巧。<strong>關鍵在於設計每個區間要記錄的資訊，以及兩個區間如何合併。</strong></p>
     <div class="hero-badges">
       <span class="hero-badge"><span class="dot"></span>第 5 / 14 堂</span>
-      <span class="hero-badge"><span class="dot"></span>約 154 分鐘</span>
+      <span class="hero-badge"><span class="dot"></span>約 174 分鐘</span>
       <span class="hero-badge"><span class="dot"></span>25 題</span>
     </div>
   </div>
@@ -65,7 +65,7 @@
 <main class="lesson-main">
   <article class="lesson-article">
 
-    <div class="callout callout-info"><div class="callout-icon">i</div><div class="callout-body"><strong>閱讀方式</strong>本堂收錄 CSES「Range Queries」全部 25 題，順序與 CSES 題目列表相同。每題的「解題思路」與「AC 程式」預設摺疊，可先自行思考再展開對照；本章用到的演算法與資料結構，整理在最後的「技巧總覽」與「模板速查」。</div></div>
+    <div class="callout callout-info"><div class="callout-icon">i</div><div class="callout-body"><strong>閱讀方式</strong>本堂收錄 CSES「Range Queries」全部 25 題，順序與 CSES 題目列表相同。每題的「解題思路」與「AC 程式」預設摺疊，可先自行思考再展開對照；本章用到的演算法與資料結構，整理在最後的「技巧總覽」與「模板速查」。<br>程式慣例：輸入或輸出量大的題目，在 <code>main</code> 開頭關閉同步；換行一律使用 <code>endl</code>，只有輸出量大到 flush 明顯拖慢時才改用 <code>"\n"</code>，並在該題說明原因。原理見技巧總覽〈<a class="inline-link" href="cses_01_introductory.html#c01-io">輸入輸出加速與多筆測資</a>〉，各題不再重複說明。</div></div>
 
     <section id="p1646" class="cses-problem">
       <span class="section-eyebrow">第 01 題 · 前綴和</span>
@@ -89,8 +89,21 @@
 4</pre></div></div>
       
       <details class="collapse cses-fold">
-        <summary>解題思路 <span class="collapse-tag">11 個重點</span></summary>
-        <div class="collapse-body"><ul class="cses-ideas"><li>若每筆查詢都把區間內的數逐一相加，單筆最壞需要 O(n) 時間，q 筆查詢共 O(nq)，約 4·10<sup>10</sup> 次運算，會超時。</li><li>陣列不會被修改，因此可以先做預處理，之後每筆查詢只需 O(1) 時間。</li><li>前綴和是陣列開頭到每個位置的累加總和，令 <code>prefix[i]</code> 為前 i 個數的總和，並令 <code>prefix[0]</code> 為 0。</li><li><code>prefix[i]</code> 等於 <code>prefix[i - 1]</code> 加上第 i 個數，由左往右掃描一次即可算出全部的前綴和。</li><li>前 b 個數的總和扣掉前 a-1 個數的總和，剩下的恰好是第 a 個到第 b 個數，因此區間 [a, b] 的總和為 <code>prefix[b] - prefix[a - 1]</code>。</li><li><code>prefix[0]</code> 設為 0 讓 a = 1 的查詢也能套用同一個公式，不需要特判。</li><li><code>while (q--)</code> 會恰好執行 q 次，是逐筆處理查詢的常見寫法。</li><li>預處理需要 O(n)，每筆查詢只做一次減法，總時間複雜度 O(n + q)。</li><li>總和最大約 2·10<sup>5</sup> × 10<sup>9</sup> = 2·10<sup>14</sup>，超過 <code>int</code> 的範圍，因此 <code>prefix</code> 需使用 <code>long long</code>。</li><li>輸入輸出量大，需關閉同步以加快讀寫。</li><li><code>endl</code> 在換行後會強制 flush，也就是立即把輸出緩衝區的內容寫出，輸出多達 2·10<sup>5</sup> 行時反覆 flush 會明顯拖慢速度，最大測資實測約佔時限的三分之一，因此輸出查詢結果時改用 <code>"\n"</code>。</li></ul></div>
+        <summary>解題思路 <span class="collapse-tag">約 2 分鐘</span></summary>
+        <div class="collapse-body cses-ideas2">
+<p>陣列不會被修改，因此先以一次掃描算出前綴和 <code>prefix</code>，其中 <code>prefix[i]</code> 是前 i 個數的總和；之後每筆查詢的答案都是 <code>prefix[b] - prefix[a - 1]</code>，只需 O(1)。</p>
+<h4>為什麼要先做預處理</h4>
+<p>每筆查詢都把區間內的數逐一相加時，單筆最壞要加 n 個數，q 筆共 O(nq)；n、q 都是 2·10<sup>5</sup> 時約 4·10<sup>10</sup> 次運算，會超時。查詢之間陣列保持不變，同一段數字會被許多查詢重複相加，因此改為先花 O(n) 存下每個前綴的總和，讓每筆查詢降為一次減法。</p>
+<h4>兩個前綴相減</h4>
+<p>由左往右掃描，<code>prefix[i]</code> 等於 <code>prefix[i - 1]</code> 加上第 i 個數。<code>prefix[b]</code> 與 <code>prefix[a - 1]</code> 都包含前 a-1 個數，相減後只剩第 a 到第 b 個數；<code>prefix[0]</code> 設為 0，a = 1 的查詢也能套用同一個式子。公式的推導與圖解見技巧總覽〈<a class="inline-link" href="#c05-prefix-sum">前綴和與差分</a>〉。</p>
+<h4>範例推演</h4>
+<p>範例陣列的前綴和如下：</p>
+<table><thead><tr><th>i</th><th>0</th><th>1</th><th>2</th><th>3</th><th>4</th><th>5</th><th>6</th><th>7</th><th>8</th></tr></thead><tbody><tr><td>x<sub>i</sub></td><td></td><td>3</td><td>2</td><td>4</td><td>5</td><td>1</td><td>1</td><td>5</td><td>3</td></tr><tr><td><code>prefix[i]</code></td><td>0</td><td>3</td><td>5</td><td>9</td><td>14</td><td>15</td><td>16</td><td>21</td><td>24</td></tr></tbody></table>
+<p>四筆查詢的計算如下，結果與範例輸出相同：</p>
+<ul><li>[2, 4]：<code>prefix[4] - prefix[1]</code> = 14 - 3 = 11。</li><li>[5, 6]：<code>prefix[6] - prefix[4]</code> = 16 - 14 = 2。</li><li>[1, 8]：<code>prefix[8] - prefix[0]</code> = 24 - 0 = 24，a = 1 時減去的是 <code>prefix[0]</code>。</li><li>[3, 3]：<code>prefix[3] - prefix[2]</code> = 9 - 5 = 4。</li></ul>
+<h4>複雜度與實作細節</h4>
+<ul><li>預處理 O(n)，每筆查詢一次減法，總時間複雜度 O(n + q)。</li><li>總和最大約 2·10<sup>5</sup> × 10<sup>9</sup> = 2·10<sup>14</sup>，超過 <code>int</code> 的範圍，<code>prefix</code> 宣告為 <code>vector&lt;llt&gt;</code>，見第 01 堂〈<a class="inline-link" href="cses_01_introductory.html#c01-overflow">整數溢位與 <code>long long</code></a>〉。</li><li>查詢以 <code>while (q--)</code> 逐筆處理，迴圈恰好執行 q 次，寫法見第 01 堂〈<a class="inline-link" href="cses_01_introductory.html#c01-io">輸入輸出加速與多筆測資</a>〉。</li><li>輸出多達 2·10<sup>5</sup> 行，每行都用 <code>endl</code> 會反覆 flush 輸出緩衝區，最大測資實測約佔時限的三分之一，因此輸出查詢結果時改用 <code>"\n"</code>。</li></ul>
+        </div>
       </details>
       <details class="collapse cses-fold">
         <summary>AC 程式 <span class="collapse-tag">C++ · 23 行</span></summary>
@@ -146,8 +159,22 @@
 4</pre></div></div>
       
       <details class="collapse cses-fold">
-        <summary>解題思路 <span class="collapse-tag">18 個重點</span></summary>
-        <div class="collapse-body"><ul class="cses-ideas"><li>若每筆查詢都逐一檢查區間內的數，最壞共 O(nq)，約 4·10<sup>10</sup> 次運算，會超時。</li><li>最小值無法像總和一樣用兩個前綴相減求出，因此改用稀疏表。</li><li>稀疏表預先算好所有長度為 2 的冪次的區間最小值，查詢時用兩個這樣的區間蓋住整個查詢區間。</li><li>令 <code>sp[j][i]</code> 為從位置 i 開始、長度為 2<sup>j</sup> 的區間最小值，<code>sp[0][i]</code> 就是第 i 個數本身。</li><li>程式中的 <code>1 &lt;&lt; j</code> 是把 1 往左移 j 個位元，結果等於 2<sup>j</sup>。</li><li>長度 2<sup>j</sup> 的區間可以切成前後兩段長度 2<sup>j-1</sup> 的區間，因此 <code>sp[j][i]</code> 等於 <code>sp[j - 1][i]</code> 與 <code>sp[j - 1][i + (1 &lt;&lt; (j - 1))]</code> 的較小值。</li><li>計算第 j 層時只用到第 j-1 層，因此 j 由小到大依序計算即可。</li><li>查詢區間 [a, b] 的長度為 b - a + 1，取 k 為滿足 2<sup>k</sup> ≤ b - a + 1 的最大整數。</li><li><code>__lg(x)</code> 是 GCC 內建函式，回傳 x 的二進位最高位 1 所在的位置，也就是滿足 2<sup>k</sup> ≤ x 的最大整數 k，因此 k 可以直接寫成 <code>__lg(b - a + 1)</code>。</li><li>從 a 往右長度 2<sup>k</sup> 的區間是 [a, a + 2<sup>k</sup> - 1]，從 b 往左長度 2<sup>k</sup> 的區間是 [b - 2<sup>k</sup> + 1, b]，兩段都落在 [a, b] 之內。</li><li>因為 2<sup>k+1</sup> 大於區間長度，兩段合起來沒有空隙，聯集恰好是 [a, b]。</li><li>兩段中間可能重疊，但同一個數被取兩次最小值不影響結果，因此答案為 <code>min(sp[k][a], sp[k][b - (1 &lt;&lt; k) + 1])</code>。</li><li>重疊不影響答案的性質只有最小值、最大值、gcd 這類運算才有，總和重疊時會重複計算，不能這樣查詢。</li><li>j 只需要到滿足 2<sup>j</sup> ≤ n 的最大值 <code>__lg(n)</code>，n 最大 2·10<sup>5</sup> 時 j 為 0 到 17 共 18 層，預處理約 18 × 2·10<sup>5</sup> = 3.6·10<sup>6</sup> 次運算。</li><li>每筆查詢只取兩個值比較，時間為 O(1)，總時間複雜度 O(n log n + q)。</li><li>數值最大 10<sup>9</sup>，在 <code>int</code> 的範圍內。</li><li>輸入輸出量大，需關閉同步以加快讀寫。</li><li><code>endl</code> 在換行後會強制 flush，也就是立即把輸出緩衝區的內容寫出，輸出多達 2·10<sup>5</sup> 行時反覆 flush 會明顯拖慢速度，最大測資實測約佔時限的三分之一，因此輸出查詢結果時改用 <code>"\n"</code>。</li></ul></div>
+        <summary>解題思路 <span class="collapse-tag">約 3 分鐘</span></summary>
+        <div class="collapse-body cses-ideas2">
+<p>最小值無法由兩個前綴相減求出，但陣列不會被修改，因此使用稀疏表：預先算好從每個位置開始、長度為 2 的冪次的區間最小值，查詢時以兩段同樣長度的這種區間覆蓋 [a, b]，答案是兩段最小值中較小的一個，每筆查詢 O(1)。</p>
+<h4>為什麼需要稀疏表</h4>
+<p>逐一檢查區間內的數，最壞共 O(nq)，約 4·10<sup>10</sup> 次運算，會超時。總和能用兩個前綴相減，是因為加法可以抵銷；最小值沒有反運算，已知前 b 個數與前 a-1 個數各自的最小值，仍然推不出 [a, b] 的最小值，見技巧總覽〈<a class="inline-link" href="#c05-prefix-sum">前綴和與差分</a>〉。</p>
+<h4>建表與查詢</h4>
+<p><code>sp[j][i]</code> 是從位置 i 開始、長度為 2<sup>j</sup> 的區間最小值。程式把輸入直接讀進第 0 層 <code>sp[0]</code>；第 j 層的區間由前後相接、長度各為 2<sup>j-1</sup> 的兩段組成，因此取 <code>sp[j - 1][i]</code> 與 <code>sp[j - 1][i + (1 &lt;&lt; (j - 1))]</code> 中較小的一個，程式以 <code>1 &lt;&lt; j</code> 表示 2<sup>j</sup>。第 j 層只計算 i + 2<sup>j</sup> - 1 ≤ n 的位置，區間不會超出陣列；每一層只用到前一層，j 由小到大計算即可。</p>
+<p>查詢 [a, b] 時，以 GCC 內建函式取 <code>k = __lg(b - a + 1)</code>，也就是滿足 2<sup>k</sup> ≤ b - a + 1 的最大整數，答案為 <code>sp[k][a]</code> 與 <code>sp[k][b - (1 &lt;&lt; k) + 1]</code> 的較小值。</p>
+<p>這兩段一段從 a 往右、一段從 b 往左，長度都是 2<sup>k</sup>；k 已取到最大，2<sup>k+1</sup> 超過區間長度，所以兩段之間沒有空隙，合起來恰好是 [a, b]。中間重疊的數重複參與比較，最小值不變，最大值與 gcd 也有這個性質；總和重疊時會重複計算，不能這樣查詢。完整的論證與 <code>__lg</code> 的意義見技巧總覽〈<a class="inline-link" href="#c05-sparse-table">稀疏表</a>〉。</p>
+<h4>範例推演</h4>
+<p>範例陣列 [3, 2, 4, 5, 1, 1, 5, 3] 的四筆查詢如下：</p>
+<table><thead><tr><th>查詢</th><th>長度</th><th>k</th><th>兩段區間</th><th>兩段的最小值</th><th>答案</th></tr></thead><tbody><tr><td>[2, 4]</td><td>3</td><td>1</td><td>[2, 3] 與 [3, 4]</td><td>2 與 4</td><td>2</td></tr><tr><td>[5, 6]</td><td>2</td><td>1</td><td>兩段都是 [5, 6]</td><td>1 與 1</td><td>1</td></tr><tr><td>[1, 8]</td><td>8</td><td>3</td><td>兩段都是 [1, 8]</td><td>1 與 1</td><td>1</td></tr><tr><td>[3, 3]</td><td>1</td><td>0</td><td>兩段都是 [3, 3]</td><td>4 與 4</td><td>4</td></tr></tbody></table>
+<p>區間長度恰好是 2 的冪次時，兩段是同一個區間。[2, 4] 的長度 3 不是 2 的冪次，兩段在位置 3 重疊，位置 3 的值 4 在兩段中各出現一次，不影響最小值 2。</p>
+<h4>複雜度與實作細節</h4>
+<ul><li>層數 <code>K</code> 為 <code>__lg(n) + 1</code>，j 只需要到滿足 2<sup>j</sup> ≤ n 的最大值。n 最大 2·10<sup>5</sup> 時 j 為 0 到 17 共 18 層，建表約 18 × 2·10<sup>5</sup> = 3.6·10<sup>6</sup> 次運算。</li><li>每筆查詢只比較兩個值，O(1)，總時間複雜度 O(n log n + q)。</li><li>數值最大 10<sup>9</sup>，在 <code>int</code> 的範圍內，<code>sp</code> 使用 <code>int</code> 即可。</li><li>輸出多達 2·10<sup>5</sup> 行，每行都用 <code>endl</code> 會反覆 flush 輸出緩衝區，最大測資實測約佔時限的三分之一，因此輸出查詢結果時改用 <code>"\n"</code>。</li></ul>
+        </div>
       </details>
       <details class="collapse cses-fold">
         <summary>AC 程式 <span class="collapse-tag">C++ · 26 行</span></summary>
@@ -205,8 +232,24 @@
 11</pre></div></div>
       
       <details class="collapse cses-fold">
-        <summary>解題思路 <span class="collapse-tag">17 個重點</span></summary>
-        <div class="collapse-body"><ul class="cses-ideas"><li>若使用前綴和，也就是陣列開頭到每個位置的累加總和，修改一個數之後從該位置到結尾的前綴和都要重算，單次修改需要 O(n)，最壞共 O(nq)，約 4·10<sup>10</sup> 次運算，會超時。</li><li>BIT 又稱樹狀數組，可以在 O(log n) 時間內完成單點修改與前綴和查詢，區間總和再用兩個前綴和相減求出。</li><li><code>k &amp; -k</code> 的值是 k 的二進位最低位的 1 所代表的數，例如 12 的二進位是 1100，<code>12 &amp; -12</code> 等於 4。</li><li>二補數表示法中 -k 等於 k 的每個位元取反再加 1，結果是最低位的 1 與它右邊的 0 維持不變，更高的位元全部相反。</li><li>AND 是逐位元的運算，兩個位元都為 1 時結果才為 1，因此 k 與 -k 做 AND 後只剩最低位的 1。</li><li><code>bit[k]</code> 存放結尾在位置 k、長度為 <code>k &amp; -k</code> 的區間總和，例如 <code>bit[12]</code> 存放第 9 到第 12 個數的總和，<code>bit[8]</code> 存放第 1 到第 8 個數的總和。</li><li>求前 k 個數的總和時，先加上 <code>bit[k]</code>，再把 k 減去 <code>k &amp; -k</code> 跳到前一段區間的結尾，重複到 k 為 0 為止。</li><li>例如求前 13 個數的總和，依序加上 <code>bit[13]</code>、<code>bit[12]</code>、<code>bit[8]</code>，三段分別是第 13 個數、第 9 到 12 個數、第 1 到 8 個數，合起來恰好是前 13 個數。</li><li>每次減去 <code>k &amp; -k</code> 都會消掉 k 的二進位中最低位的 1，因此最多進行約 log n 次。</li><li>位置 k 的數增加 <code>delta</code> 時，所有涵蓋位置 k 的 <code>bit</code> 都要加上 <code>delta</code>，從 k 開始每次加上 <code>k &amp; -k</code>，即可依序走過這些位置。</li><li>k 加上 <code>k &amp; -k</code> 後最低位的 1 會往高位進位，新位置的區間長度至少加倍，仍然涵蓋原本的位置，同樣最多進行約 log n 次。</li><li>題目的修改是把位置 k 設為 u，等同於把位置 k 增加 u 減去原本的值，因此另外用 <code>x</code> 記錄每個位置目前的值。</li><li>區間 [a, b] 的總和是前 b 個數的總和減去前 a-1 個數的總和，也就是 <code>sum(b) - sum(a - 1)</code>。</li><li>初始陣列透過 n 次 <code>add</code> 建立，總時間複雜度 O((n + q) log n)，n 與 q 最大 2·10<sup>5</sup> 時約 4·10<sup>5</sup> × 18 = 7.2·10<sup>6</sup> 次運算。</li><li>總和最大約 2·10<sup>5</sup> × 10<sup>9</sup> = 2·10<sup>14</sup>，超過 <code>int</code> 的範圍，因此 <code>bit</code> 與 <code>sum</code> 的回傳值需使用 <code>long long</code>。</li><li>輸入輸出量大，需關閉同步以加快讀寫。</li><li><code>endl</code> 在換行後會強制 flush，也就是立即把輸出緩衝區的內容寫出，輸出多達 2·10<sup>5</sup> 行時反覆 flush 會明顯拖慢速度，最大測資實測約佔時限的三分之一，因此輸出查詢結果時改用 <code>"\n"</code>。</li></ul></div>
+        <summary>解題思路 <span class="collapse-tag">約 3 分鐘</span></summary>
+        <div class="collapse-body cses-ideas2">
+<p>陣列會被修改，前綴和每次修改都要重算一大段，因此改用 BIT。BIT 又稱樹狀數組，單點修改與前綴和查詢都是 O(log n)，區間 [a, b] 的總和是 <code>sum(b) - sum(a - 1)</code>。題目的修改是把位置 k 設為 u，需要先換算成增加 <code>u - x[k]</code>，再交給 BIT。</p>
+<h4>為什麼不用前綴和</h4>
+<p>修改一個數之後，從該位置到結尾的前綴和都要重算，單次修改需要 O(n)，最壞共 O(nq)，約 4·10<sup>10</sup> 次運算，會超時。BIT 把每個前綴拆成 O(log n) 段事先存好的區間，修改一個位置時也只需要更新涵蓋它的 O(log n) 段。</p>
+<h4>BIT 的兩個操作</h4>
+<p><code>bit[k]</code> 存放結尾在位置 k、長度為 <code>k &amp; -k</code> 的區間總和，<code>k &amp; -k</code> 是 k 的二進位最低位的 1 所代表的數。<code>sum(k)</code> 從 k 開始每次減去 <code>k &amp; -k</code>，把前 k 個數拆成互不重疊的幾段相加；<code>add(k, delta)</code> 從 k 開始每次加上 <code>k &amp; -k</code>，依序更新所有涵蓋位置 k 的區間。兩者都最多約 log n 步，<code>k &amp; -k</code> 的原理與跳躍方式見技巧總覽〈<a class="inline-link" href="#c05-bit">BIT</a>〉。</p>
+<h4>修改是設值而不是加值</h4>
+<p><code>add</code> 只能讓某個位置增加一個量。把位置 k 設為 u，等同於讓它增加 u 減去目前的值，因此程式另外以 <code>x</code> 記錄每個位置目前的值，修改時先呼叫 <code>add(k, u - x[k])</code>，再把 <code>x[k]</code> 更新為 u。</p>
+<div class="callout callout-warn"><div class="callout-icon">!</div><div class="callout-body"><strong>差值要用修改前的值計算</strong>直接呼叫 <code>add(k, u)</code> 會讓位置 k 變成原本的值加上 u。<code>x[k]</code> 必須在算出差值之後才更新，之後再修改同一個位置時，<code>x[k]</code> 才是正確的目前值。</div></div>
+<h4>範例推演</h4>
+<p>範例陣列 [3, 2, 4, 5, 1, 1, 5, 3] 以 8 次 <code>add</code> 建立 BIT 之後，各位置負責的區間與總和如下，最後一列是第三筆操作把位置 3 改成 1 之後的值：</p>
+<table><thead><tr><th>k</th><th>1</th><th>2</th><th>3</th><th>4</th><th>5</th><th>6</th><th>7</th><th>8</th></tr></thead><tbody><tr><td><code>bit[k]</code> 負責的區間</td><td>[1, 1]</td><td>[1, 2]</td><td>[3, 3]</td><td>[1, 4]</td><td>[5, 5]</td><td>[5, 6]</td><td>[7, 7]</td><td>[1, 8]</td></tr><tr><td>建立後的 <code>bit[k]</code></td><td>3</td><td>5</td><td>4</td><td>14</td><td>1</td><td>2</td><td>5</td><td>24</td></tr><tr><td>位置 3 改成 1 之後</td><td>3</td><td>5</td><td>1</td><td>11</td><td>1</td><td>2</td><td>5</td><td>21</td></tr></tbody></table>
+<p>四筆操作依序如下：</p>
+<ul><li>查詢 [1, 4]：<code>sum(4)</code> 只取 <code>bit[4]</code> = 14，<code>sum(0)</code> = 0，答案 14。</li><li>查詢 [5, 6]：<code>sum(6)</code> 取 <code>bit[6]</code> + <code>bit[4]</code> = 2 + 14 = 16，<code>sum(4)</code> = 14，答案 2。</li><li>位置 3 改成 1：<code>x[3]</code> 原本是 4，呼叫 <code>add(3, -3)</code>，依序更新 <code>bit[3]</code>、<code>bit[4]</code>、<code>bit[8]</code>，恰好是負責區間包含位置 3 的三格。</li><li>再次查詢 [1, 4]：<code>bit[4]</code> 已變成 11，答案 11。</li></ul>
+<h4>複雜度與實作細節</h4>
+<ul><li>初始陣列透過 n 次 <code>add</code> 建立，每次修改一次 <code>add</code>、每次查詢兩次 <code>sum</code>，總時間複雜度 O((n + q) log n)。n 與 q 最大 2·10<sup>5</sup> 時約 4·10<sup>5</sup> × 18 = 7.2·10<sup>6</sup> 次運算。</li><li>總和最大約 2·10<sup>5</sup> × 10<sup>9</sup> = 2·10<sup>14</sup>，超過 <code>int</code> 的範圍，<code>bit</code> 與 <code>sum</code> 的回傳值使用 <code>llt</code>。<code>x</code> 的值不超過 10<sup>9</sup>，差值 <code>u - x[k]</code> 的絕對值也小於 10<sup>9</sup>，兩者使用 <code>int</code> 即可。</li><li>輸出多達 2·10<sup>5</sup> 行，每行都用 <code>endl</code> 會反覆 flush 輸出緩衝區，最大測資實測約佔時限的三分之一，因此輸出查詢結果時改用 <code>"\n"</code>。</li></ul>
+        </div>
       </details>
       <details class="collapse cses-fold">
         <summary>AC 程式 <span class="collapse-tag">C++ · 54 行</span></summary>
@@ -292,8 +335,24 @@ vector&lt;<span class="tk-kw">llt</span>&gt; bit;  <span class="tk-cm">// bit[k]
 3</pre></div></div>
       
       <details class="collapse cses-fold">
-        <summary>解題思路 <span class="collapse-tag">19 個重點</span></summary>
-        <div class="collapse-body"><ul class="cses-ideas"><li>若使用稀疏表，也就是預先算好所有長度為 2 的冪次的區間最小值，修改一個數之後所有包含該位置的區間都要重算，單次修改需要 O(n)，最壞共 O(nq)，會超時。</li><li>最小值也無法像總和一樣用兩個前綴相減求出，因此改用線段樹。</li><li>線段樹是一棵二元樹，每個節點存放一段區間的最小值，根節點涵蓋整個陣列，每個節點的左右子節點分別涵蓋它的左半段與右半段。</li><li>實作時把葉節點個數 <code>sz</code> 補到不小於 n 的 2 的冪次，整棵樹的每一層都會填滿，節點可以依序編號並直接存在 <code>vector</code> 裡。</li><li><code>tree[1]</code> 是根節點，節點 v 的左右子節點分別是 2v 與 2v+1，父節點是 v/2，第 k 個數存在葉節點 <code>tree[sz + k - 1]</code>。</li><li>多出來的葉節點填入 <code>INT_MAX</code>，也就是 <code>int</code> 能表示的最大值，它不會小於任何數值，因此不影響最小值。</li><li>建樹時節點編號由大到小計算，每個節點的值等於兩個子節點的較小值，子節點的編號比父節點大，計算到某個節點時它的子節點都已算好。</li><li>修改第 k 個數時，先修改對應的葉節點，再沿著父節點往上逐層重算，共經過約 log n 層。</li><li>查詢 [a, b] 時，先把 a 與 b 換成對應的葉節點編號，接著兩者一起逐層往上爬。</li><li>每一層中編號 a 到 b 的節點，代表完全落在查詢區間內、而且還沒納入答案的部分。</li><li>若 a 是奇數，a 是右子節點，它的父節點還涵蓋查詢區間左側以外的位置，因此先把 <code>tree[a]</code> 納入答案，再讓 a 右移一格。</li><li>若 b 是偶數，b 是左子節點，它的父節點還涵蓋查詢區間右側以外的位置，因此先把 <code>tree[b]</code> 納入答案，再讓 b 左移一格。</li><li>處理完兩端後，a 到 b 的節點恰好兩兩成對，可以由它們的父節點代表，因此 a 與 b 各除以 2 往上一層，重複到 a &gt; b 為止。</li><li><code>tree[a++]</code> 會先取出 <code>tree[a]</code> 再把 a 加一，對應先納入答案再右移的動作，<code>tree[b--]</code> 同理。</li><li>每一層最多納入兩個節點，樹高約 log n，因此每筆查詢 O(log n)。</li><li>建樹 O(n)，每次修改與查詢 O(log n)，總時間複雜度 O(n + q log n)，n 與 q 最大 2·10<sup>5</sup> 時約 3.6·10<sup>6</sup> 次運算。</li><li>數值最大 10<sup>9</sup>，在 <code>int</code> 的範圍內。</li><li>輸入輸出量大，需關閉同步以加快讀寫。</li><li><code>endl</code> 在換行後會強制 flush，也就是立即把輸出緩衝區的內容寫出，輸出多達 2·10<sup>5</sup> 行時反覆 flush 會明顯拖慢速度，最大測資實測約佔時限的三分之一，因此輸出查詢結果時改用 <code>"\n"</code>。</li></ul></div>
+        <summary>解題思路 <span class="collapse-tag">約 3 分鐘</span></summary>
+        <div class="collapse-body cses-ideas2">
+<p>題目同時有單點修改與區間最小值查詢：稀疏表不支援修改，最小值又無法用兩個前綴相減，因此使用線段樹。程式採用由下往上的寫法，修改時從葉節點往上重算，查詢時從兩端的葉節點一起往上收集節點，兩者都是 O(log n)。</p>
+<h4>為什麼不用稀疏表或 BIT</h4>
+<p>稀疏表預先算好所有長度為 2 的冪次的區間最小值，修改一個數之後，所有包含該位置的區間都要重算，單次修改需要 O(n)，最壞共 O(nq)，會超時。BIT 雖然支援修改，但區間答案要靠兩個前綴相減求出，無法處理最小值。</p>
+<h4>樹的存放方式</h4>
+<p>線段樹是一棵二元樹，每個節點存放一段區間的最小值，根節點涵蓋整個陣列，左右子節點各涵蓋它的左半段與右半段。程式把葉節點個數 <code>sz</code> 補到不小於 n 的 2 的冪次，每一層都會填滿，所有節點可以依序編號，存放在 <code>tree</code> 這個 <code>vector</code> 中：</p>
+<ul><li><code>tree[1]</code> 是根節點，節點 v 的左右子節點是 2v 與 2v + 1，父節點是 v / 2，第 k 個數存在葉節點 <code>tree[sz + k - 1]</code>。</li><li>多出來的葉節點填入 <code>INT_MAX</code>，也就是 <code>int</code> 能表示的最大值。它不會小於任何數值，因此不影響最小值。</li><li>建樹時節點編號由大到小計算，每個節點取兩個子節點的較小值。子節點的編號比父節點大，計算到某個節點時，它的子節點都已經算好。</li></ul>
+<h4>修改與查詢</h4>
+<p><code>update</code> 先改葉節點，再沿著父節點往上逐層重算，共經過約 log n 層。</p>
+<p><code>query</code> 先把 a、b 換成葉節點編號，兩者一起逐層往上；每一層中編號 a 到 b 的節點，代表完全落在查詢區間內、尚未納入答案的部分。a 為奇數代表它是右子節點，父節點會超出查詢區間的左端，因此先把 <code>tree[a]</code> 納入 <code>Min</code> 再右移一格；b 為偶數時同理，先把 <code>tree[b]</code> 納入再左移一格；接著 a、b 各除以 2 往上一層，直到 a &gt; b。線段樹的結構、編號規則與這兩個奇偶判斷的理由，見技巧總覽〈<a class="inline-link" href="#c05-segment-tree">線段樹</a>〉。</p>
+<h4>範例推演</h4>
+<p>範例的 n = 8，<code>sz</code> 也是 8，位置 1 到 8 依序存在葉節點 8 到 15。四筆操作如下：</p>
+<ul><li>查詢 [1, 4]：a、b 從葉節點 8、11 出發。8 是偶數、11 是奇數，兩端都不單獨納入；往上一層是 4、5，同樣不納入；再往上一層 a、b 都是 2，b 是偶數，納入負責 [1, 4] 的 <code>tree[2]</code> = 2，b 變成 1 後 a &gt; b，輸出 2。</li><li>查詢 [5, 6]：葉節點 12、13 都不納入，往上一層 a、b 都是 6，納入負責 [5, 6] 的 <code>tree[6]</code> = 1，輸出 1。</li><li>位置 2 改成 3：葉節點 9 改成 3，往上依序重算 <code>tree[4]</code>、<code>tree[2]</code>、<code>tree[1]</code>，三者變成 3、3、1。</li><li>再次查詢 [1, 4]：過程與第一筆相同，<code>tree[2]</code> 已變成 3，輸出 3。</li></ul>
+<p>範例的查詢區間 [1, 4] 與 [5, 6] 恰好各由一個節點負責，兩端一路往上，在該節點會合時才納入答案。</p>
+<h4>複雜度與實作細節</h4>
+<ul><li>每一層最多納入兩個節點，樹高約 log n，因此每筆查詢 O(log n)。建樹 O(n)，總時間複雜度 O(n + q log n)，n 與 q 最大 2·10<sup>5</sup> 時約 3.6·10<sup>6</sup> 次運算。</li><li><code>tree[a++]</code> 會先取出 <code>tree[a]</code> 再把 a 加一，一個式子完成「先納入答案、再右移」的動作，<code>tree[b--]</code> 同理。</li><li>數值最大 10<sup>9</sup>，在 <code>int</code> 的範圍內，<code>tree</code> 與 <code>Min</code> 都使用 <code>int</code>，<code>Min</code> 的初始值是 <code>INT_MAX</code>。</li><li>輸出多達 2·10<sup>5</sup> 行，每行都用 <code>endl</code> 會反覆 flush 輸出緩衝區，最大測資實測約佔時限的三分之一，因此輸出查詢結果時改用 <code>"\n"</code>。</li></ul>
+        </div>
       </details>
       <details class="collapse cses-fold">
         <summary>AC 程式 <span class="collapse-tag">C++ · 55 行</span></summary>
@@ -381,8 +440,20 @@ vector&lt;<span class="tk-kw">int</span>&gt; tree;  <span class="tk-cm">// tree[
 4</pre></div></div>
       
       <details class="collapse cses-fold">
-        <summary>解題思路 <span class="collapse-tag">11 個重點</span></summary>
-        <div class="collapse-body"><ul class="cses-ideas"><li>XOR 是逐位元比較的運算，兩個位元相同時結果為 0，不同時結果為 1，例如 6 XOR 3 的二進位是 110 XOR 011 = 101，結果為 5。</li><li>XOR 滿足交換律與結合律，任何數與 0 做 XOR 都等於自己，任何數與自己做 XOR 都等於 0。</li><li>這些性質與加法相同，而且 XOR 自己就是自己的反運算，因此 XOR 也能像總和一樣使用前綴和，也就是預先算好陣列開頭到每個位置的累加結果。</li><li>令 <code>prefix[i]</code> 為前 i 個數的 XOR 總和，並令 <code>prefix[0]</code> 為 0，則 <code>prefix[i]</code> 等於 <code>prefix[i - 1]</code> 與第 i 個數做 XOR。</li><li>把前 b 個數的 XOR 總和與前 a-1 個數的 XOR 總和再做 XOR，前 a-1 個數各出現兩次而互相抵消，剩下的恰好是第 a 個到第 b 個數的 XOR 總和。</li><li>因此區間 [a, b] 的答案為 <code>prefix[b] ^ prefix[a - 1]</code>，XOR 在這裡扮演總和前綴和中減法的角色。</li><li>C++ 中 <code>^</code> 的優先順序低於 <code>&lt;&lt;</code>，輸出時需寫成 <code>cout &lt;&lt; (prefix[b] ^ prefix[a - 1])</code>，少了括號會編譯失敗。</li><li>預處理需要 O(n)，每筆查詢只做一次 XOR，總時間複雜度 O(n + q)。</li><li>x<sub>i</sub> 最大 10<sup>9</sup> 小於 2<sup>30</sup>，XOR 的結果也小於 2<sup>30</sup>，使用 <code>int</code> 即可。</li><li>輸入輸出量大，需關閉同步以加快讀寫。</li><li><code>endl</code> 在換行後會強制 flush，也就是立即把輸出緩衝區的內容寫出，輸出多達 2·10<sup>5</sup> 行時反覆 flush 會明顯拖慢速度，最大測資實測約佔時限的三分之一，因此輸出查詢結果時改用 <code>"\n"</code>。</li></ul></div>
+        <summary>解題思路 <span class="collapse-tag">約 2 分鐘</span></summary>
+        <div class="collapse-body cses-ideas2">
+<p>做法與〈<a class="inline-link" href="#p1646">Static Range Sum Queries</a>〉相同，只是把加法換成 XOR：<code>prefix[i]</code> 是前 i 個數的 XOR 總和，區間 [a, b] 的答案是 <code>prefix[b] ^ prefix[a - 1]</code>，每筆查詢 O(1)。</p>
+<h4>XOR 為什麼能像減法一樣抵銷</h4>
+<p>XOR 滿足交換律與結合律，任何數與 0 做 XOR 都等於自己，任何數與自己做 XOR 都等於 0，這些性質見第 01 堂〈<a class="inline-link" href="cses_01_introductory.html#c01-bits">位元運算與位元枚舉</a>〉。<code>prefix[b]</code> 與 <code>prefix[a - 1]</code> 再做一次 XOR 時，前 a-1 個數各出現兩次而互相抵消，剩下的恰好是第 a 到第 b 個數的 XOR 總和。XOR 是自己的反運算，所以建表時取代加法、查詢時取代減法的都是 XOR；可以抵銷的運算都能套用前綴的做法，見技巧總覽〈<a class="inline-link" href="#c05-prefix-sum">前綴和與差分</a>〉。</p>
+<h4>範例推演</h4>
+<p><code>prefix[0]</code> 為 0，<code>prefix[i]</code> 由 <code>prefix[i - 1]</code> 與第 i 個數做 XOR 得到，範例陣列的結果如下：</p>
+<table><thead><tr><th>i</th><th>0</th><th>1</th><th>2</th><th>3</th><th>4</th><th>5</th><th>6</th><th>7</th><th>8</th></tr></thead><tbody><tr><td>x<sub>i</sub></td><td></td><td>3</td><td>2</td><td>4</td><td>5</td><td>1</td><td>1</td><td>5</td><td>3</td></tr><tr><td><code>prefix[i]</code></td><td>0</td><td>3</td><td>1</td><td>5</td><td>0</td><td>1</td><td>0</td><td>5</td><td>6</td></tr></tbody></table>
+<p>四筆查詢的計算如下，結果與範例輸出相同：</p>
+<ul><li>[2, 4]：<code>prefix[4] ^ prefix[1]</code> = 0 XOR 3 = 3。直接驗算，2、4、5 的二進位是 010、100、101，三者 XOR 的結果是 011，也就是 3。</li><li>[5, 6]：<code>prefix[6] ^ prefix[4]</code> = 0 XOR 0 = 0，區間內的兩個 1 互相抵消。</li><li>[1, 8]：<code>prefix[8] ^ prefix[0]</code> = 6 XOR 0 = 6。</li><li>[3, 3]：<code>prefix[3] ^ prefix[2]</code> = 5 XOR 1 = 4。</li></ul>
+<h4>複雜度與實作細節</h4>
+<ul><li>預處理 O(n)，每筆查詢一次 XOR，總時間複雜度 O(n + q)。</li><li>x<sub>i</sub> 最大 10<sup>9</sup>，小於 2<sup>30</sup>；XOR 不會產生進位，結果同樣小於 2<sup>30</sup>，<code>prefix</code> 使用 <code>int</code> 即可。</li><li>輸出多達 2·10<sup>5</sup> 行，每行都用 <code>endl</code> 會反覆 flush 輸出緩衝區，最大測資實測約佔時限的三分之一，因此輸出查詢結果時改用 <code>"\n"</code>。</li></ul>
+<div class="callout callout-warn"><div class="callout-icon">!</div><div class="callout-body"><strong>輸出時要加括號</strong>C++ 中 <code>^</code> 的優先順序低於 <code>&lt;&lt;</code>，<code>cout &lt;&lt; prefix[b] ^ prefix[a - 1] &lt;&lt; "\n"</code> 會被解讀成 <code>(cout &lt;&lt; prefix[b]) ^ (prefix[a - 1] &lt;&lt; "\n")</code>，無法通過編譯。輸出時需寫成 <code>cout &lt;&lt; (prefix[b] ^ prefix[a - 1])</code>。</div></div>
+        </div>
       </details>
       <details class="collapse cses-fold">
         <summary>AC 程式 <span class="collapse-tag">C++ · 22 行</span></summary>
@@ -434,8 +505,21 @@ vector&lt;<span class="tk-kw">int</span>&gt; tree;  <span class="tk-cm">// tree[
 6</pre></div></div>
       
       <details class="collapse cses-fold">
-        <summary>解題思路 <span class="collapse-tag">14 個重點</span></summary>
-        <div class="collapse-body"><ul class="cses-ideas"><li>若每次修改都把區間內的數逐一加上 u，單次修改需要 O(n)，最壞共 O(nq)，約 4·10<sup>10</sup> 次運算，會超時。</li><li>差分是相鄰元素的差，令 d<sub>i</sub> 為第 i 個數減去第 i-1 個數，第 0 個數視為 0，則第 k 個數等於 d<sub>1</sub> 到 d<sub>k</sub> 的總和。</li><li>區間 [a, b] 每個數都增加 u 時，第 a 個數與第 a-1 個數的差增加 u，第 b+1 個數與第 b 個數的差減少 u，其餘相鄰兩數的差不變。</li><li>因此一次區間加值只需要兩次單點修改，也就是 d<sub>a</sub> 加上 u、d<sub>b+1</sub> 減去 u。</li><li>查詢第 k 個數則是求差分的前 k 項總和，單點修改與前綴和查詢正是 BIT 擅長的操作。</li><li>BIT 又稱樹狀數組，<code>bit[k]</code> 存放結尾在位置 k、長度為 <code>k &amp; -k</code> 的區間總和，<code>k &amp; -k</code> 是 k 的二進位最低位的 1 所代表的數。</li><li>例如 12 的二進位是 1100，<code>12 &amp; -12</code> 等於 4，因此 <code>bit[12]</code> 存放第 9 到第 12 項的總和。</li><li><code>add</code> 從 k 開始每次加上 <code>k &amp; -k</code>，更新所有涵蓋位置 k 的區間，<code>sum</code> 從 k 開始每次減去 <code>k &amp; -k</code>，把前 k 項拆成不重疊的區間相加，兩者都是 O(log n)。</li><li>實作上 BIT 只記錄修改造成的差分，初始值另外存在 <code>x</code>，第 k 個數的答案為 <code>x[k] + sum(k)</code>，這樣不需要用初始值建立 BIT。</li><li>b = n 時 b+1 超出陣列，<code>add</code> 的迴圈條件 <code>k &lt;= n</code> 一開始就不成立而直接結束，不需要特判。</li><li>總時間複雜度 O(n + q log n)，n 與 q 最大 2·10<sup>5</sup> 時約 3.6·10<sup>6</sup> 次運算。</li><li>數值最大可達 10<sup>9</sup> + 2·10<sup>5</sup> × 10<sup>9</sup>，超過 <code>int</code> 的範圍，因此 <code>bit</code> 與 <code>sum</code> 的回傳值需使用 <code>long long</code>。</li><li>輸入輸出量大，需關閉同步以加快讀寫。</li><li><code>endl</code> 在換行後會強制 flush，也就是立即把輸出緩衝區的內容寫出，輸出多達 2·10<sup>5</sup> 行時反覆 flush 會明顯拖慢速度，最大測資實測約佔時限的三分之一，因此輸出查詢結果時改用 <code>"\n"</code>。</li></ul></div>
+        <summary>解題思路 <span class="collapse-tag">約 3 分鐘</span></summary>
+        <div class="collapse-body cses-ideas2">
+<p>以 BIT 維護修改量的差分：區間 [a, b] 加上 u 拆成 <code>add(a, u)</code> 與 <code>add(b + 1, -u)</code> 兩次單點修改；查詢第 k 個數時，答案是初始值 <code>x[k]</code> 加上差分前 k 項的總和 <code>sum(k)</code>。修改與查詢都是 O(log n)。</p>
+<h4>差分把區間加值變成兩次單點修改</h4>
+<p>逐一把區間內的數加上 u，單次修改需要 O(n)，最壞共 O(nq)，約 4·10<sup>10</sup> 次運算，會超時。令差分 d<sub>i</sub> 為第 i 個數減去第 i-1 個數，第 0 個數視為 0，則第 k 個數等於 d<sub>1</sub> 到 d<sub>k</sub> 的總和。[a, b] 的每個數都增加 u 時，區間內相鄰兩數的差不變，改變的只有區間兩端：第 a 個數與前一個數的差增加 u，第 b+1 個數與前一個數的差減少 u。因此一次區間加值只改變 d<sub>a</sub> 與 d<sub>b+1</sub> 兩個位置。差分的推導與範例見技巧總覽〈<a class="inline-link" href="#c05-prefix-sum">前綴和與差分</a>〉。</p>
+<h4>以 BIT 維護差分</h4>
+<p>查詢第 k 個數需要差分的前 k 項總和，修改又會改變差分，問題因此變成單點修改與前綴和查詢，正是 BIT 支援的兩種操作。<code>add</code> 從 k 開始每次加上 <code>k &amp; -k</code>，更新所有涵蓋位置 k 的區間；<code>sum</code> 從 k 開始每次減去 <code>k &amp; -k</code>，把前 k 項拆成不重疊的區間相加；兩者都是 O(log n)，原理見技巧總覽〈<a class="inline-link" href="#c05-bit">BIT</a>〉。</p>
+<p>程式的 BIT 只記錄修改造成的差分，初始值另外存在 <code>x</code>。一開始 BIT 全部為 0，第 k 個數的答案是 <code>x[k] + sum(k)</code>，因此不需要先用初始值建立 BIT。</p>
+<h4>範例推演</h4>
+<p>範例先查詢位置 4，此時 BIT 全為 0，答案是 <code>x[4]</code> = 5。接著「1 2 5 1」讓 [2, 5] 加上 1，程式呼叫 <code>add(2, 1)</code> 與 <code>add(6, -1)</code>，之後 BIT 代表的差分與各位置的值如下：</p>
+<table><thead><tr><th>i</th><th>1</th><th>2</th><th>3</th><th>4</th><th>5</th><th>6</th><th>7</th><th>8</th></tr></thead><tbody><tr><td>初始值 <code>x[i]</code></td><td>3</td><td>2</td><td>4</td><td>5</td><td>1</td><td>1</td><td>5</td><td>3</td></tr><tr><td>修改造成的差分</td><td>0</td><td>1</td><td>0</td><td>0</td><td>0</td><td>-1</td><td>0</td><td>0</td></tr><tr><td><code>sum(i)</code></td><td>0</td><td>1</td><td>1</td><td>1</td><td>1</td><td>0</td><td>0</td><td>0</td></tr><tr><td><code>x[i] + sum(i)</code></td><td>3</td><td>3</td><td>5</td><td>6</td><td>2</td><td>1</td><td>5</td><td>3</td></tr></tbody></table>
+<p>最後再查詢位置 4，<code>sum(4)</code> = 1，答案是 5 + 1 = 6。位置 6 的 -1 抵銷了位置 2 的 +1，所以 [2, 5] 以外的位置不受影響。</p>
+<h4>複雜度與實作細節</h4>
+<ul><li>每次修改呼叫兩次 <code>add</code>、每次查詢呼叫一次 <code>sum</code>，各 O(log n)；初始值只需讀入 <code>x</code>，總時間複雜度 O(n + q log n)，n 與 q 最大 2·10<sup>5</sup> 時約 3.6·10<sup>6</sup> 次運算。</li><li>b = n 時 b + 1 超出陣列，<code>add</code> 的迴圈條件 <code>k &lt;= n</code> 一開始就不成立而直接結束，不需要特判。</li><li>數值最大可達 10<sup>9</sup> + 2·10<sup>5</sup> × 10<sup>9</sup>，約 2·10<sup>14</sup>，超過 <code>int</code> 的範圍，<code>bit</code> 與 <code>sum</code> 的回傳值使用 <code>llt</code>。<code>x[k]</code> 雖然是 <code>int</code>，與 <code>sum(k)</code> 相加時會先轉成 <code>long long</code>，結果不會溢位。</li><li>輸出多達 2·10<sup>5</sup> 行，每行都用 <code>endl</code> 會反覆 flush 輸出緩衝區，最大測資實測約佔時限的三分之一，因此輸出查詢結果時改用 <code>"\n"</code>。</li></ul>
+        </div>
       </details>
       <details class="collapse cses-fold">
         <summary>AC 程式 <span class="collapse-tag">C++ · 49 行</span></summary>
@@ -519,8 +603,23 @@ vector&lt;<span class="tk-kw">llt</span>&gt; bit;  <span class="tk-cm">// 差分
 2</pre></div></div>
       
       <details class="collapse cses-fold">
-        <summary>解題思路 <span class="collapse-tag">12 個重點</span></summary>
-        <div class="collapse-body"><ul class="cses-ideas"><li>若每筆查詢都逐格數矩形內的樹，最壞每筆需要 n<sup>2</sup> = 10<sup>6</sup> 次，q 筆共 2·10<sup>11</sup> 次運算，會超時。</li><li>一維前綴和記錄陣列開頭到每個位置的累加總和，二維前綴和把它推廣到方格圖，令 <code>pre[y][x]</code> 為左上角 (1, 1) 到右下角 (y, x) 這個矩形內的樹木數量。</li><li>計算 <code>pre[y][x]</code> 時，上方矩形 <code>pre[y - 1][x]</code> 與左方矩形 <code>pre[y][x - 1]</code> 相加後，左上方的 <code>pre[y - 1][x - 1]</code> 被算了兩次，需要減掉一次，最後再加上 (y, x) 這一格本身。</li><li>比較運算的結果 <code>true</code> 轉成整數為 1，<code>false</code> 為 0，因此 <code>(row[x - 1] == '*')</code> 可以直接加進總和。</li><li>字串 <code>row</code> 的索引從 0 開始，而座標從 1 開始，因此第 x 行對應 <code>row[x - 1]</code>。</li><li>查詢左上角 (y<sub>1</sub>, x<sub>1</sub>)、右下角 (y<sub>2</sub>, x<sub>2</sub>) 的矩形時，從 <code>pre[y2][x2]</code> 減去上方的 <code>pre[y1 - 1][x2]</code> 與左方的 <code>pre[y2][x1 - 1]</code> 兩個矩形。</li><li>左上方的 <code>pre[y1 - 1][x1 - 1]</code> 在兩次減法中被扣了兩次，需要加回一次，這種扣掉重複部分再補回的計算方式就是排容原理。</li><li><code>pre</code> 多開第 0 列與第 0 行並全部設為 0，矩形貼齊上邊界或左邊界時也能套用同一個公式，不需要特判。</li><li>預處理 O(n<sup>2</sup>)，n 最大 1000 時為 10<sup>6</sup> 次運算，每筆查詢 O(1)，總時間複雜度 O(n<sup>2</sup> + q)。</li><li>樹木數量最多 10<sup>6</sup>，在 <code>int</code> 的範圍內。</li><li>輸入輸出量大，需關閉同步以加快讀寫。</li><li><code>endl</code> 在換行後會強制 flush，也就是立即把輸出緩衝區的內容寫出，輸出多達 2·10<sup>5</sup> 行時反覆 flush 會明顯拖慢速度，最大測資實測約佔時限的三分之一，因此輸出查詢結果時改用 <code>"\n"</code>。</li></ul></div>
+        <summary>解題思路 <span class="collapse-tag">約 2 分鐘</span></summary>
+        <div class="collapse-body cses-ideas2">
+<p>方格不會被修改，先以二維前綴和預處理：<code>pre[y][x]</code> 是左上角 (1, 1) 到右下角 (y, x) 的矩形內的樹木數量。之後每個查詢的矩形都由四個 <code>pre</code> 加減求出，每筆查詢只需 O(1)。</p>
+<h4>預處理與排容原理</h4>
+<p>若每筆查詢都逐格數矩形內的樹，最壞每筆需要 n<sup>2</sup> = 10<sup>6</sup> 次，q 筆共 2·10<sup>11</sup> 次運算，會超時。方格固定不變，可以把一維前綴和推廣到方格圖，先花 O(n<sup>2</sup>) 算好所有左上角在 (1, 1) 的矩形，查詢時只用到這些結果。</p>
+<p>建表時把上方與左方兩個矩形相加，減掉重複計算的左上方，再加上這一格本身；查詢時從 <code>pre[y2][x2]</code> 減去上方與左方兩塊，再加回被減了兩次的左上方。這種扣掉重複部分再補回的計算方式稱為排容原理，兩個公式的推導與圖解見技巧總覽〈<a class="inline-link" href="#c05-prefix-2d">二維前綴和</a>〉。</p>
+<h4>建表的實作</h4>
+<ul><li>每一格的值是「這一格是否有樹」。比較運算的結果 <code>true</code> 轉成整數為 1、<code>false</code> 為 0，因此 <code>(row[x - 1] == '*')</code> 可以直接加進總和。</li><li>每一列以字串 <code>row</code> 讀入，字串的索引從 0 開始，第 x 行的字元是 <code>row[x - 1]</code>。</li><li><code>pre</code> 多開第 0 列與第 0 行並全部設為 0。矩形貼齊上邊界時 y<sub>1</sub> - 1 = 0，貼齊左邊界時 x<sub>1</sub> - 1 = 0，公式取到的都是 0，同一個公式即可適用，不需要特判。</li></ul>
+<h4>範例推演</h4>
+<p>範例方格的 <code>pre</code> 如下，第 0 列與第 0 行全部為 0：</p>
+<table><thead><tr><th><code>pre</code></th><th>x = 0</th><th>x = 1</th><th>x = 2</th><th>x = 3</th><th>x = 4</th></tr></thead><tbody><tr><td>y = 0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td></tr><tr><td>y = 1</td><td>0</td><td>0</td><td>1</td><td>1</td><td>1</td></tr><tr><td>y = 2</td><td>0</td><td>1</td><td>2</td><td>3</td><td>4</td></tr><tr><td>y = 3</td><td>0</td><td>2</td><td>4</td><td>5</td><td>6</td></tr><tr><td>y = 4</td><td>0</td><td>3</td><td>6</td><td>8</td><td>10</td></tr></tbody></table>
+<p>三筆查詢代入公式的結果如下：</p>
+<table><thead><tr><th>查詢 (y<sub>1</sub>, x<sub>1</sub>, y<sub>2</sub>, x<sub>2</sub>)</th><th><code>pre[y2][x2]</code></th><th><code>pre[y1 - 1][x2]</code></th><th><code>pre[y2][x1 - 1]</code></th><th><code>pre[y1 - 1][x1 - 1]</code></th><th>答案</th></tr></thead><tbody><tr><td>(2, 2, 3, 4)</td><td>6</td><td>1</td><td>2</td><td>0</td><td>6 - 1 - 2 + 0 = 3</td></tr><tr><td>(3, 1, 3, 1)</td><td>2</td><td>1</td><td>0</td><td>0</td><td>2 - 1 - 0 + 0 = 1</td></tr><tr><td>(1, 1, 2, 2)</td><td>2</td><td>0</td><td>0</td><td>0</td><td>2 - 0 - 0 + 0 = 2</td></tr></tbody></table>
+<p>第二筆查詢的矩形貼齊左邊界，用到第 0 行；第三筆貼齊左上角，同時用到第 0 列與第 0 行。三筆答案都與範例輸出相同。</p>
+<h4>複雜度與實作細節</h4>
+<ul><li>預處理 O(n<sup>2</sup>)，n 最大 1000 時為 10<sup>6</sup> 次運算；每筆查詢 O(1)，總時間複雜度 O(n<sup>2</sup> + q)。</li><li>樹木數量最多 10<sup>6</sup>，在 <code>int</code> 的範圍內。</li><li>輸出多達 2·10<sup>5</sup> 行，每行都用 <code>endl</code> 會反覆 flush 輸出緩衝區，最大測資實測約佔時限的三分之一，因此輸出查詢結果時改用 <code>"\n"</code>。</li></ul>
+        </div>
       </details>
       <details class="collapse cses-fold">
         <summary>AC 程式 <span class="collapse-tag">C++ · 26 行</span></summary>
@@ -574,8 +673,107 @@ vector&lt;<span class="tk-kw">llt</span>&gt; bit;  <span class="tk-cm">// 差分
 4 4 7 1 1</pre></div><div class="cses-sample"><div class="cses-sample-head">Output</div><pre>3 5 0 1 1</pre></div></div>
       
       <details class="collapse cses-fold">
-        <summary>解題思路 <span class="collapse-tag">17 個重點</span></summary>
-        <div class="collapse-body"><ul class="cses-ideas"><li>每一團要找的是空房數至少為 r 的旅館中編號最小的一間，若每次都從第一間旅館逐一檢查，最壞每團需要 O(n)，共 O(nm)，約 4·10<sup>10</sup> 次運算，會超時。</li><li>線段樹是一棵二元樹，每個節點存放一段區間的資訊，根節點涵蓋全部旅館，每個節點的左右子節點分別涵蓋它的左半段與右半段。</li><li>這裡每個節點存放它的區間內最大的空房數，根節點的值就是全部旅館中最大的空房數。</li><li>實作時把葉節點個數 <code>sz</code> 補到不小於 n 的 2 的冪次，整棵樹的每一層都會填滿，節點可以依序編號並直接存在 <code>vector</code> 裡。</li><li><code>tree[1]</code> 是根節點，節點 v 的左右子節點分別是 2v 與 2v+1，父節點是 v/2，第 i 間旅館存在葉節點 <code>tree[sz + i - 1]</code>。</li><li>多出來的葉節點填入 0，任何旅行團需要的房間數都至少為 1，因此不會被選到。</li><li>建樹時節點編號由大到小計算，每個節點的值等於兩個子節點的較大值，子節點的編號比父節點大，計算到某個節點時它的子節點都已算好。</li><li>根節點的值小於 r 代表沒有任何旅館住得下，輸出 <code>0</code>。</li><li>否則從根節點往下走，若左子節點的最大值不小於 r，代表左半段有住得下的旅館，往左走，否則往右走。</li><li>目前節點的最大值不小於 r，左子節點不夠時右子節點的最大值一定不小於 r，因此一路往下都能維持住得下的條件，最後停在某間住得下的旅館。</li><li>能往左就往左，保證停下來的葉節點是所有住得下的旅館中最左邊的一間，也就是編號最小的一間。</li><li>這種依照子節點的值決定往哪一邊走、在線段樹上直接找出位置的做法，稱為線段樹上二分搜。</li><li>停下來的葉節點 <code>v</code> 對應的旅館編號為 <code>v - sz + 1</code>，接著把該葉節點的空房數扣掉 r，再沿著父節點往上重算最大值。</li><li>往下走與往上更新都經過約 log n 層，總時間複雜度 O(n + m log n)，n 與 m 最大 2·10<sup>5</sup> 時約 3.6·10<sup>6</sup> 次運算。</li><li>空房數只會減少，最大為 10<sup>9</sup>，在 <code>int</code> 的範圍內。</li><li>輸入量大，需關閉同步以加快讀取。</li><li>全部答案輸出在同一行，以空白隔開，最後輸出一次 <code>endl</code> 即可。</li></ul></div>
+        <summary>解題思路 <span class="collapse-tag">圖解 · 約 3 分鐘</span></summary>
+        <div class="collapse-body cses-ideas2">
+<p>每一團要找的是第一間空房數不小於 r 的旅館。以線段樹記錄每段旅館中最大的空房數，從根節點往下走，左子節點夠大就往左、否則往右，O(log n) 即可找到這間旅館；扣掉分配出去的房間數之後，再沿著父節點往上重算最大值。</p>
+<h4>為什麼在樹上往下走</h4>
+<p>若每團都從第一間旅館逐一檢查，最壞每團需要 O(n)，共 O(nm)，約 4·10<sup>10</sup> 次運算，會超時。若對旅館編號二分搜，每一步再用線段樹查詢前綴的最大值，每團需要 O(log<sup>2</sup> n)。線段樹本身就是一層層對半切開的結構，直接從根節點往下走只需 O(log n)，這種做法稱為線段樹上二分，見技巧總覽〈<a class="inline-link" href="#c05-seg-descent">線段樹上二分</a>〉。</p>
+<h4>線段樹的結構</h4>
+<p>每個節點存放它的區間內最大的空房數，根節點的值就是全部旅館中最大的空房數。實作採用由下往上的寫法，見技巧總覽〈<a class="inline-link" href="#c05-segment-tree">線段樹</a>〉：</p>
+<ul><li>葉節點個數 <code>sz</code> 補到不小於 n 的 2 的冪次，整棵樹的每一層都會填滿。<code>tree[1]</code> 是根節點，節點 v 的左右子節點分別是 2v 與 2v+1，父節點是 v/2，第 i 間旅館存在葉節點 <code>tree[sz + i - 1]</code>。</li><li>多出來的葉節點填入 0。每團需要的房間數至少為 1，0 永遠不會被選到。</li><li>建樹時節點編號由大到小計算，每個節點的值等於兩個子節點的較大值；子節點的編號比父節點大，計算到某個節點時它的子節點都已算好。</li></ul>
+<h4>分配一團旅客</h4>
+<ol><li>根節點的值小於 r，代表沒有任何旅館住得下，輸出 <code>0</code>。</li><li>否則從根節點往下走：左子節點的最大值不小於 r 就往左，不夠就往右。目前節點的最大值不小於 r，左子節點不夠時右子節點一定夠，所以一路往下都住得下；能往左就往左，停下的葉節點就是編號最小的一間。</li><li>停下來的葉節點 <code>v</code> 對應旅館 <code>v - sz + 1</code>。把它的空房數扣掉 r，再沿著父節點往上重算最大值。</li></ol>
+<h4>範例推演</h4>
+<p>範例的 8 間旅館空房數為 [3, 2, 4, 1, 5, 5, 2, 6]，第一團需要 4 間房：</p>
+<div class="diagram">
+<svg viewBox="0 0 720 304" xmlns="http://www.w3.org/2000/svg" aria-label="範例的最大值線段樹，第一團需要 4 間房時從根節點往下走到旅館 3 的路徑">
+<defs>
+<marker id="c05-desc-arr1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto"><path d="M 0 0 L 10 5 L 0 10 z" fill="#7c3aed"/></marker>
+</defs>
+<line x1="360" y1="84" x2="200" y2="107" stroke="#7c3aed" stroke-width="2.4" marker-end="url(#c05-desc-arr1)"/>
+<line x1="360" y1="84" x2="520" y2="110" stroke="#d4d3cc" stroke-width="1.3"/>
+<line x1="200" y1="154" x2="120" y2="180" stroke="#d4d3cc" stroke-width="1.3"/>
+<line x1="200" y1="154" x2="280" y2="177" stroke="#7c3aed" stroke-width="2.4" marker-end="url(#c05-desc-arr1)"/>
+<line x1="120" y1="224" x2="80" y2="250" stroke="#d4d3cc" stroke-width="1.3"/>
+<line x1="120" y1="224" x2="160" y2="250" stroke="#d4d3cc" stroke-width="1.3"/>
+<line x1="280" y1="224" x2="240" y2="247" stroke="#7c3aed" stroke-width="2.4" marker-end="url(#c05-desc-arr1)"/>
+<line x1="280" y1="224" x2="320" y2="250" stroke="#d4d3cc" stroke-width="1.3"/>
+<line x1="520" y1="154" x2="440" y2="180" stroke="#d4d3cc" stroke-width="1.3"/>
+<line x1="520" y1="154" x2="600" y2="180" stroke="#d4d3cc" stroke-width="1.3"/>
+<line x1="440" y1="224" x2="400" y2="250" stroke="#d4d3cc" stroke-width="1.3"/>
+<line x1="440" y1="224" x2="480" y2="250" stroke="#d4d3cc" stroke-width="1.3"/>
+<line x1="600" y1="224" x2="560" y2="250" stroke="#d4d3cc" stroke-width="1.3"/>
+<line x1="600" y1="224" x2="640" y2="250" stroke="#d4d3cc" stroke-width="1.3"/>
+<rect x="310" y="40" width="100" height="44" rx="6" fill="#ede9fe" stroke="#7c3aed" stroke-width="2"/>
+<text x="360" y="57.6" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">[1, 8]</text>
+<text x="360" y="76.1" font-family="JetBrains Mono, monospace" font-size="14" fill="#0a0a0f" text-anchor="middle" font-weight="700">6</text>
+<rect x="154" y="110" width="92" height="44" rx="6" fill="#ede9fe" stroke="#7c3aed" stroke-width="2"/>
+<text x="200" y="127.6" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">[1, 4]</text>
+<text x="200" y="146.1" font-family="JetBrains Mono, monospace" font-size="14" fill="#0a0a0f" text-anchor="middle" font-weight="700">4</text>
+<rect x="82" y="180" width="76" height="44" rx="6" fill="#fafaf8" stroke="#ff3d1f" stroke-width="2" stroke-dasharray="5 3"/>
+<text x="120" y="197.6" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">[1, 2]</text>
+<text x="120" y="216.1" font-family="JetBrains Mono, monospace" font-size="14" fill="#0a0a0f" text-anchor="middle" font-weight="700">3</text>
+<rect x="48" y="250" width="64" height="44" rx="6" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<text x="80" y="267.6" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">[1, 1]</text>
+<text x="80" y="286.1" font-family="JetBrains Mono, monospace" font-size="14" fill="#0a0a0f" text-anchor="middle" font-weight="700">3</text>
+<rect x="128" y="250" width="64" height="44" rx="6" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<text x="160" y="267.6" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">[2, 2]</text>
+<text x="160" y="286.1" font-family="JetBrains Mono, monospace" font-size="14" fill="#0a0a0f" text-anchor="middle" font-weight="700">2</text>
+<rect x="242" y="180" width="76" height="44" rx="6" fill="#ede9fe" stroke="#7c3aed" stroke-width="2"/>
+<text x="280" y="197.6" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">[3, 4]</text>
+<text x="280" y="216.1" font-family="JetBrains Mono, monospace" font-size="14" fill="#0a0a0f" text-anchor="middle" font-weight="700">4</text>
+<rect x="208" y="250" width="64" height="44" rx="6" fill="#ede9fe" stroke="#7c3aed" stroke-width="2"/>
+<text x="240" y="267.6" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">[3, 3]</text>
+<text x="240" y="286.1" font-family="JetBrains Mono, monospace" font-size="14" fill="#0a0a0f" text-anchor="middle" font-weight="700">4</text>
+<rect x="288" y="250" width="64" height="44" rx="6" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<text x="320" y="267.6" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">[4, 4]</text>
+<text x="320" y="286.1" font-family="JetBrains Mono, monospace" font-size="14" fill="#0a0a0f" text-anchor="middle" font-weight="700">1</text>
+<rect x="474" y="110" width="92" height="44" rx="6" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<text x="520" y="127.6" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">[5, 8]</text>
+<text x="520" y="146.1" font-family="JetBrains Mono, monospace" font-size="14" fill="#0a0a0f" text-anchor="middle" font-weight="700">6</text>
+<rect x="402" y="180" width="76" height="44" rx="6" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<text x="440" y="197.6" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">[5, 6]</text>
+<text x="440" y="216.1" font-family="JetBrains Mono, monospace" font-size="14" fill="#0a0a0f" text-anchor="middle" font-weight="700">5</text>
+<rect x="368" y="250" width="64" height="44" rx="6" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<text x="400" y="267.6" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">[5, 5]</text>
+<text x="400" y="286.1" font-family="JetBrains Mono, monospace" font-size="14" fill="#0a0a0f" text-anchor="middle" font-weight="700">5</text>
+<rect x="448" y="250" width="64" height="44" rx="6" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<text x="480" y="267.6" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">[6, 6]</text>
+<text x="480" y="286.1" font-family="JetBrains Mono, monospace" font-size="14" fill="#0a0a0f" text-anchor="middle" font-weight="700">5</text>
+<rect x="562" y="180" width="76" height="44" rx="6" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<text x="600" y="197.6" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">[7, 8]</text>
+<text x="600" y="216.1" font-family="JetBrains Mono, monospace" font-size="14" fill="#0a0a0f" text-anchor="middle" font-weight="700">6</text>
+<rect x="528" y="250" width="64" height="44" rx="6" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<text x="560" y="267.6" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">[7, 7]</text>
+<text x="560" y="286.1" font-family="JetBrains Mono, monospace" font-size="14" fill="#0a0a0f" text-anchor="middle" font-weight="700">2</text>
+<rect x="608" y="250" width="64" height="44" rx="6" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<text x="640" y="267.6" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">[8, 8]</text>
+<text x="640" y="286.1" font-family="JetBrains Mono, monospace" font-size="14" fill="#0a0a0f" text-anchor="middle" font-weight="700">6</text>
+<text x="24" y="26" font-family="Syne, sans-serif" font-size="13" fill="#0a0a0f" text-anchor="start" font-weight="700">需要 r = 4 間房</text>
+<circle cx="276" cy="82" r="9" fill="#7c3aed" stroke="#7c3aed" stroke-width="1"/>
+<text x="276" y="86" font-family="JetBrains Mono, monospace" font-size="11" fill="#ffffff" text-anchor="middle" font-weight="700">1</text>
+<circle cx="258" cy="156" r="9" fill="#ff3d1f" stroke="#ff3d1f" stroke-width="1"/>
+<text x="258" y="160" font-family="JetBrains Mono, monospace" font-size="11" fill="#ffffff" text-anchor="middle" font-weight="700">2</text>
+<circle cx="278" cy="238" r="9" fill="#7c3aed" stroke="#7c3aed" stroke-width="1"/>
+<text x="278" y="242" font-family="JetBrains Mono, monospace" font-size="11" fill="#ffffff" text-anchor="middle" font-weight="700">3</text>
+<circle cx="470" cy="20" r="9" fill="#7c3aed" stroke="#7c3aed" stroke-width="1"/>
+<text x="470" y="24" font-family="JetBrains Mono, monospace" font-size="11" fill="#ffffff" text-anchor="middle" font-weight="700">1</text>
+<text x="486" y="24" font-family="JetBrains Mono, monospace" font-size="11" fill="#7c3aed" text-anchor="start">[1, 8] 的左子節點 4 ≥ 4，往左</text>
+<circle cx="470" cy="42" r="9" fill="#ff3d1f" stroke="#ff3d1f" stroke-width="1"/>
+<text x="470" y="46" font-family="JetBrains Mono, monospace" font-size="11" fill="#ffffff" text-anchor="middle" font-weight="700">2</text>
+<text x="486" y="46" font-family="JetBrains Mono, monospace" font-size="11" fill="#ff3d1f" text-anchor="start">[1, 4] 的左子節點 3 &lt; 4，往右</text>
+<circle cx="470" cy="64" r="9" fill="#7c3aed" stroke="#7c3aed" stroke-width="1"/>
+<text x="470" y="68" font-family="JetBrains Mono, monospace" font-size="11" fill="#ffffff" text-anchor="middle" font-weight="700">3</text>
+<text x="486" y="68" font-family="JetBrains Mono, monospace" font-size="11" fill="#7c3aed" text-anchor="start">[3, 4] 的左子節點 4 ≥ 4，往左</text>
+</svg>
+<div class="diagram-caption">圖：每個節點存區間內最大的空房數。紫色是第一團往下走的路徑，橘色虛線框是檢查過但不夠大的左子節點，最後停在旅館 3。</div>
+</div>
+<p>旅館 3 扣掉 4 間後空房數變成 0，沿著父節點往上重算，[3, 4] 的最大值變成 1，[1, 4] 的最大值變成 3。第二團同樣需要 4 間，這時 [1, 4] 的最大值 3 不夠，於是從根節點往右走到 [5, 8]；之後的左子節點 [5, 6] 與 [5, 5] 的最大值都是 5，連續往左，找到旅館 5。五團旅客的分配過程如下：</p>
+<table><thead><tr><th>團</th><th>r</th><th>分配前根節點的值</th><th>分配結果</th><th>分配後的空房數</th></tr></thead><tbody><tr><td>1</td><td>4</td><td>6</td><td>旅館 3</td><td>[3, 2, 0, 1, 5, 5, 2, 6]</td></tr><tr><td>2</td><td>4</td><td>6</td><td>旅館 5</td><td>[3, 2, 0, 1, 1, 5, 2, 6]</td></tr><tr><td>3</td><td>7</td><td>6</td><td>根節點的值小於 7，輸出 <code>0</code></td><td>不變</td></tr><tr><td>4</td><td>1</td><td>6</td><td>旅館 1</td><td>[2, 2, 0, 1, 1, 5, 2, 6]</td></tr><tr><td>5</td><td>1</td><td>6</td><td>旅館 1</td><td>[1, 2, 0, 1, 1, 5, 2, 6]</td></tr></tbody></table>
+<p>輸出依序為 3 5 0 1 1，與範例相同。</p>
+<h4>複雜度與實作細節</h4>
+<ul><li>建樹 O(n)；每團往下走與往上更新都經過約 log n 層，總時間複雜度 O(n + m log n)，n 與 m 最大 2·10<sup>5</sup> 時約 3.6·10<sup>6</sup> 次運算。</li><li>空房數只會減少，最大為 10<sup>9</sup>，在 <code>int</code> 的範圍內。</li><li>全部答案輸出在同一行，以空白隔開，最後只輸出一次 <code>endl</code>，不會反覆 flush。</li></ul>
+        </div>
       </details>
       <details class="collapse cses-fold">
         <summary>AC 程式 <span class="collapse-tag">C++ · 36 行</span></summary>
@@ -638,8 +836,20 @@ vector&lt;<span class="tk-kw">llt</span>&gt; bit;  <span class="tk-cm">// 差分
 3 1 3 1 1</pre></div><div class="cses-sample"><div class="cses-sample-head">Output</div><pre>1 2 2 6 4</pre></div></div>
       
       <details class="collapse cses-fold">
-        <summary>解題思路 <span class="collapse-tag">15 個重點</span></summary>
-        <div class="collapse-body"><ul class="cses-ideas"><li>範例中串列的內容依序為 [2,6,1,4,2]、[2,6,4,2]、[6,4,2]、[6,4]、[4]，最後成為空串列。</li><li>若用 <code>vector</code> 的 <code>erase</code> 實際刪除元素，每次都要把後面的元素往前移動一格，最壞情況總共約 n<sup>2</sup>/2 = 2·10<sup>10</sup> 次移動，會超時。</li><li>因此元素不實際刪除，只在原本的位置上標記是否已移除，以 1 代表元素還在、0 代表已移除。</li><li>目前串列中的第 p 個元素，就是原陣列由左往右數來第 p 個 1 所在的位置。</li><li>線段樹是一種二元樹結構，每個節點負責一段連續區間並記錄該區間的資訊，這裡每個節點記錄區間內 1 的個數，也就是尚未移除的元素個數。</li><li>從根節點往下尋找第 p 個 1，若左子節點的個數大於等於 p，代表目標在左半邊，往左子節點走。</li><li>否則目標在右半邊，左半邊的 1 全部排在目標前面，因此先把 p 減去左子節點的個數，再往右子節點走。</li><li>走到葉節點時，該葉節點對應的元素就是要移除的元素，這種沿著線段樹一路往下尋找位置的做法稱為線段樹上二分。</li><li>輸出該元素後把葉節點的值改為 0，並沿路往上把所有祖先節點的個數減一。</li><li>實作上把葉節點數補到 2 的冪次 <code>sz</code>，整棵樹的葉節點就全部位在同一層，從根節點往下走固定的層數即可抵達葉節點。</li><li>節點 v 的左右子節點分別是 2v 與 2v+1，<code>x[i]</code> 對應葉節點 <code>sz + i</code>，往下走與往上走都只需要乘 2 或除以 2。</li><li>補上的葉節點值為 0，代表不存在的元素，往下尋找時不會走到。</li><li>建樹時先把葉節點設為 1，再由編號大到小計算每個內部節點，子節點的編號比父節點大，計算父節點時子節點已經算好。</li><li>往下尋找與往上更新各走過樹高 O(log n) 個節點，總時間複雜度 O(n log n)，n = 2·10<sup>5</sup> 時約 7·10<sup>6</sup> 次操作。</li><li>輸入量大，需關閉同步以加快讀取。</li></ul></div>
+        <summary>解題思路 <span class="collapse-tag">約 3 分鐘</span></summary>
+        <div class="collapse-body cses-ideas2">
+<p>元素不實際刪除，只在原本的位置上標記：1 代表元素還在、0 代表已移除，目前串列中的第 p 個元素就是由左往右第 p 個 1 所在的位置。以線段樹記錄每段區間內 1 的個數，從根節點往下走即可在 O(log n) 找到第 p 個 1，輸出該元素後再把標記改成 0。</p>
+<h4>以標記代替刪除</h4>
+<p>若用 <code>vector</code> 的 <code>erase</code> 實際刪除元素，每次都要把後面的元素往前移動一格，最壞情況總共約 n<sup>2</sup>/2 = 2·10<sup>10</sup> 次移動，會超時。改成標記之後，每個元素的位置固定不變，移除只是把一個 1 改成 0。範例的五次移除如下，每次移除前的串列，恰好是標記為 1 的位置上的元素依原本的順序排列：</p>
+<table><thead><tr><th>第幾次</th><th>p</th><th>移除前的串列</th><th>第 p 個 1 的位置</th><th>移除的元素</th><th>移除後的標記</th></tr></thead><tbody><tr><td>1</td><td>3</td><td>[2, 6, 1, 4, 2]</td><td>3</td><td>1</td><td>[1, 1, 0, 1, 1]</td></tr><tr><td>2</td><td>1</td><td>[2, 6, 4, 2]</td><td>1</td><td>2</td><td>[0, 1, 0, 1, 1]</td></tr><tr><td>3</td><td>3</td><td>[6, 4, 2]</td><td>5</td><td>2</td><td>[0, 1, 0, 1, 0]</td></tr><tr><td>4</td><td>1</td><td>[6, 4]</td><td>2</td><td>6</td><td>[0, 0, 0, 1, 0]</td></tr><tr><td>5</td><td>1</td><td>[4]</td><td>4</td><td>4</td><td>[0, 0, 0, 0, 0]</td></tr></tbody></table>
+<h4>在線段樹上找第 p 個 1</h4>
+<p>每個節點記錄區間內 1 的個數，也就是尚未移除的元素個數。從根節點往下走時，左子節點的個數不小於 p 代表目標在左半邊；否則左半邊的 1 都排在目標前面，p 扣掉這些個數後改到右半邊找，抵達的葉節點就是第 p 個 1。這種沿著線段樹往下找位置的做法稱為線段樹上二分，見技巧總覽〈<a class="inline-link" href="#c05-seg-descent">線段樹上二分</a>〉。找到之後輸出該元素，把葉節點改成 0，再沿路往上把所有祖先節點的個數減一。</p>
+<p>以第三次移除為例，前兩次移除後標記為 [0, 1, 0, 1, 1]，要找第 3 個 1。n = 5 時 <code>sz = 8</code>，位置 6 到 8 是補上的葉節點，值為 0：</p>
+<table><thead><tr><th>目前節點</th><th>節點編號 v</th><th>左子節點的個數</th><th>p</th><th>動作</th></tr></thead><tbody><tr><td>[1, 8]</td><td>1</td><td>2</td><td>3</td><td>2 &lt; 3，p 減去 2 變成 1，往右</td></tr><tr><td>[5, 8]</td><td>3</td><td>1</td><td>1</td><td>1 ≥ 1，往左</td></tr><tr><td>[5, 6]</td><td>6</td><td>1</td><td>1</td><td>1 ≥ 1，往左</td></tr><tr><td>[5, 5]</td><td>12</td><td></td><td>1</td><td>抵達葉節點，移除位置 5 的元素 2</td></tr></tbody></table>
+<p>表中的位置從 1 開始，程式的陣列 <code>x</code> 則從 0 開始：位置 i 的元素是 <code>x[i - 1]</code>，存在葉節點 <code>sz + i - 1</code>。停在葉節點 v = 12 時，程式輸出 <code>x[v - sz]</code>，也就是 <code>x[4]</code> 的 2。</p>
+<h4>複雜度與實作細節</h4>
+<ul><li>葉節點數補到 2 的冪次 <code>sz</code>，葉節點就全部位在同一層，從根節點往下走固定的層數即可抵達葉節點。節點 v 的左右子節點分別是 2v 與 2v+1，<code>x[i]</code> 對應葉節點 <code>sz + i</code>，往下走與往上走都只需要乘 2 或除以 2。</li><li>補上的葉節點值為 0，代表不存在的元素，往下尋找時不會走到。</li><li>建樹時先把葉節點設為 1，再由編號大到小計算每個內部節點；子節點的編號比父節點大，計算父節點時子節點已經算好。</li><li>往下尋找與往上更新各走過樹高 O(log n) 個節點，總時間複雜度 O(n log n)，n = 2·10<sup>5</sup> 時約 7·10<sup>6</sup> 次操作。</li><li>全部答案輸出在同一行，以空白隔開，最後只輸出一次 <code>endl</code>。</li></ul>
+        </div>
       </details>
       <details class="collapse cses-fold">
         <summary>AC 程式 <span class="collapse-tag">C++ · 39 行</span></summary>
@@ -710,8 +920,24 @@ vector&lt;<span class="tk-kw">llt</span>&gt; bit;  <span class="tk-cm">// 差分
 2</pre></div></div>
       
       <details class="collapse cses-fold">
-        <summary>解題思路 <span class="collapse-tag">18 個重點</span></summary>
-        <div class="collapse-body"><ul class="cses-ideas"><li>若每次查詢都掃過全部員工計數，單次查詢需要 O(n)，最壞總共 2·10<sup>5</sup> × 2·10<sup>5</sup> = 4·10<sup>10</sup> 次操作，會超時。</li><li>改為記錄每一種薪水各有幾位員工，查詢就變成求一段薪水範圍內的人數總和，修改則是舊薪水的人數減一、新薪水的人數加一。</li><li>這是單點修改、區間求和的問題，可以用 BIT 處理，BIT 又稱樹狀數組，能在 O(log n) 時間內完成單點加值與前綴和查詢。</li><li>前綴和是從開頭累加到某個位置的總和，第 l 到 r 項的總和等於前 r 項的前綴和減去前 l-1 項的前綴和。</li><li>薪水最大到 10<sup>9</sup>，無法直接以薪水當作陣列索引，因此先做座標壓縮，也就是把所有可能出現的薪水排序去重後，以名次代替原本的數值。</li><li>座標壓縮保持數值的大小順序，因此薪水落在 [a, b] 內的員工，壓縮後的索引也落在一段連續的範圍內。</li><li>可能出現的薪水只有初始的 n 個與修改後的 q 個，最多 4·10<sup>5</sup> 種，但修改後的薪水要讀完查詢才知道，因此先讀入全部查詢再處理，這種做法稱為離線處理。</li><li><code>unique</code> 會把相鄰重複的元素只留一個並往前集中，回傳去重後的結尾位置，排序後搭配 <code>erase</code> 刪除該位置之後的元素即可完成去重。</li><li>去重後的陣列為 <code>vals</code>，薪水 v 壓縮後的索引是它在 <code>vals</code> 中的位置加一，可以用 <code>lower_bound</code> 求得，加一是因為 BIT 的索引從 1 開始。</li><li>程式中把這段查找包成 lambda 函式 <code>idx</code>，lambda 是寫在函式內部的匿名函式，<code>[&amp;]</code> 讓它能直接使用外部的 <code>vals</code>。</li><li>查詢 [a, b] 時，<code>upper_bound</code> 回傳 <code>vals</code> 中第一個大於 b 的位置 <code>hi</code>，這個位置恰好等於 <code>vals</code> 中不超過 b 的數值個數。</li><li><code>lower_bound</code> 回傳 <code>vals</code> 中第一個大於等於 a 的位置 <code>lo</code>，這個位置恰好等於 <code>vals</code> 中小於 a 的數值個數。</li><li>BIT 前 <code>hi</code> 項的總和減去前 <code>lo</code> 項的總和，就是薪水落在 [a, b] 內的人數。</li><li>a 與 b 不一定出現在 <code>vals</code> 中，但 <code>lower_bound</code> 與 <code>upper_bound</code> 求出的邊界仍然正確，因此 a 與 b 不需要加入壓縮。</li><li>修改時先把舊薪水的人數減一，再把新薪水的人數加一，並更新陣列 <code>p</code> 中該員工的薪水。</li><li>每次操作都是 O(log(n+q))，排序也是 O((n+q) log(n+q))，總時間複雜度 O((n+q) log(n+q))。</li><li>輸入量大，需關閉同步以加快讀取。</li><li>輸出多達 2·10<sup>5</sup> 行，每行都用 <code>endl</code> 會反覆 flush 輸出緩衝區，實測最大測資因此多花約 0.7 秒，所以查詢答案改用 <code>"\n"</code> 換行。</li></ul></div>
+        <summary>解題思路 <span class="collapse-tag">約 3 分鐘</span></summary>
+        <div class="collapse-body cses-ideas2">
+<p>記錄每一種薪水各有幾位員工，查詢就變成一段薪水範圍內的人數總和，修改則是舊薪水的人數減一、新薪水的人數加一，以 BIT 處理。薪水最大到 10<sup>9</sup>，因此先讀入全部查詢，把初始薪水與修改後的新薪水一起座標壓縮，再以壓縮後的名次當作 BIT 的索引。</p>
+<h4>以薪水為索引計數</h4>
+<p>若每次查詢都掃過全部員工計數，單次查詢需要 O(n)，最壞總共 2·10<sup>5</sup> × 2·10<sup>5</sup> = 4·10<sup>10</sup> 次操作，會超時。改成以薪水為索引記錄人數之後，查詢 [a, b] 是一段索引範圍內的總和，修改是兩次單點加值，屬於單點修改、區間求和的問題。BIT 能在 O(log n) 時間內完成單點加值與前綴和查詢，區間總和再用兩個前綴和相減求出，見技巧總覽〈<a class="inline-link" href="#c05-bit">BIT</a>〉。</p>
+<h4>座標壓縮與離線處理</h4>
+<p>薪水最大到 10<sup>9</sup>，無法直接當作陣列索引，因此先做座標壓縮：把所有可能出現的薪水排序去重，以名次代替原本的數值。壓縮保持大小順序，薪水落在 [a, b] 內的員工，壓縮後的索引也落在一段連續的範圍內。排序去重的寫法見技巧總覽〈<a class="inline-link" href="#c05-offline">離線處理與座標壓縮</a>〉。</p>
+<p>可能出現的薪水只有初始的 n 個與修改後的 q 個，最多 4·10<sup>5</sup> 種，但修改後的薪水要讀完查詢才知道，因此先讀入全部查詢再處理，這種做法稱為離線處理。</p>
+<p>去重後的陣列為 <code>vals</code>，薪水 v 壓縮後的索引是它在 <code>vals</code> 中的位置加一，以 <code>lower_bound</code> 求得；加一是因為 BIT 的索引從 1 開始。程式把這段查找包成 lambda 函式 <code>idx</code>，lambda 是寫在函式內部的匿名函式，<code>[&amp;]</code> 讓它能直接使用外部的 <code>vals</code>。</p>
+<h4>回答查詢與修改</h4>
+<ul><li>查詢 [a, b] 時，<code>upper_bound</code> 回傳 <code>vals</code> 中第一個大於 b 的位置 <code>hi</code>，恰好等於 <code>vals</code> 中不超過 b 的數值個數；<code>lower_bound</code> 回傳第一個大於等於 a 的位置 <code>lo</code>，恰好等於小於 a 的數值個數。BIT 前 <code>hi</code> 項的總和減去前 <code>lo</code> 項的總和，就是薪水落在 [a, b] 內的人數。</li><li>a 與 b 不一定出現在 <code>vals</code> 中，但 <code>lower_bound</code> 與 <code>upper_bound</code> 求出的邊界仍然正確，因此 a 與 b 不需要加入壓縮。</li><li>修改時先把舊薪水 <code>p[k]</code> 的人數減一，再把新薪水 x 的人數加一，並把 <code>p[k]</code> 改成 x。</li></ul>
+<h4>範例推演</h4>
+<p>初始薪水為 3, 7, 2, 2, 5，唯一的修改把員工 3 的薪水改成 6，因此 <code>vals</code> = [2, 3, 5, 6, 7]。薪水 6 只出現在修改中，必須先讀入查詢才能放進 <code>vals</code>。各薪水的索引與人數如下：</p>
+<table><thead><tr><th>薪水</th><th>2</th><th>3</th><th>5</th><th>6</th><th>7</th></tr></thead><tbody><tr><td>索引</td><td>1</td><td>2</td><td>3</td><td>4</td><td>5</td></tr><tr><td>初始人數</td><td>2</td><td>1</td><td>1</td><td>0</td><td>1</td></tr><tr><td><code>! 3 6</code> 之後的人數</td><td>1</td><td>1</td><td>1</td><td>1</td><td>1</td></tr></tbody></table>
+<p>兩筆 <code>? 2 3</code> 查詢都得到 <code>hi</code> = 2、<code>lo</code> = 0，答案是索引 1 與 2 的人數總和，修改前為 2 + 1 = 3，修改後為 1 + 1 = 2，與範例相同。若修改後再查詢 <code>? 4 6</code>，4 不在 <code>vals</code> 中，<code>lower_bound</code> 仍找到第一個不小於 4 的 5，<code>lo</code> = 2；<code>upper_bound</code> 找到第一個大於 6 的 7，<code>hi</code> = 4。答案是索引 3 與 4 的人數總和 2，也就是薪水為 5 與 6 的兩位員工。</p>
+<h4>複雜度與實作細節</h4>
+<ul><li>排序是 O((n+q) log(n+q))，每次 BIT 操作與二分搜都是 O(log(n+q))，總時間複雜度 O((n+q) log(n+q))。</li><li>人數最多 2·10<sup>5</sup>，<code>bit</code> 與 <code>sum</code> 使用 <code>int</code> 即可。</li><li>輸出多達 2·10<sup>5</sup> 行，每行都用 <code>endl</code> 會反覆 flush 輸出緩衝區，實測最大測資因此多花約 0.7 秒，所以查詢答案改用 <code>"\n"</code> 換行。</li></ul>
+        </div>
       </details>
       <details class="collapse cses-fold">
         <summary>AC 程式 <span class="collapse-tag">C++ · 61 行</span></summary>
@@ -807,8 +1033,24 @@ vector&lt;<span class="tk-kw">int</span>&gt; bit;  <span class="tk-cm">// BIT，
 0</pre></div></div>
       
       <details class="collapse cses-fold">
-        <summary>解題思路 <span class="collapse-tag">18 個重點</span></summary>
-        <div class="collapse-body"><ul class="cses-ideas"><li>區間 [a, b] 的前綴是從位置 a 開始往右延伸的一段，最大前綴和就是 x<sub>a</sub> + … + x<sub>j</sub> 的最大值，其中 j 可以是 a 到 b 的任意位置，空前綴的總和則為 0。</li><li>範例第一筆查詢的區間是 2, -1, 3, 1, -5，前綴和依序為 2、1、4、5、0，最大值為 5。</li><li>每次查詢都直接計算需要 O(n)，最壞總共 4·10<sup>10</sup> 次操作，會超時，而且陣列會被修改，無法只靠一次預處理求出所有答案。</li><li>線段樹是一種二元樹結構，每個節點負責一段連續區間並記錄該區間的資訊，能在 O(log n) 時間內完成單點修改與區間查詢。</li><li>使用線段樹的關鍵在於設計節點要記錄的資訊，使左右兩段的資訊能合併出整段的資訊。</li><li>每個節點記錄兩個值，區間總和 <code>sum</code> 與區間最大前綴和 <code>pref</code>。</li><li>合併左段 <code>L</code> 與右段 <code>R</code> 時，整段的總和是 <code>L.sum + R.sum</code>。</li><li>整段的最大前綴和只有兩種可能，前綴完全落在左段內時最大為 <code>L.pref</code>，前綴涵蓋整個左段再延伸進右段時最大為 <code>L.sum + R.pref</code>，兩者取較大者。</li><li>葉節點只有一個元素 v，總和為 v，最大前綴和為 max(0, v)，其中 0 對應空前綴。</li><li>以遞迴實作線段樹，根節點編號為 1，節點 v 的左右子節點為 2v 與 2v+1，陣列開 4n 個節點即足夠容納整棵樹。</li><li>查詢時把 [a, b] 拆成線段樹上幾個節點的區間，再依照由左到右的順序合併，合併有先後之分，左段與右段不能對調。</li><li>函式 <code>query</code> 在查詢區間只落在其中一側時直接往那一側遞迴，橫跨兩側時才合併兩側的結果，因此參與合併的都是查詢範圍內實際存在的區段。</li><li>修改時先更新葉節點，再沿著遞迴返回的路徑重新合併每個祖先節點。</li><li>總和最大可達 2·10<sup>5</sup> × 10<sup>9</sup> = 2·10<sup>14</sup>，超過 <code>int</code> 的範圍，因此 <code>sum</code> 與 <code>pref</code> 需使用 <code>long long</code>。</li><li>主程式以 <code>while (q--)</code> 逐筆處理查詢，迴圈恰好執行 q 次。</li><li>建樹是 O(n)，每次修改與查詢都是 O(log n)，總時間複雜度 O(n + q log n)。</li><li>輸入量大，需關閉同步以加快讀取。</li><li>輸出多達 2·10<sup>5</sup> 行，每行都用 <code>endl</code> 會反覆 flush 輸出緩衝區，實測最大測資因此多花約 0.9 秒，所以查詢答案改用 <code>"\n"</code> 換行。</li></ul></div>
+        <summary>解題思路 <span class="collapse-tag">約 3 分鐘</span></summary>
+        <div class="collapse-body cses-ideas2">
+<p>以線段樹維護，每個節點記錄區間總和 <code>sum</code> 與區間最大前綴和 <code>pref</code>，相鄰兩段的這兩個值可以合併出整段的值。查詢時把 [a, b] 拆成線段樹上幾個節點，由左到右依序合併；修改時更新葉節點，再沿著返回的路徑重新合併祖先節點。</p>
+<h4>區間的最大前綴和</h4>
+<p>區間 [a, b] 的前綴是從位置 a 開始往右延伸的一段，最大前綴和就是 x<sub>a</sub> + … + x<sub>j</sub> 的最大值，其中 j 可以是 a 到 b 的任意位置；前綴也可以是空的，總和為 0。範例第一筆查詢的區間是 2, -1, 3, 1, -5，前綴和依序為 2、1、4、5、0，最大值為 5。</p>
+<p>每次查詢都直接計算需要 O(n)，最壞總共 4·10<sup>10</sup> 次操作，會超時；陣列又會被修改，無法只靠一次預處理求出所有答案。線段樹能在 O(log n) 時間內完成單點修改與區間查詢，關鍵在於設計節點要記錄的資訊，使左右兩段的資訊能合併出整段的資訊。</p>
+<h4>節點的設計</h4>
+<p>整段的最大前綴不是完全落在左段內，就是涵蓋整個左段再延伸進右段，因此合併左段 <code>L</code> 與右段 <code>R</code> 時，<code>pref</code> 取 <code>max(L.pref, L.sum + R.pref)</code>，<code>sum</code> 直接相加。只記錄 <code>pref</code> 無法合併，必須多記錄 <code>sum</code>，這種設計節點的思路見技巧總覽〈<a class="inline-link" href="#c05-seg-merge">線段樹節點合併的設計</a>〉。</p>
+<p>葉節點只有一個元素 v，總和為 v，最大前綴和為 max(0, v)，其中 0 對應空前綴。</p>
+<h4>查詢與修改</h4>
+<ul><li>查詢時依由左到右的順序合併，左段與右段不能對調。<code>query</code> 只在查詢區間橫跨兩側時才合併，只落在一側時直接往那一側遞迴，參與合併的都是查詢範圍內實際存在的區段，原因見技巧總覽〈<a class="inline-link" href="#c05-seg-merge">線段樹節點合併的設計</a>〉。</li><li>修改時先更新葉節點，再沿著遞迴返回的路徑重新合併每個祖先節點。</li></ul>
+<h4>範例推演</h4>
+<p>範例第一筆查詢 [2, 6] 在 n = 8 的線段樹上拆成 [2, 2]、[3, 4]、[5, 6] 三個節點，由左到右合併：</p>
+<table><thead><tr><th>區段</th><th>元素</th><th><code>sum</code></th><th><code>pref</code></th></tr></thead><tbody><tr><td>[2, 2]</td><td>2</td><td>2</td><td>2</td></tr><tr><td>[3, 4]</td><td>-1, 3</td><td>2</td><td>2</td></tr><tr><td>[5, 6]</td><td>1, -5</td><td>-4</td><td>1</td></tr><tr><td>[2, 2] 接上 [3, 4]</td><td>2, -1, 3</td><td>2 + 2 = 4</td><td>max(2, 2 + 2) = 4</td></tr><tr><td>再接上 [5, 6]</td><td>2, -1, 3, 1, -5</td><td>4 + (-4) = 0</td><td>max(4, 4 + 1) = 5</td></tr></tbody></table>
+<p>合併的結果 5 與直接計算的最大值相同。第二筆查詢前把 x<sub>4</sub> 改成 -2，節點 [3, 4] 的 <code>sum</code> 變成 -3、<code>pref</code> 變成 0，同樣的合併得到 2。第三筆查詢 [3, 4] 恰好是一個節點，-1 與 -2 都是負數，答案取空前綴的 0。</p>
+<h4>複雜度與實作細節</h4>
+<ul><li>以遞迴實作線段樹，根節點編號為 1，節點 v 的左右子節點為 2v 與 2v+1，陣列開 4n 個節點即足夠容納整棵樹。</li><li>建樹是 O(n)，每次修改與查詢都是 O(log n)，總時間複雜度 O(n + q log n)。</li><li>總和最大可達 2·10<sup>5</sup> × 10<sup>9</sup> = 2·10<sup>14</sup>，超過 <code>int</code> 的範圍，因此 <code>sum</code> 與 <code>pref</code> 宣告為 <code>llt</code>。</li><li>輸出多達 2·10<sup>5</sup> 行，每行都用 <code>endl</code> 會反覆 flush 輸出緩衝區，實測最大測資因此多花約 0.9 秒，所以查詢答案改用 <code>"\n"</code> 換行。</li></ul>
+        </div>
       </details>
       <details class="collapse cses-fold">
         <summary>AC 程式 <span class="collapse-tag">C++ · 80 行</span></summary>
@@ -922,8 +1164,26 @@ Node <span class="tk-fn">query</span>(<span class="tk-kw">int</span> v, <span cl
 4</pre></div></div>
       
       <details class="collapse cses-fold">
-        <summary>解題思路 <span class="collapse-tag">19 個重點</span></summary>
-        <div class="collapse-body"><ul class="cses-ideas"><li>人在建築 k 時，向建築 a 訂購的價格是 p<sub>a</sub> + |a - k|，答案是所有 a 中這個值的最小值。</li><li>範例第一筆查詢在建築 2，向建築 3 訂購的價格是 4 + 1 = 5，是所有選擇中最低的，把建築 5 的價格改為 1 之後，向建築 5 訂購只要 1 + 3 = 4。</li><li>每次查詢都逐一嘗試所有 a 需要 O(n)，最壞總共 4·10<sup>10</sup> 次操作，會超時。</li><li>絕對值的展開方式取決於 a 在 k 的左邊或右邊，因此分成兩種情況處理。</li><li>a ≤ k 時價格是 p<sub>a</sub> + k - a，也就是 (p<sub>a</sub> - a) + k，其中 k 對所有 a 都相同，所以只需要 p<sub>a</sub> - a 在 [1, k] 中的最小值。</li><li>a ≥ k 時價格是 p<sub>a</sub> + a - k，也就是 (p<sub>a</sub> + a) - k，所以只需要 p<sub>a</sub> + a 在 [k, n] 中的最小值。</li><li>答案是兩種情況的較小者。</li><li>線段樹是一種二元樹結構，每個節點負責一段連續區間並記錄該區間的最小值，能在 O(log n) 時間內完成單點修改與區間最小值查詢。</li><li>開兩棵線段樹，<code>treeL</code> 存每個位置的 p<sub>a</sub> - a，<code>treeR</code> 存每個位置的 p<sub>a</sub> + a，修改價格時兩棵樹的同一個位置都要更新。</li><li>兩棵樹的程式相同，因此寫成結構 <code>MinTree</code>，再宣告兩個物件。</li><li>這裡採用由下往上的寫法，大小為 <code>sz</code> 的線段樹把葉節點放在 <code>tree[sz]</code> 到 <code>tree[2 * sz - 1]</code>，節點 i 的子節點是 2i 與 2i+1，修改時從葉節點往上逐層重算最小值。</li><li>查詢區間 [l, r] 時從兩端的葉節點同時往上走，每一輪兩端各自移到父節點，直到兩端交錯為止。</li><li>編號為奇數的節點是右子節點，若左端 l 是右子節點，它的父節點還涵蓋 l 左邊不在範圍內的位置，因此先把 l 納入答案再右移一格。</li><li>編號為偶數的節點是左子節點，右端 r 是左子節點時同理，先把 r 納入答案再左移一格。</li><li>建築編號從 1 開始，因此線段樹開 n+1 個位置，位置 0 不使用，維持初始值 <code>INT_MAX</code>，不會影響最小值。</li><li>p<sub>a</sub> + a 最大約 10<sup>9</sup> + 2·10<sup>5</sup>，答案也不會超過這個值，都在 <code>int</code> 的範圍內，因此不需要 <code>long long</code>。</li><li>初始化做 n 次修改，每次修改與查詢都是 O(log n)，總時間複雜度 O((n + q) log n)。</li><li>輸入量大，需關閉同步以加快讀取。</li><li>輸出多達 2·10<sup>5</sup> 行，每行都用 <code>endl</code> 會反覆 flush 輸出緩衝區，實測最大測資因此多花約 0.7 秒，所以查詢答案改用 <code>"\n"</code> 換行。</li></ul></div>
+        <summary>解題思路 <span class="collapse-tag">約 3 分鐘</span></summary>
+        <div class="collapse-body cses-ideas2">
+<p>人在建築 k 時，向建築 a 訂購的價格是 p<sub>a</sub> + |a - k|，答案是所有 a 中這個值的最小值。把絕對值依 a 在 k 的左右兩側展開之後，左側只需要 p<sub>a</sub> - a 在 [1, k] 中的最小值，右側只需要 p<sub>a</sub> + a 在 [k, n] 中的最小值，兩者各用一棵最小值線段樹維護。</p>
+<h4>展開絕對值</h4>
+<p>每次查詢都逐一嘗試所有 a 需要 O(n)，最壞總共 4·10<sup>10</sup> 次操作，會超時。絕對值的展開方式取決於 a 在 k 的左邊或右邊，因此分成兩種情況：</p>
+<ul><li>a ≤ k：價格是 p<sub>a</sub> + k - a，也就是 (p<sub>a</sub> - a) + k。k 對所有 a 都相同，所以只需要 p<sub>a</sub> - a 在 [1, k] 中的最小值，再加上 k。</li><li>a ≥ k：價格是 p<sub>a</sub> + a - k，也就是 (p<sub>a</sub> + a) - k，所以只需要 p<sub>a</sub> + a 在 [k, n] 中的最小值，再減去 k。</li></ul>
+<p>答案是兩種情況的較小者。a = k 同時屬於兩種情況，兩邊算出的都是 p<sub>k</sub>，不影響答案。把只與 k 有關的項移到最值之外、每一側各用一棵線段樹的轉化方式，見技巧總覽〈<a class="inline-link" href="#c05-segment-tree">線段樹</a>〉。</p>
+<h4>兩棵最小值線段樹</h4>
+<p>開兩棵線段樹，<code>treeL</code> 存每個位置的 p<sub>a</sub> - a，<code>treeR</code> 存每個位置的 p<sub>a</sub> + a，修改價格時兩棵樹的同一個位置都要更新。查詢時輸出 <code>treeL.query(1, k) + k</code> 與 <code>treeR.query(k, n) - k</code> 的較小值。兩棵樹的程式相同，因此寫成結構 <code>MinTree</code>，再宣告兩個物件。</p>
+<p><code>MinTree</code> 採用由下往上的寫法：葉節點放在 <code>tree[sz]</code> 到 <code>tree[2 * sz - 1]</code>，節點 i 的子節點是 2i 與 2i+1，修改時從葉節點往上逐層重算最小值；查詢 [l, r] 時從兩端的葉節點同時往上走，依編號的奇偶決定是否先把端點納入答案，見技巧總覽〈<a class="inline-link" href="#c05-segment-tree">線段樹</a>〉。只做單點修改與這種兩端往上的查詢時，<code>sz</code> 不必補到 2 的冪次。</p>
+<p>建築編號從 1 開始，因此兩棵樹的大小 <code>sz</code> 都取 n+1，位置 0 不使用，維持初始值 <code>INT_MAX</code>，不會影響最小值。</p>
+<h4>範例推演</h4>
+<p>範例的價格與兩種值如下，最後一列是把建築 5 的價格改為 1 之後的 p<sub>a</sub> + a：</p>
+<table><thead><tr><th>a</th><th>1</th><th>2</th><th>3</th><th>4</th><th>5</th><th>6</th></tr></thead><tbody><tr><td>p<sub>a</sub></td><td>8</td><td>6</td><td>4</td><td>5</td><td>7</td><td>5</td></tr><tr><td>p<sub>a</sub> - a</td><td>7</td><td>4</td><td>1</td><td>1</td><td>2</td><td>-1</td></tr><tr><td>p<sub>a</sub> + a</td><td>9</td><td>8</td><td>7</td><td>9</td><td>12</td><td>11</td></tr><tr><td>修改後的 p<sub>a</sub> + a</td><td>9</td><td>8</td><td>7</td><td>9</td><td>6</td><td>11</td></tr></tbody></table>
+<p>兩筆查詢都在建築 2，左側取 [1, 2]、右側取 [2, 6]：</p>
+<table><thead><tr><th>查詢</th><th>左側最小值加 k</th><th>右側最小值減 k</th><th>答案</th></tr></thead><tbody><tr><td>第一筆，k = 2</td><td>4 + 2 = 6</td><td>7 - 2 = 5</td><td>5</td></tr><tr><td>修改後的第二筆，k = 2</td><td>4 + 2 = 6</td><td>6 - 2 = 4</td><td>4</td></tr></tbody></table>
+<p>第一筆的最低價來自右側的建築 3，價格為 4 + 1 = 5。修改時兩棵樹的位置 5 都要更新，p<sub>5</sub> - 5 變成 -4，p<sub>5</sub> + 5 變成 6；第二筆查詢時 6 成為右側的最小值，向建築 5 訂購只要 1 + 3 = 4。</p>
+<h4>複雜度與實作細節</h4>
+<ul><li>初始化做 n 次修改，每次修改與查詢都是 O(log n)，總時間複雜度 O((n + q) log n)。</li><li>p<sub>a</sub> + a 最大約 10<sup>9</sup> + 2·10<sup>5</sup>，答案也不會超過這個值，都在 <code>int</code> 的範圍內，不需要 <code>long long</code>。查詢範圍 [1, k] 與 [k, n] 都包含位置 k，回傳值不會是 <code>INT_MAX</code>，加上 k 也不會溢位。</li><li>輸出多達 2·10<sup>5</sup> 行，每行都用 <code>endl</code> 會反覆 flush 輸出緩衝區，實測最大測資因此多花約 0.7 秒，所以查詢答案改用 <code>"\n"</code> 換行。</li></ul>
+        </div>
       </details>
       <details class="collapse cses-fold">
         <summary>AC 程式 <span class="collapse-tag">C++ · 58 行</span></summary>
@@ -1013,8 +1273,63 @@ Node <span class="tk-fn">query</span>(<span class="tk-kw">int</span> v, <span cl
 1</pre></div></div>
       
       <details class="collapse cses-fold">
-        <summary>解題思路 <span class="collapse-tag">17 個重點</span></summary>
-        <div class="collapse-body"><ul class="cses-ideas"><li>只保留 [a, b] 內的建築時，建築 a 一定看得見，之後每棟看得見的建築都比前面所有建築高，因此看得見的建築由左到右越來越高。</li><li>若建築 j 看得見，它就是 a 到 j 之間最高的建築，所以 j 之後下一棟看得見的建築，是 j 右邊第一棟比 h<sub>j</sub> 高的建築。</li><li>因此看得見的建築構成一條從 a 出發的鏈，鏈上每一棟的下一棟，都是它右邊第一棟比它高的建築。</li><li>建築 j 是否看得見只取決於 a 到 j-1 之間的建築，與 b 無關，所以查詢 [a, b] 的答案是這條鏈上編號不超過 b 的建築數量。</li><li>範例的高度為 4, 1, 2, 2, 3，從建築 2 出發的鏈是 2、3、5，查詢 [2, 5] 的答案是 3，建築 4 與建築 3 一樣高，不比前面的建築高，所以看不見。</li><li>若每筆查詢都從 a 沿著鏈逐棟往右走，鏈長可能接近 n，最壞總共 2·10<sup>5</sup> × 10<sup>5</sup> = 2·10<sup>10</sup> 次操作，會超時。</li><li>從 a 出發的整條鏈，可以由右往左掃描並維護單調堆疊得到，單調堆疊是內部元素保持單調順序的堆疊。</li><li>由右往左處理到建築 a 時，先把堆疊中高度小於等於 h<sub>a</sub> 的建築全部彈出，它們被 a 擋住，對之後處理的任何起點都看不見，接著把 a 放進堆疊。</li><li>a 與彈出後的堆疊頂端之間的建築，高度都不超過 h<sub>a</sub>，因此 a 正下方的建築就是 a 右邊第一棟比它高的建築，堆疊由頂端往底部高度嚴格遞增。</li><li>所以此時堆疊由頂端往底部依序是 a、a 右邊第一棟比它高的建築、再往右第一棟更高的建築，恰好就是從 a 出發的那條鏈。</li><li>因此把查詢依起點 a 分組，<code>byStart[a]</code> 存放起點為 a 的查詢的右端點與編號，由右往左掃描，處理完建築 a 的堆疊後，回答所有起點為 a 的查詢。</li><li>這種先讀入全部查詢、再依方便的順序回答的做法稱為離線處理，答案先存在 <code>ans</code> 中，最後再依輸入順序輸出。</li><li>堆疊由頂端往底部的編號遞增，因此編號不超過 b 的建築集中在頂端的一段，可以用二分搜求出這段的長度，二分搜是在有序序列上每次把範圍縮小一半的搜尋方法。</li><li>以 <code>vector</code> 實作堆疊時尾端是頂端，<code>st</code> 中的編號由前往後遞減，<code>lower_bound</code> 搭配 <code>greater&lt;int&gt;()</code> 可以在遞減序列中找到第一個編號小於等於 b 的位置，從該位置到尾端的元素個數即為答案。</li><li>每棟建築最多進出堆疊各一次，掃描總共 O(n)，每筆查詢的二分搜是 O(log n)，總時間複雜度 O(n + q log n)。</li><li>輸入量大，需關閉同步以加快讀取。</li><li>輸出多達 2·10<sup>5</sup> 行，每行都用 <code>endl</code> 會反覆 flush 輸出緩衝區，實測最大測資因此多花約 0.7 秒，所以答案改用 <code>"\n"</code> 換行。</li></ul></div>
+        <summary>解題思路 <span class="collapse-tag">圖解 · 約 3 分鐘</span></summary>
+        <div class="collapse-body cses-ideas2">
+<p>只保留 [a, b] 內的建築時，看得見的建築恰好是從建築 a 往右刷新前綴最大值的建築，構成一條從 a 出發的鏈，答案是鏈上編號不超過 b 的建築數。查詢依起點 a 分組，a 由 n 往 1 處理並維護單調堆疊，處理完建築 a 時堆疊恰好是從 a 出發的整條鏈，再以二分搜數出其中編號不超過 b 的建築。</p>
+<h4>看得見的建築構成一條鏈</h4>
+<ul><li>建築 a 的左邊沒有其他建築，一定看得見；之後每棟看得見的建築都比前面所有建築高，因此看得見的建築由左到右越來越高。</li><li>若建築 j 看得見，它就是 a 到 j 之間最高的建築，所以 j 之後下一棟看得見的建築，是 j 右邊第一棟比 h<sub>j</sub> 高的建築。</li><li>因此看得見的建築構成一條從 a 出發的鏈，鏈上每一棟的下一棟，都是它右邊第一棟比它高的建築。</li><li>建築 j 是否看得見只取決於 a 到 j-1 之間的建築，與 b 無關，所以查詢 [a, b] 的答案是這條鏈上編號不超過 b 的建築數量。</li></ul>
+<p>這條鏈也就是從 a 往右掃描時，前綴最大值發生變化的位置。以範例的查詢 [2, 5] 為例：</p>
+<div class="diagram">
+<svg viewBox="0 0 720 262" xmlns="http://www.w3.org/2000/svg" aria-label="高度 4、1、2、2、3 的建築，從建築 2 出發的前綴最大值鏈是 2、3、5，以及此時的堆疊">
+<defs>
+<marker id="c05-mono-arr1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto"><path d="M 0 0 L 10 5 L 0 10 z" fill="#7c3aed"/></marker>
+</defs>
+<line x1="50" y1="206" x2="530" y2="206" stroke="#6b6b7e" stroke-width="1.2"/>
+<rect x="70" y="86" width="60" height="120" rx="3" fill="#fafaf8" stroke="#6b6b7e" stroke-width="1.2" stroke-dasharray="5 4"/>
+<text x="100" y="79" font-family="JetBrains Mono, monospace" font-size="12" fill="#6b6b7e" text-anchor="middle">h=4</text>
+<text x="100" y="224" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" text-anchor="middle" font-weight="700">1</text>
+<rect x="162" y="176" width="60" height="30" rx="3" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.8"/>
+<text x="192" y="169" font-family="JetBrains Mono, monospace" font-size="12" fill="#0a0a0f" text-anchor="middle">h=1</text>
+<text x="192" y="224" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" text-anchor="middle" font-weight="700">2</text>
+<rect x="254" y="146" width="60" height="60" rx="3" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.8"/>
+<text x="284" y="139" font-family="JetBrains Mono, monospace" font-size="12" fill="#0a0a0f" text-anchor="middle">h=2</text>
+<text x="284" y="224" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" text-anchor="middle" font-weight="700">3</text>
+<rect x="346" y="146" width="60" height="60" rx="3" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+<text x="376" y="139" font-family="JetBrains Mono, monospace" font-size="12" fill="#0a0a0f" text-anchor="middle">h=2</text>
+<text x="376" y="224" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" text-anchor="middle" font-weight="700">4</text>
+<rect x="438" y="116" width="60" height="90" rx="3" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.8"/>
+<text x="468" y="109" font-family="JetBrains Mono, monospace" font-size="12" fill="#0a0a0f" text-anchor="middle">h=3</text>
+<text x="468" y="224" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" text-anchor="middle" font-weight="700">5</text>
+<text x="100" y="242" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">不在 [2, 5]</text>
+<text x="376" y="242" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">被擋住</text>
+<path d="M 198 154 Q 238 112 280 124" fill="none" stroke="#7c3aed" stroke-width="2" marker-end="url(#c05-mono-arr1)"/>
+<path d="M 290 124 Q 376 48 464 94" fill="none" stroke="#7c3aed" stroke-width="2" marker-end="url(#c05-mono-arr1)"/>
+<text x="600" y="46" font-family="Syne, sans-serif" font-size="13" fill="#0a0a0f" text-anchor="middle">a = 2 時的堆疊</text>
+<rect x="610" y="62" width="64" height="30" rx="4" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.5"/>
+<text x="642" y="82" font-family="JetBrains Mono, monospace" font-size="12" fill="#0a0a0f" text-anchor="middle" font-weight="700">建築 2</text>
+<rect x="610" y="96" width="64" height="30" rx="4" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.5"/>
+<text x="642" y="116" font-family="JetBrains Mono, monospace" font-size="12" fill="#0a0a0f" text-anchor="middle" font-weight="700">建築 3</text>
+<rect x="610" y="130" width="64" height="30" rx="4" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.5"/>
+<text x="642" y="150" font-family="JetBrains Mono, monospace" font-size="12" fill="#0a0a0f" text-anchor="middle" font-weight="700">建築 5</text>
+<text x="602" y="82" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="end">頂端</text>
+<text x="602" y="150" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="end">底部</text>
+<text x="642" y="184" font-family="JetBrains Mono, monospace" font-size="12" fill="#7c3aed" text-anchor="middle" font-weight="700">鏈：2 → 3 → 5</text>
+</svg>
+<div class="diagram-caption">圖：範例的高度為 4、1、2、2、3。查詢 [2, 5] 只保留建築 2 到 5，前綴最大值依序在建築 2、3、5 刷新，這三棟看得見，答案為 3；建築 4 與建築 3 一樣高，被擋住。右側是由右往左處理到 a = 2 時的堆疊，由頂端往底部恰好是這條鏈。</div>
+</div>
+<p>若每筆查詢都從 a 沿著鏈逐棟往右走，鏈長可能接近 n，最壞總共 2·10<sup>5</sup> × 10<sup>5</sup> = 2·10<sup>10</sup> 次操作，會超時。</p>
+<h4>由右往左維護單調堆疊</h4>
+<p>起點 a 由 n 往 1 處理：先把堆疊中高度小於等於 h<sub>a</sub> 的建築全部彈出，它們被建築 a 擋住，從 a 或更左邊的任何起點出發都看不見；接著把 a 放上頂端。彈出後 a 正下方的建築就是 a 右邊第一棟比它高的建築，堆疊由頂端往底部高度嚴格遞增，恰好是從 a 出發的整條鏈，鏈的性質與這個論證見技巧總覽〈<a class="inline-link" href="#c05-mono-stack">單調堆疊與前綴最大值</a>〉。</p>
+<p>查詢依起點分組存進 <code>byStart[a]</code>，每筆記下右端點與查詢編號；處理完建築 a 的堆疊後，立刻回答所有起點為 a 的查詢。這是依左端點由右往左掃描的離線處理，見技巧總覽〈<a class="inline-link" href="#c05-offline">離線處理與座標壓縮</a>〉的「其他處理順序」；答案先存在 <code>ans</code>，最後再依輸入順序輸出。</p>
+<p>堆疊由頂端往底部的編號遞增，編號不超過 b 的建築集中在頂端的一段，這段的長度就是答案。程式的堆疊 <code>st</code> 以 <code>vector</code> 實作，尾端是頂端，編號由前往後遞減，以 <code>lower_bound</code> 搭配 <code>greater&lt;int&gt;()</code> 找出第一個編號小於等於 b 的位置，從該位置到尾端的元素個數即為答案；二分搜與 <code>lower_bound</code> 的用法見第 02 堂〈<a class="inline-link" href="cses_02_sorting_searching.html#c02-binary-search">二分搜與 lower_bound、upper_bound</a>〉。</p>
+<h4>範例推演</h4>
+<p>範例三筆查詢的處理過程如下：</p>
+<table><thead><tr><th>a</th><th>h<sub>a</sub></th><th>彈出的建築</th><th>堆疊（頂端到底部）</th><th>回答的查詢</th></tr></thead><tbody><tr><td>5</td><td>3</td><td>無</td><td>5</td><td></td></tr><tr><td>4</td><td>2</td><td>無</td><td>4、5</td><td></td></tr><tr><td>3</td><td>2</td><td>4，高度 2 ≤ 2</td><td>3、5</td><td>[3, 4]：只有 3 ≤ 4，答案 1</td></tr><tr><td>2</td><td>1</td><td>無</td><td>2、3、5</td><td>[2, 5]：三棟都 ≤ 5，答案 3</td></tr><tr><td>1</td><td>4</td><td>2、3、5</td><td>1</td><td>[1, 5]：答案 1</td></tr></tbody></table>
+<p>a = 3 那一列是高度相等的情況：建築 4 與建築 3 一樣高，從建築 3 或更左邊出發都看不見，所以彈出的條件是小於等於，而不是小於，見技巧總覽〈<a class="inline-link" href="#c05-mono-stack">單調堆疊與前綴最大值</a>〉的「相等的值要不要彈出」。</p>
+<h4>複雜度與實作細節</h4>
+<ul><li>每棟建築最多放入與彈出堆疊各一次，掃描總共 O(n)；每筆查詢一次二分搜 O(log n)，總時間複雜度 O(n + q log n)。</li><li>輸出多達 2·10<sup>5</sup> 行，每行都用 <code>endl</code> 會反覆 flush 輸出緩衝區，實測最大測資因此多花約 0.7 秒，所以答案改用 <code>"\n"</code> 換行。</li></ul>
+<div class="callout callout-info"><div class="callout-icon">i</div><div class="callout-body"><strong>另一種做法</strong>沿著鏈往右跳的過程也可以用倍增加速，答案是在編號不超過 b 的前提下最多能跳的次數加一，見技巧總覽〈<a class="inline-link" href="#c05-binary-lifting">倍增</a>〉的「其他用途」。</div></div>
+        </div>
       </details>
       <details class="collapse cses-fold">
         <summary>AC 程式 <span class="collapse-tag">C++ · 31 行</span></summary>
@@ -1078,8 +1393,22 @@ Node <span class="tk-fn">query</span>(<span class="tk-kw">int</span> v, <span cl
 1</pre></div></div>
       
       <details class="collapse cses-fold">
-        <summary>解題思路 <span class="collapse-tag">14 個重點</span></summary>
-        <div class="collapse-body"><ul class="cses-ideas"><li>把每個元素看成平面上的點 (i, x<sub>i</sub>)，每筆查詢就是計算矩形 [a, b] × [c, d] 內有幾個點，也就是位置在 [a, b] 內、值也在 [c, d] 內的元素個數。</li><li>逐一檢查區間內的元素，單次查詢需要 O(n)，最壞總共 4·10<sup>10</sup> 次操作，會超時。</li><li>令 f(v) 為位置在 [a, b] 內、值小於等於 v 的元素個數，值在 [c, d] 內的元素個數就是 f(d) - f(c-1)，因此每筆查詢可以拆成兩個子問題。</li><li>子問題只限制值的上限 v，若依 v 由小到大處理，就能把值不超過 v 的元素依序加入資料結構，再計算已加入的元素中位置在 [a, b] 內的個數。</li><li>把元素依值由小到大排序，子問題也依 v 由小到大排序，用指標 <code>ptr</code> 依序加入值小於等於 v 的元素，處理到上限 v 時，已加入的恰好是所有值不超過 v 的元素。</li><li>以 BIT 記錄每個位置的元素是否已加入，BIT 又稱樹狀數組，能在 O(log n) 時間內完成單點加值與前綴和查詢，前綴和是從開頭累加到某個位置的總和。</li><li>子問題的答案就是 BIT 上位置 a 到 b 的總和，也就是前 b 項的前綴和減去前 a-1 項的前綴和。</li><li>f(d) 對答案的貢獻是加，f(c-1) 的貢獻是減，因此每個子問題要記下所屬查詢的編號 <code>id</code> 與正負號 <code>sign</code>。</li><li>c = 1 時 f(c-1) 的上限為 0，而所有元素的值都至少為 1，處理這個子問題時還沒有任何元素被加入，答案自然為 0。</li><li>這種先讀入全部查詢、再依方便的順序處理的做法稱為離線處理，答案先累加在 <code>ans</code> 中，最後再依輸入順序輸出。</li><li>子問題以結構 <code>Event</code> 儲存，排序時傳入 lambda 函式比較兩個子問題的 <code>v</code>，lambda 是寫在函式內部的匿名函式。</li><li>排序 n 個元素與 2q 個子問題需要 O((n + q) log(n + q))，每個元素只加入一次，每個子問題查詢兩次 BIT，總時間複雜度 O((n + q) log(n + q))。</li><li>輸入量大，需關閉同步以加快讀取。</li><li>輸出多達 2·10<sup>5</sup> 行，每行都用 <code>endl</code> 會反覆 flush 輸出緩衝區，實測最大測資因此多花約 0.7 秒，所以答案改用 <code>"\n"</code> 換行。</li></ul></div>
+        <summary>解題思路 <span class="collapse-tag">約 3 分鐘</span></summary>
+        <div class="collapse-body cses-ideas2">
+<p>把每個元素看成平面上的點 (i, x<sub>i</sub>)，每筆查詢就是數出矩形 [a, b] × [c, d] 內有幾個點，也就是位置在 [a, b] 內、值也在 [c, d] 內的元素個數。每筆查詢拆成兩個只限制值上限的子問題相減，再把元素與子問題都依值由小到大處理，邊處理邊把元素加入 BIT，子問題的答案就是 BIT 上位置 a 到 b 的總和。</p>
+<h4>拆成兩個子問題</h4>
+<p>逐一檢查區間內的元素，單次查詢需要 O(n)，最壞總共 4·10<sup>10</sup> 次操作，會超時。</p>
+<p>令 f(v) 為位置在 [a, b] 內、值小於等於 v 的元素個數，值在 [c, d] 內的元素個數就是 f(d) - f(c-1)。從平面來看，f(d) 數的是橫座標在 [a, b] 內、縱座標不超過 d 的點，f(c-1) 數的是其中縱座標小於 c 的點，相減後剩下的恰好是矩形內的點。</p>
+<h4>依值由小到大加入元素</h4>
+<p>f(v) 只限制值的上限，子問題依 v 由小到大處理時，值不超過 v 的元素只會越來越多，可以依序加入而不必移除。元素依值排序後，指標 <code>ptr</code> 指向下一個要加入的元素；處理上限為 v 的子問題前，先把值不超過 v 的元素全部加入。以 BIT 記錄每個位置的元素是否已加入，子問題的答案就是 <code>sum(b) - sum(a - 1)</code>。這種離線處理的通用做法見技巧總覽〈<a class="inline-link" href="#c05-offline">離線處理與座標壓縮</a>〉的「依值排序」，BIT 的原理見技巧總覽〈<a class="inline-link" href="#c05-bit">BIT</a>〉。</p>
+<p>f(d) 對答案的貢獻是加，f(c-1) 的貢獻是減，因此每個子問題記下所屬查詢的編號 <code>id</code> 與正負號 <code>sign</code>，算出後乘上 <code>sign</code> 累加到 <code>ans[id]</code>，全部處理完再依輸入順序輸出。</p>
+<h4>範例推演</h4>
+<p>範例的元素依值排序後，值依序為 1、1、2、3、3、4、5、5，對應的位置是 5、6、2、1、8、3、4、7。四筆查詢拆成 8 個子問題，依上限 v 由小到大處理如下：</p>
+<table><thead><tr><th>v</th><th>新加入的位置</th><th>子問題</th><th>位置範圍</th><th>範圍內已加入的個數</th><th>累加後的答案</th></tr></thead><tbody><tr><td>0</td><td>無</td><td>第 3 筆的 -f(0)</td><td>[1, 8]</td><td>0</td><td>第 3 筆：0</td></tr><tr><td>1</td><td>5、6</td><td>第 1 筆的 -f(1)</td><td>[2, 4]</td><td>0</td><td>第 1 筆：0</td></tr><tr><td>1</td><td>無</td><td>第 2 筆的 -f(1)</td><td>[5, 6]</td><td>2</td><td>第 2 筆：-2</td></tr><tr><td>3</td><td>2、1、8</td><td>第 4 筆的 -f(3)</td><td>[3, 3]</td><td>0</td><td>第 4 筆：0</td></tr><tr><td>4</td><td>3</td><td>第 1 筆的 +f(4)</td><td>[2, 4]</td><td>2</td><td>第 1 筆：2</td></tr><tr><td>4</td><td>無</td><td>第 4 筆的 +f(4)</td><td>[3, 3]</td><td>1</td><td>第 4 筆：1</td></tr><tr><td>5</td><td>4、7</td><td>第 3 筆的 +f(5)</td><td>[1, 8]</td><td>8</td><td>第 3 筆：8</td></tr><tr><td>9</td><td>無</td><td>第 2 筆的 +f(9)</td><td>[5, 6]</td><td>2</td><td>第 2 筆：0</td></tr></tbody></table>
+<p>四筆查詢的答案依序為 2、0、8、1，與範例相同。第 2 筆查詢的位置 5、6 的值都是 1，小於 c = 2，它們在 f(9) 與 f(1) 中各被算一次，相減後互相抵銷。上限相同的子問題，處理時已加入的元素相同，彼此的先後順序不影響結果。</p>
+<h4>複雜度與實作細節</h4>
+<ul><li>排序 n 個元素與 2q 個子問題需要 O((n + q) log(n + q))；每個元素只加入 BIT 一次，每個子問題查詢 BIT 兩次，總時間複雜度 O((n + q) log(n + q))。n、q 最大 2·10<sup>5</sup> 時，BIT 操作共 n + 4q = 10<sup>6</sup> 次，每次最多 18 步。</li><li>c = 1 時 f(c-1) 的上限為 0，而所有元素的值都至少為 1，處理這個子問題時還沒有任何元素被加入，答案自然為 0，不需要特別處理，範例的第 3 筆查詢即是如此。</li><li><code>pts</code> 的 <code>first</code> 是值、<code>second</code> 是位置，<code>pair</code> 預設先比較 <code>first</code>，直接排序就會依值由小到大排列。子問題以結構 <code>Event</code> 儲存，排序時傳入 lambda，也就是寫在呼叫處的匿名函式，比較兩個子問題的 <code>v</code>；自訂比較函式的寫法見第 02 堂〈<a class="inline-link" href="cses_02_sorting_searching.html#c02-sorting">排序與自訂比較</a>〉。</li><li>輸出多達 2·10<sup>5</sup> 行，每行都用 <code>endl</code> 會反覆 flush 輸出緩衝區，實測最大測資因此多花約 0.7 秒，所以答案改用 <code>"\n"</code> 換行。</li></ul>
+        </div>
       </details>
       <details class="collapse cses-fold">
         <summary>AC 程式 <span class="collapse-tag">C++ · 59 行</span></summary>
@@ -1171,8 +1500,23 @@ vector&lt;<span class="tk-kw">int</span>&gt; bit;  <span class="tk-cm">// BIT，
 6</pre></div></div>
       
       <details class="collapse cses-fold">
-        <summary>解題思路 <span class="collapse-tag">21 個重點</span></summary>
-        <div class="collapse-body"><ul class="cses-ideas"><li>子陣列是陣列中連續的一段元素，最大子陣列和是所有子陣列總和中的最大值，允許空子陣列代表答案至少為 0。</li><li>範例第一次修改後陣列為 1、6、-3、5、-1，總和最大的子陣列是 1、6、-3、5，總和為 9。</li><li>每次修改後重新掃描整個陣列需要 O(n)，m 次修改總共 O(nm)，最多約 4·10<sup>10</sup> 次運算，會超時。</li><li>改用線段樹，線段樹是把陣列不斷對半切分的二元樹，每個節點記錄一個區間的資訊，修改一個位置只需重算從該葉子到根的 O(log n) 個節點。</li><li>使用線段樹的前提是兩個相鄰區間的資訊能合併成大區間的資訊，但只記錄最大子陣列和不夠，因為最佳子陣列可能橫跨兩個區間的分界。</li><li>橫跨分界的子陣列一定是左區間的某個後綴接上右區間的某個前綴，因此每個節點另外記錄最大前綴和 <code>pre</code> 與最大後綴和 <code>suf</code>。</li><li>最大前綴和是從區間開頭往右延伸的子陣列中總和的最大值，最大後綴和則是從區間結尾往左延伸的子陣列中總和的最大值。</li><li>大區間的最大前綴可能只在左區間內，也可能包含整個左區間再延伸進右區間，所以節點還需要記錄區間總和 <code>sum</code>。</li><li>合併左區間 L 與右區間 R 時，<code>sum</code> 是兩者相加，<code>pre</code> 取 <code>L.pre</code> 與 <code>L.sum + R.pre</code> 的較大值，<code>suf</code> 取 <code>R.suf</code> 與 <code>R.sum + L.suf</code> 的較大值。</li><li>合併後的最大子陣列和 <code>best</code> 取三種情況的最大值，完全在左區間內的 <code>L.best</code>、完全在右區間內的 <code>R.best</code>，以及橫跨分界的 <code>L.suf + R.pre</code>。</li><li>題目允許空子陣列，因此長度為 1 的葉子節點，<code>pre</code>、<code>suf</code>、<code>best</code> 都取該元素與 0 的較大值，元素為負數時代表一個都不選。</li><li>這題只需要查詢整個陣列，答案就在根節點，因此採用由下往上的寫法，不需要遞迴。</li><li>先把葉子數量 <code>sz</code> 補到不小於 n 的 2 的冪次，位置 k 的葉子放在 <code>tree[sz + k - 1]</code>，補上的葉子全為 0。</li><li>補上的葉子相當於在陣列尾端補上值為 0 的元素，任何子陣列加上這些 0 總和都不變，因此不影響答案。</li><li>節點 i 的左右子節點是 <code>2 * i</code> 與 <code>2 * i + 1</code>，父節點是 <code>i / 2</code>，根節點是 <code>tree[1]</code>，整棵樹需要 <code>2 * sz</code> 個位置，<code>tree[0]</code> 不使用。</li><li>建樹時 i 從 <code>sz - 1</code> 往下跑到 1，子節點的編號比父節點大，所以合併每個節點時它的兩個子節點都已經算好。</li><li>修改位置 k 時，先更新它的葉子，再用 <code>i /= 2</code> 一路往上走到根，沿路重新合併，根節點的 <code>best</code> 即為答案。</li><li>建樹需要 O(n)，每次修改 O(log n)，總時間複雜度為 O(n + m log n)，n、m 最大 2·10<sup>5</sup> 時約 4·10<sup>6</sup> 次合併，不會超時。</li><li>總和最大可達 2·10<sup>5</sup> × 10<sup>9</sup> = 2·10<sup>14</sup>，超過 <code>int</code> 的範圍，節點內的四個值需使用 <code>long long</code>。</li><li>輸出多達 2·10<sup>5</sup> 行，每行都用 <code>endl</code> 會反覆 flush 輸出緩衝區，最大測資實測執行時間增加為兩倍以上，因此這裡改用 <code>"\n"</code>。</li><li>輸入量大，需關閉同步以加快讀取。</li></ul></div>
+        <summary>解題思路 <span class="collapse-tag">約 3 分鐘</span></summary>
+        <div class="collapse-body cses-ideas2">
+<p>每個線段樹節點記錄區間總和 <code>sum</code>、最大前綴和 <code>pre</code>、最大後綴和 <code>suf</code> 與最大子陣列和 <code>best</code> 四個值，相鄰兩段的資訊就能在 O(1) 時間合併。這題每次修改後只問整個陣列的答案，因此以由下往上的線段樹維護：修改時重算葉節點到根節點路徑上的節點，根節點的 <code>best</code> 就是答案。</p>
+<h4>節點要記錄的四個值</h4>
+<p>題目允許空子陣列，所以答案至少為 0。範例第一次修改後陣列為 1、6、-3、5、-1，總和最大的子陣列是 1、6、-3、5，總和為 9。每次修改後重新掃描整個陣列需要 O(n)，m 次修改總共 O(nm)，最多約 4·10<sup>10</sup> 次運算，會超時。改用線段樹後，修改一個位置只需重算從葉節點到根節點的 O(log n) 個節點，結構見技巧總覽〈<a class="inline-link" href="#c05-segment-tree">線段樹</a>〉。</p>
+<p>線段樹要求相鄰兩段的資訊能合併成整段的資訊，只記錄最大子陣列和並不夠，因為最佳子陣列可能橫跨兩段的分界。因此每個節點記錄 <code>sum</code>、<code>pre</code>、<code>suf</code>、<code>best</code> 四個值，橫跨分界的情況就是左段的 <code>suf</code> 加上右段的 <code>pre</code>；程式中的 <code>combine</code> 依公式合併左段 L 與右段 R，<code>best</code> 取 <code>L.best</code>、<code>R.best</code>、<code>L.suf + R.pre</code> 三者的最大值，四個公式的推導見技巧總覽〈<a class="inline-link" href="#c05-seg-merge">線段樹節點合併的設計</a>〉。</p>
+<p>題目允許空子陣列，因此長度為 1 的葉節點由 <code>makeLeaf</code> 建立，<code>pre</code>、<code>suf</code>、<code>best</code> 都取該元素與 0 的較大值，元素為負數時代表一個都不選。</p>
+<h4>由下往上的線段樹</h4>
+<p>答案就在根節點，不需要查詢任意區間，因此採用不需要遞迴的寫法，一般說明見技巧總覽〈<a class="inline-link" href="#c05-segment-tree">線段樹</a>〉的「由下往上的寫法」：</p>
+<ul><li>葉節點數量 <code>sz</code> 補到不小於 n 的 2 的冪次，位置 k 的葉節點放在 <code>tree[sz + k - 1]</code>。補上的葉節點全部為 0，相當於在陣列尾端補上值為 0 的元素，在允許空子陣列時不影響答案。</li><li>節點 i 的左右子節點是 <code>2 * i</code> 與 <code>2 * i + 1</code>，父節點是 <code>i / 2</code>，根節點是 <code>tree[1]</code>；整棵樹需要 <code>2 * sz</code> 個位置，<code>tree[0]</code> 不使用。</li><li>建樹時 i 從 <code>sz - 1</code> 往下跑到 1，子節點的編號比父節點大，合併每個節點時它的兩個子節點都已經算好。</li><li>修改位置 k 時，先更新它的葉節點，再用 <code>i /= 2</code> 一路往上走到根，沿路重新合併，根節點的 <code>best</code> 即為答案。</li></ul>
+<h4>範例推演</h4>
+<p>範例第一次修改把位置 2 改成 6，陣列變成 1、6、-3、5、-1。n = 5 時 <code>sz = 8</code>，位置 2 的葉節點是 <code>tree[9]</code>，往上依序重算 <code>tree[4]</code>、<code>tree[2]</code>、<code>tree[1]</code>：</p>
+<table><thead><tr><th>節點</th><th>區間</th><th>來源</th><th><code>sum</code></th><th><code>pre</code></th><th><code>suf</code></th><th><code>best</code></th></tr></thead><tbody><tr><td><code>tree[9]</code></td><td>[2, 2]</td><td><code>makeLeaf(6)</code></td><td>6</td><td>6</td><td>6</td><td>6</td></tr><tr><td><code>tree[4]</code></td><td>[1, 2]</td><td>合併 <code>tree[8]</code> 與 <code>tree[9]</code></td><td>7</td><td>7</td><td>7</td><td>7</td></tr><tr><td><code>tree[2]</code></td><td>[1, 4]</td><td>合併 <code>tree[4]</code> 與 <code>tree[5]</code></td><td>9</td><td>9</td><td>9</td><td>9</td></tr><tr><td><code>tree[1]</code></td><td>[1, 8]</td><td>合併 <code>tree[2]</code> 與 <code>tree[3]</code></td><td>8</td><td>9</td><td>8</td><td>9</td></tr></tbody></table>
+<p>合併 <code>tree[2]</code> 時，右子節點 <code>tree[5]</code> 負責 -3、5，<code>sum</code>、<code>pre</code>、<code>suf</code>、<code>best</code> 依序為 2、2、5、5。左段的最大後綴 1、6 總和 7，接上右段的最大前綴 -3、5 總和 2，得到橫跨分界的 1、6、-3、5，總和 9，比兩段各自的 <code>best</code> 7 與 5 都大。根節點的右子節點 <code>tree[3]</code> 負責 -1 與三個補上的 0，<code>best</code> 為 0，不影響答案，因此第一次修改後輸出 9。</p>
+<h4>複雜度與實作細節</h4>
+<ul><li>建樹需要 O(n)，每次修改 O(log n)，總時間複雜度為 O(n + m log n)；n、m 最大 2·10<sup>5</sup> 時約 4·10<sup>6</sup> 次合併，不會超時。</li><li>總和最大可達 2·10<sup>5</sup> × 10<sup>9</sup> = 2·10<sup>14</sup>，超過 <code>int</code> 的範圍，節點內的四個值都宣告為 <code>llt</code>，也就是 <code>long long</code>。</li><li>輸出多達 2·10<sup>5</sup> 行，每行都用 <code>endl</code> 會反覆 flush 輸出緩衝區，最大測資實測執行時間增加為兩倍以上，因此這裡改用 <code>"\n"</code>。</li></ul>
+        </div>
       </details>
       <details class="collapse cses-fold">
         <summary>AC 程式 <span class="collapse-tag">C++ · 53 行</span></summary>
@@ -1261,8 +1605,22 @@ Node <span class="tk-fn">makeLeaf</span>(<span class="tk-kw">int</span> x) {
 3</pre></div></div>
       
       <details class="collapse cses-fold">
-        <summary>解題思路 <span class="collapse-tag">21 個重點</span></summary>
-        <div class="collapse-body"><ul class="cses-ideas"><li>子陣列是陣列中連續的一段元素，每筆查詢要求只使用 x<sub>a</sub> 到 x<sub>b</sub> 這段元素時，子陣列總和的最大值，允許空子陣列代表答案至少為 0。</li><li>範例第二筆查詢的區間是 5、1、-2、3，總和最大的子陣列是整段，總和為 7。</li><li>每筆查詢都從 a 掃到 b 計算需要 O(n)，q 筆查詢總共 O(nq)，最多約 4·10<sup>10</sup> 次運算，會超時。</li><li>改用線段樹，線段樹是把陣列不斷對半切分的二元樹，每個節點記錄一個區間的資訊，任意區間 [a, b] 都能拆成 O(log n) 個節點區間的組合。</li><li>使用線段樹的前提是兩個相鄰區間的資訊能合併成大區間的資訊，但只記錄最大子陣列和不夠，因為最佳子陣列可能橫跨兩個區間的分界。</li><li>橫跨分界的子陣列一定是左區間的某個後綴接上右區間的某個前綴，因此每個節點另外記錄最大前綴和 <code>pre</code> 與最大後綴和 <code>suf</code>。</li><li>最大前綴和是從區間開頭往右延伸的子陣列中總和的最大值，最大後綴和則是從區間結尾往左延伸的子陣列中總和的最大值。</li><li>大區間的最大前綴可能只在左區間內，也可能包含整個左區間再延伸進右區間，所以節點還需要記錄區間總和 <code>sum</code>。</li><li>合併左區間 L 與右區間 R 時，<code>sum</code> 是兩者相加，<code>pre</code> 取 <code>L.pre</code> 與 <code>L.sum + R.pre</code> 的較大值，<code>suf</code> 取 <code>R.suf</code> 與 <code>R.sum + L.suf</code> 的較大值。</li><li>合併後的最大子陣列和 <code>best</code> 取三種情況的最大值，完全在左區間內的 <code>L.best</code>、完全在右區間內的 <code>R.best</code>，以及橫跨分界的 <code>L.suf + R.pre</code>。</li><li>題目允許空子陣列，因此長度為 1 的葉子節點，<code>pre</code>、<code>suf</code>、<code>best</code> 都取該元素與 0 的較大值，元素為負數時代表一個都不選。</li><li>節點編號以根為 1，節點 <code>id</code> 的左右子節點為 <code>id * 2</code> 與 <code>id * 2 + 1</code>，<code>tree</code> 開 4n 個節點即可容納整棵樹。</li><li><code>build</code> 從根開始遞迴，先建好左右子樹再合併出自己，每個節點只合併一次，建樹需要 O(n)。</li><li>查詢時，若節點區間完全落在 [a, b] 內，直接回傳該節點的資訊。</li><li>若查詢區間只和左半或右半有交集，只往那一半遞迴，兩半都有交集時，分別查詢左右兩半再合併。</li><li>合併的順序必須是左半的結果在前、右半的結果在後，因為前綴與後綴有方向性，左右對調會得到錯誤的 <code>pre</code> 與 <code>suf</code>。</li><li>遞迴只進入和 [a, b] 有交集的子樹，回傳的一定是非空區間的資訊，因此不需要另外設計代表空區間的節點。</li><li>每一層最多只有兩個節點會繼續往下拆，每筆查詢 O(log n)，總時間複雜度為 O(n + q log n)，n、q 最大 2·10<sup>5</sup> 時約 4·10<sup>6</sup> 次合併，不會超時。</li><li>總和最大可達 2·10<sup>5</sup> × 10<sup>9</sup> = 2·10<sup>14</sup>，超過 <code>int</code> 的範圍，節點內的四個值需使用 <code>long long</code>。</li><li>輸出多達 2·10<sup>5</sup> 行，每行都用 <code>endl</code> 會反覆 flush 輸出緩衝區，最大測資實測執行時間增加為兩倍以上，因此這裡改用 <code>"\n"</code>。</li><li>輸入量大，需關閉同步以加快讀取。</li></ul></div>
+        <summary>解題思路 <span class="collapse-tag">約 3 分鐘</span></summary>
+        <div class="collapse-body cses-ideas2">
+<p>節點設計與〈<a class="inline-link" href="#p1190">Subarray Sum Queries</a>〉相同，每個節點記錄 <code>sum</code>、<code>pre</code>、<code>suf</code>、<code>best</code> 四個值；差別在於這題查詢的是任意區間 [a, b]，因此改用遞迴線段樹，把 [a, b] 拆成 O(log n) 個節點後依由左到右的順序合併，合併結果的 <code>best</code> 就是答案。</p>
+<h4>節點要記錄的四個值</h4>
+<p>題目允許空子陣列，所以答案至少為 0。範例第二筆查詢的區間是 5、1、-2、3，總和最大的子陣列是整段，總和為 7。每筆查詢都從 a 掃到 b 需要 O(n)，q 筆查詢總共 O(nq)，最多約 4·10<sup>10</sup> 次運算，會超時。線段樹能把任意區間 [a, b] 拆成 O(log n) 個節點區間的組合，結構見技巧總覽〈<a class="inline-link" href="#c05-segment-tree">線段樹</a>〉。</p>
+<p>只記錄最大子陣列和無法合併，因為最佳子陣列可能橫跨兩段的分界。因此每個節點記錄 <code>sum</code>、<code>pre</code>、<code>suf</code>、<code>best</code> 四個值，橫跨分界的情況就是左段的 <code>suf</code> 加上右段的 <code>pre</code>，<code>combine</code> 的四個公式與推導見技巧總覽〈<a class="inline-link" href="#c05-seg-merge">線段樹節點合併的設計</a>〉。題目允許空子陣列，長度為 1 的葉節點的 <code>pre</code>、<code>suf</code>、<code>best</code> 都取該元素與 0 的較大值，元素為負數時代表一個都不選。</p>
+<h4>建樹與查詢</h4>
+<ul><li>節點編號以根為 1，節點 <code>id</code> 的左右子節點為 <code>id * 2</code> 與 <code>id * 2 + 1</code>，<code>tree</code> 開 4n 個節點即可容納整棵樹。</li><li><code>build</code> 從根開始遞迴，先建好左右子樹再合併出自己，每個節點只合併一次，建樹需要 O(n)。</li><li><code>query</code> 從根開始遞迴：節點區間完全落在 [a, b] 內就直接回傳該節點的資訊；[a, b] 只和左半或右半有交集時，只往那一半遞迴；兩半都有交集時，分別查詢兩半再合併。</li></ul>
+<p>合併有方向性，<code>pre</code> 從區段開頭往右算、<code>suf</code> 從區段結尾往左算，左右對調會得到錯誤的結果，所以必須左半的結果在前、右半的結果在後。遞迴只進入和 [a, b] 有交集的子樹，回傳的一定是非空區段的資訊，因此不需要另外設計代表空區段的節點，一般說明見技巧總覽〈<a class="inline-link" href="#c05-seg-merge">線段樹節點合併的設計</a>〉的「查詢時的合併順序」。</p>
+<h4>範例推演</h4>
+<p>範例第二筆查詢 [2, 5] 拆成節點 9、5、12 負責的 [2, 2]、[3, 4]、[5, 5] 三段，依由左到右的順序合併：</p>
+<table><thead><tr><th>區段</th><th>來源</th><th><code>sum</code></th><th><code>pre</code></th><th><code>suf</code></th><th><code>best</code></th></tr></thead><tbody><tr><td>[2, 2]</td><td>節點 9，值為 5</td><td>5</td><td>5</td><td>5</td><td>5</td></tr><tr><td>[3, 4]</td><td>節點 5，值為 1、-2</td><td>-1</td><td>1</td><td>0</td><td>1</td></tr><tr><td>[2, 4]</td><td>合併 [2, 2] 與 [3, 4]</td><td>4</td><td>6</td><td>4</td><td>6</td></tr><tr><td>[5, 5]</td><td>節點 12，值為 3</td><td>3</td><td>3</td><td>3</td><td>3</td></tr><tr><td>[2, 5]</td><td>合併 [2, 4] 與 [5, 5]</td><td>7</td><td>7</td><td>7</td><td>7</td></tr></tbody></table>
+<p>最後一次合併時，[2, 4] 的最大後綴是整段 5、1、-2，總和 4，接上 [5, 5] 的 3，得到 <code>best</code> 為 7，也就是整段 5、1、-2、3。若把這次合併的左右對調，<code>best</code> 會把 [5, 5] 的 3 接在 [2, 4] 的最大前綴 5、1 前面，算出 3 + 6 = 9；但 3 位在 5、1 的右邊，兩者無法接成連續的一段，區間內並不存在總和為 9 的子陣列。</p>
+<h4>複雜度與實作細節</h4>
+<ul><li>每一層最多只有兩個節點會繼續往下拆，每筆查詢 O(log n)，總時間複雜度為 O(n + q log n)；n、q 最大 2·10<sup>5</sup> 時約 4·10<sup>6</sup> 次合併，不會超時。</li><li>總和最大可達 2·10<sup>5</sup> × 10<sup>9</sup> = 2·10<sup>14</sup>，超過 <code>int</code> 的範圍，節點內的四個值都宣告為 <code>llt</code>，也就是 <code>long long</code>。</li><li>輸出多達 2·10<sup>5</sup> 行，每行都用 <code>endl</code> 會反覆 flush 輸出緩衝區，最大測資實測執行時間增加為兩倍以上，因此這裡改用 <code>"\n"</code>。</li></ul>
+        </div>
       </details>
       <details class="collapse cses-fold">
         <summary>AC 程式 <span class="collapse-tag">C++ · 60 行</span></summary>
@@ -1355,8 +1713,23 @@ Node <span class="tk-fn">query</span>(<span class="tk-kw">int</span> id, <span c
 3</pre></div></div>
       
       <details class="collapse cses-fold">
-        <summary>解題思路 <span class="collapse-tag">20 個重點</span></summary>
-        <div class="collapse-body"><ul class="cses-ideas"><li>範例第一筆查詢的區間是 3、2、3，不同的值只有 3 與 2 兩個，所以答案是 2。</li><li>每筆查詢都把區間內的值放進 <code>set</code> 計算個數，最壞需要 O(n log n)，q 筆查詢總共超過 4·10<sup>10</sup> 次運算，會超時。</li><li>先固定右端點 b，對每個值只在它於位置 1 到 b 之間最後一次出現的位置標記 1，其餘位置標記 0。</li><li>一個值出現在 [a, b] 內，若且唯若它在位置 1 到 b 之間最後一次出現的位置 ≥ a，因此 [a, b] 內不同值的個數，等於位置 a 到 b 之間的標記總和。</li><li>標記會隨右端點改變，因此採用離線處理，離線處理是先讀入所有查詢，依照方便計算的順序回答，最後再依原本的順序輸出。</li><li>把查詢依右端點分組存進 <code>qs[b]</code>，<code>r</code> 從 1 掃到 n，每掃到一個位置先更新標記，再回答所有右端點為 <code>r</code> 的查詢。</li><li>掃到位置 <code>r</code> 時，若 x<sub>r</sub> 先前出現過，把它舊的最後出現位置的標記從 1 改成 0，再把位置 <code>r</code> 標記為 1，每個值始終只有一個位置被標記。</li><li>標記需要支援單點修改與區間求和，使用 BIT 維護，BIT 又稱樹狀數組，可以在 O(log n) 時間完成單點加值與前綴和查詢。</li><li>前綴和是陣列開頭到某個位置的累加總和，位置 a 到 <code>r</code> 的標記總和等於 <code>sum(r) - sum(a - 1)</code>。</li><li><code>i &amp; -i</code> 是 i 的二進位表示中最低位的 1 所代表的值，<code>-i</code> 以二補數表示時等於 i 的每個位元反轉後再加一，與 i 做 AND 後只留下最低位的 1。</li><li><code>bit[i]</code> 存放從位置 <code>i - (i &amp; -i) + 1</code> 到 i 的總和，<code>sum</code> 每次減去 <code>i &amp; -i</code> 往前跳，把這些互不重疊的區段加起來。</li><li><code>add</code> 每次加上 <code>i &amp; -i</code> 往後跳，依序更新所有包含位置 i 的區段。</li><li><code>sum</code> 每跳一次 i 就少一個位元 1，<code>add</code> 每跳一次 i 最低位的 1 就至少往高位移一格，因此兩者都最多走 O(log n) 步。</li><li>x<sub>i</sub> 最大到 10<sup>9</sup>，無法直接當作陣列索引，因此先做座標壓縮，也就是把所有值排序並去除重複後，用每個值的排名代替原本的值。</li><li>排序後用 <code>unique</code> 把重複的值移到尾端，再用 <code>erase</code> 刪掉，<code>lower_bound</code> 回傳的位置減去 <code>vals.begin()</code> 即為該值的排名。</li><li><code>last[v]</code> 記錄壓縮後的值 v 目前最後一次出現的位置，位置從 1 開始編號，因此可以用 0 代表尚未出現。</li><li>答案依查詢編號存進 <code>ans</code>，全部處理完再依序輸出。</li><li>排序與座標壓縮需要 O(n log n)，每個位置與每筆查詢各做常數次 BIT 操作，總時間複雜度為 O((n + q) log n)，n、q 最大 2·10<sup>5</sup> 時約 10<sup>7</sup> 次運算，不會超時。</li><li>輸出多達 2·10<sup>5</sup> 行，每行都用 <code>endl</code> 會反覆 flush 輸出緩衝區，最大測資實測執行時間增加為兩倍以上，因此這裡改用 <code>"\n"</code>。</li><li>輸入量大，需關閉同步以加快讀取。</li></ul></div>
+        <summary>解題思路 <span class="collapse-tag">約 3 分鐘</span></summary>
+        <div class="collapse-body cses-ideas2">
+<p>固定右端點 b 時，每個值只在它於位置 1 到 b 之間最後一次出現的位置標記 1，[a, b] 內不同值的個數就是位置 a 到 b 的標記總和。查詢依右端點分組，<code>r</code> 從 1 掃到 n，每一步移動 x<sub>r</sub> 的標記，再回答右端點為 <code>r</code> 的查詢，標記以 BIT 維護。</p>
+<h4>只標記最後一次出現的位置</h4>
+<p>範例第一筆查詢的區間是 3、2、3，不同的值只有 3 與 2 兩個，所以答案是 2。每筆查詢都把區間內的值放進 <code>set</code> 計算個數，最壞需要 O(n log n)，q 筆查詢總共超過 4·10<sup>10</sup> 次運算，會超時。</p>
+<p>先固定右端點 b，對每個值只在它於位置 1 到 b 之間最後一次出現的位置標記 1，其餘位置標記 0。一個值出現在 [a, b] 內，若且唯若它在位置 1 到 b 之間最後一次出現的位置 ≥ a：最後一次出現的位置 ≥ a 時，那個位置本身就落在 [a, b] 內；反過來，值在 [a, b] 內出現過時，最後一次出現的位置不會比那一次早，同樣 ≥ a。每個出現過的值恰好有一個標記，因此 [a, b] 內不同值的個數，等於位置 a 到 b 的標記總和。</p>
+<p>以第一筆查詢為例，b = 3 時值 2 標記在位置 2、值 3 標記在位置 3，位置 1 的 3 不是最後一次出現，不標記，因此位置 1 到 3 的標記總和為 2。</p>
+<h4>依右端點掃描</h4>
+<p>標記會隨右端點改變，因此把查詢依右端點分組存進 <code>qs[b]</code>，<code>r</code> 從 1 掃到 n，每掃到一個位置先更新標記，再回答所有右端點為 <code>r</code> 的查詢，這種離線處理的通用框架見技巧總覽〈<a class="inline-link" href="#c05-offline">離線處理與座標壓縮</a>〉的「依右端點排序」。</p>
+<p>掃到位置 <code>r</code> 時，若 x<sub>r</sub> 先前出現過，把它舊的最後出現位置的標記從 1 改成 0，再把位置 <code>r</code> 標記為 1，每個值始終只有一個位置被標記。標記需要單點修改與區間求和，以 BIT 維護，位置 a 到 <code>r</code> 的標記總和是 <code>sum(r) - sum(a - 1)</code>；<code>add</code> 與 <code>sum</code> 的原理見技巧總覽〈<a class="inline-link" href="#c05-bit">BIT</a>〉。</p>
+<h4>範例推演</h4>
+<p>範例的陣列為 3、2、3、1、2，掃描過程如下：</p>
+<table><thead><tr><th><code>r</code></th><th>x<sub>r</sub></th><th>動作</th><th>標記（位置 1～5）</th><th>回答的查詢</th></tr></thead><tbody><tr><td>1</td><td>3</td><td>標記位置 1</td><td>1 0 0 0 0</td><td></td></tr><tr><td>2</td><td>2</td><td>標記位置 2</td><td>1 1 0 0 0</td><td></td></tr><tr><td>3</td><td>3</td><td>3 先前在位置 1，取消位置 1，標記位置 3</td><td>0 1 1 0 0</td><td>[1, 3] 的總和為 2</td></tr><tr><td>4</td><td>1</td><td>標記位置 4</td><td>0 1 1 1 0</td><td>[2, 4] 的總和為 3</td></tr><tr><td>5</td><td>2</td><td>2 先前在位置 2，取消位置 2，標記位置 5</td><td>0 0 1 1 1</td><td>[1, 5] 的總和為 3</td></tr></tbody></table>
+<p>三筆查詢的答案依序為 2、3、3，與範例相同。</p>
+<h4>複雜度與實作細節</h4>
+<ul><li>x<sub>i</sub> 最大到 10<sup>9</sup>，無法直接當作 <code>last</code> 的索引，因此先做座標壓縮：<code>vals</code> 排序後以 <code>unique</code> 與 <code>erase</code> 去除重複，<code>lower_bound</code> 回傳的位置減去 <code>vals.begin()</code> 即為該值的排名，原理見技巧總覽〈<a class="inline-link" href="#c05-offline">離線處理與座標壓縮</a>〉的「座標壓縮」。範例的值 1、2、3 依序壓縮成 0、1、2，上表為了閱讀方便寫原本的值。</li><li><code>last[v]</code> 記錄壓縮後的值 v 目前最後一次出現的位置。位置從 1 開始編號，因此可以用 0 代表尚未出現。</li><li>答案依查詢編號存進 <code>ans</code>，全部處理完再依序輸出。</li><li>排序與座標壓縮需要 O(n log n)，每個位置與每筆查詢各做常數次 BIT 操作，總時間複雜度為 O((n + q) log n)，n、q 最大 2·10<sup>5</sup> 時約 10<sup>7</sup> 次運算，不會超時。</li><li>輸出多達 2·10<sup>5</sup> 行，每行都用 <code>endl</code> 會反覆 flush 輸出緩衝區，最大測資實測執行時間增加為兩倍以上，因此這裡改用 <code>"\n"</code>。</li></ul>
+        </div>
       </details>
       <details class="collapse cses-fold">
         <summary>AC 程式 <span class="collapse-tag">C++ · 50 行</span></summary>
@@ -1442,8 +1815,28 @@ NO
 YES</pre></div></div>
       
       <details class="collapse cses-fold">
-        <summary>解題思路 <span class="collapse-tag">28 個重點</span></summary>
-        <div class="collapse-body"><ul class="cses-ideas"><li>範例第二筆查詢的區間是 2、7、2、8，值 2 出現兩次，所以輸出 <code>NO</code>，把位置 2 改成 9 之後區間變成 9、7、2、8，輸出 <code>YES</code>。</li><li>每筆查詢都把區間內的值放進 <code>set</code> 檢查是否重複，最壞需要 O(n log n)，q 筆查詢總共超過 4·10<sup>10</sup> 次運算，會超時。</li><li>對每個位置 i，定義 p<sub>i</sub> 為 i 之前最近一個與 x<sub>i</sub> 同值的位置，若 i 之前沒有相同的值則 p<sub>i</sub> = 0。</li><li>區間 [a, b] 有重複的值，若且唯若存在某個位置 i 在 [a, b] 內，而且 p<sub>i</sub> ≥ a，也就是 i 前面最近的同值位置也在區間內。</li><li>因此區間內的值全部相異，等價於 p<sub>a</sub>, p<sub>a+1</sub>, …, p<sub>b</sub> 的最大值小於 a。</li><li>這是單點修改、區間最大值的問題，使用線段樹維護 p，線段樹是把陣列不斷對半切分的二元樹，每個節點記錄一個區間的最大值，單點修改與區間查詢都只需要 O(log n)。</li><li>線段樹採用由下往上的寫法，葉子數量 <code>sz</code> 補到不小於 n 的 2 的冪次，位置 k 的葉子是 <code>tree[sz + k - 1]</code>，節點 i 的左右子節點是 <code>2 * i</code> 與 <code>2 * i + 1</code>，根節點是 <code>tree[1]</code>。</li><li>單點修改時先改葉子，再用 <code>i /= 2</code> 一路往上走到根，沿路把每個節點更新為兩個子節點的最大值。</li><li>區間查詢時，先把 <code>l</code>、<code>r</code> 換成葉子的編號，再讓兩端同時往上一層，直到 <code>l</code> 超過 <code>r</code> 為止。</li><li><code>l</code> 是奇數代表它是右子節點，它的父節點還包含區間左端以外的位置，因此先把 <code>tree[l]</code> 計入答案，再讓 <code>l</code> 右移一格。</li><li><code>r</code> 是偶數代表它是左子節點，它的父節點還包含區間右端以外的位置，因此先把 <code>tree[r]</code> 計入答案，再讓 <code>r</code> 左移一格。</li><li>處理完兩端後，<code>l</code> 到 <code>r</code> 的節點恰好兩兩組成父節點，用 <code>l /= 2</code> 與 <code>r /= 2</code> 往上一層，每層最多單獨取用兩個節點，因此查詢是 O(log n)。</li><li>答案 <code>res</code> 從 0 開始取最大值，因為所有 p<sub>i</sub> 都 ≥ 0，0 不影響結果。</li><li>修改陣列時需要找到前後最近的同值位置，因此 <code>pos[v]</code> 用一個 <code>set</code> 存放值為 v 的所有位置。</li><li><code>set</code> 內的元素會自動由小到大排序，可以在 O(log n) 時間找到某個位置在集合中的前一個與後一個元素。</li><li>把位置 k 從值 v 的集合移除時，只有 k 之後最近的同值位置 j 會受影響，p<sub>j</sub> 原本是 k，要改成 k 前面最近的同值位置 p<sub>k</sub>。</li><li>把位置 k 加入值 u 的集合時，p<sub>k</sub> 變成集合中 k 的前一個元素，k 之後最近的同值位置的 p 則變成 k。</li><li>其他位置的 p 都不受影響，因此一次修改最多只需在線段樹做 3 次單點更新。</li><li><code>insertPos</code> 與 <code>erasePos</code> 分別處理加入與移除，<code>set</code> 的 <code>insert</code> 回傳一個 <code>pair</code>，<code>first</code> 是指向新元素的迭代器，再用 <code>prev</code> 與 <code>next</code> 取得前後相鄰的元素。</li><li>值最大到 10<sup>9</sup>，無法直接當作 <code>pos</code> 的索引，因此先讀入所有查詢，對初始值與修改用到的新值做座標壓縮，也就是排序去重後用每個值的排名代替原本的值。</li><li>若改用 <code>map&lt;int, set&lt;int&gt;&gt;</code> 以原本的值當索引，每次存取都要多一次樹狀搜尋，在值大多相異的最大測資上實測慢了將近 3 倍，因此採用座標壓縮。</li><li>查詢存進 <code>t</code>、<code>a</code>、<code>b</code> 三個 <code>vector</code>，類型 1 時 <code>a[i]</code>、<code>b[i]</code> 分別代表 k 與 u。</li><li>排序後用 <code>unique</code> 把重複的值移到尾端，再用 <code>erase</code> 刪掉，<code>lower_bound</code> 回傳的位置減去 <code>vals.begin()</code> 即為該值的排名。</li><li>壓縮完成後，依序把每個位置加入它的值的集合，和修改共用同一個 <code>insertPos</code>。</li><li>新值與舊值相同時，先移除再加入會回到原本的狀態，不需要特別處理。</li><li>每筆查詢與修改都只需要 O(log n) 次的 <code>set</code> 與線段樹操作，總時間複雜度為 O((n + q) log n)，n、q 最大 2·10<sup>5</sup> 時約 10<sup>7</sup> 次運算，不會超時。</li><li>輸出多達 2·10<sup>5</sup> 行，每行都用 <code>endl</code> 會反覆 flush 輸出緩衝區，在輸出最多的最大測資上實測執行時間增加為兩倍以上，因此這裡改用 <code>"\n"</code>。</li><li>輸入量大，需關閉同步以加快讀取。</li></ul></div>
+        <summary>解題思路 <span class="collapse-tag">約 5 分鐘</span></summary>
+        <div class="collapse-body cses-ideas2">
+<p>對每個位置 i 定義 p<sub>i</sub> 為 i 之前最近一個與 x<sub>i</sub> 同值的位置，沒有則為 0。區間 [a, b] 內的值全部相異，等價於 p<sub>a</sub> 到 p<sub>b</sub> 的最大值小於 a，問題因此變成單點修改、區間最大值，以線段樹維護 p。每個值的所有位置存放在一個 <code>set</code> 中，修改一個位置時用它找出前後最近的同值位置，最多更新三個 p。</p>
+<h4>把重複改寫成 p 的最大值</h4>
+<p>每筆查詢都把區間內的值放進 <code>set</code> 檢查是否重複，最壞需要 O(n log n)，q 筆查詢總共超過 4·10<sup>10</sup> 次運算，會超時。因此改為對每個位置 i 定義 p<sub>i</sub>：i 之前最近一個與 x<sub>i</sub> 同值的位置，若 i 之前沒有相同的值則 p<sub>i</sub> = 0。</p>
+<p>區間 [a, b] 有重複的值，若且唯若存在某個位置 i 在 [a, b] 內，而且 p<sub>i</sub> ≥ a，也就是 i 前面最近的同值位置也在區間內：</p>
+<ul><li>若 [a, b] 內有兩個同值的位置 j 與 i，而且 j 在 i 之前，i 前面最近的同值位置不會比 j 更前面，因此 p<sub>i</sub> ≥ j ≥ a。</li><li>反過來，若 p<sub>i</sub> ≥ a，位置 p<sub>i</sub> 在 i 之前而且不小於 a，與 i 同樣落在 [a, b] 內，兩者同值。</li><li>i 之前沒有同值位置時 p<sub>i</sub> = 0，而 a ≥ 1，所以 0 不會被誤判成重複。</li></ul>
+<p>因此區間內的值全部相異，等價於 p<sub>a</sub>, p<sub>a+1</sub>, …, p<sub>b</sub> 的最大值小於 a。這是單點修改、區間最大值的問題，以線段樹維護 p，單點修改與區間查詢都是 O(log n)。這種定義輔助值、把條件改寫成區間最值的轉化，見技巧總覽〈<a class="inline-link" href="#c05-segment-tree">線段樹</a>〉。</p>
+<h4>修改一個位置最多影響三個 p</h4>
+<p>把位置 k 的值從 v 改成 u 時，先把 k 從值 v 的位置集合移除，再加入值 u 的位置集合。p 只由前面最近的同值位置決定，k 的移除或加入只會影響同值集合中緊接在 k 之後的那個位置，再加上 k 自己：</p>
+<ul><li>移除：k 之後最近的同值位置 j，原本 p<sub>j</sub> = k，要改成 k 前面最近的同值位置，也就是原本的 p<sub>k</sub>。</li><li>加入：p<sub>k</sub> 變成值 u 的集合中 k 的前一個元素，沒有則為 0；k 之後最近的同值位置，p 則變成 k。</li></ul>
+<p>其他位置的 p 都不受影響，因此一次修改最多只需在線段樹做 3 次單點更新。新值與舊值相同時，先移除再加入會回到原本的狀態，不需要特別處理。</p>
+<p>每個值的所有位置以一個 <code>set</code> 存放，值 v 的集合是 <code>pos[v]</code>。<code>set</code> 內的元素會自動由小到大排序，可以在 O(log n) 時間找到某個位置在集合中的前一個與後一個元素，見第 02 堂〈<a class="inline-link" href="cses_02_sorting_searching.html#c02-containers">set、multiset、map 與 priority_queue</a>〉。</p>
+<p><code>insertPos</code> 與 <code>erasePos</code> 分別處理加入與移除。<code>set</code> 的 <code>insert</code> 回傳一個 <code>pair</code>，<code>first</code> 是指向新元素的迭代器，再用 <code>prev</code> 與 <code>next</code> 取得前後相鄰的元素；<code>erasePos</code> 則先以 <code>find</code> 找到 k，把下一個元素的 p 改成 k 的前一個元素，沒有前一個元素時改成 0，最後才刪除 k。</p>
+<h4>範例推演</h4>
+<p>範例的陣列是 [3, 2, 7, 2, 8]，只有位置 4 的值 2 在前面出現過，p<sub>4</sub> = 2。把位置 2 改成 9 之後，值 2 只剩下位置 4，p<sub>4</sub> 變成 0：</p>
+<table><thead><tr><th>i</th><th>1</th><th>2</th><th>3</th><th>4</th><th>5</th></tr></thead><tbody><tr><td>x<sub>i</sub></td><td>3</td><td>2</td><td>7</td><td>2</td><td>8</td></tr><tr><td>p<sub>i</sub></td><td>0</td><td>0</td><td>0</td><td>2</td><td>0</td></tr><tr><td>修改後的 x<sub>i</sub></td><td>3</td><td>9</td><td>7</td><td>2</td><td>8</td></tr><tr><td>修改後的 p<sub>i</sub></td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td></tr></tbody></table>
+<ul><li>查詢 [3, 5]：p<sub>3</sub>、p<sub>4</sub>、p<sub>5</sub> 的最大值是 2，小於 3，輸出 <code>YES</code>。</li><li>查詢 [2, 5]：最大值是 p<sub>4</sub> = 2，不小於 2，代表位置 4 前面的同值位置 2 也在區間內，區間 2、7、2、8 中的值 2 出現兩次，輸出 <code>NO</code>。</li><li>修改後再查詢 [2, 5]：區間變成 9、7、2、8，p 的最大值是 0，小於 2，輸出 <code>YES</code>。</li></ul>
+<p>修改時，從值 2 的集合移除位置 2，它的下一個元素是位置 4，而位置 2 前面沒有同值位置，所以 p<sub>4</sub> 從 2 改成 0；位置 2 加入值 9 的集合時，集合中沒有前一個元素，p<sub>2</sub> 設為 0，也沒有下一個元素。這次修改共做 2 次單點更新。</p>
+<h4>複雜度與實作細節</h4>
+<ul><li>每筆修改只做常數次 <code>set</code> 操作與最多 3 次單點更新，每筆查詢做一次區間查詢，各為 O(log n)。加上一開始的 n 次加入，總時間複雜度為 O((n + q) log n)，n、q 最大 2·10<sup>5</sup> 時約 10<sup>7</sup> 次運算。</li><li>線段樹採用由下往上的寫法：<code>sz</code> 是不小於 n 的 2 的冪次，位置 k 的葉節點是 <code>tree[sz + k - 1]</code>，節點 i 的左右子節點是 <code>2 * i</code> 與 <code>2 * i + 1</code>，根節點是 <code>tree[1]</code>。修改時先改葉節點，再以 <code>i /= 2</code> 一路往上，把每個節點更新為兩個子節點的最大值。</li><li>查詢時把 <code>l</code>、<code>r</code> 換成葉節點編號，兩端一起往上走：<code>l</code> 是奇數時先取用 <code>tree[l]</code>，<code>r</code> 是偶數時先取用 <code>tree[r]</code>，再以 <code>l /= 2</code>、<code>r /= 2</code> 往上一層，原理見技巧總覽〈<a class="inline-link" href="#c05-segment-tree">線段樹</a>〉的「由下往上的寫法」。答案 <code>res</code> 從 0 開始取最大值，因為所有 p<sub>i</sub> 都 ≥ 0，0 不影響結果。</li><li>值最大到 10<sup>9</sup>，無法直接當作 <code>pos</code> 的索引。修改用到的新值要讀完查詢才知道，因此先讀入所有查詢，把初始值與新值一起做座標壓縮，以排序去重後的排名代替原本的值，見技巧總覽〈<a class="inline-link" href="#c05-offline">離線處理與座標壓縮</a>〉。</li><li>若改用 <code>map&lt;int, set&lt;int&gt;&gt;</code> 以原本的值當索引，每次存取都要多一次樹狀搜尋，在值大多相異的最大測資上實測慢了將近 3 倍，因此採用座標壓縮。</li><li>查詢存進 <code>t</code>、<code>a</code>、<code>b</code> 三個 <code>vector</code>，類型 1 時 <code>a[i]</code>、<code>b[i]</code> 分別代表 k 與 u。壓縮完成後，依序把每個位置加入它的值的集合，與修改共用同一個 <code>insertPos</code>。</li><li>輸出多達 2·10<sup>5</sup> 行，每行都用 <code>endl</code> 會反覆 flush 輸出緩衝區，在輸出最多的最大測資上實測執行時間增加為兩倍以上，因此這裡改用 <code>"\n"</code>。</li></ul>
+        </div>
       </details>
       <details class="collapse cses-fold">
         <summary>AC 程式 <span class="collapse-tag">C++ · 95 行</span></summary>
@@ -1574,8 +1967,28 @@ vector&lt;set&lt;<span class="tk-kw">int</span>&gt;&gt; pos;  <span class="tk-cm
 14</pre></div></div>
       
       <details class="collapse cses-fold">
-        <summary>解題思路 <span class="collapse-tag">25 個重點</span></summary>
-        <div class="collapse-body"><ul class="cses-ideas"><li>先看單一子陣列，由左往右掃描時，每個元素都必須補到從 a 到它為止的最大值，補到恰好相等即可，這是 Increasing Array 的貪心結論。</li><li>因此答案等於 x<sub>a</sub> 到 x<sub>b</sub> 的前綴最大值總和，減去 x<sub>a</sub> 到 x<sub>b</sub> 的總和，後者用前綴和 <code>prefix</code> 在常數時間內算出，前綴和是陣列開頭到每個位置的累加總和。</li><li>範例第三筆查詢的子陣列是 2、10、4、2，前綴最大值依序是 2、10、10、10，總和 32，減去元素總和 18，答案是 14。</li><li>每筆查詢都從 a 掃到 b 需要 O(n)，q 筆查詢總共 O(nq)，最多約 4·10<sup>10</sup> 次運算，會超時，需要更快地算出前綴最大值總和。</li><li>固定 a 時，前綴最大值只在遇到比目前最大值更大的元素時改變，因此可以依照刷新最大值的位置，把 [a, n] 切成好幾段，每段內的前綴最大值都相同。</li><li>刷新最大值的位置依序是 a、a 之後第一個比 x<sub>a</sub> 大的位置、再之後第一個比它更大的位置，以此類推，每個位置負責從自己到下一個刷新位置的前一格。</li><li>這串位置可以用單調堆疊維護，單調堆疊是一種從頂部到底部元素保持單調的堆疊，新元素放入前，先彈出所有會破壞單調性的元素。</li><li>a 從 n 往 1 處理，堆疊 <code>st</code> 的頂部是 a，往下依序是後面各個刷新最大值的位置，越往底部位置越大，值也越大。</li><li>處理 a 時，頂部值 ≤ x<sub>a</sub> 的位置都被 x<sub>a</sub> 蓋過，從 a 開始的前綴最大值不會再由它們刷新，因此全部彈出，再把 a 放入頂部。</li><li>值相等的元素也一併彈出，因為相等的值不會改變前綴最大值。</li><li>彈出後，a 下方的元素就是 a 之後第一個比 x<sub>a</sub> 大的位置，a 負責的一段到它的前一格為止，堆疊為空時則一路延伸到 n。</li><li>每個位置只會放入與彈出各一次，維護堆疊的總時間是 O(n)。</li><li><code>st</code> 與 <code>acc</code> 都用 <code>vector</code> 實作，索引 0 是堆疊底部，<code>acc[j]</code> 記錄 <code>st[0]</code> 到 <code>st[j]</code> 每個元素的值乘以它負責的長度的累加和。</li><li>放入 a 時，<code>acc</code> 的新值等於下方元素的 <code>acc</code> 加上 a 這一段的貢獻。</li><li>每個元素負責的一段只由它下方的元素決定，彈出頂部元素不會改變下方元素的 <code>acc</code>，因此 <code>acc</code> 可以跟著堆疊一起放入與彈出。</li><li>查詢需要以 a 為起點的堆疊，因此採用離線處理，離線處理是先讀入所有查詢，依照方便計算的順序回答，最後再依原本的順序輸出。</li><li>把查詢依左端點分組存進 <code>qs[a]</code>，處理完位置 a 的堆疊後，立刻回答所有左端點為 a 的查詢，答案依查詢編號存進 <code>ans</code>。</li><li>對查詢 [a, b]，用二分搜找出包含 b 的那一段，也就是 <code>st</code> 中第一個位置 ≤ b 的元素 <code>st[j]</code>，二分搜是在有序序列中每次排除一半範圍的搜尋方法。</li><li><code>st</code> 中的位置由前往後遞減，對遞減的序列使用 <code>lower_bound</code> 時傳入 <code>greater&lt;int&gt;()</code> 作為比較函式，回傳的就是第一個 ≤ b 的元素。</li><li><code>st[j + 1]</code> 到堆疊頂部的各段都完整落在 [a, b] 內，總和是 <code>acc.back() - acc[j]</code>，<code>st[j]</code> 這一段只算到 b，貢獻是 <code>x[st[j]]</code> 乘以 <code>b - st[j] + 1</code>。</li><li>前綴最大值總和減去 <code>prefix[b] - prefix[a - 1]</code> 即為答案。</li><li>維護堆疊需要 O(n)，每筆查詢一次二分搜 O(log n)，總時間複雜度為 O(n + q log n)，n、q 最大 2·10<sup>5</sup> 時約 4·10<sup>6</sup> 次運算，不會超時。</li><li>前綴最大值總和最大約 2·10<sup>5</sup> × 10<sup>9</sup> = 2·10<sup>14</sup>，超過 <code>int</code> 的範圍，<code>acc</code>、<code>prefix</code> 與答案需使用 <code>long long</code>，值乘以長度之前先用 <code>1LL *</code> 轉型。</li><li>輸出多達 2·10<sup>5</sup> 行，每行都用 <code>endl</code> 會反覆 flush 輸出緩衝區，最大測資實測執行時間增加為兩倍以上，因此這裡改用 <code>"\n"</code>。</li><li>輸入量大，需關閉同步以加快讀取。</li></ul></div>
+        <summary>解題思路 <span class="collapse-tag">約 5 分鐘</span></summary>
+        <div class="collapse-body cses-ideas2">
+<p>每個元素都要補到從 a 到它為止的前綴最大值，因此答案是 [a, b] 的前綴最大值總和減去區間總和。把查詢依左端點分組，a 從 n 往 1 以單調堆疊維護刷新前綴最大值的位置，並以與堆疊同步的累加陣列 <code>acc</code> 記錄各段的貢獻，每筆查詢只需一次二分搜即可求出前綴最大值總和。</p>
+<h4>答案等於前綴最大值總和減去區間總和</h4>
+<p>先看單一子陣列：由左往右掃描時，每個元素都必須補到從 a 到它為止的最大值，補到恰好相等即可，這是第 01 堂〈<a class="inline-link" href="cses_01_introductory.html#p1094">Increasing Array</a>〉的貪心結論。因此答案等於 x<sub>a</sub> 到 x<sub>b</sub> 的前綴最大值總和，減去 x<sub>a</sub> 到 x<sub>b</sub> 的總和，後者以前綴和 <code>prefix</code> 在常數時間內算出，見技巧總覽〈<a class="inline-link" href="#c05-prefix-sum">前綴和與差分</a>〉。</p>
+<p>範例第三筆查詢的子陣列是 2、10、4、2，前綴最大值依序是 2、10、10、10，總和 32，減去元素總和 18，答案是 14。</p>
+<p>每筆查詢都從 a 掃到 b 需要 O(n)，q 筆查詢總共 O(nq)，最多約 4·10<sup>10</sup> 次運算，會超時，需要更快地算出前綴最大值總和。</p>
+<h4>以單調堆疊切出各段</h4>
+<p>固定 a 時，前綴最大值只在遇到比目前最大值更大的元素時改變。刷新最大值的位置依序是 a、a 之後第一個比 x<sub>a</sub> 大的位置、再之後第一個比它更大的位置，以此類推；每個位置負責從自己到下一個刷新位置的前一格，這一段的前綴最大值都等於它的值，貢獻是值乘以長度。</p>
+<p>這串位置以單調堆疊維護，原理見技巧總覽〈<a class="inline-link" href="#c05-mono-stack">單調堆疊與前綴最大值</a>〉。a 從 n 往 1 處理，堆疊 <code>st</code> 的頂部是 a，往下依序是後面各個刷新最大值的位置，越往底部位置越大，值也越大。處理 a 時，值 ≤ x<sub>a</sub> 的位置都被 x<sub>a</sub> 蓋過，不會再刷新從 a 開始的前綴最大值，因此全部彈出，再把 a 放入頂部；值相等的位置也一併彈出，因為相等的值不會改變前綴最大值。</p>
+<p>彈出後，a 下方的元素就是 a 之後第一個比 x<sub>a</sub> 大的位置，a 負責的一段到它的前一格為止；堆疊為空時則一路延伸到 n。每個位置只會放入與彈出各一次，維護堆疊的總時間是 O(n)。</p>
+<h4>以 <code>acc</code> 回答查詢</h4>
+<p><code>st</code> 與 <code>acc</code> 都用 <code>vector</code> 實作，索引 0 是堆疊底部，<code>acc[j]</code> 記錄 <code>st[0]</code> 到 <code>st[j]</code> 每個元素的值乘以它負責的長度的累加和。放入 a 時，<code>acc</code> 的新值等於下方元素的 <code>acc</code> 加上 a 這一段的貢獻；每一段只由下方的元素決定，彈出頂部不會改變下方元素的 <code>acc</code>，所以 <code>acc</code> 跟著堆疊一起放入與彈出即可。</p>
+<p>查詢需要以 a 為起點的堆疊，因此採用離線處理：把查詢依左端點分組存進 <code>qs[a]</code>，處理完位置 a 的堆疊後，立刻回答所有左端點為 a 的查詢，答案依查詢編號存進 <code>ans</code>，最後再依原本的順序輸出，見技巧總覽〈<a class="inline-link" href="#c05-offline">離線處理與座標壓縮</a>〉。查詢 [a, b] 的步驟如下：</p>
+<ol><li>以二分搜找出包含 b 的那一段，也就是 <code>st</code> 中第一個位置 ≤ b 的元素 <code>st[j]</code>。<code>st</code> 中的位置由前往後遞減，<code>lower_bound</code> 傳入 <code>greater&lt;int&gt;()</code> 作為比較函式，回傳的就是第一個 ≤ b 的元素；頂部的 a ≤ b，所以一定找得到。二分搜見第 02 堂〈<a class="inline-link" href="cses_02_sorting_searching.html#c02-binary-search">二分搜與 lower_bound、upper_bound</a>〉。</li><li><code>st[j]</code> 下方的元素位置大於 b；j = 0 時下方沒有元素，這一段延伸到 n。因此 <code>st[j]</code> 這一段包含 b，只算到 b，貢獻是 <code>x[st[j]]</code> 乘以 <code>b - st[j] + 1</code>。</li><li><code>st[j + 1]</code> 到堆疊頂部的各段都完整落在 [a, b] 內，總和是 <code>acc.back() - acc[j]</code>。</li><li>兩者相加就是前綴最大值總和，再減去 <code>prefix[b] - prefix[a - 1]</code> 即為答案。</li></ol>
+<h4>範例推演</h4>
+<p>範例陣列 [2, 10, 4, 2, 5] 由右往左處理時，堆疊與 <code>acc</code> 的變化如下。<code>st</code> 由底部寫到頂部，與 <code>vector</code> 的索引順序相同；最後一欄是前綴最大值總和減去區間總和：</p>
+<table><thead><tr><th>a</th><th>x<sub>a</sub></th><th>彈出的位置</th><th>a 負責的一段與貢獻</th><th><code>st</code></th><th><code>acc</code></th><th>回答的查詢</th></tr></thead><tbody><tr><td>5</td><td>5</td><td>無</td><td>[5, 5]，5 × 1 = 5</td><td>5</td><td>5</td><td></td></tr><tr><td>4</td><td>2</td><td>無</td><td>[4, 4]，2 × 1 = 2</td><td>5、4</td><td>5、7</td><td></td></tr><tr><td>3</td><td>4</td><td>4</td><td>[3, 4]，4 × 2 = 8</td><td>5、3</td><td>5、13</td><td>[3, 5]：13 - 11 = 2</td></tr><tr><td>2</td><td>10</td><td>3、5</td><td>[2, 5]，10 × 4 = 40</td><td>2</td><td>40</td><td>[2, 2]：10 - 10 = 0</td></tr><tr><td>1</td><td>2</td><td>無</td><td>[1, 1]，2 × 1 = 2</td><td>2、1</td><td>40、42</td><td>[1, 4]：32 - 18 = 14</td></tr></tbody></table>
+<p>以第三筆查詢 [1, 4] 為例，處理完 a = 1 時 <code>st</code> 是 2、1，第一個位置 ≤ 4 的元素是 <code>st[0]</code> = 2，j = 0。位置 2 負責 [2, 5]，只算到 b = 4，貢獻 10 × 3 = 30；它上方的位置 1 這一段完整落在區間內，總和 <code>acc.back() - acc[0]</code> = 42 - 40 = 2。前綴最大值總和為 32，減去區間總和 18 得到 14，與直接計算的結果相同。</p>
+<h4>複雜度與實作細節</h4>
+<ul><li>維護堆疊需要 O(n)，每筆查詢一次二分搜 O(log n)，總時間複雜度為 O(n + q log n)，n、q 最大 2·10<sup>5</sup> 時約 4·10<sup>6</sup> 次運算。</li><li>前綴最大值總和最大約 2·10<sup>5</sup> × 10<sup>9</sup> = 2·10<sup>14</sup>，超過 <code>int</code> 的範圍，<code>acc</code>、<code>prefix</code> 與答案需使用 <code>long long</code>，值乘以長度之前先用 <code>1LL *</code> 轉型，見第 01 堂〈<a class="inline-link" href="cses_01_introductory.html#c01-overflow">整數溢位與 <code>long long</code></a>〉。</li><li>輸出多達 2·10<sup>5</sup> 行，每行都用 <code>endl</code> 會反覆 flush 輸出緩衝區，最大測資實測執行時間增加為兩倍以上，因此這裡改用 <code>"\n"</code>。</li></ul>
+        </div>
       </details>
       <details class="collapse cses-fold">
         <summary>AC 程式 <span class="collapse-tag">C++ · 51 行</span></summary>
@@ -1664,8 +2077,27 @@ vector&lt;set&lt;<span class="tk-kw">int</span>&gt;&gt; pos;  <span class="tk-cm
 1</pre></div></div>
       
       <details class="collapse cses-fold">
-        <summary>解題思路 <span class="collapse-tag">21 個重點</span></summary>
-        <div class="collapse-body"><ul class="cses-ideas"><li>單一查詢是經典的活動選擇問題，從抵達時間開始，每次在開始時間不早於目前時間的電影中，選擇最早結束的一部。</li><li>選最早結束的電影可以留下最多的剩餘時間，任何最佳解的第一部電影都能換成這部而不減少總數，所以這個貪心是正確的。</li><li>範例第二筆查詢從時間 2 開始，最早結束的是 2 到 5 的電影，接著從時間 5 開始，最早結束的電影在時間 10 結束，共 2 部。</li><li>每筆查詢都模擬貪心最壞需要 O(n) 步，q 筆查詢總共 O(nq)，最多約 4·10<sup>10</sup> 次運算，會超時。</li><li>貪心的每一步只由目前時間 t 決定，看完下一部電影後的時間是開始時間 ≥ t 的電影中最早的結束時間，把它存在 <code>up[t][0]</code>。</li><li>先把每部電影的結束時間記在它的開始時間上並取最小值，再讓 t 由大到小，把 <code>up[t][0]</code> 更新為它與 <code>up[t + 1][0]</code> 的較小值。</li><li><code>M</code> 是時間的最大值 10<sup>6</sup>，沒有電影可看時設為 <code>M + 1</code>，<code>M + 1</code> 永遠大於離開時間，而且從 <code>M + 1</code> 出發仍然跳回 <code>M + 1</code>。</li><li>一筆查詢的答案，就是從時間 a 出發反覆套用 <code>up[t][0]</code>，在時間不超過 b 的前提下最多能跳幾次。</li><li>倍增是預先算出每個起點跳 2<sup>k</sup> 步之後的位置，<code>up[t][k]</code> 代表從時間 t 連續跳 2<sup>k</sup> 次之後的時間，等於先跳 2<sup>k-1</sup> 次再跳 2<sup>k-1</sup> 次。</li><li>因此 <code>up[t][k]</code> 等於 <code>up[up[t][k - 1]][k - 1]</code>，其中 <code>up[t][k - 1]</code> 一定大於 t。</li><li>t 由大到小計算時，用到的那一列時間都比 t 大，已經全部算好，所以後綴最小值與倍增表可以在同一個迴圈內完成。</li><li>查詢時 k 從大到小嘗試，若跳 2<sup>k</sup> 次後的時間仍不超過 b 就跳過去，並讓答案 <code>counter</code> 加上 2<sup>k</sup>，否則不跳。</li><li>每跳一次時間都會嚴格變大，所以能跳 m 次時一定也能跳更少次，最大次數的二進位表示可以從最高位元開始逐位決定。</li><li>每跳一次代表看一部不同的電影，答案最多為 n ≤ 2·10<sup>5</sup> &lt; 2<sup>18</sup>，因此 k 只需要 0 到 17，<code>LOG</code> 設為 18。</li><li>最後一部電影可以剛好在離開時結束，所以跳的條件是跳完之後的時間 ≤ b。</li><li><code>array&lt;int, LOG&gt;</code> 是長度固定的陣列，<code>vector&lt;array&lt;int, LOG&gt;&gt;</code> 會把同一個時間的 18 個值連續存放在記憶體中。</li><li>查詢時不跳的位元會讀到同一段記憶體，可以減少從主記憶體讀取資料的次數，在隨機查詢的最大測資上實測比 <code>up[k][t]</code> 的排列方式快約 1.5 倍。</li><li>建表需要 18 × 10<sup>6</sup> 次運算，每筆查詢 18 步，總共約 2·10<sup>7</sup> 次運算，不會超時。</li><li>表格共有 18 × 10<sup>6</sup> 個 <code>int</code>，約 72 MB，在 512 MB 的記憶體限制內。</li><li>輸出多達 2·10<sup>5</sup> 行，每行都用 <code>endl</code> 會反覆 flush 輸出緩衝區，最大測資實測執行時間增加為兩倍以上，因此這裡改用 <code>"\n"</code>。</li><li>輸入量大，需關閉同步以加快讀取。</li></ul></div>
+        <summary>解題思路 <span class="collapse-tag">約 4 分鐘</span></summary>
+        <div class="collapse-body cses-ideas2">
+<p>每筆查詢是一次貪心：從抵達時間 a 開始，每次在開始時間不早於目前時間的電影中選最早結束的一部。下一步只由目前時間決定，因此以倍增預先算出從每個時間連續看 2<sup>k</sup> 部電影後的時間，每筆查詢再從高位往低位決定最多能看幾部，只需 O(log n) 步。</p>
+<h4>單一查詢的貪心</h4>
+<p>單一查詢是經典的活動選擇問題，也就是在抵達與離開之間選出最多部放映時間互不重疊的電影。選最早結束的電影可以留下最多的剩餘時間，任何最佳解的第一部電影都能換成這部而不減少總數，證明見第 02 堂〈<a class="inline-link" href="cses_02_sorting_searching.html#p1629">Movie Festival</a>〉。</p>
+<p>範例第二筆查詢從時間 2 開始，最早結束的是 2 到 5 的電影；接著從時間 5 開始，最早結束的電影在時間 10 結束，共 2 部。</p>
+<p>令 next(t) 為開始時間 ≥ t 的電影中最早的結束時間，也就是從時間 t 出發、看完下一部電影後的時間。一筆查詢的答案，就是從時間 a 出發反覆套用 next，在時間不超過 b 的前提下最多能走幾步。每筆查詢都逐步模擬貪心，最壞需要 O(n) 步，q 筆查詢總共 O(nq)，最多約 4·10<sup>10</sup> 次運算，會超時。</p>
+<h4>建出 next(t) 與倍增表</h4>
+<p><code>up[t][0]</code> 存放 next(t)，以後綴最小值求出：先把每部電影的結束時間記在它的開始時間上並取最小值，再讓 t 由大到小，把 <code>up[t][0]</code> 更新為它與 <code>up[t + 1][0]</code> 的較小值。<code>M</code> 是時間的最大值 10<sup>6</sup>，沒有電影可看時設為 <code>M + 1</code>；<code>M + 1</code> 永遠大於離開時間，而且從 <code>M + 1</code> 出發仍然跳回 <code>M + 1</code>，作為倍增的哨兵。</p>
+<p><code>up[t][k]</code> 是從時間 t 連續看 2<sup>k</sup> 部電影後的時間，等於先跳 2<sup>k-1</sup> 次再跳 2<sup>k-1</sup> 次，因此 <code>up[t][k] = up[up[t][k - 1]][k - 1]</code>，倍增的原理見技巧總覽〈<a class="inline-link" href="#c05-binary-lifting">倍增</a>〉。電影的結束時間晚於開始時間，所以 <code>up[t][k - 1]</code> 一定大於 t；t 由大到小計算時，用到的那一列時間都比 t 大，已經全部算好，後綴最小值與倍增表可以在同一個迴圈內完成。</p>
+<p>每跳一次代表看一部不同的電影，答案最多為 n，而 n ≤ 2·10<sup>5</sup> 小於 2<sup>18</sup>，因此 k 只需要 0 到 17，<code>LOG</code> 設為 18。</p>
+<h4>從高位往低位決定部數</h4>
+<p>查詢時 k 從大到小嘗試：若跳 2<sup>k</sup> 次後的時間 <code>up[t][k]</code> 仍不超過 b，就跳過去並讓答案 <code>counter</code> 加上 2<sup>k</sup>，否則不跳。時間每跳一次都嚴格變大，因此最多的部數可以從最高位元開始逐位決定，原理同樣見技巧總覽〈<a class="inline-link" href="#c05-binary-lifting">倍增</a>〉。最後一部電影可以剛好在離開時結束，所以跳的條件是跳完之後的時間 ≤ b。</p>
+<h4>範例推演</h4>
+<p>為了方便列表，這裡把 M 縮小為 10，程式中的 M 是 10<sup>6</sup>。範例的電影為 [2, 5]、[6, 10]、[4, 7]、[9, 10]，t = 1 到 11 的倍增表如下，11 就是哨兵 M + 1：</p>
+<table><thead><tr><th>t</th><th>1</th><th>2</th><th>3</th><th>4</th><th>5</th><th>6</th><th>7</th><th>8</th><th>9</th><th>10</th><th>11</th></tr></thead><tbody><tr><td><code>up[t][0]</code></td><td>5</td><td>5</td><td>7</td><td>7</td><td>10</td><td>10</td><td>10</td><td>10</td><td>10</td><td>11</td><td>11</td></tr><tr><td><code>up[t][1]</code></td><td>10</td><td>10</td><td>10</td><td>10</td><td>11</td><td>11</td><td>11</td><td>11</td><td>11</td><td>11</td><td>11</td></tr><tr><td><code>up[t][2]</code></td><td>11</td><td>11</td><td>11</td><td>11</td><td>11</td><td>11</td><td>11</td><td>11</td><td>11</td><td>11</td><td>11</td></tr></tbody></table>
+<p>k ≥ 2 的各層全部是 11。查詢 a = 2、b = 10 時，<code>up[2][2] = 11</code> 超過 10，不跳；<code>up[2][1] = 10</code> 不超過 10，跳過去，答案加 2；<code>up[10][0] = 11</code> 超過 10，不跳。答案為 2，與範例相同。</p>
+<p>另外兩筆查詢中，a = 5、b = 9 時 <code>up[5][0] = 10</code> 已超過 9，一步都不能跳，答案為 0；a = 7、b = 10 時只有 <code>up[7][0] = 10</code> 不超過 10，答案為 1。</p>
+<h4>複雜度與實作細節</h4>
+<ul><li>建表需要 18 × 10<sup>6</sup> 次運算，每筆查詢 18 步，總共約 2·10<sup>7</sup> 次運算。</li><li>表格約有 18 × 10<sup>6</sup> = 1.8·10<sup>7</sup> 個 <code>int</code>，約 72 MB，在 512 MB 的記憶體限制內。</li><li><code>up</code> 開 <code>M + 2</code> 列，每一列先以全部為 <code>M + 1</code> 的 <code>none</code> 填滿。t 從 M 開始往下計算，<code>up[M + 1]</code> 維持全部是 <code>M + 1</code>，也就是哨兵跳回自己。</li><li>表格宣告成 <code>vector&lt;array&lt;int, LOG&gt;&gt;</code>，<code>array&lt;int, LOG&gt;</code> 是長度固定的陣列，同一個時間的 18 個值連續存放，在隨機查詢的最大測資上實測比 <code>up[k][t]</code> 的排列方式快約 1.5 倍，原因見技巧總覽〈<a class="inline-link" href="#c05-binary-lifting">倍增</a>〉的「表格的排列方式」。</li><li>輸出多達 2·10<sup>5</sup> 行，每行都用 <code>endl</code> 會反覆 flush 輸出緩衝區，最大測資實測執行時間增加為兩倍以上，因此這裡改用 <code>"\n"</code>。</li></ul>
+        </div>
       </details>
       <details class="collapse cses-fold">
         <summary>AC 程式 <span class="collapse-tag">C++ · 39 行</span></summary>
@@ -1737,8 +2169,24 @@ vector&lt;set&lt;<span class="tk-kw">int</span>&gt;&gt; pos;  <span class="tk-cm
 4</pre></div></div>
       
       <details class="collapse cses-fold">
-        <summary>解題思路 <span class="collapse-tag">21 個重點</span></summary>
-        <div class="collapse-body"><ul class="cses-ideas"><li>若每次查詢都逐格計數，一次最多要檢查 10<sup>6</sup> 格，q 筆查詢合計可達 2·10<sup>11</sup> 次，會超時。</li><li>地圖不變時可以使用二維前綴和，也就是預先算出每個以 (1, 1) 為左上角的矩形總和，再用排容原理在常數時間算出任意矩形的總和。</li><li>本題會修改格子，而修改一格會影響所有包含它的前綴矩形，最壞要更新約 10<sup>6</sup> 個值，因此需要修改與查詢都很快的結構。</li><li>BIT 又稱樹狀數組，在一維的 BIT 中，<code>bit[i]</code> 儲存區間 (i - lowbit(i), i] 的總和，其中 lowbit(i) 是 i 的二進位表示中最低位的 1 所代表的值，程式中寫成 <code>i &amp; -i</code>。</li><li>例如 6 的二進位是 110，最低位的 1 代表 2，所以 <code>bit[6]</code> 儲存位置 5 到 6 的總和，而 8 的二進位是 1000，最低位的 1 代表 8，所以 <code>bit[8]</code> 儲存位置 1 到 8 的總和。</li><li>計算前綴 [1, i] 的總和時，從 i 開始反覆減去 lowbit，並累加途經的每個 <code>bit[i]</code>，例如 [1, 7] 的總和是 <code>bit[7] + bit[6] + bit[4]</code>。</li><li>修改位置 i 時，從 i 開始反覆加上 lowbit，途經的 <code>bit[i]</code> 恰好是所有儲存範圍包含位置 i 的元素，全部加上變化量即可。</li><li>減去 lowbit 會消掉最低位的 1，加上 lowbit 會讓最低位的 1 往高位移動，因此兩種操作都只需要 O(log n) 步。</li><li>二維 BIT 把同樣的想法套用到兩個維度，<code>bit[i][j]</code> 儲存列的範圍 (i - lowbit(i), i] 與行的範圍 (j - lowbit(j), j] 交出的矩形總和。</li><li>修改與查詢都改成兩層迴圈，外層沿著列的方向、內層沿著行的方向各走 O(log n) 步，每次操作合計 O(log<sup>2</sup> n) 步。</li><li><code>query(y, x)</code> 回傳以 (1, 1) 為左上角、(y, x) 為右下角的矩形內的樹木數量。</li><li>以 (y<sub>1</sub>, x<sub>1</sub>) 為左上角、(y<sub>2</sub>, x<sub>2</sub>) 為右下角的矩形，等於 <code>query(y2, x2)</code> 扣掉上方的 <code>query(y1 - 1, x2)</code> 與左方的 <code>query(y2, x1 - 1)</code>，左上角那塊被扣了兩次，因此再加回 <code>query(y1 - 1, x1 - 1)</code>。</li><li>y<sub>1</sub> = 1 或 x<sub>1</sub> = 1 時會呼叫 <code>query(0, x)</code> 或 <code>query(y, 0)</code>，迴圈一次都不執行而回傳 0，恰好代表空的矩形，不需要特別處理。</li><li>讀入地圖時，對每棵樹呼叫一次 <code>add(y, x, 1)</code> 即可建立 BIT。</li><li>另外用字串陣列 <code>g</code> 記錄每一格目前的狀態，修改時原本有樹就加上 -1，原本是空地就加上 1，並同步更新 <code>g</code>。</li><li>BIT 的索引必須從 1 開始，因為 0 的 lowbit 是 0，在位置 0 執行加上 lowbit 的迴圈會停在原地，因此每列字串前面補上一個字元，讓行的索引也從 1 開始。</li><li>n = 1000 時，一次 <code>add</code> 最多 10 × 10 步，一次 <code>query</code> 最多 9 × 9 步。</li><li>地圖全是樹時，建立 BIT 的所有 <code>add</code> 合計約 2.6·10<sup>7</sup> 步，每筆查詢最多 4 次 <code>query</code>，q 筆合計約 6.5·10<sup>7</sup> 步，不會超時。</li><li>樹木數量最多 n<sup>2</sup> = 10<sup>6</sup>，使用 <code>int</code> 即可。</li><li>輸入輸出量大，需關閉同步以加快讀取。</li><li><code>endl</code> 在換行後會強制 flush，也就是立即把輸出緩衝區的內容寫出，輸出多達 2·10<sup>5</sup> 行時反覆 flush 會明顯拖慢速度，最大測資實測多花超過一半的時限，因此輸出查詢結果時改用 <code>"\n"</code>。</li></ul></div>
+        <summary>解題思路 <span class="collapse-tag">約 4 分鐘</span></summary>
+        <div class="collapse-body cses-ideas2">
+<p>格子會被修改，二維前綴和不再適用，改用二維 BIT 維護每一格的樹木數量：修改一格是一次單點加值，查詢矩形時以四個前綴矩形套用排容原理，兩種操作都是 O(log<sup>2</sup> n)。</p>
+<h4>為什麼需要二維 BIT</h4>
+<p>若每次查詢都逐格計數，一次最多要檢查 10<sup>6</sup> 格，q 筆查詢合計可達 2·10<sup>11</sup> 次，會超時。地圖不變時可以使用二維前綴和，預先算出每個以 (1, 1) 為左上角的矩形總和，再以排容原理在常數時間算出任意矩形的總和，見技巧總覽〈<a class="inline-link" href="#c05-prefix-2d">二維前綴和</a>〉。本題會修改格子，而修改一格會影響所有包含它的前綴矩形，最壞要更新約 10<sup>6</sup> 個值，因此需要修改與查詢都很快的結構。</p>
+<p>BIT 又稱樹狀數組，一維的 <code>bit[i]</code> 儲存區間 (i - lowbit(i), i] 的總和，lowbit(i) 在程式中寫成 <code>i &amp; -i</code>；求前綴和時反覆減去 lowbit，修改時反覆加上 lowbit，兩者都只需要 O(log n) 步，原理見技巧總覽〈<a class="inline-link" href="#c05-bit">BIT</a>〉。</p>
+<p>二維 BIT 把同樣的想法套用到列與行兩個維度，<code>bit[i][j]</code> 儲存列的範圍 (i - lowbit(i), i] 與行的範圍 (j - lowbit(j), j] 交出的矩形總和。修改與查詢都改成兩層迴圈，外層沿著列、內層沿著行各走 O(log n) 步，每次操作合計 O(log<sup>2</sup> n) 步。</p>
+<h4>查詢矩形</h4>
+<p><code>query(y, x)</code> 回傳以 (1, 1) 為左上角、(y, x) 為右下角的矩形內的樹木數量。以 (y<sub>1</sub>, x<sub>1</sub>) 為左上角、(y<sub>2</sub>, x<sub>2</sub>) 為右下角的矩形，等於 <code>query(y2, x2)</code> 扣掉上方的 <code>query(y1 - 1, x2)</code> 與左方的 <code>query(y2, x1 - 1)</code>；左上角那塊被扣了兩次，因此再加回 <code>query(y1 - 1, x1 - 1)</code>。</p>
+<p>y<sub>1</sub> = 1 或 x<sub>1</sub> = 1 時會呼叫 <code>query(0, x)</code> 或 <code>query(y, 0)</code>，迴圈一次都不執行而回傳 0，恰好代表空的矩形，不需要特別處理。</p>
+<h4>範例推演</h4>
+<p>範例先查詢左上角 (2, 2)、右下角 (3, 4) 的矩形，再把第 3 列第 3 行從空地改成樹，然後查詢同一個矩形。四次 <code>query</code> 的結果如下：</p>
+<table><thead><tr><th>呼叫</th><th>涵蓋的範圍</th><th>修改前</th><th>修改後</th></tr></thead><tbody><tr><td><code>query(3, 4)</code></td><td>第 1～3 列、第 1～4 行</td><td>6</td><td>7</td></tr><tr><td><code>query(1, 4)</code></td><td>第 1 列、第 1～4 行</td><td>1</td><td>1</td></tr><tr><td><code>query(3, 1)</code></td><td>第 1～3 列、第 1 行</td><td>2</td><td>2</td></tr><tr><td><code>query(1, 1)</code></td><td>第 1 列、第 1 行</td><td>0</td><td>0</td></tr></tbody></table>
+<p>修改前的答案是 6 - 1 - 2 + 0 = 3，修改後是 7 - 1 - 2 + 0 = 4，與範例輸出相同。被修改的格子只落在 <code>query(3, 4)</code> 涵蓋的範圍內，所以四個值中只有它改變。</p>
+<p>在 BIT 內部，n = 4 時 <code>add(3, 3, 1)</code> 的列依序走過 3、4，行也依序走過 3、4，共更新 <code>bit[3][3]</code>、<code>bit[3][4]</code>、<code>bit[4][3]</code>、<code>bit[4][4]</code> 四個值，它們的矩形都包含這一格。<code>query(3, 4)</code> 的列依序走過 3、2，行只有 4，讀取的 <code>bit[3][4]</code> 是第 3 列、第 1～4 行，<code>bit[2][4]</code> 是第 1～2 列、第 1～4 行，兩塊合起來恰好是第 1～3 列、第 1～4 行。</p>
+<h4>複雜度與實作細節</h4>
+<ul><li>讀入地圖時，對每棵樹呼叫一次 <code>add(y, x, 1)</code> 即可建立 BIT。</li><li>另外用字串陣列 <code>g</code> 記錄每一格目前的狀態，修改時原本有樹就加上 -1，原本是空地就加上 1，並同步更新 <code>g</code>。</li><li>BIT 的索引必須從 1 開始：0 的 lowbit 是 0，在位置 0 執行加上 lowbit 的迴圈會停在原地。因此每列字串前面補上一個字元，讓行的索引也從 1 開始，見技巧總覽〈<a class="inline-link" href="#c05-bit">BIT</a>〉的注意事項。</li><li>n = 1000 時，反覆加上 lowbit 最多 10 步，例如從 1 開始依序是 1、2、4、…、512；反覆減去 lowbit 的步數是二進位中 1 的個數，最多 9 步，例如 511。因此一次 <code>add</code> 最多 10 × 10 步，一次 <code>query</code> 最多 9 × 9 步。</li><li>地圖全是樹時，建立 BIT 的所有 <code>add</code> 合計約 2.6·10<sup>7</sup> 步；每筆查詢最多 4 次 <code>query</code>，q 筆合計約 6.5·10<sup>7</sup> 步。</li><li>樹木數量最多 n<sup>2</sup> = 10<sup>6</sup>，使用 <code>int</code> 即可。</li><li>輸出多達 2·10<sup>5</sup> 行，每行都用 <code>endl</code> 會反覆 flush 輸出緩衝區，最大測資實測多花超過一半的時限，因此輸出查詢結果時改用 <code>"\n"</code>。</li></ul>
+        </div>
       </details>
       <details class="collapse cses-fold">
         <summary>AC 程式 <span class="collapse-tag">C++ · 59 行</span></summary>
@@ -1830,8 +2278,21 @@ vector&lt;vector&lt;<span class="tk-kw">int</span>&gt;&gt; bit;  <span class="tk
 15</pre></div></div>
       
       <details class="collapse cses-fold">
-        <summary>解題思路 <span class="collapse-tag">18 個重點</span></summary>
-        <div class="collapse-body"><ul class="cses-ideas"><li>若逐一修改區間內的每個值，一次修改最多 2·10<sup>5</sup> 步，q 筆查詢合計可達 4·10<sup>10</sup> 步，會超時。</li><li>這裡使用線段樹，也就是把陣列遞迴對半切分、每個節點記錄一段區間總和的樹，任意區間都能拆成 O(log n) 個節點。</li><li>區間修改若要更新範圍內的每個節點仍然太慢，因此搭配懶標記，也就是在節點上記錄整段尚未往下傳的修改，等到需要進入子節點時才下推。</li><li>本題有加值與設值兩種修改，每個節點存兩個標記，<code>setTag</code> 是整段要先設成的值，0 代表沒有設值，<code>addTag</code> 是設值之後還要再加上的值。</li><li>任何一連串的修改都能整理成「先設值、再加值」的形式，因為設值會蓋掉之前的所有修改，而設值之後的加值可以全部累加在一起。</li><li>函式 <code>applyTag(v, len, s, x)</code> 對長度為 <code>len</code> 的節點 <code>v</code> 套用「先設成 s、再加上 x」，s 為 0 代表不設值。</li><li>s 不為 0 時，節點總和改為 <code>s * len</code>，<code>setTag</code> 改為 s，<code>addTag</code> 歸零，接著不論 s 是否為 0，總和都加上 <code>x * len</code>，<code>addTag</code> 加上 x。</li><li>下推時把父節點的兩個標記透過 <code>applyTag</code> 套用到兩個子節點，再清空父節點的標記，子節點原有的標記也會因此正確合併。</li><li>兩個標記都是 0 時不需要下推，直接返回可以省下查詢時大量的無用操作。</li><li>修改與查詢都從根節點遞迴，節點範圍完全落在 [a, b] 內就直接套用標記或回傳總和，完全不相交就略過，部分重疊時先下推，再遞迴處理兩個子節點。</li><li>修改完子節點後，用兩個子節點的總和更新自己，讓每個節點的總和都是已經套用自身標記之後的正確值。</li><li>加值查詢呼叫 <code>update(1, 1, n, a, b, 0, x)</code>，設值查詢呼叫 <code>update(1, 1, n, a, b, x, 0)</code>，由於 x ≥ 1，以 0 代表沒有設值不會與真正的設值混淆。</li><li>節點編號以 1 為根，節點 v 的左右子節點是 2v 與 2v+1，陣列大小開 4n 即可保證足夠。</li><li>總和與兩個標記放在同一個 <code>struct</code> 中，存取一個節點時只需讀取一段連續的記憶體，實測比分成三個 <code>vector</code> 快約三成。</li><li>每次修改與查詢在每一層最多走訪 4 個節點，樹高約 18 層，q 筆合計約 2·10<sup>5</sup> × 72 ≈ 1.4·10<sup>7</sup> 次節點走訪，加上建樹的 O(n)，不會超時。</li><li>單一值最多被加上 2·10<sup>5</sup> 次、每次 10<sup>6</sup>，可達約 2·10<sup>11</sup>，區間總和可達約 4·10<sup>16</sup>，總和與標記都需使用 <code>long long</code>。</li><li>輸入輸出量大，需關閉同步以加快讀取。</li><li><code>endl</code> 在換行後會強制 flush，也就是立即把輸出緩衝區的內容寫出，輸出多達 2·10<sup>5</sup> 行時反覆 flush 會明顯拖慢速度，最大測資實測多花超過一半的時限，因此輸出查詢結果時改用 <code>"\n"</code>。</li></ul></div>
+        <summary>解題思路 <span class="collapse-tag">約 3 分鐘</span></summary>
+        <div class="collapse-body cses-ideas2">
+<p>逐一修改區間內的每個值，一次最多 2·10<sup>5</sup> 步，q 筆合計可達 4·10<sup>10</sup> 步，會超時。改用線段樹維護區間總和，搭配懶標記處理兩種區間修改：每個節點以 <code>setTag</code>、<code>addTag</code> 兩個標記記錄整段尚未下推的修改，修改與查詢都只需 O(log n)。</p>
+<h4>加值與設值合成一組標記</h4>
+<p>線段樹把任意區間拆成 O(log n) 個節點，懶標記讓區間修改只更新完全落在範圍內的節點，等到需要進入子節點時才把標記下推，兩者的運作方式見技巧總覽〈<a class="inline-link" href="#c05-segment-tree">線段樹</a>〉〈<a class="inline-link" href="#c05-lazy">懶標記</a>〉。本題同時有加值與設值，這兩種修改可以合成一組標記：設值蓋掉先前所有的修改，其後的加值則能累加，所以任何一連串的修改都等價於「先設成 <code>setTag</code>、再加上 <code>addTag</code>」。</p>
+<p><code>applyTag(v, len, s, x)</code> 對長度為 <code>len</code> 的節點 <code>v</code> 套用「先設成 s、再加上 x」，s 為 0 代表不設值；<code>push</code> 以同一個函式把父節點的兩個標記套用到兩個子節點，兩個函式的完整程式與標記合併的細節都在總覽的懶標記一節。本題只需把兩種修改都寫成這種形式：</p>
+<ul><li>加值「1 a b x」：不設值、再加上 x，呼叫 <code>update(1, 1, n, a, b, 0, x)</code>。</li><li>設值「2 a b x」：設成 x、再加上 0，呼叫 <code>update(1, 1, n, a, b, x, 0)</code>。</li></ul>
+<div class="callout callout-warn"><div class="callout-icon">!</div><div class="callout-body"><strong>以 0 代表沒有設值的前提</strong>題目保證設定的值 x ≥ 1，真正的設值不會是 0，<code>setTag</code> 才能用 0 代表沒有設值。設定的值可能為 0 時，要改用不會出現的值，或另外以一個欄位記錄是否有設值。</div></div>
+<h4>範例推演</h4>
+<p>範例的 n = 6，查詢的 [3, 5] 拆成節點 [3, 3] 與 [4, 5]，修改的 [2, 4] 拆成 [2, 2]、[3, 3]、[4, 4] 三個節點：</p>
+<table><thead><tr><th>查詢</th><th>對應的呼叫</th><th>完全落在範圍內的節點</th><th>輸出</th></tr></thead><tbody><tr><td>3 3 5</td><td><code>query(1, 1, 6, 3, 5)</code></td><td>[3, 3] 的總和 1、[4, 5] 的總和 6</td><td>7</td></tr><tr><td>1 2 4 2</td><td><code>update(1, 1, 6, 2, 4, 0, 2)</code></td><td>[2, 2]、[3, 3]、[4, 4] 的總和各加 2，<code>addTag</code> 變成 2</td><td>無</td></tr><tr><td>3 3 5</td><td><code>query(1, 1, 6, 3, 5)</code></td><td>[3, 3] 的總和 3、[4, 5] 的總和 8</td><td>11</td></tr><tr><td>2 2 4 5</td><td><code>update(1, 1, 6, 2, 4, 5, 0)</code></td><td>[2, 2]、[3, 3]、[4, 4] 的總和設成 5，<code>setTag</code> 變成 5，<code>addTag</code> 歸零</td><td>無</td></tr><tr><td>3 3 5</td><td><code>query(1, 1, 6, 3, 5)</code></td><td>[3, 3] 的總和 5、[4, 5] 的總和 10</td><td>15</td></tr></tbody></table>
+<p>[4, 5] 只有一部分落在 [2, 4] 內，修改時遞迴到子節點 [4, 4]，返回後以兩個子節點的總和重算，兩次修改後分別為 3 + 5 = 8 與 5 + 5 = 10。第二次修改是設值，蓋掉了三個節點先前的加值，因此它們的 <code>addTag</code> 歸零。</p>
+<h4>複雜度與實作細節</h4>
+<ul><li>每筆修改或查詢在每一層最多走訪 4 個節點，樹高約 18 層，q 筆合計約 2·10<sup>5</sup> × 72 ≈ 1.4·10<sup>7</sup> 次節點走訪，加上建樹的 O(n)，不會超時。</li><li><code>push</code> 在兩個標記都是 0 時直接返回，省下查詢時大量不必要的下推。</li><li>節點編號以 1 為根，節點 v 的左右子節點是 2v 與 2v + 1，陣列開 4n 個節點即可保證足夠。</li><li>總和與兩個標記放在同一個 <code>struct</code> 中，存取一個節點只需讀取一段連續的記憶體，實測比分成三個 <code>vector</code> 快約三成。</li><li>單一值最多被加上 2·10<sup>5</sup> 次、每次 10<sup>6</sup>，可達約 2·10<sup>11</sup>，區間總和可達約 4·10<sup>16</sup>，總和與標記都需使用 <code>long long</code>，見第 01 堂〈<a class="inline-link" href="cses_01_introductory.html#c01-overflow">整數溢位與 <code>long long</code></a>〉。</li><li>輸出多達 2·10<sup>5</sup> 行，每行都以 <code>endl</code> 換行會反覆 flush，最大測資實測多花超過一半的時限，因此輸出查詢結果時改用 <code>"\n"</code>，flush 的說明見第 01 堂〈<a class="inline-link" href="cses_01_introductory.html#c01-io">輸入輸出加速與多筆測資</a>〉。</li></ul>
+        </div>
       </details>
       <details class="collapse cses-fold">
         <summary>AC 程式 <span class="collapse-tag">C++ · 92 行</span></summary>
@@ -1953,8 +2414,23 @@ vector&lt;Node&gt; tree;
 32</pre></div></div>
       
       <details class="collapse cses-fold">
-        <summary>解題思路 <span class="collapse-tag">19 個重點</span></summary>
-        <div class="collapse-body"><ul class="cses-ideas"><li>查詢「1 a b」讓區間 [a, b] 內的位置 i 增加 i - a + 1，逐一修改每次最多 2·10<sup>5</sup> 步，q 筆合計可達 4·10<sup>10</sup> 步，會超時。</li><li>這裡使用線段樹搭配懶標記，線段樹是把陣列遞迴對半切分、每個節點記錄一段區間總和的樹，懶標記則是暫存在節點上、尚未下推給子節點的修改。</li><li>懶標記可行的前提是多次修改能合併成一個標記，而且能直接算出一個標記對整段總和的影響。</li><li>位置 i 增加的量 i - a + 1 可以寫成 1·i + (1 - a)，也就是位置 i 的一次函數，係數為 1，常數為 1 - a。</li><li>例如對 [3, 5] 修改時，位置 3、4、5 分別增加 1、2、3，恰好等於 i - 2，也就是係數 1、常數 -2 的一次函數。</li><li>兩個一次函數相加仍然是一次函數，c<sub>1</sub>·i + d<sub>1</sub> 加上 c<sub>2</sub>·i + d<sub>2</sub> 等於 (c<sub>1</sub> + c<sub>2</sub>)·i + (d<sub>1</sub> + d<sub>2</sub>)，因此多次修改可以合併成一組係數與常數。</li><li>每個節點存兩個標記 <code>coefTag</code> 與 <code>constTag</code>，代表節點範圍內的每個位置 i 都還要加上 <code>coefTag * i + constTag</code>。</li><li>函式 <code>applyTag(v, l, r, c, d)</code> 對管理 [l, r] 的節點加上 c·i + d，總和增加 c 乘上 l 到 r 的位置編號總和，再加上 d 乘上區間長度。</li><li>l 到 r 的位置編號總和是等差級數，等於 (l + r)(r - l + 1) / 2，由於 l + r 與 r - l + 1 的和是奇數，兩者必有一個是偶數，因此除以 2 不會有誤差。</li><li>一次函數中的 i 是在整個陣列中的位置，與節點的範圍無關，因此下推時兩個子節點收到的係數與常數跟父節點完全相同，不需要調整。</li><li>兩個標記都是 0 時不需要下推，直接返回可以省下查詢時大量的無用操作。</li><li>修改與查詢都從根節點遞迴，節點範圍完全落在 [a, b] 內就直接套用標記或回傳總和，完全不相交就略過，部分重疊時先下推，再遞迴處理兩個子節點。</li><li>修改完子節點後，用兩個子節點的總和更新自己，讓每個節點的總和都是已經套用自身標記之後的正確值。</li><li>查詢「1 a b」就是呼叫 <code>update(1, 1, n, a, b, 1, 1 - a)</code>，在線段樹上加上係數 1、常數 1 - a 的一次函數。</li><li>總和與兩個標記放在同一個 <code>struct</code> 中，存取一個節點時只需讀取一段連續的記憶體，比分成三個 <code>vector</code> 更快。</li><li>每次修改與查詢在每一層最多走訪 4 個節點，樹高約 18 層，q 筆合計約 2·10<sup>5</sup> × 72 ≈ 1.4·10<sup>7</sup> 次節點走訪，加上建樹的 O(n)，不會超時。</li><li>單一值每次最多增加 2·10<sup>5</sup>，經過 2·10<sup>5</sup> 次修改可達約 4·10<sup>10</sup>，區間總和可達約 4·10<sup>15</sup>，常數標記也會累積到約 -4·10<sup>10</sup>，總和與標記都需使用 <code>long long</code>。</li><li>輸入輸出量大，需關閉同步以加快讀取。</li><li><code>endl</code> 在換行後會強制 flush，也就是立即把輸出緩衝區的內容寫出，輸出多達 2·10<sup>5</sup> 行時反覆 flush 會明顯拖慢速度，最大測資實測多花超過一半的時限，因此輸出查詢結果時改用 <code>"\n"</code>。</li></ul></div>
+        <summary>解題思路 <span class="collapse-tag">約 4 分鐘</span></summary>
+        <div class="collapse-body cses-ideas2">
+<p>逐一修改每次最多 2·10<sup>5</sup> 步，q 筆合計可達 4·10<sup>10</sup> 步，會超時。查詢「1 a b」讓位置 i 增加 i - a + 1，這是位置 i 的一次函數；一次函數相加仍是一次函數，因此可以用線段樹搭配懶標記，每個節點以係數與常數兩個標記記錄整段尚未下推的修改，修改與查詢都只需 O(log n)。</p>
+<h4>增加量是位置的一次函數</h4>
+<p>位置 i 是 [a, b] 中的第 i - a + 1 個值，增加量 i - a + 1 可以寫成 1·i + (1 - a)，也就是係數 1、常數 1 - a 的一次函數。例如對 [3, 5] 修改時，位置 3、4、5 分別增加 1、2、3，恰好等於 i - 2，係數為 1、常數為 -2。查詢「1 a b」對應的呼叫是 <code>update(1, 1, n, a, b, 1, 1 - a)</code>，最後兩個參數就是係數與常數。</p>
+<p>懶標記要求多次修改能合成一個標記，而且標記對整段總和的影響能直接算出，線段樹與懶標記的運作方式見技巧總覽〈<a class="inline-link" href="#c05-segment-tree">線段樹</a>〉〈<a class="inline-link" href="#c05-lazy">懶標記</a>〉。一次函數兩者都滿足：</p>
+<ul><li>合併：c<sub>1</sub>·i + d<sub>1</sub> 加上 c<sub>2</sub>·i + d<sub>2</sub> 等於 (c<sub>1</sub> + c<sub>2</sub>)·i + (d<sub>1</sub> + d<sub>2</sub>)，係數與常數各自相加即可。每個節點存 <code>coefTag</code> 與 <code>constTag</code>，代表範圍內的每個位置 i 都還要加上 <code>coefTag * i + constTag</code>。</li><li>對總和的影響：<code>applyTag(v, l, r, c, d)</code> 對管理 [l, r] 的節點加上 c·i + d，總和增加 c 乘以 l 到 r 的位置編號總和 <code>idxSum</code>，再加上 d 乘以區間長度 r - l + 1。</li></ul>
+<p><code>idxSum</code> 是等差級數 (l + r)(r - l + 1) / 2。l + r 與 r - l + 1 的和 2r + 1 是奇數，兩者必有一個是偶數，乘積一定能被 2 整除，因此除以 2 不會有誤差。</p>
+<p>標記中的 i 指的是位置在整個陣列中的編號，不隨節點的範圍改變，所以下推時兩個子節點收到的係數與常數跟父節點相同，不需要調整，只是各自以自己的 [l, r] 計算 <code>idxSum</code>。</p>
+<h4>範例推演</h4>
+<p>範例的修改「1 1 5」呼叫 <code>update(1, 1, 5, 1, 5, 1, 0)</code>。根節點 [1, 5] 完全落在範圍內，<code>idxSum</code> = (1 + 5) × 5 / 2 = 15，總和由 17 變成 17 + 1 × 15 + 0 × 5 = 32，與第二筆輸出相符；係數 1、常數 0 的標記留在根節點，沒有往下傳。</p>
+<p>若範例之後再加上一筆查詢「2 2 3」，根節點只有部分重疊，標記才會一路下推。每個節點收到同樣的係數 1 與常數 0，各自以自己的範圍計算 <code>idxSum</code>：</p>
+<table><thead><tr><th>節點</th><th>標記來自</th><th><code>idxSum</code></th><th>總和的變化</th></tr></thead><tbody><tr><td>[1, 3]</td><td>[1, 5]</td><td>1 + 2 + 3 = 6</td><td>9 → 15</td></tr><tr><td>[4, 5]</td><td>[1, 5]</td><td>4 + 5 = 9</td><td>8 → 17</td></tr><tr><td>[1, 2]</td><td>[1, 3]</td><td>1 + 2 = 3</td><td>6 → 9</td></tr><tr><td>[3, 3]</td><td>[1, 3]</td><td>3</td><td>3 → 6</td></tr><tr><td>[1, 1]</td><td>[1, 2]</td><td>1</td><td>4 → 5</td></tr><tr><td>[2, 2]</td><td>[1, 2]</td><td>2</td><td>2 → 4</td></tr></tbody></table>
+<p>查詢結果是 [2, 2] 與 [3, 3] 的總和 4 + 6 = 10。修改後的陣列是 [5, 4, 6, 5, 12]，位置 2、3 的總和確實是 10；[4, 5] 與 [1, 1] 收到的標記暫時留在原處。</p>
+<h4>複雜度與實作細節</h4>
+<ul><li>每筆修改或查詢在每一層最多走訪 4 個節點，樹高約 18 層，q 筆合計約 2·10<sup>5</sup> × 72 ≈ 1.4·10<sup>7</sup> 次節點走訪，加上建樹的 O(n)，不會超時。</li><li><code>push</code> 在兩個標記都是 0 時直接返回，省下查詢時大量不必要的下推。</li><li>總和與兩個標記放在同一個 <code>struct</code> 中，存取一個節點只需讀取一段連續的記憶體，比分成三個 <code>vector</code> 更快。</li><li>單一值每次最多增加 2·10<sup>5</sup>，經過 2·10<sup>5</sup> 次修改可達約 4·10<sup>10</sup>，區間總和可達約 4·10<sup>15</sup>；常數標記每次加上 1 - a，會累積到約 -4·10<sup>10</sup>。總和與兩個標記都需使用 <code>long long</code>，見第 01 堂〈<a class="inline-link" href="cses_01_introductory.html#c01-overflow">整數溢位與 <code>long long</code></a>〉。</li><li><code>idxSum</code> 的乘積 (l + r)(r - l + 1) 可達約 4·10<sup>10</sup>，程式寫成 <code>1LL * (l + r) * (r - l + 1) / 2</code>，先轉成 <code>long long</code> 再相乘。</li><li>輸出多達 2·10<sup>5</sup> 行，每行都以 <code>endl</code> 換行會反覆 flush，最大測資實測多花超過一半的時限，因此輸出查詢結果時改用 <code>"\n"</code>，flush 的說明見第 01 堂〈<a class="inline-link" href="cses_01_introductory.html#c01-io">輸入輸出加速與多筆測資</a>〉。</li></ul>
+        </div>
       </details>
       <details class="collapse cses-fold">
         <summary>AC 程式 <span class="collapse-tag">C++ · 83 行</span></summary>
@@ -2072,8 +2548,25 @@ vector&lt;Node&gt; tree;
 15</pre></div></div>
       
       <details class="collapse cses-fold">
-        <summary>解題思路 <span class="collapse-tag">21 個重點</span></summary>
-        <div class="collapse-body"><ul class="cses-ideas"><li>範例中第一筆查詢把陣列 1 複製成陣列 2，之後只修改陣列 2 的位置 2，所以陣列 1 的總和維持 13，陣列 2 的總和變成 15。</li><li>若複製時把整個陣列實際複製一份，每次需要 O(n) 的時間與記憶體，2·10<sup>5</sup> 次複製最多要存 4·10<sup>10</sup> 個值，無法負擔。</li><li>這裡使用持久化線段樹，也就是修改時不覆蓋舊節點、而是建立新節點的線段樹，每個版本都保有自己的根節點，舊版本維持不變。</li><li>線段樹把陣列遞迴對半切分，每個節點記錄一段區間的總和，修改一個位置時，只有從根節點到該葉節點的路徑上 O(log n) 個節點的總和會改變。</li><li>因此單點修改只為這條路徑上的節點建立新副本，新節點不在路徑上的那一側子節點直接指向舊節點，每次修改只新增 O(log n) 個節點。</li><li>修改前後的兩個根節點各自代表一個完整的陣列，兩者共用大部分的節點，但節點建立後就不再被修改，所以兩個版本互不影響。</li><li>有了這個性質，每個陣列只需記錄自己的根節點編號，陣列從 1 開始編號，第 k 個陣列的根存在 <code>root[k - 1]</code>。</li><li>複製第 k 個陣列時，把 <code>root[k - 1]</code> 加到 <code>root</code> 的最後面即可，只需常數時間。</li><li>修改第 k 個陣列時，從 <code>root[k - 1]</code> 出發建立新路徑，再把 <code>root[k - 1]</code> 換成新的根，曾經從它複製出去的陣列仍然指向舊的根，不受影響。</li><li>新節點的編號無法事先決定，不能使用 2v 與 2v+1 的編號規則，因此每個節點用 <code>l</code>、<code>r</code> 記錄左右子節點的編號，所有節點存放在同一個 <code>tree</code> 中。</li><li><code>newNode</code> 把節點加到 <code>tree</code> 的最後面，並回傳 <code>tree.size() - 1</code> 作為新節點的編號。</li><li><code>build</code> 遞迴建立初始陣列的線段樹並回傳根節點編號，葉節點沒有子節點，<code>l</code> 與 <code>r</code> 填 0 即可，因為遞迴到葉節點就會停止，不會用到這兩個值。</li><li><code>update</code> 先遞迴取得包含位置 pos 那一側的新子節點，另一側沿用原本的子節點，再用這兩個子節點建立新的父節點並回傳。</li><li>查詢的做法與一般線段樹相同，從 <code>root[k - 1]</code> 出發，範圍完全落在 [a, b] 內就回傳總和，完全不相交就回傳 0，否則遞迴兩個子節點。</li><li>遞迴時只保存子節點的編號，不保存指向 <code>tree</code> 元素的參考，因為 <code>vector</code> 一旦擴充，舊的參考就會失效。</li><li>初始建樹約需 2n 個節點，每次修改新增的節點數等於樹高加一，n = 2·10<sup>5</sup> 時最多 19 個，因此事先用 <code>reserve</code> 預留 2n + 20q 個節點，避免 <code>vector</code> 反覆擴充。</li><li>每個節點佔 16 位元組，約 4.4·10<sup>6</sup> 個節點共約 70 MB，在 512 MB 的記憶體限制內。</li><li>修改與查詢都是 O(log n)，複製只需常數時間，總時間複雜度為 O(n + q log n)，q 筆合計約 2·10<sup>5</sup> × 72 ≈ 1.4·10<sup>7</sup> 次節點走訪，不會超時。</li><li>單一值最大 10<sup>9</sup>，區間總和可達 2·10<sup>14</sup>，總和需使用 <code>long long</code>。</li><li>輸入輸出量大，需關閉同步以加快讀取。</li><li><code>endl</code> 在換行後會強制 flush，也就是立即把輸出緩衝區的內容寫出，輸出多達 2·10<sup>5</sup> 行時反覆 flush 會明顯拖慢速度，最大測資實測多花超過一半的時限，因此輸出查詢結果時改用 <code>"\n"</code>。</li></ul></div>
+        <summary>解題思路 <span class="collapse-tag">約 4 分鐘</span></summary>
+        <div class="collapse-body cses-ideas2">
+<p>以持久化線段樹保存所有陣列：修改時只為根節點到葉節點的一條路徑建立新節點，其餘節點與舊版本共用。每個陣列只記錄自己的根節點編號，複製陣列只要複製這個編號，修改與查詢都是 O(log n)。</p>
+<h4>共用節點而不複製</h4>
+<p>直接複製整個陣列時，每次複製花費 O(n) 的時間與記憶體，2·10<sup>5</sup> 次複製最多要存放 4·10<sup>10</sup> 個值，無法負擔。複製出來的陣列與原本的陣列一開始完全相同，之後每次修改也只改變一個位置，大部分的資料都可以共用。</p>
+<p>持久化線段樹利用這一點：單點修改只會改變根節點到該葉節點路徑上 O(log n) 個節點的總和，只為這些節點建立新副本，不在路徑上的子節點直接沿用舊節點。節點建立之後不再修改，修改前後的兩個根節點各自代表一個完整的陣列，彼此不受影響，原理與圖解見技巧總覽〈<a class="inline-link" href="#c05-persistent">持久化線段樹</a>〉。</p>
+<h4>每個陣列只記錄根節點</h4>
+<p>陣列從 1 開始編號，第 k 個陣列的根節點編號存在 <code>root[k - 1]</code>，三種查詢的做法如下：</p>
+<ul><li>複製「3 k」：把 <code>root[k - 1]</code> 加到 <code>root</code> 的最後面，只需常數時間。</li><li>修改「1 k a x」：從 <code>root[k - 1]</code> 出發建立新路徑，再把 <code>root[k - 1]</code> 換成新的根。曾經從它複製出去的陣列仍然指向舊的根，不受影響。</li><li>查詢「2 k a b」：從 <code>root[k - 1]</code> 出發，做法與一般線段樹相同，範圍完全落在 [a, b] 內就回傳總和，完全不相交就回傳 0，否則遞迴兩個子節點。</li></ul>
+<h4>節點的編號與存放</h4>
+<p>每個節點以 <code>l</code>、<code>r</code> 記錄左右子節點的編號，所有節點存放在同一個 <code>tree</code> 中，不使用 2v 與 2v + 1 的編號規則，原因與 <code>update</code> 的寫法見技巧總覽〈<a class="inline-link" href="#c05-persistent">持久化線段樹</a>〉。本題的實作細節如下：</p>
+<ul><li><code>newNode</code> 把節點加到 <code>tree</code> 的最後面，回傳 <code>tree.size() - 1</code> 作為新節點的編號，因此編號依建立的順序遞增。</li><li><code>build</code> 遞迴建立初始陣列的線段樹並回傳根節點編號。葉節點沒有子節點，<code>l</code> 與 <code>r</code> 填 0 即可，遞迴到葉節點就會停止，不會用到這兩個值。</li><li>遞迴中只保存子節點的編號，不保存指向 <code>tree</code> 元素的參考，因為 <code>vector</code> 擴充容量時舊的參考會失效。</li></ul>
+<h4>範例推演</h4>
+<p>範例的 n = 5，<code>build</code> 先建好兩個子節點才建立父節點，依序產生節點 0 到 8，根節點是 8，<code>root</code> 一開始是 [8]。各筆查詢的處理如下：</p>
+<table><thead><tr><th>查詢</th><th>動作</th><th><code>root</code></th><th>輸出</th></tr></thead><tbody><tr><td>3 1</td><td>把 <code>root[0]</code> 加到最後面，陣列 2 與陣列 1 共用根節點 8</td><td>[8, 8]</td><td>無</td></tr><tr><td>2 1 1 5</td><td>從 <code>root[0]</code> = 8 查詢 [1, 5]</td><td>[8, 8]</td><td>13</td></tr><tr><td>2 2 1 5</td><td>從 <code>root[1]</code> = 8 查詢 [1, 5]</td><td>[8, 8]</td><td>13</td></tr><tr><td>1 2 2 5</td><td>從 <code>root[1]</code> = 8 出發修改位置 2，新增節點 9 到 12，<code>root[1]</code> 換成 12</td><td>[8, 12]</td><td>無</td></tr><tr><td>2 1 1 5</td><td>從 <code>root[0]</code> = 8 查詢 [1, 5]</td><td>[8, 12]</td><td>13</td></tr><tr><td>2 2 1 5</td><td>從 <code>root[1]</code> = 12 查詢 [1, 5]</td><td>[8, 12]</td><td>15</td></tr></tbody></table>
+<p>修改新增的節點 9、10、11、12 依序負責 [2, 2]、[1, 2]、[1, 3]、[1, 5]，正是根節點到位置 2 的路徑；[1, 1]、[3, 3]、[4, 5] 沿用節點 0、3、7，由兩個版本共用。陣列 1 仍從節點 8 出發，總和維持 13；陣列 2 改從節點 12 出發，位置 2 由 3 變成 5，總和變成 15。</p>
+<h4>複雜度與記憶體</h4>
+<ul><li>修改與查詢都是 O(log n)，複製只需常數時間，總時間複雜度為 O(n + q log n)；q 筆合計約 2·10<sup>5</sup> × 72 ≈ 1.4·10<sup>7</sup> 次節點走訪，不會超時。</li><li>初始建樹約需 2n 個節點，每次修改新增的節點數等於樹高加一，n = 2·10<sup>5</sup> 時最多 19 個，因此事先用 <code>reserve</code> 預留 2n + 20q 個節點，避免 <code>vector</code> 反覆擴充。</li><li>每個節點有兩個 <code>int</code> 與一個 <code>long long</code>，佔 16 位元組，預留的約 4.4·10<sup>6</sup> 個節點共約 70 MB，在 512 MB 的記憶體限制內。</li><li>單一值最大 10<sup>9</sup>，區間總和可達 2·10<sup>14</sup>，總和需使用 <code>long long</code>，見第 01 堂〈<a class="inline-link" href="cses_01_introductory.html#c01-overflow">整數溢位與 <code>long long</code></a>〉。</li><li>輸出多達 2·10<sup>5</sup> 行，每行都以 <code>endl</code> 換行會反覆 flush，最大測資實測多花超過一半的時限，因此輸出查詢結果時改用 <code>"\n"</code>，flush 的說明見第 01 堂〈<a class="inline-link" href="cses_01_introductory.html#c01-io">輸入輸出加速與多筆測資</a>〉。</li></ul>
+        </div>
       </details>
       <details class="collapse cses-fold">
         <summary>AC 程式 <span class="collapse-tag">C++ · 74 行</span></summary>
@@ -2178,8 +2671,35 @@ vector&lt;Node&gt; tree;  <span class="tk-cm">// 所有版本共用的節點</sp
 6</pre></div></div>
       
       <details class="collapse cses-fold">
-        <summary>解題思路 <span class="collapse-tag">27 個重點</span></summary>
-        <div class="collapse-body"><ul class="cses-ideas"><li>範例的第一筆查詢可以使用面額 9、1、2 的硬幣，能湊出 1、2、3，但湊不出 4，因此答案是 4。</li><li>先考慮單一查詢，做法與 Missing Coin Sum 一題的貪心相同，把硬幣由小到大排序，並維護 s，代表目前已經能湊出 1 到 s 的所有金額，一開始 s = 0。</li><li>依序加入面額 c 的硬幣時，若 c ≤ s + 1，原本能湊出的 0 到 s 各加上 c 會得到 c 到 s + c，與原本的範圍相接，因此可以湊出 1 到 s + c 的所有金額。</li><li>若 c &gt; s + 1，之後的硬幣面額都至少是 c，用到其中任何一枚，總和都會超過 s + 1，只用前面的硬幣又最多湊到 s，因此 s + 1 就是答案。</li><li>每筆查詢都排序需要 O(n log n)，q 筆合計約 2·10<sup>5</sup> × 2·10<sup>5</sup> × 18 次運算，會超時，因此需要更快地模擬這個貪心。</li><li>依面額的最高位元把硬幣分組，第 k 組是面額介於 2<sup>k</sup> 到 2<sup>k+1</sup> - 1 的硬幣，面額最大 10<sup>9</sup> &lt; 2<sup>30</sup>，所以 k 從 0 到 29，共 30 組。</li><li>每一組的面額都小於下一組，所以由小到大排序後，硬幣會依照第 0 組、第 1 組、⋯、第 29 組的順序出現，貪心可以改成一次處理一整組。</li><li>假設處理到第 k 組時，面額較小的組已經全部加入，能湊出 1 到 s，若第 k 組在區間內最小的面額大於 s + 1，依照貪心，答案就是 s + 1。</li><li>若第 k 組最小的面額 c 不超過 s + 1，加入後能湊到 s + c，由 s ≥ c - 1 ≥ 2<sup>k</sup> - 1 可得 s + c + 1 ≥ 2<sup>k+1</sup>，同組其他硬幣都小於 2<sup>k+1</sup>，因此整組都能依序加入。</li><li>整組加入時 s 直接加上這一組在區間內的面額總和，因此每一組只需要知道它在區間內的最小面額與面額總和。</li><li>以範例第三筆查詢為例，第 0 組只有 1，加入後 s = 1，第 1 組有兩枚 2，最小面額 2 不超過 s + 1，加入後 s = 5，第 2 組只有 7，大於 s + 1 = 6，因此答案是 6。</li><li>總和用前綴和計算，最小值用稀疏表計算。</li><li>稀疏表是預先算好從每個位置開始、長度為 2 的冪次的區段最小值的表格，查詢時用兩段長度相同、可以重疊的區段蓋住整個範圍，重疊的部分算兩次不影響最小值，因此在常數時間即可得到區間最小值。</li><li>若 30 組各自對整個陣列建稀疏表，需要約 30 × 18 × 2·10<sup>5</sup> 個 <code>int</code>，約 430 MB，記憶體太大。</li><li>每筆查詢都依照第 0 組到第 29 組的順序處理，而且查詢之間互不影響，因此可以交換迴圈順序，外層依序處理每一組，內層處理所有查詢。</li><li>這種先讀入全部查詢再統一處理的方式稱為離線處理，同一時間只需要一組的稀疏表與前綴和，處理完第 k 組就換成下一組重新填寫。</li><li>處理第 k 組時只需要這一組的硬幣，依原本的順序把它們取出排成一列，區間內屬於第 k 組的硬幣，在這一列中恰好是連續的一段。</li><li><code>preCount[i]</code> 記錄前 i 枚硬幣中屬於第 k 組的枚數，程式把查詢改成從 0 開始、左閉右開的區間 [a, b)，也就是包含 a、不包含 b，對應到這一列就是 [<code>preCount[a]</code>, <code>preCount[b]</code>)。</li><li>稀疏表 <code>sp</code> 與前綴和 <code>preSum</code> 都建立在這一列上，<code>lo</code> 等於 <code>hi</code> 代表區間內沒有這一組的硬幣，直接跳過。</li><li>各組的枚數加起來是 n，所以 30 組的稀疏表合計只需要 O(n log n) 的建表時間，比每組都對整個陣列建表快約 30 倍。</li><li>若區間內這一組的最小面額大於 s + 1，就把這筆查詢標記為完成，之後不再更新它的 s，否則 s 加上這一組在區間內的面額總和。</li><li>全部的組處理完後，每筆查詢的答案都是 s + 1，從未被標記完成的查詢代表所有硬幣都能加入，答案是面額總和加一，同樣等於 s + 1。</li><li><code>__lg(x)</code> 回傳 x 的二進位表示中最高位 1 的位置，例如 12 的二進位是 1100，<code>__lg(12)</code> 為 3，硬幣的組別與稀疏表查詢的區段長度都用它計算。</li><li>每一組取出硬幣需要 O(n)，處理查詢需要 O(q)，加上全部建表的 O(n log n)，總計約 30 × 4·10<sup>5</sup> + 18 × 2·10<sup>5</sup> ≈ 1.6·10<sup>7</sup> 次運算，不會超時。</li><li>面額總和最大可達 2·10<sup>5</sup> × 10<sup>9</sup> = 2·10<sup>14</sup>，s 與前綴和都需使用 <code>long long</code>。</li><li>輸入輸出量大，需關閉同步以加快讀取。</li><li><code>endl</code> 在換行後會強制 flush，也就是立即把輸出緩衝區的內容寫出，輸出多達 2·10<sup>5</sup> 行時反覆 flush 會明顯拖慢速度，最大測資實測多花超過一半的時限，因此輸出查詢結果時改用 <code>"\n"</code>。</li></ul></div>
+        <summary>解題思路 <span class="collapse-tag">約 5 分鐘</span></summary>
+        <div class="collapse-body cses-ideas2">
+<p>單一查詢可以用貪心求出答案，但每筆都排序太慢。把面額依二進位最高位元分成 30 組之後，貪心可以一次加入一整組，每一組只需要區間內的最小面額與面額總和，分別以稀疏表與前綴和求出；再交換迴圈順序，外層逐組、內層處理所有查詢，同一時間只保留一組的表格。</p>
+<h4>單一查詢的貪心</h4>
+<p>範例的第一筆查詢可以使用面額 9、1、2 的硬幣，能湊出 1、2、3，但湊不出 4，因此答案是 4。單一查詢的做法與第 02 堂〈<a class="inline-link" href="cses_02_sorting_searching.html#p2183">Missing Coin Sum</a>〉相同：把硬幣由小到大排序，維護 s 代表目前能湊出 1 到 s 的所有金額，一開始 s = 0，依序加入面額 c 的硬幣：</p>
+<ul><li>c ≤ s + 1：原本能湊出的 0 到 s 各加上 c，得到 c 到 s + c，與原本的範圍相接，可湊出的範圍擴大為 1 到 s + c。</li><li>c &gt; s + 1：之後的硬幣面額都至少是 c，用到其中任何一枚，總和都會超過 s + 1；只用前面的硬幣又最多湊到 s，因此 s + 1 就是答案。</li></ul>
+<p>每筆查詢都排序需要 O(n log n)，q 筆合計約 2·10<sup>5</sup> × 2·10<sup>5</sup> × 18 次運算，會超時，因此需要更快地模擬這個貪心。</p>
+<h4>依最高位元分組</h4>
+<p>第 k 組是面額介於 2<sup>k</sup> 到 2<sup>k+1</sup> - 1 的硬幣，也就是二進位最高位的 1 在第 k 位的面額，組別即 <code>__lg(x)</code>。例如 12 的二進位是 1100，<code>__lg(12)</code> 為 3，屬於面額 8 到 15 的第 3 組。面額最大 10<sup>9</sup> &lt; 2<sup>30</sup>，所以 k 從 0 到 29，共 30 組。</p>
+<p>每一組的面額都小於下一組，由小到大排序後，硬幣會依第 0 組、第 1 組、⋯、第 29 組的順序出現，因此貪心可以改成一次處理一整組。處理到第 k 組時，面額較小的組已經全部加入，能湊出 1 到 s：</p>
+<ul><li>第 k 組在區間內最小的面額大於 s + 1：依照貪心，答案就是 s + 1。</li><li>最小的面額 c 不超過 s + 1：加入後能湊到 s + c。由 s ≥ c - 1 ≥ 2<sup>k</sup> - 1 可得 s + c + 1 ≥ 2<sup>k+1</sup>，同組其他硬幣都小於 2<sup>k+1</sup>，因此整組都能依序加入，s 直接加上這一組在區間內的面額總和。</li></ul>
+<p>所以每一組只需要兩個值：區間內這一組的最小面額以稀疏表求出，面額總和以前綴和求出。稀疏表用兩段可以重疊的區段在 O(1) 時間求出區間最小值，見技巧總覽〈<a class="inline-link" href="#c05-sparse-table">稀疏表</a>〉；前綴和見〈<a class="inline-link" href="#c05-prefix-sum">前綴和與差分</a>〉。</p>
+<h4>範例推演</h4>
+<p>範例的面額依序為 2、9、1、2、7，分屬第 1、3、0、1、2 組。下表由上往下逐組處理，每格比較區間內這一組的最小面額與 s + 1，不超過時 s 加上這一組在區間內的面額總和，超過時這筆查詢完成，答案是當時的 s + 1：</p>
+<table><thead><tr><th>組 k</th><th>面額範圍</th><th>這一組的硬幣</th><th>查詢 [2, 4]</th><th>查詢 [4, 4]</th><th>查詢 [1, 5]</th></tr></thead><tbody><tr><td>0</td><td>1</td><td>編號 3 的 1</td><td>1 ≤ 0 + 1，s = 1</td><td>沒有這一組的硬幣</td><td>1 ≤ 0 + 1，s = 1</td></tr><tr><td>1</td><td>2 到 3</td><td>編號 1、4 的 2</td><td>2 ≤ 1 + 1，s = 1 + 2 = 3</td><td>2 &gt; 0 + 1，答案 1</td><td>2 ≤ 1 + 1，s = 1 + 4 = 5</td></tr><tr><td>2</td><td>4 到 7</td><td>編號 5 的 7</td><td>沒有這一組的硬幣</td><td>已完成</td><td>7 &gt; 5 + 1，答案 6</td></tr><tr><td>3</td><td>8 到 15</td><td>編號 2 的 9</td><td>9 &gt; 3 + 1，答案 4</td><td>已完成</td><td>已完成</td></tr></tbody></table>
+<p>第 4 組以後沒有硬幣，三筆查詢的答案依序是 4、1、6，與範例輸出相符。第三筆查詢在第 1 組一次加入兩枚 2，s 由 1 變成 5，正是整組都能加入的情況；接著第 2 組的 7 大於 s + 1 = 6，因此答案是 6。</p>
+<h4>交換迴圈順序</h4>
+<p>若 30 組各自對整個陣列建稀疏表，需要約 30 × 18 × 2·10<sup>5</sup> 個 <code>int</code>，約 430 MB，逼近 512 MB 的記憶體限制。</p>
+<p>每筆查詢都依第 0 組到第 29 組的順序處理，查詢之間又互不影響，因此可以交換迴圈順序：外層依序處理每一組，內層處理所有查詢，也就是範例推演那張表由上往下逐列計算的順序。同一時間只需要一組的稀疏表與前綴和，處理完第 k 組就換成下一組重新填寫。這種先讀入全部查詢、再依方便的順序處理的做法稱為離線處理，見技巧總覽〈<a class="inline-link" href="#c05-offline">離線處理與座標壓縮</a>〉。</p>
+<h4>只取出這一組的硬幣</h4>
+<p>處理第 k 組時，依原本的順序取出這一組的硬幣排成一列，稀疏表 <code>sp</code> 與前綴和 <code>preSum</code> 都建立在這一列上。區間內屬於第 k 組的硬幣，在這一列中恰好是連續的一段，位置用 <code>preCount</code> 換算：<code>preCount[i]</code> 記錄前 i 枚硬幣中屬於第 k 組的枚數。</p>
+<p>程式把查詢改成從 0 開始、左閉右開的區間 [a, b)，也就是包含 a、不包含 b，對應到這一列就是 [<code>preCount[a]</code>, <code>preCount[b]</code>)，程式中記為 [<code>lo</code>, <code>hi</code>)。以範例的第 1 組為例，<code>x[i]</code> 是編號 i + 1 的硬幣：</p>
+<table><thead><tr><th>i</th><th>0</th><th>1</th><th>2</th><th>3</th><th>4</th><th>5</th></tr></thead><tbody><tr><td><code>x[i]</code></td><td>2</td><td>9</td><td>1</td><td>2</td><td>7</td><td></td></tr><tr><td>屬於第 1 組</td><td>是</td><td>否</td><td>否</td><td>是</td><td>否</td><td></td></tr><tr><td><code>preCount[i]</code></td><td>0</td><td>1</td><td>1</td><td>1</td><td>2</td><td>2</td></tr></tbody></table>
+<p>第一筆查詢 [2, 4] 改成 [1, 4) 後，對應到這一列的 [1, 2)，只含 <code>x[3]</code> 這枚 2；第三筆查詢改成 [0, 5)，對應到 [0, 2)，兩枚 2 都在內。接著對每筆尚未完成的查詢：</p>
+<ul><li><code>lo</code> 等於 <code>hi</code>：區間內沒有這一組的硬幣，直接跳過。</li><li>最小面額大於 s + 1：以 <code>done</code> 把這筆查詢標記為完成，之後不再更新它的 s。</li><li>其餘情況：s 加上這一組在區間內的面額總和 <code>preSum[hi] - preSum[lo]</code>。</li></ul>
+<p>全部的組處理完後，每筆查詢的答案都是 s + 1。從未被標記完成的查詢代表所有硬幣都能加入，答案是面額總和加一，同樣等於 s + 1。</p>
+<h4>複雜度與實作細節</h4>
+<ul><li>各組的枚數加起來是 n，所以 30 組的稀疏表合計只需要 O(n log n) 的建表時間，比每組都對整個陣列建表快約 30 倍。<code>sp</code>、<code>preSum</code>、<code>preCount</code> 只配置一次，每一組重新填寫。</li><li>每一組取出硬幣需要 O(n)，處理查詢需要 O(q)，加上全部建表的 O(n log n)，總計約 30 × 4·10<sup>5</sup> + 18 × 2·10<sup>5</sup> ≈ 1.6·10<sup>7</sup> 次運算，不會超時。</li><li>稀疏表查詢時取 j = <code>__lg(hi - lo)</code>，以從 <code>lo</code> 往右與從 <code>hi</code> 往左、長度都是 2<sup>j</sup> 的兩段蓋住 [<code>lo</code>, <code>hi</code>)。</li><li>面額總和最大可達 2·10<sup>5</sup> × 10<sup>9</sup> = 2·10<sup>14</sup>，s 與前綴和都需使用 <code>long long</code>，見第 01 堂〈<a class="inline-link" href="cses_01_introductory.html#c01-overflow">整數溢位與 <code>long long</code></a>〉。</li><li>輸出多達 2·10<sup>5</sup> 行，每行都以 <code>endl</code> 換行會反覆 flush，最大測資實測多花超過一半的時限，因此輸出答案時改用 <code>"\n"</code>，flush 的說明見第 01 堂〈<a class="inline-link" href="cses_01_introductory.html#c01-io">輸入輸出加速與多筆測資</a>〉。</li></ul>
+        </div>
       </details>
       <details class="collapse cses-fold">
         <summary>AC 程式 <span class="collapse-tag">C++ · 55 行</span></summary>
@@ -2249,7 +2769,7 @@ vector&lt;Node&gt; tree;  <span class="tk-cm">// 所有版本共用的節點</sp
     <section id="techniques" class="cses-techniques">
       <span class="section-eyebrow">技巧總覽</span>
       <h2>本章技巧總覽</h2>
-<p>本章的題目都在回答「陣列中某一段」的問題，差別在於陣列會不會被修改、修改的是單點還是一整段，以及查詢的運算能不能抵銷。下表整理本章用到的主要結構，各結構的原理依序在後面各節說明，由靜態查詢開始，逐步進入各種線段樹。</p>
+<p>本章的題目都在回答「陣列中某一段」的問題，差別在於陣列會不會被修改、修改的是單點還是一整段，以及查詢的運算能不能抵銷。總覽只講各種結構與技巧的原理、變化與注意事項，各題的範例推演、證明與圖解寫在該題的解題思路；每一節都可以獨立閱讀，結尾整理本章使用該技巧的題目。下表整理本章用到的主要結構，各結構的原理依序在後面各節說明，由靜態查詢開始，逐步進入各種線段樹。</p>
 <table>
   <thead><tr><th>結構</th><th>建立</th><th>修改</th><th>查詢</th><th>適用的運算</th></tr></thead>
   <tbody>
@@ -2327,7 +2847,7 @@ vector&lt;Node&gt; tree;  <span class="tk-cm">// 所有版本共用的節點</sp
 <text x="281" y="226" font-family="JetBrains Mono, monospace" font-size="12" fill="#ff3d1f" text-anchor="middle">prefix[2] = 5 + 3 = 8</text>
 <text x="450" y="256" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" text-anchor="middle" font-weight="700">a[3] + a[4] + a[5] + a[6] = 34 - 8 = 26</text>
 </svg>
-    <div class="diagram-caption">圖：前 6 個數的總和扣掉前 2 個數的總和，剩下的恰好是第 3 到第 6 個數</div>
+    <div class="diagram-caption">圖：前 6 個數的總和扣掉前 2 個數的總和，剩下的恰好是第 3 到第 6 個數。</div>
   </div>
   <h4>適用條件：運算必須可以抵銷</h4>
   <p>兩個前綴相減之所以成立，是因為加法有反運算：前 a-1 個數在兩個前綴中各出現一次，相減後互相抵銷。任何可以抵銷的運算都能套用同樣的想法。</p>
@@ -2479,7 +2999,7 @@ pre[y][x] = pre[y - <span class="tk-num">1</span>][x] + pre[y][x - <span class="
 <text x="619" y="240" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" text-anchor="middle" font-weight="700">9</text>
 <text x="360" y="282" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" text-anchor="middle" font-weight="700">pre[3][4] - pre[1][4] - pre[3][1] + pre[1][1] = 6 - 1 - 1 + 0 = 4</text>
 </svg>
-    <div class="diagram-caption">圖：左邊紫框是查詢的矩形，橘色虛線是要減去的兩塊，綠色是被減了兩次、需要加回的左上角</div>
+    <div class="diagram-caption">圖：左邊紫框是查詢的矩形，橘色虛線是要減去的兩塊，綠色是被減了兩次、需要加回的左上角。</div>
   </div>
   <h4>複雜度與變形</h4>
   <ul>
@@ -2544,7 +3064,7 @@ pre[y][x] = pre[y - <span class="tk-num">1</span>][x] + pre[y][x - <span class="
 <text x="348" y="196" font-family="JetBrains Mono, monospace" font-size="12" fill="#6b6b7e" text-anchor="middle">[3, 5] 被兩段重複涵蓋</text>
 <text x="360" y="226" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" text-anchor="middle" font-weight="700">查詢 [2, 6]：k = __lg(5) = 2，答案 = min(3, 4) = 3</text>
 </svg>
-    <div class="diagram-caption">圖：查詢 [2, 6] 的長度是 5，k = 2，兩段長度 4 的區間重疊在 [3, 5]，重複取最小值不影響答案</div>
+    <div class="diagram-caption">圖：查詢 [2, 6] 的長度是 5，k = 2，兩段長度 4 的區間重疊在 [3, 5]，重複取最小值不影響答案。</div>
   </div>
   <p>k 可以用 GCC 內建函式 <code>__lg(x)</code> 求得，它回傳 x 的二進位最高位 1 所在的位置，例如 5 的二進位是 101，<code>__lg(5)</code> 為 2。不使用 GCC 時，可以預先算好 <code>lg[1] = 0</code>、<code>lg[i] = lg[i / 2] + 1</code>。</p>
   <h4>複雜度</h4>
@@ -2553,10 +3073,16 @@ pre[y][x] = pre[y - <span class="tk-num">1</span>][x] + pre[y][x - <span class="
   <ul>
     <li>重疊查詢只適用於重複計算不影響結果的運算，例如最小值、最大值、gcd、AND、OR。總和重疊時會重複計算，不能這樣查詢。</li>
     <li>稀疏表不支援修改：位置 p 改變時，第 j 層有 2<sup>j</sup> 個區間包含 p，合計約 2n 個值需要重算。陣列會被修改時改用線段樹，例如 Dynamic Range Minimum Queries。</li>
-    <li>Missing Coin Sum Queries 依面額的最高位元把硬幣分成 30 組，每一組依原本的順序排成一列並各建一張稀疏表，用來求區間內這一組的最小面額。各組的硬幣數合計為 n，全部建表合計仍是 O(n log n)；依序處理每一組、同一時間只保留一組的表格，記憶體只需要一張表的大小。</li>
   </ul>
+  <h4>本章題目</h4>
+  <table>
+    <thead><tr><th>題目</th><th>建表的對象</th><th>查詢</th></tr></thead>
+    <tbody>
+      <tr><td><a href="#p1647">Static Range Minimum Queries</a></td><td>整個陣列</td><td>取兩段長度 2<sup>k</sup> 的區間，答案是兩者的較小值</td></tr>
+      <tr><td><a href="#p2184">Missing Coin Sum Queries</a></td><td>依面額的最高位元分成 30 組，每組只取出自己的硬幣，依原本的順序排成一列</td><td>區間內某一組的最小面額；各組的表格合計仍是 O(n log n)</td></tr>
+    </tbody>
+  </table>
   <div class="callout callout-tip"><div class="callout-icon">i</div><div class="callout-body"><strong>重疊不影響答案</strong>min(x, x) = x，這種重複計算不改變結果的性質稱為冪等。稀疏表能做到 O(1) 查詢，正是因為冪等運算允許兩段區間重疊。</div></div>
-  <p class="cses-related">本章相關題目：<a href="#p1647">Static Range Minimum Queries</a>、<a href="#p2184">Missing Coin Sum Queries</a>。</p>
 </div>
 
 <div class="cses-tech" id="c05-bit">
@@ -2628,7 +3154,7 @@ pre[y][x] = pre[y - <span class="tk-num">1</span>][x] + pre[y][x - <span class="
 <text x="90" y="284" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="end">位置</text>
 <text x="90" y="302" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="end">二進位</text>
 </svg>
-    <div class="diagram-caption">圖：每一條代表 bit[k] 負責的區間，長度是 lowbit(k)；紫色是 sum(7) 加總的三段，橘框是 add(3) 需要更新的三個位置</div>
+    <div class="diagram-caption">圖：每一條代表 bit[k] 負責的區間，長度是 lowbit(k)；紫色是 sum(7) 加總的三段，橘框是 add(3) 需要更新的三個位置。</div>
   </div>
   <h4>查詢前綴和</h4>
   <p>求前 k 個數的總和時，先加上 <code>bit[k]</code>，再把 k 減去 lowbit(k)，跳到前一段區間的結尾，重複到 k 為 0 為止。例如前 7 個數，k 依序為 7 = 111、6 = 110、4 = 100，加上 <code>bit[7]</code>、<code>bit[6]</code>、<code>bit[4]</code>，三段 [7, 7]、[5, 6]、[1, 4] 合起來恰好是 [1, 7]，總和 1 + 10 + 24 = 35。每次減去 lowbit 都會消掉 k 的一個位元 1，因此最多約 log n 步。</p>
@@ -2718,7 +3244,7 @@ pre[y][x] = pre[y - <span class="tk-num">1</span>][x] + pre[y][x - <span class="
 <line x1="622" y1="82" x2="568" y2="144" stroke="#6b6b7e" stroke-width="1.3" marker-end="url(#c05-compress-arr1)"/>
 <text x="406" y="238" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" text-anchor="middle" font-weight="700">壓縮後的陣列：1 0 2 0 3</text>
 </svg>
-    <div class="diagram-caption">圖：每個值換成它在排序去重後的陣列 vals 中的位置，大小順序不變</div>
+    <div class="diagram-caption">圖：每個值換成它在排序去重後的陣列 vals 中的位置，大小順序不變。</div>
   </div>
   <div class="code-block">
     <div class="code-block-header"><span class="code-block-lang">cpp</span><button class="code-copy-btn" type="button">複製</button></div>
@@ -2730,89 +3256,51 @@ vals.<span class="tk-fn">erase</span>(<span class="tk-fn">unique</span>(vals.<sp
   </div>
   <p><code>unique</code> 把相鄰重複的元素只留一個並往前集中，回傳去重後的結尾位置，排序後搭配 <code>erase</code> 刪除該位置之後的元素即可完成去重。壓縮保持大小順序，因此值落在 [a, b] 內的元素，名次也落在一段連續範圍內：<code>lower_bound</code> 找到第一個 ≥ a 的名次，<code>upper_bound</code> 找到第一個 &gt; b 的名次，兩者之間就是答案的範圍，a、b 本身不需要出現在壓縮後的陣列中。</p>
   <p>修改後的新薪水要讀完查詢才知道，所以 Salary Queries 必須先讀入全部查詢再壓縮，這是離線處理最基本的用途：事先知道所有會出現的值。Distinct Values Queries II 同樣把初始值與修改用到的新值一起壓縮。</p>
-  <h4>依右端點排序：Distinct Values Queries</h4>
-  <p>詢問區間 [a, b] 內有幾種不同的值。固定右端點 b 時，對每個值只在它於位置 1 到 b 之間最後一次出現的位置標記 1，其餘位置標記 0。一個值出現在 [a, b] 內，若且唯若它最後一次出現的位置 ≥ a，因此答案等於位置 a 到 b 的標記總和。</p>
-  <p>標記會隨右端點改變，所以把查詢依右端點分組，r 從 1 掃到 n：掃到位置 r 時，若 x<sub>r</sub> 先前出現過，就把它舊的最後出現位置的標記從 1 改成 0，再把位置 r 標記為 1，接著回答所有右端點為 r 的查詢。標記的修改與區間求和用 BIT 處理。以範例 [3, 2, 3, 1, 2] 為例：</p>
-  <table>
-    <thead><tr><th>r</th><th>x<sub>r</sub></th><th>動作</th><th>標記（位置 1～5）</th><th>回答的查詢</th></tr></thead>
-    <tbody>
-      <tr><td>1</td><td>3</td><td>標記位置 1</td><td>1 0 0 0 0</td><td></td></tr>
-      <tr><td>2</td><td>2</td><td>標記位置 2</td><td>1 1 0 0 0</td><td></td></tr>
-      <tr><td>3</td><td>3</td><td>3 先前在位置 1，取消位置 1，標記位置 3</td><td>0 1 1 0 0</td><td>[1, 3] 的總和為 2</td></tr>
-      <tr><td>4</td><td>1</td><td>標記位置 4</td><td>0 1 1 1 0</td><td>[2, 4] 的總和為 3</td></tr>
-      <tr><td>5</td><td>2</td><td>2 先前在位置 2，取消位置 2，標記位置 5</td><td>0 0 1 1 1</td><td>[1, 5] 的總和為 3</td></tr>
-    </tbody>
-  </table>
-  <p>每個位置與每筆查詢各做常數次 BIT 操作，加上座標壓縮的排序，總時間 O((n + q) log n)。</p>
-  <h4>依值排序：Range Interval Queries</h4>
-  <p>詢問位置在 [a, b] 內、值在 [c, d] 內的元素個數。令 f(v) 為位置在 [a, b] 內、值不超過 v 的元素個數，答案就是 f(d) - f(c-1)，每筆查詢拆成兩個只限制上限的子問題。把元素依值由小到大排序，子問題也依上限 v 排序，用一個指標依序把值不超過 v 的元素加入 BIT，也就是在它的位置加 1。處理到上限 v 時，已加入的恰好是所有值不超過 v 的元素，BIT 上位置 a 到 b 的總和就是 f(v)。每個子問題記下所屬查詢的編號與正負號，最後累加回原本的查詢。</p>
+  <h4>依右端點排序</h4>
+  <p>有些查詢在固定右端點之後，答案可以寫成某個資料結構上的區間查詢，但資料結構的內容會隨右端點改變。這時把查詢依右端點分組，r 從 1 掃到 n：掃到位置 r 時先更新資料結構，使它對應到右端點為 r 的狀態，再回答所有右端點為 r 的查詢。右端點往右移一格時，若資料結構只需要常數次單點修改，搭配 BIT 的區間求和，每個位置與每筆查詢各花 O(log n)，總時間 O((n + q) log n)。</p>
+  <h4>依值排序</h4>
+  <p>查詢同時限制位置與值時，例如位置在 [a, b] 內、值在 [c, d] 內的元素個數，可以把值當成處理的順序。令 f(v) 為位置在 [a, b] 內、值不超過 v 的元素個數，答案就是 f(d) - f(c-1)，每筆查詢拆成兩個只限制上限的子問題。把元素依值由小到大排序，子問題也依上限 v 排序，用一個指標依序把值不超過 v 的元素加入 BIT，也就是在它的位置加 1。處理到上限 v 時，已加入的恰好是所有值不超過 v 的元素，BIT 上位置 a 到 b 的總和就是 f(v)。每個子問題記下所屬查詢的編號與正負號，最後累加回原本的查詢。</p>
   <h4>其他處理順序</h4>
   <ul>
     <li><strong>依左端點由右往左掃描</strong>：Visible Buildings Queries 與 Increasing Array Queries 把查詢依左端點分組，由右往左維護單調堆疊，見<a href="#c05-mono-stack">下一節</a>。</li>
     <li><strong>交換迴圈順序</strong>：Missing Coin Sum Queries 的每筆查詢都要依序處理 30 組硬幣。把「每筆查詢處理 30 組」改成「每一組處理所有查詢」之後，同一時間只需要一組的稀疏表與前綴和。</li>
   </ul>
+  <h4>本章題目</h4>
+  <table>
+    <thead><tr><th>題目</th><th>處理方式</th><th>關鍵</th></tr></thead>
+    <tbody>
+      <tr><td><a href="#p1144">Salary Queries</a></td><td>先讀入全部查詢，再座標壓縮</td><td>初始薪水與修改後的新薪水一起壓縮，BIT 以名次為索引統計人數</td></tr>
+      <tr><td><a href="#p3356">Distinct Values Queries II</a></td><td>先讀入全部查詢，再座標壓縮</td><td>初始值與修改用到的新值一起壓縮</td></tr>
+      <tr><td><a href="#p1734">Distinct Values Queries</a></td><td>依右端點排序</td><td>每個值只在最後一次出現的位置標記 1，答案是區間內的標記總和</td></tr>
+      <tr><td><a href="#p3163">Range Interval Queries</a></td><td>依值排序</td><td>每筆查詢拆成 f(d) 與 f(c-1) 兩個子問題</td></tr>
+      <tr><td><a href="#p3304">Visible Buildings Queries</a></td><td>依左端點由右往左掃描</td><td>處理完位置 a 的單調堆疊後，回答左端點為 a 的查詢</td></tr>
+      <tr><td><a href="#p2416">Increasing Array Queries</a></td><td>依左端點由右往左掃描</td><td>同上，另外維護與堆疊同步的累加陣列</td></tr>
+      <tr><td><a href="#p2184">Missing Coin Sum Queries</a></td><td>交換迴圈順序</td><td>外層依序處理 30 組硬幣，同一時間只保留一組的稀疏表與前綴和</td></tr>
+    </tbody>
+  </table>
   <div class="callout callout-info"><div class="callout-icon">i</div><div class="callout-body"><strong>離線處理的前提</strong>查詢之間沒有依賴，也就是後面的查詢不需要用到前面查詢的答案。題目若規定以上一筆答案解碼下一筆查詢，稱為強制線上，這時只能使用線上的資料結構，例如持久化線段樹。</div></div>
-  <p class="cses-related">本章相關題目：<a href="#p1144">Salary Queries</a>、<a href="#p3163">Range Interval Queries</a>、<a href="#p1734">Distinct Values Queries</a>、<a href="#p3356">Distinct Values Queries II</a>、<a href="#p3304">Visible Buildings Queries</a>、<a href="#p2416">Increasing Array Queries</a>、<a href="#p2184">Missing Coin Sum Queries</a>。</p>
 </div>
 
 <div class="cses-tech" id="c05-mono-stack">
   <h3>單調堆疊與前綴最大值</h3>
-  <p>Visible Buildings Queries 與 Increasing Array Queries 都與「從位置 a 開始的前綴最大值」有關。從 a 往右掃描時，前綴最大值只在遇到比目前最大值更大的元素時改變，這些刷新最大值的位置構成一條鏈：a、a 右邊第一個比 x<sub>a</sub> 大的位置、再往右第一個更大的位置，以此類推。</p>
-  <ul>
-    <li>Visible Buildings Queries：只保留 [a, b] 內的建築時，看得見的建築恰好是刷新最大值的建築，答案是鏈上編號不超過 b 的位置個數。</li>
-    <li>Increasing Array Queries：子陣列的每個元素都要補到前綴最大值，答案是前綴最大值的總和減去元素總和，而前綴最大值在鏈上相鄰兩個位置之間保持不變。</li>
-  </ul>
+  <p>有些查詢與「從位置 a 開始的前綴最大值」有關。從 a 往右掃描時，前綴最大值只在遇到比目前最大值更大的元素時改變，這些刷新最大值的位置構成一條鏈：a、a 右邊第一個比 x<sub>a</sub> 大的位置、再往右第一個更大的位置，以此類推。前綴最大值在鏈上相鄰兩個位置之間保持不變，因此「位置 a 到 b 之間有幾個刷新位置」「從 a 到 b 的前綴最大值總和」這類查詢，都只需要知道這條鏈。</p>
   <p>每筆查詢都沿著鏈逐一往右走時，最壞每筆 O(n)，q 筆合計達 10<sup>10</sup> 次以上，會超時。</p>
   <h4>由右往左維護單調堆疊</h4>
-  <p>單調堆疊是內部元素保持單調順序的堆疊。a 從 n 往 1 處理：先把堆疊中值 ≤ x<sub>a</sub> 的位置全部彈出，再把 a 放上頂端。被彈出的位置被 x<sub>a</sub> 擋住，從 a 或更左邊出發時都不會再刷新最大值，之後不再需要。彈出之後 a 正下方的元素，就是 a 右邊第一個比 x<sub>a</sub> 大的位置，因此堆疊由頂端往底部依序是 a、a 的下一個刷新位置、再下一個刷新位置⋯⋯，恰好就是從 a 出發的整條鏈。以 Visible Buildings Queries 的範例高度 [4, 1, 2, 2, 3] 為例：</p>
+  <p>單調堆疊是內部元素保持單調順序的堆疊。a 從 n 往 1 處理：先把堆疊中值 ≤ x<sub>a</sub> 的位置全部彈出，再把 a 放上頂端。被彈出的位置被 x<sub>a</sub> 擋住，從 a 或更左邊出發時都不會再刷新最大值，之後不再需要。彈出之後 a 正下方的元素，就是 a 右邊第一個比 x<sub>a</sub> 大的位置，因此堆疊由頂端往底部依序是 a、a 的下一個刷新位置、再下一個刷新位置⋯⋯，恰好就是從 a 出發的整條鏈。以 [5, 3, 7, 9, 6, 4, 1, 8] 為例，a 從 8 處理到 1：</p>
   <table>
-    <thead><tr><th>a</th><th>h<sub>a</sub></th><th>彈出的位置</th><th>堆疊（頂端到底部）</th><th>回答的查詢</th></tr></thead>
+    <thead><tr><th>a</th><th>x<sub>a</sub></th><th>彈出的位置</th><th>堆疊中的位置（頂端到底部）</th><th>對應的值</th></tr></thead>
     <tbody>
-      <tr><td>5</td><td>3</td><td>無</td><td>5</td><td></td></tr>
-      <tr><td>4</td><td>2</td><td>無</td><td>4、5</td><td></td></tr>
-      <tr><td>3</td><td>2</td><td>4，高度 2 ≤ 2</td><td>3、5</td><td>[3, 4]：只有 3 ≤ 4，答案 1</td></tr>
-      <tr><td>2</td><td>1</td><td>無</td><td>2、3、5</td><td>[2, 5]：三個都 ≤ 5，答案 3</td></tr>
-      <tr><td>1</td><td>4</td><td>2、3、5</td><td>1</td><td>[1, 5]：答案 1</td></tr>
+      <tr><td>8</td><td>8</td><td>無</td><td>8</td><td>8</td></tr>
+      <tr><td>7</td><td>1</td><td>無</td><td>7、8</td><td>1、8</td></tr>
+      <tr><td>6</td><td>4</td><td>7，值 1 ≤ 4</td><td>6、8</td><td>4、8</td></tr>
+      <tr><td>5</td><td>6</td><td>6，值 4 ≤ 6</td><td>5、8</td><td>6、8</td></tr>
+      <tr><td>4</td><td>9</td><td>5、8，值 6、8 都 ≤ 9</td><td>4</td><td>9</td></tr>
+      <tr><td>3</td><td>7</td><td>無</td><td>3、4</td><td>7、9</td></tr>
+      <tr><td>2</td><td>3</td><td>無</td><td>2、3、4</td><td>3、7、9</td></tr>
+      <tr><td>1</td><td>5</td><td>2，值 3 ≤ 5</td><td>1、3、4</td><td>5、7、9</td></tr>
     </tbody>
   </table>
-  <div class="diagram">
-<svg viewBox="0 0 720 262" xmlns="http://www.w3.org/2000/svg" aria-label="高度 4、1、2、2、3 的建築，從建築 2 出發的前綴最大值鏈是 2、3、5，以及此時的堆疊">
-<defs>
-<marker id="c05-mono-arr1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto"><path d="M 0 0 L 10 5 L 0 10 z" fill="#7c3aed"/></marker>
-</defs>
-<line x1="50" y1="206" x2="530" y2="206" stroke="#6b6b7e" stroke-width="1.2"/>
-<rect x="70" y="86" width="60" height="120" rx="3" fill="#fafaf8" stroke="#6b6b7e" stroke-width="1.2" stroke-dasharray="5 4"/>
-<text x="100" y="79" font-family="JetBrains Mono, monospace" font-size="12" fill="#6b6b7e" text-anchor="middle">h=4</text>
-<text x="100" y="224" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" text-anchor="middle" font-weight="700">1</text>
-<rect x="162" y="176" width="60" height="30" rx="3" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.8"/>
-<text x="192" y="169" font-family="JetBrains Mono, monospace" font-size="12" fill="#0a0a0f" text-anchor="middle">h=1</text>
-<text x="192" y="224" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" text-anchor="middle" font-weight="700">2</text>
-<rect x="254" y="146" width="60" height="60" rx="3" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.8"/>
-<text x="284" y="139" font-family="JetBrains Mono, monospace" font-size="12" fill="#0a0a0f" text-anchor="middle">h=2</text>
-<text x="284" y="224" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" text-anchor="middle" font-weight="700">3</text>
-<rect x="346" y="146" width="60" height="60" rx="3" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
-<text x="376" y="139" font-family="JetBrains Mono, monospace" font-size="12" fill="#0a0a0f" text-anchor="middle">h=2</text>
-<text x="376" y="224" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" text-anchor="middle" font-weight="700">4</text>
-<rect x="438" y="116" width="60" height="90" rx="3" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.8"/>
-<text x="468" y="109" font-family="JetBrains Mono, monospace" font-size="12" fill="#0a0a0f" text-anchor="middle">h=3</text>
-<text x="468" y="224" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" text-anchor="middle" font-weight="700">5</text>
-<text x="100" y="242" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">不在 [2, 5]</text>
-<text x="376" y="242" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">被擋住</text>
-<path d="M 198 154 Q 238 112 280 124" fill="none" stroke="#7c3aed" stroke-width="2" marker-end="url(#c05-mono-arr1)"/>
-<path d="M 290 124 Q 376 48 464 94" fill="none" stroke="#7c3aed" stroke-width="2" marker-end="url(#c05-mono-arr1)"/>
-<text x="600" y="46" font-family="Syne, sans-serif" font-size="13" fill="#0a0a0f" text-anchor="middle">a = 2 時的堆疊</text>
-<rect x="610" y="62" width="64" height="30" rx="4" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.5"/>
-<text x="642" y="82" font-family="JetBrains Mono, monospace" font-size="12" fill="#0a0a0f" text-anchor="middle" font-weight="700">建築 2</text>
-<rect x="610" y="96" width="64" height="30" rx="4" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.5"/>
-<text x="642" y="116" font-family="JetBrains Mono, monospace" font-size="12" fill="#0a0a0f" text-anchor="middle" font-weight="700">建築 3</text>
-<rect x="610" y="130" width="64" height="30" rx="4" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.5"/>
-<text x="642" y="150" font-family="JetBrains Mono, monospace" font-size="12" fill="#0a0a0f" text-anchor="middle" font-weight="700">建築 5</text>
-<text x="602" y="82" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="end">頂端</text>
-<text x="602" y="150" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="end">底部</text>
-<text x="642" y="184" font-family="JetBrains Mono, monospace" font-size="12" fill="#7c3aed" text-anchor="middle" font-weight="700">鏈：2 → 3 → 5</text>
-</svg>
-    <div class="diagram-caption">圖：從建築 2 往右，前綴最大值依序在建築 2、3、5 刷新；建築 4 與建築 3 一樣高，看不見</div>
-  </div>
+  <p>堆疊中對應的值由頂端往底部嚴格遞增。例如 a = 1 時堆疊是位置 1、3、4，從位置 1 往右的前綴最大值依序是 5、5、7、9、9、9、9、9，恰好在位置 1、3、4 刷新。</p>
   <h4>回答查詢</h4>
   <p>把查詢依左端點分組，處理完位置 a 的堆疊後，立刻回答所有左端點為 a 的查詢，這是依左端點排序的離線處理。堆疊由頂端往底部的位置遞增，編號不超過 b 的位置集中在頂端的一段，可以用二分搜求出這段的長度，二分搜是在有序序列上每次把範圍縮小一半的搜尋方法。以 <code>vector</code> 實作堆疊時尾端是頂端，位置由前往後遞減，<code>lower_bound</code> 搭配 <code>greater&lt;int&gt;()</code> 可以在遞減序列中找到第一個 ≤ b 的位置：</p>
   <div class="code-block">
@@ -2820,21 +3308,28 @@ vals.<span class="tk-fn">erase</span>(<span class="tk-fn">unique</span>(vals.<sp
 <pre><code><span class="tk-cm">// 堆疊中的位置由前往後遞減，找出不超過 b 的那一段有幾個</span>
 <span class="tk-kw">int</span> len = st.<span class="tk-fn">end</span>() - <span class="tk-fn">lower_bound</span>(st.<span class="tk-fn">begin</span>(), st.<span class="tk-fn">end</span>(), b, greater&lt;<span class="tk-kw">int</span>&gt;());</code></pre>
   </div>
-  <p>Increasing Array Queries 另外維護一個與堆疊同步放入與彈出的陣列 <code>acc</code>。鏈上每個位置負責從自己到下一個刷新位置的前一格，貢獻是值乘以長度，<code>acc[j]</code> 記錄堆疊底部到第 j 個元素的貢獻總和。查詢時以二分搜找出包含 b 的那一段，完整落在 [a, b] 內的各段用 <code>acc</code> 相減求出，包含 b 的那一段只算到 b，最後減去以前綴和求出的區間總和。</p>
+  <p>需要鏈上某一段的總和時，另外維護一個與堆疊同步放入與彈出的累加陣列 <code>acc</code>：放入一個位置時，<code>acc</code> 的新值等於它下方元素的 <code>acc</code> 加上這個位置的貢獻。例如求前綴最大值的總和時，鏈上每個位置負責從自己到下一個刷新位置的前一格，貢獻是值乘以長度。每個位置的貢獻只由它下方的元素決定，彈出頂端不會改變下方元素的 <code>acc</code>，因此鏈上連續一段的總和可以用兩個 <code>acc</code> 相減求出。</p>
   <h4>複雜度</h4>
   <p>每個位置最多放入與彈出堆疊各一次，維護堆疊共 O(n)；每筆查詢一次二分搜 O(log n)，總時間 O(n + q log n)。</p>
+  <h4>本章題目</h4>
+  <table>
+    <thead><tr><th>題目</th><th>與鏈的關係</th><th>回答查詢</th></tr></thead>
+    <tbody>
+      <tr><td><a href="#p3304">Visible Buildings Queries</a></td><td>看得見的建築恰好是刷新最大值的建築</td><td>以二分搜求出堆疊中編號不超過 b 的位置個數</td></tr>
+      <tr><td><a href="#p2416">Increasing Array Queries</a></td><td>每個元素都要補到前綴最大值，答案是前綴最大值總和減去區間總和</td><td>以二分搜找出包含 b 的那一段，其餘各段用 <code>acc</code> 相減</td></tr>
+    </tbody>
+  </table>
   <div class="callout callout-warn"><div class="callout-icon">!</div><div class="callout-body"><strong>相等的值要不要彈出</strong>兩題都把值 ≤ x<sub>a</sub> 的位置彈出：與前面最高建築一樣高的建築看不見，相等的值也不會改變前綴最大值。題意若改成「不低於前面所有建築就看得見」，彈出的條件要改成 &lt;。</div></div>
-  <p class="cses-related">本章相關題目：<a href="#p3304">Visible Buildings Queries</a>、<a href="#p2416">Increasing Array Queries</a>。</p>
 </div>
 
 <div class="cses-tech" id="c05-binary-lifting">
   <h3>倍增</h3>
-  <p>Movie Festival Queries 的每筆查詢是一次貪心：從抵達時間 a 開始，每次在開始時間不早於目前時間的電影中選最早結束的一部，問在離開時間 b 之前最多能看幾部。貪心的每一步只由目前時間 t 決定，令 next(t) 為開始時間 ≥ t 的電影中最早的結束時間，答案就是從 a 出發反覆套用 next，在時間不超過 b 的前提下最多能走幾步。逐步模擬最壞每筆 O(n)，q 筆共 4·10<sup>10</sup> 次，會超時。</p>
+  <p>有些問題可以看成從起點出發、反覆走到下一步，而且下一步只由目前所在的位置 t 決定，記為 next(t)。查詢若問在不超過 b 的前提下最多能走幾步，或走 k 步之後到達哪裡，逐步模擬最壞每筆 O(n)，q 筆共 4·10<sup>10</sup> 次，會超時。例如 Movie Festival Queries 的貪心每次在目前時間之後選最早結束的電影，下一步只由目前時間決定。</p>
   <h4>跳 2<sup>k</sup> 步的表格</h4>
-  <p>倍增是預先算出每個起點跳 2<sup>k</sup> 步之後的位置。令 <code>up[t][k]</code> 為從時間 t 連續跳 2<sup>k</sup> 步之後的時間，則 <code>up[t][0]</code> 就是 next(t)。跳 2<sup>k</sup> 步等於先跳 2<sup>k-1</sup> 步、再跳 2<sup>k-1</sup> 步，因此 <code>up[t][k] = up[up[t][k - 1]][k - 1]</code>。</p>
-  <p>next(t) 可以由大到小計算：先把每部電影的結束時間記在它的開始時間上並取最小值，再令 <code>up[t][0]</code> 為它與 <code>up[t + 1][0]</code> 的較小值。沒有電影可看時設為 M + 1，M 是時間的最大值，並讓 M + 1 跳到自己，這個值大於任何離開時間，不會被採用。t 由大到小計算時，<code>up[t][k]</code> 用到的時間都比 t 大，已經算好，所以後綴最小值與倍增表可以在同一個迴圈內完成。</p>
+  <p>倍增是預先算出每個起點跳 2<sup>k</sup> 步之後的位置。令 <code>up[t][k]</code> 為從 t 連續跳 2<sup>k</sup> 步之後到達的位置，則 <code>up[t][0]</code> 就是 next(t)。跳 2<sup>k</sup> 步等於先跳 2<sup>k-1</sup> 步、再跳 2<sup>k-1</sup> 步，因此 <code>up[t][k] = up[up[t][k - 1]][k - 1]</code>。</p>
+  <p>沒有下一步時，讓 next 指向一個哨兵，也就是大於所有界限、而且跳到自己的值，跳到哨兵的那一步一定超過界限，不會被採用，查詢時不需要特判。建表的順序要保證用到的值已經算好：若 next(t) 一定大於 t，讓 t 由大到小計算，<code>up[t][k]</code> 用到的起點都比 t 大，整張表可以在同一個迴圈內填完；一般情況則先算完第 k-1 層，再算第 k 層。</p>
   <h4>從高位往低位決定步數</h4>
-  <p>查詢時 k 從大到小嘗試：若跳 2<sup>k</sup> 步之後仍不超過 b，就跳過去並讓答案加上 2<sup>k</sup>，否則不跳。每跳一步時間都嚴格變大，能跳 m 步時一定也能跳更少步，因此最多步數的二進位表示可以從最高位元開始逐位決定，原理與二分搜相同。下圖的鏈上最多能走 6 步，6 的二進位是 110，依序決定跳 8 步不行、跳 4 步可以、跳 2 步可以、跳 1 步不行：</p>
+  <p>查詢時 k 從大到小嘗試：若跳 2<sup>k</sup> 步之後仍不超過 b，就跳過去並讓答案加上 2<sup>k</sup>，否則不跳。每跳一步 t 都嚴格變大，能跳 m 步時一定也能跳更少步，因此最多步數的二進位表示可以從最高位元開始逐位決定，原理與二分搜相同。下圖的鏈上最多能走 6 步，6 的二進位是 110，依序決定跳 8 步不行、跳 4 步可以、跳 2 步可以、跳 1 步不行：</p>
   <div class="diagram">
 <svg viewBox="0 0 720 238" xmlns="http://www.w3.org/2000/svg" aria-label="在一條依序前進的鏈上，從起點先跳 4 步再跳 2 步，第 7 步會超過 b，因此答案是 6">
 <defs>
@@ -2891,7 +3386,7 @@ vals.<span class="tk-fn">erase</span>(<span class="tk-fn">unique</span>(vals.<sp
 <text x="588" y="212" font-family="JetBrains Mono, monospace" font-size="11" fill="#ff3d1f" text-anchor="middle">再跳 1 步會到 16，不跳</text>
 <text x="300" y="226" font-family="JetBrains Mono, monospace" font-size="13" fill="#7c3aed" text-anchor="middle" font-weight="700">答案 = 4 + 2 = 6</text>
 </svg>
-    <div class="diagram-caption">圖：最多能走的步數 6 = 4 + 2，k 從大到小嘗試，跳完不超過 b = 15 才跳</div>
+    <div class="diagram-caption">圖：最多能走的步數 6 = 4 + 2，k 從大到小嘗試，跳完不超過 b = 15 才跳。</div>
   </div>
   <div class="code-block">
     <div class="code-block-header"><span class="code-block-lang">cpp</span><button class="code-copy-btn" type="button">複製</button></div>
@@ -2904,18 +3399,19 @@ vals.<span class="tk-fn">erase</span>(<span class="tk-fn">unique</span>(vals.<sp
     }
 }</code></pre>
   </div>
-  <p>以題目範例為例，電影為 [2, 5]、[6, 10]、[4, 7]、[9, 10]。為了方便列表，這裡把 M 設為 10，下表列出 t = 1 到 11 的倍增表：</p>
+  <p>下表是圖中這條鏈的倍增表，起點只列出鏈上的 9 個值，∞ 代表跳到哨兵：</p>
   <table>
-    <thead><tr><th>t</th><th>1</th><th>2</th><th>3</th><th>4</th><th>5</th><th>6</th><th>7</th><th>8</th><th>9</th><th>10</th><th>11</th></tr></thead>
+    <thead><tr><th>t</th><th>1</th><th>3</th><th>4</th><th>7</th><th>9</th><th>12</th><th>13</th><th>16</th><th>18</th></tr></thead>
     <tbody>
-      <tr><td><code>up[t][0]</code></td><td>5</td><td>5</td><td>7</td><td>7</td><td>10</td><td>10</td><td>10</td><td>10</td><td>10</td><td>11</td><td>11</td></tr>
-      <tr><td><code>up[t][1]</code></td><td>10</td><td>10</td><td>10</td><td>10</td><td>11</td><td>11</td><td>11</td><td>11</td><td>11</td><td>11</td><td>11</td></tr>
-      <tr><td><code>up[t][2]</code></td><td>11</td><td>11</td><td>11</td><td>11</td><td>11</td><td>11</td><td>11</td><td>11</td><td>11</td><td>11</td><td>11</td></tr>
+      <tr><td><code>up[t][0]</code></td><td>3</td><td>4</td><td>7</td><td>9</td><td>12</td><td>13</td><td><strong>16</strong></td><td>18</td><td>∞</td></tr>
+      <tr><td><code>up[t][1]</code></td><td>4</td><td>7</td><td>9</td><td>12</td><td><strong>13</strong></td><td>16</td><td>18</td><td>∞</td><td>∞</td></tr>
+      <tr><td><code>up[t][2]</code></td><td><strong>9</strong></td><td>12</td><td>13</td><td>16</td><td>18</td><td>∞</td><td>∞</td><td>∞</td><td>∞</td></tr>
+      <tr><td><code>up[t][3]</code></td><td><strong>18</strong></td><td>∞</td><td>∞</td><td>∞</td><td>∞</td><td>∞</td><td>∞</td><td>∞</td><td>∞</td></tr>
     </tbody>
   </table>
-  <p>查詢 a = 2、b = 10 時，<code>up[2][2] = 11</code> 超過 10，不跳；<code>up[2][1] = 10</code> 不超過 10，跳過去，答案加 2；<code>up[10][0] = 11</code> 超過 10，不跳。答案為 2，與範例相同。</p>
+  <p>圖中的查詢從 t = 1 出發，依序檢查 <code>up[1][3]</code> = 18、<code>up[1][2]</code> = 9、<code>up[9][1]</code> = 13、<code>up[13][0]</code> = 16，也就是表中的粗體數字。其中只有 9 與 13 不超過 b = 15，因此跳了 4 + 2 = 6 步。</p>
   <h4>複雜度與記憶體</h4>
-  <p>表格大小是起點數乘以層數。Movie Festival Queries 以時間當起點，時間最大 10<sup>6</sup>；答案最多 n ≤ 2·10<sup>5</sup> &lt; 2<sup>18</sup>，因此 18 層即可。表格約 1.8·10<sup>7</sup> 個 <code>int</code>，約 72 MB，建表 18 × 10<sup>6</sup> 次運算，每筆查詢 18 步。</p>
+  <p>表格大小是起點數乘以層數。最多需要跳 m 步時，取滿足 2<sup>K</sup> &gt; m 的 K 層即可，建表 O(起點數 × K)，每筆查詢 O(K)。起點數很多時表格也很大，例如 10<sup>6</sup> 個起點、18 層的 <code>int</code> 表格約 72 MB，需要事先估算記憶體。</p>
   <h4>其他用途</h4>
   <ul>
     <li>稀疏表的 <code>sp[j][i]</code> 也是倍增：長度 2<sup>j</sup> 的區間由兩段長度 2<sup>j-1</sup> 的區間合成。</li>
@@ -3009,7 +3505,7 @@ vals.<span class="tk-fn">erase</span>(<span class="tk-fn">unique</span>(vals.<sp
 <text x="640" y="286.1" font-family="JetBrains Mono, monospace" font-size="14" fill="#0a0a0f" text-anchor="middle" font-weight="700">8</text>
 <text x="609" y="245" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="start">#15</text>
 </svg>
-    <div class="diagram-caption">圖：每個節點標示負責的區間與總和，左上角是節點編號；紫色是查詢 [2, 7] 取用的 4 個節點，3 + 16 + 10 + 1 = 30</div>
+    <div class="diagram-caption">圖：每個節點標示負責的區間與總和，左上角是節點編號；紫色是查詢 [2, 7] 取用的 4 個節點，3 + 16 + 10 + 1 = 30。</div>
   </div>
   <h4>區間查詢：拆成 O(log n) 個節點</h4>
   <p>任何區間 [a, b] 都能拆成線段樹上幾個互不重疊的節點區間，合併這些節點的值即為答案。上圖中 [2, 7] 拆成 [2, 2]、[3, 4]、[5, 6]、[7, 7] 四個節點，總和 3 + 16 + 10 + 1 = 30。每一層最多取用兩個節點，因此每筆查詢最多約 2 log n 個節點。</p>
@@ -3040,105 +3536,114 @@ vals.<span class="tk-fn">erase</span>(<span class="tk-fn">unique</span>(vals.<sp
   <h4>複雜度</h4>
   <p>建樹 O(n)，每次修改與查詢 O(log n)，記憶體 O(n)。n、q 為 2·10<sup>5</sup> 時，q 次操作約 3.6·10<sup>6</sup> 次節點運算。</p>
   <h4>把問題轉成區間最值</h4>
+  <p>不少題目表面上不是區間最值，經過轉化才能交給線段樹。常見的轉化有兩種：</p>
   <ul>
-    <li><strong>Pizzeria Queries</strong>：價格 p<sub>a</sub> + |a - k| 的絕對值依 a 在 k 的左右兩側展開。a ≤ k 時價格為 (p<sub>a</sub> - a) + k，a ≥ k 時為 (p<sub>a</sub> + a) - k，k 對所有 a 都相同，因此開兩棵最小值線段樹，分別存 p<sub>a</sub> - a 與 p<sub>a</sub> + a，查詢 [1, k] 與 [k, n] 的最小值。</li>
-    <li><strong>Distinct Values Queries II</strong>：令 p<sub>i</sub> 為 i 之前最近一個與 x<sub>i</sub> 同值的位置，沒有則為 0。區間 [a, b] 內的值全部相異，若且唯若 p<sub>a</sub>, …, p<sub>b</sub> 的最大值小於 a，於是問題變成單點修改、區間最大值。修改一個位置最多改變三個 p：它自己、它在舊值中的下一個同值位置、它在新值中的下一個同值位置。每個值以一個 <code>set</code> 存放所有位置，即可在 O(log n) 時間找到前後的同值位置。</li>
+    <li><strong>展開絕對值</strong>：式子含有 |a - k| 時，依 a 在 k 的左側或右側分開處理，絕對值分別展開成 k - a 與 a - k。只與 k 有關的項對所有 a 都相同，可以移到最值之外，每一側各用一棵線段樹維護只與 a 有關的部分。</li>
+    <li><strong>定義輔助值</strong>：為每個位置定義一個輔助值，把原本的條件改寫成「區間最大值或最小值是否超過某個界限」。陣列被修改時，只需要對輔助值改變的位置做單點修改。</li>
   </ul>
+  <h4>本章題目</h4>
+  <table>
+    <thead><tr><th>題目</th><th>節點存的值</th><th>查詢</th></tr></thead>
+    <tbody>
+      <tr><td><a href="#p1649">Dynamic Range Minimum Queries</a></td><td>區間最小值</td><td>單點修改、區間最小值，使用由下往上的寫法</td></tr>
+      <tr><td><a href="#p2206">Pizzeria Queries</a></td><td>兩棵樹分別存 p<sub>a</sub> - a 與 p<sub>a</sub> + a 的最小值</td><td>展開絕對值，查詢 [1, k] 與 [k, n] 的最小值，再各自加上 k、減去 k</td></tr>
+      <tr><td><a href="#p3356">Distinct Values Queries II</a></td><td>p<sub>i</sub> 的最大值，p<sub>i</sub> 是 i 之前最近一個同值的位置</td><td>[a, b] 內 p 的最大值小於 a 時，值全部相異</td></tr>
+    </tbody>
+  </table>
   <div class="callout callout-warn"><div class="callout-icon">!</div><div class="callout-body"><strong>補上的節點必須不影響答案</strong>補上的葉節點與不相交時回傳的值，都要選擇不影響答案的值：總和用 0、最小值用 <code>INT_MAX</code>、最大值用不會被選到的值。Hotel Queries 補 0，是因為每團至少需要 1 間房，0 永遠不會被選到。</div></div>
   <div class="callout callout-tip"><div class="callout-icon">i</div><div class="callout-body"><strong>能合併就能用線段樹</strong>線段樹對運算只有一個要求：已知左右兩段的答案，能在 O(1) 時間算出整段的答案。運算本身無法合併時，可以讓節點多記錄幾個值，見<a href="#c05-seg-merge">節點合併的設計</a>。</div></div>
-  <p class="cses-related">本章相關題目：<a href="#p1649">Dynamic Range Minimum Queries</a>、<a href="#p2206">Pizzeria Queries</a>、<a href="#p3356">Distinct Values Queries II</a>。</p>
 </div>
 
 <div class="cses-tech" id="c05-seg-descent">
   <h3>線段樹上二分</h3>
-  <p>Hotel Queries 每來一團旅客，就要找出空房數至少為 r 的旅館中編號最小的一間。若對位置二分搜，每一步再用線段樹查詢前綴的最大值，每團需要 O(log<sup>2</sup> n)。線段樹本身就是一層層對半切開的結構，可以直接從根節點往下走，O(log n) 找到答案。</p>
+  <p>線段樹除了回答區間的值，也能找出符合條件的位置，例如第一個不小於 x 的位置。若對位置二分搜，每一步再用線段樹查詢前綴的最大值，每次需要 O(log<sup>2</sup> n)。線段樹本身就是一層層對半切開的結構，可以直接從根節點往下走，O(log n) 找到答案。</p>
   <h4>找第一個不小於 x 的位置</h4>
   <p>每個節點存區間內的最大值。根節點的最大值小於 x 代表不存在答案；否則從根節點往下走：左子節點的最大值不小於 x，代表左半段有符合條件的位置，往左走，否則往右走。目前節點的最大值不小於 x，左子節點不夠大時右子節點一定夠大，所以一路往下都維持「子樹中有答案」；能往左就往左，保證停下的葉節點是最左邊的答案。</p>
-  <p>下圖是 Hotel Queries 範例的 8 間旅館，空房數為 [3, 2, 4, 1, 5, 5, 2, 6]，第一團需要 4 間房：</p>
+  <p>下圖在 [5, 3, 7, 9, 6, 4, 1, 8] 的最大值線段樹上找第一個不小於 8 的位置：</p>
   <div class="diagram">
-<svg viewBox="0 0 720 304" xmlns="http://www.w3.org/2000/svg" aria-label="Hotel Queries 範例的最大值線段樹，需要 4 間房時從根節點往下走到旅館 3 的路徑">
+<svg viewBox="0 0 720 304" xmlns="http://www.w3.org/2000/svg" aria-label="最大值線段樹上找第一個不小於 8 的位置，從根節點往下走到位置 4 的路徑">
 <defs>
-<marker id="c05-desc-arr1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto"><path d="M 0 0 L 10 5 L 0 10 z" fill="#7c3aed"/></marker>
+<marker id="c05-seg-desc-arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto"><path d="M 0 0 L 10 5 L 0 10 z" fill="#7c3aed"/></marker>
 </defs>
-<line x1="360" y1="84" x2="200" y2="107" stroke="#7c3aed" stroke-width="2.4" marker-end="url(#c05-desc-arr1)"/>
+<line x1="360" y1="84" x2="200" y2="107" stroke="#7c3aed" stroke-width="2.4" marker-end="url(#c05-seg-desc-arr)"/>
 <line x1="360" y1="84" x2="520" y2="110" stroke="#d4d3cc" stroke-width="1.3"/>
 <line x1="200" y1="154" x2="120" y2="180" stroke="#d4d3cc" stroke-width="1.3"/>
-<line x1="200" y1="154" x2="280" y2="177" stroke="#7c3aed" stroke-width="2.4" marker-end="url(#c05-desc-arr1)"/>
-<line x1="120" y1="224" x2="80" y2="250" stroke="#d4d3cc" stroke-width="1.3"/>
-<line x1="120" y1="224" x2="160" y2="250" stroke="#d4d3cc" stroke-width="1.3"/>
-<line x1="280" y1="224" x2="240" y2="247" stroke="#7c3aed" stroke-width="2.4" marker-end="url(#c05-desc-arr1)"/>
-<line x1="280" y1="224" x2="320" y2="250" stroke="#d4d3cc" stroke-width="1.3"/>
+<line x1="200" y1="154" x2="280" y2="177" stroke="#7c3aed" stroke-width="2.4" marker-end="url(#c05-seg-desc-arr)"/>
 <line x1="520" y1="154" x2="440" y2="180" stroke="#d4d3cc" stroke-width="1.3"/>
 <line x1="520" y1="154" x2="600" y2="180" stroke="#d4d3cc" stroke-width="1.3"/>
+<line x1="120" y1="224" x2="80" y2="250" stroke="#d4d3cc" stroke-width="1.3"/>
+<line x1="120" y1="224" x2="160" y2="250" stroke="#d4d3cc" stroke-width="1.3"/>
+<line x1="280" y1="224" x2="240" y2="250" stroke="#d4d3cc" stroke-width="1.3"/>
+<line x1="280" y1="224" x2="320" y2="247" stroke="#7c3aed" stroke-width="2.4" marker-end="url(#c05-seg-desc-arr)"/>
 <line x1="440" y1="224" x2="400" y2="250" stroke="#d4d3cc" stroke-width="1.3"/>
 <line x1="440" y1="224" x2="480" y2="250" stroke="#d4d3cc" stroke-width="1.3"/>
 <line x1="600" y1="224" x2="560" y2="250" stroke="#d4d3cc" stroke-width="1.3"/>
 <line x1="600" y1="224" x2="640" y2="250" stroke="#d4d3cc" stroke-width="1.3"/>
 <rect x="310" y="40" width="100" height="44" rx="6" fill="#ede9fe" stroke="#7c3aed" stroke-width="2"/>
 <text x="360" y="57.6" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">[1, 8]</text>
-<text x="360" y="76.1" font-family="JetBrains Mono, monospace" font-size="14" fill="#0a0a0f" text-anchor="middle" font-weight="700">6</text>
+<text x="360" y="76.1" font-family="JetBrains Mono, monospace" font-size="14" fill="#0a0a0f" text-anchor="middle" font-weight="700">9</text>
 <rect x="154" y="110" width="92" height="44" rx="6" fill="#ede9fe" stroke="#7c3aed" stroke-width="2"/>
 <text x="200" y="127.6" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">[1, 4]</text>
-<text x="200" y="146.1" font-family="JetBrains Mono, monospace" font-size="14" fill="#0a0a0f" text-anchor="middle" font-weight="700">4</text>
+<text x="200" y="146.1" font-family="JetBrains Mono, monospace" font-size="14" fill="#0a0a0f" text-anchor="middle" font-weight="700">9</text>
 <rect x="82" y="180" width="76" height="44" rx="6" fill="#fafaf8" stroke="#ff3d1f" stroke-width="2" stroke-dasharray="5 3"/>
 <text x="120" y="197.6" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">[1, 2]</text>
-<text x="120" y="216.1" font-family="JetBrains Mono, monospace" font-size="14" fill="#0a0a0f" text-anchor="middle" font-weight="700">3</text>
+<text x="120" y="216.1" font-family="JetBrains Mono, monospace" font-size="14" fill="#0a0a0f" text-anchor="middle" font-weight="700">5</text>
 <rect x="48" y="250" width="64" height="44" rx="6" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
 <text x="80" y="267.6" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">[1, 1]</text>
-<text x="80" y="286.1" font-family="JetBrains Mono, monospace" font-size="14" fill="#0a0a0f" text-anchor="middle" font-weight="700">3</text>
+<text x="80" y="286.1" font-family="JetBrains Mono, monospace" font-size="14" fill="#0a0a0f" text-anchor="middle" font-weight="700">5</text>
 <rect x="128" y="250" width="64" height="44" rx="6" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
 <text x="160" y="267.6" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">[2, 2]</text>
-<text x="160" y="286.1" font-family="JetBrains Mono, monospace" font-size="14" fill="#0a0a0f" text-anchor="middle" font-weight="700">2</text>
+<text x="160" y="286.1" font-family="JetBrains Mono, monospace" font-size="14" fill="#0a0a0f" text-anchor="middle" font-weight="700">3</text>
 <rect x="242" y="180" width="76" height="44" rx="6" fill="#ede9fe" stroke="#7c3aed" stroke-width="2"/>
 <text x="280" y="197.6" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">[3, 4]</text>
-<text x="280" y="216.1" font-family="JetBrains Mono, monospace" font-size="14" fill="#0a0a0f" text-anchor="middle" font-weight="700">4</text>
-<rect x="208" y="250" width="64" height="44" rx="6" fill="#ede9fe" stroke="#7c3aed" stroke-width="2"/>
+<text x="280" y="216.1" font-family="JetBrains Mono, monospace" font-size="14" fill="#0a0a0f" text-anchor="middle" font-weight="700">9</text>
+<rect x="208" y="250" width="64" height="44" rx="6" fill="#fafaf8" stroke="#ff3d1f" stroke-width="2" stroke-dasharray="5 3"/>
 <text x="240" y="267.6" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">[3, 3]</text>
-<text x="240" y="286.1" font-family="JetBrains Mono, monospace" font-size="14" fill="#0a0a0f" text-anchor="middle" font-weight="700">4</text>
-<rect x="288" y="250" width="64" height="44" rx="6" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<text x="240" y="286.1" font-family="JetBrains Mono, monospace" font-size="14" fill="#0a0a0f" text-anchor="middle" font-weight="700">7</text>
+<rect x="288" y="250" width="64" height="44" rx="6" fill="#ede9fe" stroke="#7c3aed" stroke-width="2"/>
 <text x="320" y="267.6" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">[4, 4]</text>
-<text x="320" y="286.1" font-family="JetBrains Mono, monospace" font-size="14" fill="#0a0a0f" text-anchor="middle" font-weight="700">1</text>
+<text x="320" y="286.1" font-family="JetBrains Mono, monospace" font-size="14" fill="#0a0a0f" text-anchor="middle" font-weight="700">9</text>
 <rect x="474" y="110" width="92" height="44" rx="6" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
 <text x="520" y="127.6" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">[5, 8]</text>
-<text x="520" y="146.1" font-family="JetBrains Mono, monospace" font-size="14" fill="#0a0a0f" text-anchor="middle" font-weight="700">6</text>
+<text x="520" y="146.1" font-family="JetBrains Mono, monospace" font-size="14" fill="#0a0a0f" text-anchor="middle" font-weight="700">8</text>
 <rect x="402" y="180" width="76" height="44" rx="6" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
 <text x="440" y="197.6" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">[5, 6]</text>
-<text x="440" y="216.1" font-family="JetBrains Mono, monospace" font-size="14" fill="#0a0a0f" text-anchor="middle" font-weight="700">5</text>
+<text x="440" y="216.1" font-family="JetBrains Mono, monospace" font-size="14" fill="#0a0a0f" text-anchor="middle" font-weight="700">6</text>
 <rect x="368" y="250" width="64" height="44" rx="6" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
 <text x="400" y="267.6" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">[5, 5]</text>
-<text x="400" y="286.1" font-family="JetBrains Mono, monospace" font-size="14" fill="#0a0a0f" text-anchor="middle" font-weight="700">5</text>
+<text x="400" y="286.1" font-family="JetBrains Mono, monospace" font-size="14" fill="#0a0a0f" text-anchor="middle" font-weight="700">6</text>
 <rect x="448" y="250" width="64" height="44" rx="6" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
 <text x="480" y="267.6" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">[6, 6]</text>
-<text x="480" y="286.1" font-family="JetBrains Mono, monospace" font-size="14" fill="#0a0a0f" text-anchor="middle" font-weight="700">5</text>
+<text x="480" y="286.1" font-family="JetBrains Mono, monospace" font-size="14" fill="#0a0a0f" text-anchor="middle" font-weight="700">4</text>
 <rect x="562" y="180" width="76" height="44" rx="6" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
 <text x="600" y="197.6" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">[7, 8]</text>
-<text x="600" y="216.1" font-family="JetBrains Mono, monospace" font-size="14" fill="#0a0a0f" text-anchor="middle" font-weight="700">6</text>
+<text x="600" y="216.1" font-family="JetBrains Mono, monospace" font-size="14" fill="#0a0a0f" text-anchor="middle" font-weight="700">8</text>
 <rect x="528" y="250" width="64" height="44" rx="6" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
 <text x="560" y="267.6" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">[7, 7]</text>
-<text x="560" y="286.1" font-family="JetBrains Mono, monospace" font-size="14" fill="#0a0a0f" text-anchor="middle" font-weight="700">2</text>
+<text x="560" y="286.1" font-family="JetBrains Mono, monospace" font-size="14" fill="#0a0a0f" text-anchor="middle" font-weight="700">1</text>
 <rect x="608" y="250" width="64" height="44" rx="6" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
 <text x="640" y="267.6" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">[8, 8]</text>
-<text x="640" y="286.1" font-family="JetBrains Mono, monospace" font-size="14" fill="#0a0a0f" text-anchor="middle" font-weight="700">6</text>
-<text x="24" y="26" font-family="Syne, sans-serif" font-size="13" fill="#0a0a0f" text-anchor="start" font-weight="700">需要 r = 4 間房</text>
+<text x="640" y="286.1" font-family="JetBrains Mono, monospace" font-size="14" fill="#0a0a0f" text-anchor="middle" font-weight="700">8</text>
+<text x="24" y="26" font-family="Syne, sans-serif" font-size="13" fill="#0a0a0f" text-anchor="start" font-weight="700">找第一個不小於 8 的位置</text>
 <circle cx="276" cy="82" r="9" fill="#7c3aed" stroke="#7c3aed" stroke-width="1"/>
 <text x="276" y="86" font-family="JetBrains Mono, monospace" font-size="11" fill="#ffffff" text-anchor="middle" font-weight="700">1</text>
 <circle cx="258" cy="156" r="9" fill="#ff3d1f" stroke="#ff3d1f" stroke-width="1"/>
 <text x="258" y="160" font-family="JetBrains Mono, monospace" font-size="11" fill="#ffffff" text-anchor="middle" font-weight="700">2</text>
-<circle cx="278" cy="238" r="9" fill="#7c3aed" stroke="#7c3aed" stroke-width="1"/>
-<text x="278" y="242" font-family="JetBrains Mono, monospace" font-size="11" fill="#ffffff" text-anchor="middle" font-weight="700">3</text>
+<circle cx="282" cy="238" r="9" fill="#ff3d1f" stroke="#ff3d1f" stroke-width="1"/>
+<text x="282" y="242" font-family="JetBrains Mono, monospace" font-size="11" fill="#ffffff" text-anchor="middle" font-weight="700">3</text>
 <circle cx="470" cy="20" r="9" fill="#7c3aed" stroke="#7c3aed" stroke-width="1"/>
 <text x="470" y="24" font-family="JetBrains Mono, monospace" font-size="11" fill="#ffffff" text-anchor="middle" font-weight="700">1</text>
-<text x="486" y="24" font-family="JetBrains Mono, monospace" font-size="11" fill="#7c3aed" text-anchor="start">[1, 8] 的左子節點 4 ≥ 4，往左</text>
+<text x="486" y="24" font-family="JetBrains Mono, monospace" font-size="11" fill="#7c3aed" text-anchor="start">[1, 8] 的左子節點 9 ≥ 8，往左</text>
 <circle cx="470" cy="42" r="9" fill="#ff3d1f" stroke="#ff3d1f" stroke-width="1"/>
 <text x="470" y="46" font-family="JetBrains Mono, monospace" font-size="11" fill="#ffffff" text-anchor="middle" font-weight="700">2</text>
-<text x="486" y="46" font-family="JetBrains Mono, monospace" font-size="11" fill="#ff3d1f" text-anchor="start">[1, 4] 的左子節點 3 &lt; 4，往右</text>
-<circle cx="470" cy="64" r="9" fill="#7c3aed" stroke="#7c3aed" stroke-width="1"/>
+<text x="486" y="46" font-family="JetBrains Mono, monospace" font-size="11" fill="#ff3d1f" text-anchor="start">[1, 4] 的左子節點 5 &lt; 8，往右</text>
+<circle cx="470" cy="64" r="9" fill="#ff3d1f" stroke="#ff3d1f" stroke-width="1"/>
 <text x="470" y="68" font-family="JetBrains Mono, monospace" font-size="11" fill="#ffffff" text-anchor="middle" font-weight="700">3</text>
-<text x="486" y="68" font-family="JetBrains Mono, monospace" font-size="11" fill="#7c3aed" text-anchor="start">[3, 4] 的左子節點 4 ≥ 4，往左</text>
+<text x="486" y="68" font-family="JetBrains Mono, monospace" font-size="11" fill="#ff3d1f" text-anchor="start">[3, 4] 的左子節點 7 &lt; 8，往右</text>
 </svg>
-    <div class="diagram-caption">圖：每個節點存區間內最大的空房數；紫色是往下走的路徑，橘色虛線框是檢查過但不夠大的左子節點</div>
+    <div class="diagram-caption">圖：每個節點存區間內的最大值；紫色是往下走的路徑，橘色虛線框是檢查過但不夠大的左子節點。最後停在位置 4，它的值 9 是第一個不小於 8 的值。</div>
   </div>
-  <p>找到旅館 3 之後，把它的空房數扣掉 4，再沿著父節點往上重算最大值。第二團同樣需要 4 間，這時 [1, 4] 的最大值變成 3，於是從根節點往右走，找到旅館 5。</p>
+  <p>找到位置之後若要修改它的值，例如扣掉用掉的數量，修改葉節點後再沿著父節點往上重算最大值，之後的查詢就會在新的值上進行。</p>
   <div class="code-block">
     <div class="code-block-header"><span class="code-block-lang">cpp</span><button class="code-copy-btn" type="button">複製</button></div>
 <pre><code><span class="tk-cm">// 左子節點夠大就往左，否則右子節點一定夠大，往右</span>
@@ -3150,17 +3655,18 @@ vals.<span class="tk-fn">erase</span>(<span class="tk-fn">unique</span>(vals.<sp
 <span class="tk-kw">int</span> pos = v - sz + <span class="tk-num">1</span>;  <span class="tk-cm">// 葉節點 v 對應的位置</span></code></pre>
   </div>
   <h4>找第 k 個 1</h4>
-  <p>List Removals 每次刪除目前串列中的第 p 個元素。元素不實際刪除，只在原位置標記：1 代表還在、0 代表已移除，第 p 個元素就是由左往右第 p 個 1 所在的位置。每個節點存區間內 1 的個數，從根節點往下：左子節點的個數 ≥ p 就往左；否則左半段的 1 全部排在目標前面，先把 p 減去左子節點的個數再往右。抵達葉節點後把它改成 0，並沿路往上把個數減一。</p>
-  <p>以範例 [2, 6, 1, 4, 2] 為例，n = 5 時 <code>sz = 8</code>，位置 6 到 8 是補上的葉節點，值為 0。前兩次刪除移除了位置 3 與位置 1 的元素，標記為 [0, 1, 0, 1, 1]，第三次要刪除第 3 個元素：</p>
+  <p>從串列中反覆刪除目前的第 p 個元素時，元素不實際刪除，只在原位置標記：1 代表還在、0 代表已移除，第 p 個元素就是由左往右第 p 個 1 所在的位置。每個節點存區間內 1 的個數，從根節點往下：左子節點的個數 ≥ p 就往左；否則左半段的 1 全部排在目標前面，先把 p 減去左子節點的個數再往右。抵達葉節點後把它改成 0，並沿路往上把個數減一。</p>
+  <p>以標記 [1, 0, 1, 1, 0, 1, 1, 0] 為例，找第 4 個 1：</p>
   <table>
     <thead><tr><th>目前節點</th><th>左子節點的個數</th><th>p</th><th>動作</th></tr></thead>
     <tbody>
-      <tr><td>[1, 8]</td><td>2</td><td>3</td><td>2 &lt; 3，p 減去 2 變成 1，往右</td></tr>
+      <tr><td>[1, 8]</td><td>3</td><td>4</td><td>3 &lt; 4，p 減去 3 變成 1，往右</td></tr>
       <tr><td>[5, 8]</td><td>1</td><td>1</td><td>1 ≥ 1，往左</td></tr>
-      <tr><td>[5, 6]</td><td>1</td><td>1</td><td>1 ≥ 1，往左</td></tr>
-      <tr><td>[5, 5]</td><td></td><td>1</td><td>抵達葉節點，刪除位置 5 的元素 2</td></tr>
+      <tr><td>[5, 6]</td><td>0</td><td>1</td><td>0 &lt; 1，p 減去 0 仍是 1，往右</td></tr>
+      <tr><td>[6, 6]</td><td></td><td>1</td><td>抵達葉節點，位置 6 就是第 4 個 1</td></tr>
     </tbody>
   </table>
+  <p>標記為 1 的位置依序是 1、3、4、6、7，第 4 個確實是位置 6。</p>
   <h4>實作與複雜度</h4>
   <p>由下往上的寫法中，<code>sz</code> 是 2 的冪次，葉節點全部位在同一層，從 v = 1 開始以 <code>while (v &lt; sz)</code> 選擇 2v 或 2v + 1 即可抵達葉節點，葉節點 v 對應位置 v - sz + 1。往下走與往上更新各 O(log n)，n 筆操作共 O(n log n)。</p>
   <h4>變形</h4>
@@ -3168,8 +3674,15 @@ vals.<span class="tk-fn">erase</span>(<span class="tk-fn">unique</span>(vals.<sp
     <li>前綴和的版本：找最小的 k 使前 k 項總和 ≥ s，做法與第 k 個 1 相同，往右走前把 s 減去左子節點的總和。元素必須非負，前綴和才會隨 k 遞增。</li>
     <li>限制起點：找 [l, n] 中第一個不小於 x 的位置時，以遞迴寫法略過與 [l, n] 不相交的節點，並在子樹最大值小於 x 時直接返回，每次查詢仍為 O(log n)。</li>
   </ul>
+  <h4>本章題目</h4>
+  <table>
+    <thead><tr><th>題目</th><th>要找的位置</th><th>節點存的值</th><th>找到之後</th></tr></thead>
+    <tbody>
+      <tr><td><a href="#p1143">Hotel Queries</a></td><td>第一間空房數不小於 r 的旅館</td><td>區間內最大的空房數</td><td>空房數扣掉 r，往上重算最大值</td></tr>
+      <tr><td><a href="#p1749">List Removals</a></td><td>目前串列中的第 p 個元素，也就是第 p 個 1</td><td>區間內 1 的個數</td><td>標記改成 0，往上把個數減一</td></tr>
+    </tbody>
+  </table>
   <div class="callout callout-success"><div class="callout-icon">✓</div><div class="callout-body"><strong>直接在樹上往下走</strong>「對位置二分搜，每一步再做一次區間查詢」需要 O(log<sup>2</sup> n)。往下走的每一步只需要看左子節點的值，總共 O(log n)，程式也更短。</div></div>
-  <p class="cses-related">本章相關題目：<a href="#p1143">Hotel Queries</a>、<a href="#p1749">List Removals</a>。</p>
 </div>
 
 <div class="cses-tech" id="c05-seg-merge">
@@ -3229,7 +3742,7 @@ vals.<span class="tk-fn">erase</span>(<span class="tk-fn">unique</span>(vals.<sp
 <text x="118" y="240" font-family="JetBrains Mono, monospace" font-size="12" fill="#7c3aed" text-anchor="end" font-weight="700">合併</text>
 <text x="130" y="240" font-family="JetBrains Mono, monospace" font-size="12" fill="#7c3aed" text-anchor="start" font-weight="700">sum = 4   pre = 6   suf = 6   best = max(6, 4, 6 + 2) = 8</text>
 </svg>
-    <div class="diagram-caption">圖：左段的最大後綴 [3, -1, 4] 接上右段的最大前綴 [2]，得到橫跨分界、總和為 8 的子陣列</div>
+    <div class="diagram-caption">圖：左段的最大後綴 [3, -1, 4] 接上右段的最大前綴 [2]，得到橫跨分界、總和為 8 的子陣列。</div>
   </div>
   <p>題目允許空子陣列時，長度為 1 的葉節點的 <code>pre</code>、<code>suf</code>、<code>best</code> 取該元素與 0 的較大值；不允許時直接取元素本身。</p>
   <h4>查詢時的合併順序</h4>
@@ -3325,7 +3838,7 @@ Node <span class="tk-fn">query</span>(<span class="tk-kw">int</span> v, <span cl
 <text x="565" y="114" font-family="JetBrains Mono, monospace" font-size="11" fill="#ff3d1f" text-anchor="middle" font-weight="700">+2</text>
 <text x="360" y="20" font-family="Syne, sans-serif" font-size="13" fill="#0a0a0f" text-anchor="middle">[3, 8] 每個位置加 2 之後</text>
 </svg>
-    <div class="diagram-caption">圖：紫色節點完全落在 [3, 8] 內，總和已更新並記下標記 +2；虛線節點的值尚未包含這次修改，等到需要時才下推</div>
+    <div class="diagram-caption">圖：紫色節點完全落在 [3, 8] 內，總和已更新並記下標記 +2；虛線節點的值尚未包含這次修改，等到需要時才下推。</div>
   </div>
   <p>接著查詢 [5, 6]。走到 [5, 8] 時發現只有部分重疊，需要進入子節點，因此先下推標記：</p>
   <table>
@@ -3444,7 +3957,7 @@ Node <span class="tk-fn">query</span>(<span class="tk-kw">int</span> v, <span cl
 <rect x="352" y="248" width="14" height="14" rx="3" fill="#fafaf8" stroke="#6b6b7e" stroke-width="1.2" stroke-dasharray="4 3"/>
 <text x="372" y="259" font-family="JetBrains Mono, monospace" font-size="12" fill="#0a0a0f" text-anchor="start">與版本 0 共用的節點</text>
 </svg>
-    <div class="diagram-caption">圖：版本 1 只新增紫色的 3 個節點，虛線節點與版本 0 是同一個節點，沒有複製</div>
+    <div class="diagram-caption">圖：版本 1 只新增紫色的 3 個節點，虛線節點與版本 0 是同一個節點，沒有複製。</div>
   </div>
   <p>修改前後的兩個根節點各自代表一個完整的陣列，兩者共用大部分的節點；節點建立之後不再被修改，所以兩個版本互不影響。</p>
   <h4>實作</h4>
