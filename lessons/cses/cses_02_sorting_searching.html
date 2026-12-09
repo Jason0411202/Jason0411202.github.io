@@ -21,7 +21,7 @@
     <p class="hero-desc">以排序為起點，搭配二分搜、雙指標、set 與 multiset、掃描線與前綴和，處理配對、區間與子陣列計數等經典問題。<strong>多數題目的關鍵是先排序，讓問題出現可以貪心或二分搜的單調性。</strong></p>
     <div class="hero-badges">
       <span class="hero-badge"><span class="dot"></span>第 2 / 14 堂</span>
-      <span class="hero-badge"><span class="dot"></span>約 136 分鐘</span>
+      <span class="hero-badge"><span class="dot"></span>約 139 分鐘</span>
       <span class="hero-badge"><span class="dot"></span>35 題</span>
     </div>
   </div>
@@ -1033,9 +1033,9 @@ vector&lt;<span class="tk-kw">int</span>&gt; pos;  <span class="tk-cm">// pos[v]
       </details>
     </section>
     <section id="p2163" class="cses-problem">
-      <span class="section-eyebrow">第 19 題 · 約瑟夫問題 · 線段樹</span>
+      <span class="section-eyebrow">第 19 題 · 約瑟夫問題 · pbds</span>
       <h2>Josephus Problem II</h2>
-      <div class="cses-meta"><span class="cses-tag">約瑟夫問題</span><span class="cses-tag">線段樹</span><span class="cses-limit">時限 1.00 s · 記憶體 512 MB</span><a class="cses-link" href="https://cses.fi/problemset/task/2163" target="_blank" rel="noopener">CSES 2163 ↗</a></div>
+      <div class="cses-meta"><span class="cses-tag">約瑟夫問題</span><span class="cses-tag">pbds</span><span class="cses-limit">時限 1.00 s · 記憶體 512 MB</span><a class="cses-link" href="https://cses.fi/problemset/task/2163" target="_blank" rel="noopener">CSES 2163 ↗</a></div>
       <h3>題目敘述</h3>
       <p>有n個小孩圍成一圈，編號依序為1, 2, …, n。遊戲從1號小孩開始沿著圓圈前進，反覆跳過k個小孩並移除下一個小孩，直到圈中沒有小孩為止。求小孩被移除的順序。</p>
       <p>輸入只有一行，包含兩個整數n和k。輸出n個整數，依序為被移除的小孩編號。</p>
@@ -1045,45 +1045,38 @@ vector&lt;<span class="tk-kw">int</span>&gt; pos;  <span class="tk-cm">// pos[v]
       <div class="cses-samples"><div class="cses-sample"><div class="cses-sample-head">Input</div><pre>7 2</pre></div><div class="cses-sample"><div class="cses-sample-head">Output</div><pre>3 6 2 7 5 1 4</pre></div></div>
       
       <details class="collapse cses-fold">
-        <summary>解題思路 <span class="collapse-tag">18 個重點</span></summary>
-        <div class="collapse-body"><ul class="cses-ideas"><li>圍成一圈、每隔固定人數移除一人的問題稱為約瑟夫問題。</li><li>範例中 n=7、k=2，從 1 開始跳過 1、2 並移除 3，接著跳過 4、5 並移除 6，再跳過 7、1 並移除 2，依此類推。</li><li>每移除一個小孩都要跳過 k 個小孩，即使先把 k 對剩下的人數取餘數，逐一數過去最壞仍需約 n<sup>2</sup> / 2 = 2·10<sup>10</sup> 步，會超時。</li><li>改用名次描述位置，把還留在圈子裡的小孩依編號由小到大排好，編號最小的是第 0 名。</li><li>設這一輪從第 p 名開始數，目前剩 m 個小孩，跳過 k 個之後被移除的是第 (p + k) % m 名，越過尾端回到開頭的部分由取餘數處理。</li><li>被移除的小孩後面的人都會往前遞補一個名次，所以下一輪恰好從同一個名次 p 開始數，程式中的 <code>p</code> 不需要更動。</li><li>若被移除的是最後一名，p 會等於新的人數 m-1，下一輪計算 (p + k) % (m-1) 時會自動繞回開頭，不需要特別處理。</li><li>剩下的問題是找出第 p 名的小孩並將其移除，若用 <code>vector</code> 存放，每次刪除元素需要 O(n)，總共 O(n<sup>2</sup>) 會超時。</li><li>線段樹是一棵二元樹，每個節點負責一段連續的編號，並存放這段編號中還留在圈子裡的人數，可以在 O(log n) 時間內找出第 p 名並將其移除。</li><li>實作上把葉子數 <code>sz</code> 補到不小於 n 的 2 的冪次，根節點是 1，節點 v 的左右子節點是 2v 與 2v+1，葉子 <code>sz + i</code> 代表編號 i+1 的小孩。</li><li>一開始每個葉子都是 1，其餘節點由下往上算出左右子節點的和。</li><li>尋找時從根往下走，並用 <code>rem</code> 記錄目標在目前子樹中的名次，一開始等於 p。</li><li>若左子節點的人數大於 <code>rem</code>，目標在左半邊，往左走，否則目標在右半邊，把 <code>rem</code> 扣掉左半邊的人數後往右走。</li><li>走到葉子時就找到被移除的小孩，再從這個葉子往上走到根，把經過的每個節點人數減一，代表這個小孩已經離開。</li><li>n 最大 2·10<sup>5</sup> 時 <code>sz</code> 為 2<sup>18</sup>，樹高為 18，每一輪往下與往上各走 18 層，總共約 2·10<sup>5</sup> × 36 ≈ 7.2·10<sup>6</sup> 次運算，時間複雜度 O(n log n)。</li><li>GCC 附帶的 pbds 有序集合也提供依名次查詢的 <code>find_by_order</code>，同樣是 O(log n)，但以指標串起節點，常數較大，這裡改用陣列實作的線段樹。</li><li>p 小於 2·10<sup>5</sup>，k 不超過 10<sup>9</sup>，相加後仍在 <code>int</code> 的範圍內。</li><li>k=0 時每一輪都移除開始數的那個小孩，輸出為 1 到 n 依序排列，公式同樣適用。</li></ul></div>
+        <summary>解題思路 <span class="collapse-tag">25 個重點</span></summary>
+        <div class="collapse-body"><ul class="cses-ideas"><li>圍成一圈、每隔固定人數移除一人的問題稱為約瑟夫問題。</li><li>範例中 n=7、k=2，從 1 開始跳過 1、2 並移除 3，接著跳過 4、5 並移除 6，再跳過 7、1 並移除 2，依此類推。</li><li>每移除一個小孩都要跳過 k 個小孩，即使先把 k 對剩下的人數取餘數，逐一數過去最壞仍需約 n<sup>2</sup> / 2 = 2·10<sup>10</sup> 步，會超時。</li><li>改用名次描述位置，把還留在圈子裡的小孩依編號由小到大排好，編號最小的是第 0 名。</li><li>設這一輪從第 p 名開始數，目前剩 m 個小孩，跳過 k 個之後被移除的是第 (p + k) % m 名，越過尾端回到開頭的部分由取餘數處理。</li><li>被移除的小孩後面的人都會往前遞補一個名次，所以下一輪恰好從同一個名次 p 開始數，程式中的 <code>p</code> 不需要更動。</li><li>若被移除的是最後一名，p 會等於新的人數 m-1，下一輪計算 (p + k) % (m-1) 時會自動繞回開頭，不需要特別處理。</li><li>剩下的問題是找出第 p 名的小孩並將其移除，若用 <code>vector</code> 存放，每次刪除元素需要 O(n)，總共 O(n<sup>2</sup>) 會超時。</li><li>pbds 是 GCC 附帶的擴充函式庫，名稱取自 policy-based data structures，其中的 <code>tree</code> 可以宣告成能依名次查詢的有序集合。</li><li>使用前需引入 <code>ext/pb_ds/assoc_container.hpp</code> 與 <code>ext/pb_ds/tree_policy.hpp</code> 兩個標頭檔，並加上 <code>using namespace __gnu_pbds;</code>。</li><li>宣告 <code>tree</code> 時依序填入元素型別 <code>int</code>、<code>null_type</code>、排序方式 <code>less&lt;int&gt;</code>、<code>rb_tree_tag</code> 與 <code>tree_order_statistics_node_update</code>。</li><li><code>null_type</code> 代表元素沒有對應的值，因此用法與 <code>set</code> 相同。</li><li><code>rb_tree_tag</code> 指定底層使用紅黑樹，紅黑樹是一種平衡的二元搜尋樹，插入與刪除後會自動調整，使樹高維持在 O(log n)。</li><li><code>tree_order_statistics_node_update</code> 讓每個節點額外記錄子樹的大小，依名次查詢正是靠這個資訊完成。</li><li>型別名稱很長，因此用 <code>typedef</code> 取名為 <code>ordered_set</code>。</li><li><code>find_by_order(p)</code> 回傳指向第 p 名元素的迭代器，名次同樣從 0 開始。</li><li>查詢時從根往下走，設左子樹有 L 個元素，目標名次小於 L 時往左，等於 L 時目前節點就是答案，大於 L 時名次扣掉 L + 1 後往右。</li><li>每一層只往下走一步，所以 <code>find_by_order</code> 是 O(log n)，刪除時沿路更新子樹大小，<code>erase</code> 同樣是 O(log n)。</li><li>一開始把編號 1 到 n 依序放進 <code>os</code>，之後每一輪剩下的人數 m 就是 <code>os.size()</code>，直接代入公式。</li><li>每一輪用 <code>find_by_order</code> 取得第 p 名的小孩，輸出編號後再用 <code>erase</code> 將其移除。</li><li><code>erase</code> 之後 <code>target</code> 指向的節點已被釋放，不能再取值，因此必須先輸出 <code>*target</code> 再刪除。</li><li>總共 n 輪，每輪 O(log n)，時間複雜度 O(n log n)，n 最大 2·10<sup>5</sup> 時約 3.6·10<sup>6</sup> 次運算的量級，不會超時。</li><li>pbds 以指標串接節點，常數比陣列實作的線段樹大，但仍遠低於時限，線段樹的做法見本章的技巧總覽。</li><li>p 小於 2·10<sup>5</sup>，k 不超過 10<sup>9</sup>，相加後仍在 <code>int</code> 的範圍內。</li><li>k=0 時每一輪都移除開始數的那個小孩，輸出為 1 到 n 依序排列，公式同樣適用。</li></ul></div>
       </details>
       <details class="collapse cses-fold">
-        <summary>AC 程式 <span class="collapse-tag">C++ · 34 行</span></summary>
+        <summary>AC 程式 <span class="collapse-tag">C++ · 27 行</span></summary>
         <div class="collapse-body">
 <div class="code-block">
   <div class="code-block-header"><span class="code-block-lang">cpp</span><button class="code-copy-btn" type="button">複製</button></div>
 <pre><code><span class="tk-kw">#include</span><span class="tk-st"> &lt;bits/stdc++.h&gt;</span>
 <span class="tk-kw">using</span> <span class="tk-kw">namespace</span> std;
+<span class="tk-kw">#include</span><span class="tk-st"> &lt;ext/pb_ds/assoc_container.hpp&gt;</span>
+<span class="tk-kw">#include</span><span class="tk-st"> &lt;ext/pb_ds/tree_policy.hpp&gt;</span>
+<span class="tk-kw">using</span> <span class="tk-kw">namespace</span> __gnu_pbds;
+
+<span class="tk-cm">// 能依名次查詢的有序集合，用法與 set 相同</span>
+<span class="tk-kw">typedef</span> tree&lt;<span class="tk-kw">int</span>, null_type, less&lt;<span class="tk-kw">int</span>&gt;, rb_tree_tag,
+    tree_order_statistics_node_update&gt; ordered_set;
 
 <span class="tk-kw">int</span> <span class="tk-fn">main</span>() {
     <span class="tk-kw">int</span> n, k;
     cin &gt;&gt; n &gt;&gt; k;
-    <span class="tk-cm">// 葉子數補到不小於 n 的 2 的冪次，節點 v 的左右子節點是 2v 與 2v+1</span>
-    <span class="tk-kw">int</span> sz = <span class="tk-num">1</span>;
-    <span class="tk-kw">while</span> (sz &lt; n) sz *= <span class="tk-num">2</span>;
-    vector&lt;<span class="tk-kw">int</span>&gt; <span class="tk-fn">seg</span>(<span class="tk-num">2</span> * sz, <span class="tk-num">0</span>);  <span class="tk-cm">// seg[v] 是節點 v 負責的編號中還留在圈子裡的人數</span>
-    <span class="tk-cm">// 一開始每個葉子都是 1，葉子 sz + i 代表編號 i + 1 的小孩，其餘節點是左右子節點的和</span>
-    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> i = <span class="tk-num">0</span>; i &lt; n; i++) seg[sz + i] = <span class="tk-num">1</span>;
-    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> v = sz - <span class="tk-num">1</span>; v &gt;= <span class="tk-num">1</span>; v--) seg[v] = seg[<span class="tk-num">2</span> * v] + seg[<span class="tk-num">2</span> * v + <span class="tk-num">1</span>];
+    <span class="tk-cm">// 把編號 1 到 n 的小孩依序放進有序集合</span>
+    ordered_set os;
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> i = <span class="tk-num">1</span>; i &lt;= n; i++) os.<span class="tk-fn">insert</span>(i);
     <span class="tk-kw">int</span> p = <span class="tk-num">0</span>;  <span class="tk-cm">// 這一輪從第 p 名開始數，名次從 0 開始</span>
-    <span class="tk-cm">// m 是目前剩下的人數，每一輪移除一個小孩</span>
-    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> m = n; m &gt;= <span class="tk-num">1</span>; m--) {
-        <span class="tk-cm">// 跳過 k 個小孩，被移除的是第 (p + k) % m 名</span>
-        p = (p + k) % m;
-        <span class="tk-cm">// 從根往下找第 p 名，rem 是目標在目前子樹中的名次</span>
-        <span class="tk-kw">int</span> v = <span class="tk-num">1</span>, rem = p;
-        <span class="tk-kw">while</span> (v &lt; sz) {
-            <span class="tk-kw">if</span> (seg[<span class="tk-num">2</span> * v] &gt; rem) {
-                v = <span class="tk-num">2</span> * v;
-            } <span class="tk-kw">else</span> {
-                rem -= seg[<span class="tk-num">2</span> * v];  <span class="tk-cm">// 跳過左半邊的人數</span>
-                v = <span class="tk-num">2</span> * v + <span class="tk-num">1</span>;
-            }
-        }
-        cout &lt;&lt; v - sz + <span class="tk-num">1</span> &lt;&lt; <span class="tk-st">" "</span>;
-        <span class="tk-cm">// 從葉子往上走到根，經過的節點人數都減一，後面的小孩自動往前遞補一個名次</span>
-        <span class="tk-kw">for</span> (; v &gt;= <span class="tk-num">1</span>; v /= <span class="tk-num">2</span>) seg[v]--;
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> i = <span class="tk-num">0</span>; i &lt; n; i++) {
+        <span class="tk-cm">// 跳過 k 個小孩，被移除的名次是 p + k 除以目前人數的餘數</span>
+        p = (p + k) % os.<span class="tk-fn">size</span>();
+        <span class="tk-cm">// 取得第 p 名的小孩，輸出編號後將其移除</span>
+        <span class="tk-kw">auto</span> target = os.<span class="tk-fn">find_by_order</span>(p);
+        cout &lt;&lt; *target &lt;&lt; <span class="tk-st">" "</span>;
+        os.<span class="tk-fn">erase</span>(target);  <span class="tk-cm">// erase 之後 target 失效，因此要先輸出</span>
     }
     cout &lt;&lt; endl;
 }</code></pre>
@@ -3420,10 +3413,42 @@ prv[nxt[j]] = prv[j];</code></pre>
       <tr><td>1</td><td>(0 + 2) mod 1 = 0</td><td>4</td><td>無</td></tr>
     </tbody>
   </table>
-  <p>上表是 n = 7、k = 2 的範例，輸出為 3 6 2 7 5 1 4。剩下的問題是快速找出「目前的第 p 名」並將其刪除。</p>
+  <p>上表是 n = 7、k = 2 的範例，輸出為 3 6 2 7 5 1 4。剩下的問題是快速找出「目前的第 p 名」並將其刪除。以下介紹兩種做法，第一種直接使用 GCC 附帶的 pbds 有序集合，第二種以線段樹自行實作，兩者每次操作都是 O(log n)。</p>
+
+  <h4>pbds 有序集合：找第 p 名並刪除</h4>
+  <p>pbds 是 GCC 附帶的擴充函式庫，名稱取自 policy-based data structures。其中的 <code>tree</code> 底層是紅黑樹，這是一種插入與刪除後會自動調整、使樹高維持在 O(log n) 的平衡二元搜尋樹。宣告時加上 <code>tree_order_statistics_node_update</code>，每個節點會額外記錄子樹的大小，除了 <code>set</code> 原有的操作之外，還多出兩個依名次的操作。</p>
+  <table>
+    <thead><tr><th>操作</th><th>回傳值</th><th>時間</th></tr></thead>
+    <tbody>
+      <tr><td><code>find_by_order(p)</code></td><td>指向第 p 名元素的迭代器，名次從 0 開始。p 不小於元素個數時回傳 <code>end()</code></td><td>O(log n)</td></tr>
+      <tr><td><code>order_of_key(x)</code></td><td>小於 x 的元素個數，x 在集合中時就是 x 的名次</td><td>O(log n)</td></tr>
+    </tbody>
+  </table>
+  <p><code>find_by_order</code> 從根往下走，設目前節點的左子樹有 L 個元素，目標名次小於 L 時往左，等於 L 時目前節點就是答案，大於 L 時名次扣掉 L + 1 後往右。每一層只往下走一步，所以是 O(log n)。<code>erase</code> 刪除節點後沿路更新子樹大小，同樣是 O(log n)。</p>
+  <p>套用到約瑟夫問題時，先把編號 1 到 n 放進集合，每一輪的人數 m 直接用 <code>size()</code> 取得，以公式算出 p 後用 <code>find_by_order</code> 取得第 p 名並刪除。<code>erase</code> 會釋放節點，之後迭代器 <code>target</code> 就失效，因此必須先輸出再刪除。</p>
+<div class="code-block">
+  <div class="code-block-header"><span class="code-block-lang">cpp</span><button class="code-copy-btn" type="button">複製</button></div>
+<pre><code><span class="tk-kw">#include</span><span class="tk-st"> &lt;ext/pb_ds/assoc_container.hpp&gt;</span>
+<span class="tk-kw">#include</span><span class="tk-st"> &lt;ext/pb_ds/tree_policy.hpp&gt;</span>
+<span class="tk-kw">using</span> <span class="tk-kw">namespace</span> __gnu_pbds;
+<span class="tk-cm">// 能依名次查詢的有序集合，用法與 set 相同</span>
+<span class="tk-kw">typedef</span> tree&lt;<span class="tk-kw">int</span>, null_type, less&lt;<span class="tk-kw">int</span>&gt;, rb_tree_tag,
+    tree_order_statistics_node_update&gt; ordered_set;
+
+ordered_set os;
+<span class="tk-kw">for</span> (<span class="tk-kw">int</span> i = <span class="tk-num">1</span>; i &lt;= n; i++) os.<span class="tk-fn">insert</span>(i);
+<span class="tk-kw">int</span> p = <span class="tk-num">0</span>;
+<span class="tk-kw">for</span> (<span class="tk-kw">int</span> i = <span class="tk-num">0</span>; i &lt; n; i++) {
+    p = (p + k) % os.<span class="tk-fn">size</span>();
+    <span class="tk-kw">auto</span> target = os.<span class="tk-fn">find_by_order</span>(p);
+    cout &lt;&lt; *target &lt;&lt; <span class="tk-st">" "</span>;
+    os.<span class="tk-fn">erase</span>(target);  <span class="tk-cm">// erase 之後 target 失效，因此要先輸出</span>
+}</code></pre>
+</div>
+  <div class="callout callout-warn"><div class="callout-icon">!</div><div class="callout-body"><strong>以 less_equal 存放重複元素</strong>把 <code>less&lt;int&gt;</code> 換成 <code>less_equal&lt;int&gt;</code> 後，集合可以存放重複的值，當成能依名次查詢的 multiset 使用。代價是相等的判斷失效：樹以「兩個元素互相比較都不成立」判斷兩者相等，而 x 與 x 以 <code>less_equal</code> 比較會成立，因此沒有元素被視為等於 x。<code>lower_bound(x)</code> 因此回傳第一個大於 x 的元素，<code>upper_bound(x)</code> 反而回傳第一個不小於 x 的元素，<code>find(x)</code> 與 <code>erase(x)</code> 也都找不到元素。刪除一個 x 時，先以 <code>upper_bound(x)</code> 取得迭代器，確認指向的值等於 x 後再刪除。</div></div>
 
   <h4>線段樹：找第 p 名並刪除</h4>
-  <p>線段樹是一棵二元樹，每個節點負責一段連續的編號，並存放這段編號中還在圈中的人數。根節點負責全部編號，每個節點的左右子節點各負責一半，葉子負責單一編號。實作時把葉子數補到不小於 n 的 2 的冪次 <code>sz</code>，根節點是 1，節點 v 的左右子節點是 2v 與 2v + 1，葉子 <code>sz + i</code> 代表編號 i + 1 的小孩。</p>
+  <p>不使用 pbds 時，可以用線段樹自行實作同樣的操作，陣列實作的常數也比 pbds 小。線段樹是一棵二元樹，每個節點負責一段連續的編號，並存放這段編號中還在圈中的人數。根節點負責全部編號，每個節點的左右子節點各負責一半，葉子負責單一編號。實作時把葉子數補到不小於 n 的 2 的冪次 <code>sz</code>，根節點是 1，節點 v 的左右子節點是 2v 與 2v + 1，葉子 <code>sz + i</code> 代表編號 i + 1 的小孩。</p>
   <p>找第 p 名時從根往下走，<code>rem</code> 是目標在目前子樹中的名次。左子節點的人數大於 <code>rem</code> 時，目標在左半邊，往左走。否則目標在右半邊，<code>rem</code> 扣掉左半邊的人數後往右走。走到葉子就找到目標，再從葉子往上走回根，把經過的節點人數各減一，代表這個小孩已離開。</p>
 <div class="diagram">
 <svg viewBox="0 0 720 292" xmlns="http://www.w3.org/2000/svg" aria-label="線段樹找第 k 名示意圖：n 等於 7，小孩 3 已移除，從根往下尋找第 4 名，經過節點 1、3、6、13，找到小孩 6">
@@ -3525,9 +3550,10 @@ prv[nxt[j]] = prv[j];</code></pre>
 
   <h4>複雜度與注意事項</h4>
   <ul>
-    <li>樹高約 log<sub>2</sub> n，n = 2·10<sup>5</sup> 時 <code>sz</code> = 2<sup>18</sup>，每一輪往下與往上各 18 層，總共約 7.2·10<sup>6</sup> 次運算。時間複雜度 O(n log n)，空間 O(n)。</li>
+    <li>兩種做法每一輪都是 O(log n)，總時間複雜度 O(n log n)，空間 O(n)。線段樹的樹高約 log<sub>2</sub> n，n = 2·10<sup>5</sup> 時 <code>sz</code> = 2<sup>18</sup>，每一輪往下與往上各 18 層，總共約 7.2·10<sup>6</sup> 次運算。</li>
+    <li>pbds 以指標串接節點，記憶體存取較分散，常數比陣列實作的線段樹大。Josephus Problem II 在 CSES 上最慢的測資，pbds 約 0.27 秒，線段樹約 0.07 秒，兩者都在 1 秒的時限內。</li>
+    <li>pbds 不屬於 C++ 標準，是 GCC 附帶函式庫的擴充，評測環境不支援時改用線段樹。</li>
     <li>p 小於 2·10<sup>5</sup>，k 不超過 10<sup>9</sup>，p + k 仍在 <code>int</code> 的範圍內。k = 0 時每一輪移除開始數的人，公式同樣適用。</li>
-    <li>GCC 附帶的 pbds 函式庫有支援依名次查詢的有序集合，<code>find_by_order</code> 同樣是 O(log n)，但以指標串起節點，常數較大。</li>
   </ul>
   <p class="cses-related">本章相關題目：<a href="#p2162">Josephus Problem I</a>、<a href="#p2163">Josephus Problem II</a>。</p>
 </div>
@@ -3811,7 +3837,7 @@ vector&lt;<span class="tk-kw">llt</span>&gt; <span class="tk-fn">windowMin</span
       </div>
       <div class="cses-tpl" id="c02-tpl-9">
         <h3>線段樹找第 k 名</h3>
-        <p>維護一組可刪除的位置 0 到 n-1，找出目前第 k 小的位置與刪除位置都是 O(log n)，用於 Josephus Problem II。</p><p>名次 k 從 0 開始，呼叫 <code>kth</code> 前需保證 k 小於目前的元素個數。</p>
+        <p>維護一組可刪除的位置 0 到 n-1，找出目前第 k 小的位置與刪除位置都是 O(log n)，可取代 pbds 的 <code>find_by_order</code> 處理 Josephus Problem II。</p><p>名次 k 從 0 開始，呼叫 <code>kth</code> 前需保證 k 小於目前的元素個數。</p><p>以陣列實作，常數比 pbds 小，也不依賴 GCC 的擴充函式庫。</p>
 <div class="code-block">
   <div class="code-block-header"><span class="code-block-lang">cpp</span><button class="code-copy-btn" type="button">複製</button></div>
 <pre><code><span class="tk-cm">// seg[v] 是節點 v 負責的位置中還存在的個數，節點 v 的左右子節點是 2v 與 2v+1</span>
