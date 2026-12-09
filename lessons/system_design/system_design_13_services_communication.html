@@ -1,0 +1,677 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Lesson 13｜服務拆分與通訊協定 — 系統設計課程</title>
+<meta name="description" content="把單一 application 拆分為 microservices，說明 service discovery 的註冊與健康檢查，並比較 HTTP method 的 idempotent 性質、TCP 與 UDP、RPC 與 REST 各自的取捨。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;500;600;700;800&family=Noto+Sans+TC:wght@300;400;500;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../_shared.css">
+</head>
+<body>
+<div class="reading-progress"></div>
+
+<header class="lesson-hero">
+  <div class="hero-inner">
+    <a class="hero-back" href="../../index.html">← 回到文章入口</a>
+    <div class="hero-eyebrow">Lesson 13 · 演進篇 · 階段 5</div>
+    <h1 class="hero-title">服務拆分<span>與通訊協定</span></h1>
+    <p class="hero-desc">單一 application 承載所有功能時，部署與擴展都只能整體進行。本堂把 application 層拆分為多個服務，再依序說明服務如何找到彼此，以及 HTTP method、TCP 與 UDP、RPC 與 REST 的差異。<strong>重點在每個選擇背後的取捨，而非特定框架的操作方式。</strong></p>
+    <div class="hero-badges">
+      <span class="hero-badge"><span class="dot"></span>第 13 / 17 堂</span>
+      <span class="hero-badge"><span class="dot"></span>約 18 分鐘</span>
+      <span class="hero-badge"><span class="dot"></span>中階</span>
+    </div>
+  </div>
+</header>
+
+<nav class="sticky-nav">
+  <div class="sticky-nav-inner">
+    <span class="toc-label">章節</span>
+    <ul class="toc-list">
+      <li><a class="toc-link" href="#microservices">Microservices</a></li>
+      <li><a class="toc-link" href="#service-discovery">Service Discovery</a></li>
+      <li><a class="toc-link" href="#http">HTTP</a></li>
+      <li><a class="toc-link" href="#tcp-udp">TCP 與 UDP</a></li>
+      <li><a class="toc-link" href="#rpc-rest">RPC 與 REST</a></li>
+    </ul>
+  </div>
+</nav>
+
+<main class="lesson-main">
+  <article class="lesson-article">
+
+    <div class="diagram">
+      <svg viewBox="0 0 720 250" xmlns="http://www.w3.org/2000/svg" aria-label="演進全景圖：服務演進六個階段與 17 堂兩週學習路徑，紫色標示本堂位置">
+        <defs>
+          <marker id="pano13-arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+            <path d="M0,0 L10,5 L0,10 Z" fill="#a8a8b8"/>
+          </marker>
+        </defs>
+        <g font-family="JetBrains Mono, monospace">
+          <text x="360" y="24" text-anchor="middle" font-family="Syne, sans-serif" font-size="17" font-weight="700" fill="#0a0a0f">演進全景圖</text>
+          <text x="360" y="44" text-anchor="middle" font-size="11" fill="#6b6b7e">上排：服務演進的六個階段　下排：17 堂兩週學習路徑（紫色 = 本堂）</text>
+          <!-- 上排：六個演進階段 -->
+          <rect x="8" y="60" width="100" height="86" rx="10" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.5"/>
+          <text x="58" y="80" text-anchor="middle" font-size="11" fill="#6b6b7e">階段 0</text>
+          <text x="58" y="102" text-anchor="middle" font-size="14" font-weight="700" fill="#0a0a0f">單機起步</text>
+          <text x="58" y="121" text-anchor="middle" font-size="10.5" fill="#6b6b7e">Single box</text>
+          <text x="58" y="137" text-anchor="middle" font-size="10.5" font-weight="400" fill="#6b6b7e">L03</text>
+          <line x1="111" y1="103" x2="124" y2="103" stroke="#a8a8b8" stroke-width="1.5" marker-end="url(#pano13-arr)"/>
+          <rect x="127" y="60" width="100" height="86" rx="10" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.5"/>
+          <text x="177" y="80" text-anchor="middle" font-size="11" fill="#6b6b7e">階段 1</text>
+          <text x="177" y="102" text-anchor="middle" font-size="14" font-weight="700" fill="#0a0a0f">第一次拆分</text>
+          <text x="177" y="121" text-anchor="middle" font-size="10.5" fill="#6b6b7e">Users+</text>
+          <text x="177" y="137" text-anchor="middle" font-size="10.5" font-weight="400" fill="#6b6b7e">L04</text>
+          <line x1="230" y1="103" x2="243" y2="103" stroke="#a8a8b8" stroke-width="1.5" marker-end="url(#pano13-arr)"/>
+          <rect x="246" y="60" width="100" height="86" rx="10" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.5"/>
+          <text x="296" y="80" text-anchor="middle" font-size="11" fill="#6b6b7e">階段 2</text>
+          <text x="296" y="102" text-anchor="middle" font-size="14" font-weight="700" fill="#0a0a0f">水平擴展</text>
+          <text x="296" y="121" text-anchor="middle" font-size="10.5" fill="#6b6b7e">Users++</text>
+          <text x="296" y="137" text-anchor="middle" font-size="10.5" font-weight="400" fill="#6b6b7e">L05–L06</text>
+          <line x1="349" y1="103" x2="362" y2="103" stroke="#a8a8b8" stroke-width="1.5" marker-end="url(#pano13-arr)"/>
+          <rect x="365" y="60" width="100" height="86" rx="10" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.5"/>
+          <text x="415" y="80" text-anchor="middle" font-size="11" fill="#6b6b7e">階段 3</text>
+          <text x="415" y="102" text-anchor="middle" font-size="14" font-weight="700" fill="#0a0a0f">讀取擴展</text>
+          <text x="415" y="121" text-anchor="middle" font-size="10.5" fill="#6b6b7e">Users+++</text>
+          <text x="415" y="137" text-anchor="middle" font-size="10.5" font-weight="400" fill="#6b6b7e">L07–L08</text>
+          <line x1="468" y1="103" x2="481" y2="103" stroke="#a8a8b8" stroke-width="1.5" marker-end="url(#pano13-arr)"/>
+          <rect x="484" y="60" width="100" height="86" rx="10" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.5"/>
+          <text x="534" y="80" text-anchor="middle" font-size="11" fill="#6b6b7e">階段 4</text>
+          <text x="534" y="102" text-anchor="middle" font-size="14" font-weight="700" fill="#0a0a0f">自動擴展</text>
+          <text x="534" y="121" text-anchor="middle" font-size="10.5" fill="#6b6b7e">Users++++</text>
+          <text x="534" y="137" text-anchor="middle" font-size="10.5" font-weight="400" fill="#6b6b7e">L09</text>
+          <line x1="587" y1="103" x2="600" y2="103" stroke="#a8a8b8" stroke-width="1.5" marker-end="url(#pano13-arr)"/>
+          <rect x="603" y="60" width="100" height="86" rx="10" fill="#ede9fe" stroke="#7c3aed" stroke-width="2"/>
+          <text x="653" y="80" text-anchor="middle" font-size="11" fill="#7c3aed">階段 5</text>
+          <text x="653" y="102" text-anchor="middle" font-size="14" font-weight="700" fill="#4c1d95">深度拆分</text>
+          <text x="653" y="121" text-anchor="middle" font-size="10.5" fill="#6b6b7e">Users+++++</text>
+          <text x="653" y="137" text-anchor="middle" font-size="10.5" font-weight="700" fill="#7c3aed">L10–L13</text>
+          <!-- 下排：17 堂學習路徑 -->
+          <text x="235.5" y="167" text-anchor="middle" font-size="10.5" fill="#6b6b7e">第一週（Day 1–7）</text>
+          <text x="588.25" y="167" text-anchor="middle" font-size="10.5" fill="#6b6b7e">第二週（Day 8–14）</text>
+          <line x1="463.75" y1="156" x2="463.75" y2="208" stroke="#d4d3cc" stroke-width="1" stroke-dasharray="3 3"/>
+          <rect x="10" y="176" width="36" height="28" rx="6" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+          <text x="28" y="194.5" text-anchor="middle" font-size="11" font-weight="500" fill="#6b6b7e">01</text>
+          <rect x="51.5" y="176" width="36" height="28" rx="6" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+          <text x="69.5" y="194.5" text-anchor="middle" font-size="11" font-weight="500" fill="#6b6b7e">02</text>
+          <rect x="93" y="176" width="36" height="28" rx="6" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+          <text x="111" y="194.5" text-anchor="middle" font-size="11" font-weight="500" fill="#6b6b7e">03</text>
+          <rect x="134.5" y="176" width="36" height="28" rx="6" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+          <text x="152.5" y="194.5" text-anchor="middle" font-size="11" font-weight="500" fill="#6b6b7e">04</text>
+          <rect x="176" y="176" width="36" height="28" rx="6" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+          <text x="194" y="194.5" text-anchor="middle" font-size="11" font-weight="500" fill="#6b6b7e">05</text>
+          <rect x="217.5" y="176" width="36" height="28" rx="6" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+          <text x="235.5" y="194.5" text-anchor="middle" font-size="11" font-weight="500" fill="#6b6b7e">06</text>
+          <rect x="259" y="176" width="36" height="28" rx="6" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+          <text x="277" y="194.5" text-anchor="middle" font-size="11" font-weight="500" fill="#6b6b7e">07</text>
+          <rect x="300.5" y="176" width="36" height="28" rx="6" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+          <text x="318.5" y="194.5" text-anchor="middle" font-size="11" font-weight="500" fill="#6b6b7e">08</text>
+          <rect x="342" y="176" width="36" height="28" rx="6" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+          <text x="360" y="194.5" text-anchor="middle" font-size="11" font-weight="500" fill="#6b6b7e">09</text>
+          <rect x="383.5" y="176" width="36" height="28" rx="6" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+          <text x="401.5" y="194.5" text-anchor="middle" font-size="11" font-weight="500" fill="#6b6b7e">10</text>
+          <rect x="425" y="176" width="36" height="28" rx="6" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+          <text x="443" y="194.5" text-anchor="middle" font-size="11" font-weight="500" fill="#6b6b7e">11</text>
+          <rect x="466.5" y="176" width="36" height="28" rx="6" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+          <text x="484.5" y="194.5" text-anchor="middle" font-size="11" font-weight="500" fill="#6b6b7e">12</text>
+          <rect x="508" y="176" width="36" height="28" rx="6" fill="#7c3aed" stroke="#7c3aed" stroke-width="1.2"/>
+          <text x="526" y="194.5" text-anchor="middle" font-size="11" font-weight="700" fill="#ffffff">13</text>
+          <rect x="549.5" y="176" width="36" height="28" rx="6" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+          <text x="567.5" y="194.5" text-anchor="middle" font-size="11" font-weight="500" fill="#6b6b7e">14</text>
+          <rect x="591" y="176" width="36" height="28" rx="6" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+          <text x="609" y="194.5" text-anchor="middle" font-size="11" font-weight="500" fill="#6b6b7e">15</text>
+          <rect x="632.5" y="176" width="36" height="28" rx="6" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+          <text x="650.5" y="194.5" text-anchor="middle" font-size="11" font-weight="500" fill="#6b6b7e">16</text>
+          <rect x="674" y="176" width="36" height="28" rx="6" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+          <text x="692" y="194.5" text-anchor="middle" font-size="11" font-weight="500" fill="#6b6b7e">17</text>
+          <path d="M10,212 L10,217 L87.5,217 L87.5,212" fill="none" stroke="#a8a8b8" stroke-width="1"/>
+          <text x="48.75" y="233" text-anchor="middle" font-size="11" fill="#6b6b7e">基礎</text>
+          <path d="M93,212 L93,217 L544,217 L544,212" fill="none" stroke="#a8a8b8" stroke-width="1"/>
+          <text x="318.5" y="233" text-anchor="middle" font-size="11" fill="#6b6b7e">演進：階段 0–5</text>
+          <path d="M549.5,212 L549.5,217 L585.5,217 L585.5,212" fill="none" stroke="#a8a8b8" stroke-width="1"/>
+          <text x="567.5" y="233" text-anchor="middle" font-size="11" fill="#6b6b7e">方法</text>
+          <path d="M591,212 L591,217 L710,217 L710,212" fill="none" stroke="#a8a8b8" stroke-width="1"/>
+          <text x="650.5" y="233" text-anchor="middle" font-size="11" fill="#6b6b7e">實戰</text>
+        </g>
+      </svg>
+      <div class="diagram-caption">圖 13.0 — 演進全景圖：本堂位於階段 5「深度拆分」（primer：Users+++++）</div>
+    </div>
+    <p><strong>本堂瓶頸</strong>：所有功能集中在同一個 application：任一功能修改都需整體重新部署，各功能也無法依各自的負載獨立擴展。</p>
+
+    <section id="microservices">
+      <span class="section-eyebrow">01 — Microservices</span>
+      <h2>從 application 層到 microservices</h2>
+      <p>Lesson 05 已將 web 層與 application 層分開，兩層可以各自擴展；但 application 層本身仍是同一個程式，使用者資料、貼文、feed、照片上傳等功能一起部署、一起擴展，這種架構稱為單體（monolith）。進入階段 5 後，各功能的負載差距逐漸拉大：晚間照片上傳量增加三倍時，只能把整個 application 一併複製；修改按讚功能的一行程式碼，也必須重新部署全部功能。</p>
+      <p>primer 以 <strong>single responsibility principle</strong>（單一職責原則）說明拆分的方向：由多個小而自治的服務協同運作，每個服務只負責一件事。小團隊負責小服務，能更積極地為快速成長預先規劃。Lesson 12 的 worker 同樣屬於 application 層，拆分後更容易把耗時的工作交由 worker 非同步處理。</p>
+
+      <h3>Microservices 的定義</h3>
+      <p>Microservices 是一組可獨立部署、小型且模組化的服務。每個服務以獨立的 process 執行，透過定義清楚的輕量機制與其他服務溝通，各自服務一個業務目標。primer 以 Pinterest 為例，可拆為 user profile、follower、feed、search、photo upload 等服務。套用到 example-app，可拆為以下四個服務，每個服務使用前幾堂介紹過的不同元件：</p>
+
+      <table>
+        <thead>
+          <tr><th>服務</th><th>負責的功能</th><th>主要資料存放</th><th>負載特性</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><code>user</code></td><td>帳號、個人資料、登入</td><td>SQL，primary-replica（Lesson 07）</td><td>讀多、資料變動少</td></tr>
+          <tr><td><code>post</code></td><td>發文、按讚</td><td>SQL sharding（Lesson 10）、按讚數放 key-value store（Lesson 11）</td><td>讀寫量都高</td></tr>
+          <tr><td><code>feed</code></td><td>組合首頁的貼文時間軸</td><td>memory cache（Lesson 08）</td><td>讀取量最大</td></tr>
+          <tr><td><code>media</code></td><td>照片上傳、產生縮圖</td><td>object storage（Lesson 04）、queue（Lesson 12）</td><td>頻寬與運算密集</td></tr>
+        </tbody>
+      </table>
+
+      <div class="diagram">
+        <svg viewBox="0 0 720 300" xmlns="http://www.w3.org/2000/svg" aria-label="拆分前後對照：左側單一 application 只能整體複製並共用一個資料庫；右側 user、post、feed、media 四個服務各自調整 instance 數量並使用各自的資料存放">
+          <defs>
+            <marker id="f13-1-arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+              <path d="M0,0 L10,5 L0,10 Z" fill="#7c3aed"/>
+            </marker>
+            <marker id="f13-1-arrG" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+              <path d="M0,0 L10,5 L0,10 Z" fill="#a8a8b8"/>
+            </marker>
+          </defs>
+          <g font-family="JetBrains Mono, monospace" font-size="12">
+            <line x1="360" y1="12" x2="360" y2="292" stroke="#d4d3cc" stroke-width="1" stroke-dasharray="4 4"/>
+            <!-- 左：拆分前 -->
+            <text x="180" y="26" text-anchor="middle" font-size="13" font-weight="700" fill="#0a0a0f">拆分前：單一 application</text>
+            <rect x="110" y="40" width="140" height="32" rx="8" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.5"/>
+            <text x="180" y="61" text-anchor="middle" font-weight="700" fill="#0a0a0f">Web Servers</text>
+            <line x1="180" y1="72" x2="180" y2="96" stroke="#a8a8b8" stroke-width="1.5" marker-end="url(#f13-1-arrG)"/>
+            <rect x="48" y="108" width="272" height="114" rx="10" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+            <rect x="44" y="104" width="272" height="114" rx="10" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+            <rect x="40" y="100" width="272" height="114" rx="10" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.5"/>
+            <text x="176" y="120" text-anchor="middle" font-weight="700" fill="#4c1d95">example-app（單一 application）</text>
+            <rect x="54" y="132" width="118" height="30" rx="6" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+            <text x="113" y="151" text-anchor="middle" fill="#0a0a0f">使用者資料</text>
+            <rect x="180" y="132" width="118" height="30" rx="6" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+            <text x="239" y="151" text-anchor="middle" fill="#0a0a0f">貼文與按讚</text>
+            <rect x="54" y="170" width="118" height="30" rx="6" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+            <text x="113" y="189" text-anchor="middle" fill="#0a0a0f">Feed</text>
+            <rect x="180" y="170" width="118" height="30" rx="6" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+            <text x="239" y="189" text-anchor="middle" fill="#0a0a0f">照片上傳</text>
+            <text x="180" y="241" text-anchor="middle" font-size="11" fill="#ff3d1f">只能整體複製（例：× 4）</text>
+            <line x1="180" y1="247" x2="180" y2="258" stroke="#a8a8b8" stroke-width="1.5" marker-end="url(#f13-1-arrG)"/>
+            <rect x="120" y="260" width="120" height="28" rx="8" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.5"/>
+            <text x="180" y="279" text-anchor="middle" fill="#0a0a0f">SQL DB</text>
+            <!-- 右：拆分後 -->
+            <text x="540" y="26" text-anchor="middle" font-size="13" font-weight="700" fill="#0a0a0f">拆分後：microservices</text>
+            <rect x="470" y="40" width="140" height="32" rx="8" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.5"/>
+            <text x="540" y="61" text-anchor="middle" font-weight="700" fill="#0a0a0f">Web Servers</text>
+            <line x1="510" y1="72" x2="418" y2="113" stroke="#7c3aed" stroke-width="1.5" marker-end="url(#f13-1-arr)"/>
+            <line x1="530" y1="72" x2="498" y2="113" stroke="#7c3aed" stroke-width="1.5" marker-end="url(#f13-1-arr)"/>
+            <line x1="550" y1="72" x2="576" y2="113" stroke="#7c3aed" stroke-width="1.5" marker-end="url(#f13-1-arr)"/>
+            <line x1="570" y1="72" x2="656" y2="113" stroke="#7c3aed" stroke-width="1.5" marker-end="url(#f13-1-arr)"/>
+            <rect x="378" y="116" width="72" height="54" rx="8" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.5"/>
+            <text x="414" y="138" text-anchor="middle" font-weight="700" fill="#4c1d95">user</text>
+            <text x="414" y="158" text-anchor="middle" font-size="11" fill="#7c3aed">× 2</text>
+            <rect x="460" y="116" width="72" height="54" rx="8" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.5"/>
+            <text x="496" y="138" text-anchor="middle" font-weight="700" fill="#4c1d95">post</text>
+            <text x="496" y="158" text-anchor="middle" font-size="11" fill="#7c3aed">× 3</text>
+            <rect x="542" y="116" width="72" height="54" rx="8" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.5"/>
+            <text x="578" y="138" text-anchor="middle" font-weight="700" fill="#4c1d95">feed</text>
+            <text x="578" y="158" text-anchor="middle" font-size="11" fill="#7c3aed">× 4</text>
+            <rect x="624" y="116" width="72" height="54" rx="8" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.5"/>
+            <text x="660" y="138" text-anchor="middle" font-weight="700" fill="#4c1d95">media</text>
+            <text x="660" y="158" text-anchor="middle" font-size="11" fill="#7c3aed">× 6</text>
+            <line x1="414" y1="170" x2="414" y2="192" stroke="#a8a8b8" stroke-width="1.5" marker-end="url(#f13-1-arrG)"/>
+            <line x1="496" y1="170" x2="496" y2="192" stroke="#a8a8b8" stroke-width="1.5" marker-end="url(#f13-1-arrG)"/>
+            <line x1="578" y1="170" x2="578" y2="192" stroke="#a8a8b8" stroke-width="1.5" marker-end="url(#f13-1-arrG)"/>
+            <line x1="660" y1="170" x2="660" y2="192" stroke="#a8a8b8" stroke-width="1.5" marker-end="url(#f13-1-arrG)"/>
+            <rect x="378" y="194" width="72" height="40" rx="8" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.5"/>
+            <text x="414" y="218" text-anchor="middle" font-size="11" fill="#0a0a0f">SQL</text>
+            <rect x="460" y="194" width="72" height="40" rx="8" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.5"/>
+            <text x="496" y="211" text-anchor="middle" font-size="11" fill="#0a0a0f">SQL</text>
+            <text x="496" y="226" text-anchor="middle" font-size="11" fill="#0a0a0f">+ KV</text>
+            <rect x="542" y="194" width="72" height="40" rx="8" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.5"/>
+            <text x="578" y="218" text-anchor="middle" font-size="11" fill="#0a0a0f">Cache</text>
+            <rect x="624" y="194" width="72" height="40" rx="8" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.5"/>
+            <text x="660" y="211" text-anchor="middle" font-size="11" fill="#0a0a0f">Object</text>
+            <text x="660" y="226" text-anchor="middle" font-size="11" fill="#0a0a0f">Storage</text>
+            <text x="540" y="262" text-anchor="middle" font-size="11" fill="#0f766e">各服務依自身負載調整 instance 數量</text>
+            <text x="540" y="281" text-anchor="middle" font-size="10.5" fill="#6b6b7e">× N = instance 數量（示意）</text>
+          </g>
+        </svg>
+        <div class="diagram-caption">圖 13.1 — 拆分前後：單一 application 只能整體複製；拆分後各服務依自身負載調整 instance 數量</div>
+      </div>
+
+      <table>
+        <thead>
+          <tr><th>面向</th><th>單一 application</th><th>Microservices</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>部署單位</td><td>整個 application 一起部署</td><td>每個服務各自部署</td></tr>
+          <tr><td>擴展單位</td><td>整體複製</td><td>依各服務的負載調整 instance 數量</td></tr>
+          <tr><td>團隊分工</td><td>多人修改同一份 codebase</td><td>小團隊負責小服務</td></tr>
+          <tr><td>維運複雜度</td><td>較低：一套部署流程、一組監控</td><td>較高：服務數量增加，部署、監控與服務之間的呼叫都需額外處理</td></tr>
+        </tbody>
+      </table>
+
+      <div class="callout callout-warn">
+        <div class="callout-icon">!</div>
+        <div class="callout-body">
+          <strong>拆分會帶來部署與維運的複雜度</strong>
+          由鬆耦合服務組成的架構，在架構設計、維運與開發流程上都需要不同於單體的做法；服務數量增加後，部署與維運也更加複雜。原本一次函式呼叫即可完成的操作，拆分後變成跨網路的 request，必須處理 timeout、retry 與部分服務故障，Lesson 09 的 traces 也在此時變得不可或缺。拆分的時機應由實際的擴展或分工需求決定。
+        </div>
+      </div>
+    </section>
+
+    <section id="service-discovery">
+      <span class="section-eyebrow">02 — Service Discovery</span>
+      <h2>Service discovery：服務如何找到彼此</h2>
+      <p>拆分後，feed service 組合時間軸時需要呼叫 post service 取得貼文內容。post service 的 instance 數量會隨 autoscaling（Lesson 09）增減，instance 的 IP 也會隨重新部署而改變；把位址寫死在設定檔中，instance 一變動，呼叫就會失敗。</p>
+      <p>Service discovery 處理的問題是「以服務名稱找到目前可用的位址」。Consul、Etcd、Zookeeper 這類系統記錄每個已註冊服務的名稱、位址與 port，運作分為四步：</p>
+
+      <div class="timeline">
+        <div class="timeline-step">
+          <div class="timeline-num">1</div>
+          <div class="timeline-content">
+            <div class="timeline-title">註冊</div>
+            <div class="timeline-desc">instance 啟動時，向 registry 登記服務名稱、位址與 port。</div>
+          </div>
+        </div>
+        <div class="timeline-step">
+          <div class="timeline-num">2</div>
+          <div class="timeline-content">
+            <div class="timeline-title">健康檢查</div>
+            <div class="timeline-desc">registry 定期確認每個 instance 是否正常，常見做法是呼叫 instance 提供的 HTTP endpoint（例如 <code>/health</code>）。未通過的 instance 不會出現在查詢結果中。</div>
+          </div>
+        </div>
+        <div class="timeline-step">
+          <div class="timeline-num">3</div>
+          <div class="timeline-content">
+            <div class="timeline-title">查詢</div>
+            <div class="timeline-desc">呼叫方以服務名稱（例如 <code>post-service</code>）向 registry 查詢，取得健康 instance 的位址清單。</div>
+          </div>
+        </div>
+        <div class="timeline-step">
+          <div class="timeline-num">4</div>
+          <div class="timeline-content">
+            <div class="timeline-title">呼叫</div>
+            <div class="timeline-desc">呼叫方從清單中選擇一個 instance，直接發出 request。</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="diagram">
+        <svg viewBox="0 0 720 266" xmlns="http://www.w3.org/2000/svg" aria-label="Service discovery 流程：post-service 的三個 instance 向 service registry 註冊並接受健康檢查，其中第二個未通過；feed service 以名稱查詢後取得健康的位址，再直接呼叫第三個 instance">
+          <defs>
+            <marker id="f13-2-arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+              <path d="M0,0 L10,5 L0,10 Z" fill="#7c3aed"/>
+            </marker>
+            <marker id="f13-2-arrR" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+              <path d="M0,0 L10,5 L0,10 Z" fill="#ff3d1f"/>
+            </marker>
+          </defs>
+          <g font-family="JetBrains Mono, monospace" font-size="12">
+            <text x="252" y="28" text-anchor="middle" font-size="11" fill="#7c3aed">① 註冊　② 健康檢查</text>
+            <!-- post-service instances -->
+            <rect x="24" y="40" width="190" height="40" rx="8" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.5"/>
+            <text x="36" y="57" font-size="11.5" font-weight="700" fill="#0a0a0f">post-service #1</text>
+            <text x="36" y="72" font-size="10.5" fill="#6b6b7e">10.0.2.11:8080</text>
+            <text x="202" y="66" text-anchor="end" font-size="15" font-weight="700" fill="#0f766e">✓</text>
+            <rect x="24" y="94" width="190" height="40" rx="8" fill="#fafaf8" stroke="#ff3d1f" stroke-width="1.5"/>
+            <text x="36" y="111" font-size="11.5" font-weight="700" fill="#0a0a0f">post-service #2</text>
+            <text x="36" y="126" font-size="10.5" fill="#6b6b7e">10.0.2.12:8080</text>
+            <text x="202" y="120" text-anchor="end" font-size="15" font-weight="700" fill="#ff3d1f">✗</text>
+            <rect x="24" y="148" width="190" height="40" rx="8" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.5"/>
+            <text x="36" y="165" font-size="11.5" font-weight="700" fill="#0a0a0f">post-service #3</text>
+            <text x="36" y="180" font-size="10.5" fill="#6b6b7e">10.0.2.13:8080</text>
+            <text x="202" y="174" text-anchor="end" font-size="15" font-weight="700" fill="#0f766e">✓</text>
+            <!-- 註冊與健康檢查 -->
+            <line x1="216" y1="60" x2="288" y2="96" stroke="#7c3aed" stroke-width="1.4" stroke-dasharray="4 3" marker-start="url(#f13-2-arr)" marker-end="url(#f13-2-arr)"/>
+            <line x1="216" y1="114" x2="288" y2="115" stroke="#ff3d1f" stroke-width="1.4" stroke-dasharray="4 3" marker-start="url(#f13-2-arrR)" marker-end="url(#f13-2-arrR)"/>
+            <line x1="216" y1="168" x2="288" y2="134" stroke="#7c3aed" stroke-width="1.4" stroke-dasharray="4 3" marker-start="url(#f13-2-arr)" marker-end="url(#f13-2-arr)"/>
+            <!-- registry -->
+            <rect x="290" y="70" width="170" height="90" rx="10" fill="#ede9fe" stroke="#7c3aed" stroke-width="2"/>
+            <text x="375" y="98" text-anchor="middle" font-size="13" font-weight="700" fill="#4c1d95">Service Registry</text>
+            <text x="375" y="118" text-anchor="middle" font-size="10.5" fill="#6b6b7e">Consul / Etcd / Zookeeper</text>
+            <text x="375" y="142" text-anchor="middle" font-size="11" fill="#0a0a0f">名稱 → 位址:port</text>
+            <!-- 呼叫方 -->
+            <rect x="540" y="80" width="156" height="64" rx="10" fill="#0a0a0f" stroke="#0a0a0f"/>
+            <text x="618" y="108" text-anchor="middle" font-weight="700" fill="#fafaf8">feed service</text>
+            <text x="618" y="128" text-anchor="middle" font-size="11" fill="#a8a8b8">呼叫方</text>
+            <!-- ③ 查詢與回傳 -->
+            <line x1="538" y1="96" x2="463" y2="96" stroke="#7c3aed" stroke-width="1.5" marker-end="url(#f13-2-arr)"/>
+            <text x="501" y="88" text-anchor="middle" font-size="10.5" fill="#7c3aed">③ 查詢</text>
+            <line x1="462" y1="128" x2="537" y2="128" stroke="#7c3aed" stroke-width="1.5" marker-end="url(#f13-2-arr)"/>
+            <text x="500" y="147" text-anchor="middle" font-size="10" fill="#7c3aed">健康位址</text>
+            <!-- ④ 呼叫 -->
+            <path d="M618,144 L618,236 L119,236 L119,191" fill="none" stroke="#7c3aed" stroke-width="1.6" marker-end="url(#f13-2-arr)"/>
+            <text x="368" y="254" text-anchor="middle" font-size="11" fill="#7c3aed">④ 直接呼叫健康的 instance（#1 或 #3）</text>
+          </g>
+        </svg>
+        <div class="diagram-caption">圖 13.2 — Service discovery：instance 啟動時註冊，registry 持續健康檢查；呼叫方以名稱查詢後，直接呼叫健康的 instance</div>
+      </div>
+
+      <p>以 post-service 為例，registry 中的紀錄大致如下，健康檢查未通過的 #2 不會出現在查詢結果中：</p>
+
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-block-lang">text</span>
+          <button class="code-copy-btn" type="button">複製</button>
+        </div>
+<pre><code><span class="tk-cm"># 服務名稱        位址:port         健康檢查</span>
+post-service     10.0.2.11:8080   passing
+post-service     10.0.2.12:8080   critical   <span class="tk-cm"># 不回傳</span>
+post-service     10.0.2.13:8080   passing
+media-service    10.0.3.21:8080   passing</code></pre>
+      </div>
+
+      <p>Consul 與 Etcd 另外內建 key-value store，可存放設定值與服務之間共用的資料。在 Kubernetes 上，Service 以固定的 DNS 名稱對應一組 Pod，提供同類的機制（操作方式見 <a class="inline-link" href="../devops/02_kubernetes_practical.html">DevOps 實務 Lesson 02</a>）。</p>
+    </section>
+
+    <section id="http">
+      <span class="section-eyebrow">03 — HTTP</span>
+      <h2>HTTP：request / response 與 method</h2>
+      <p>服務拆分後，client 與服務之間、服務與服務之間都需要約定溝通的方式。HTTP 是在 client 與 server 之間編碼並傳輸資料的協定，採 request / response 模式：client 發出 request，server 回傳 response，內容包含相關資料與這次 request 的完成狀態。</p>
+      <p>HTTP 是自足的（self-contained）：request 與 response 本身帶有處理所需的資訊，因此可以途經多個中間的 router 與 server，由它們執行 load balancing、caching、加密與壓縮。Lesson 05 的 load balancer 與 reverse proxy、Lesson 08 的 CDN 與 web server cache，都建立在這項特性上。</p>
+      <p>一個基本的 HTTP request 由 method（又稱 verb）與 resource（endpoint）組成。常用 method 的性質如下：</p>
+
+      <table>
+        <thead>
+          <tr><th>Method</th><th>作用</th><th>Idempotent</th><th>Safe</th><th>Cacheable</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><code>GET</code></td><td>讀取 resource</td><td>是</td><td>是</td><td>是</td></tr>
+          <tr><td><code>POST</code></td><td>建立 resource，或觸發處理資料的流程</td><td>否</td><td>否</td><td>response 含新鮮度資訊時可以</td></tr>
+          <tr><td><code>PUT</code></td><td>建立或取代 resource</td><td>是</td><td>否</td><td>否</td></tr>
+          <tr><td><code>PATCH</code></td><td>部分更新 resource</td><td>否</td><td>否</td><td>response 含新鮮度資訊時可以</td></tr>
+          <tr><td><code>DELETE</code></td><td>刪除 resource</td><td>是</td><td>否</td><td>否</td></tr>
+        </tbody>
+      </table>
+
+      <ul>
+        <li><strong>Idempotent（冪等）</strong>：呼叫多次與呼叫一次的結果相同。</li>
+        <li><strong>Safe</strong>：不改變 server 端的資料。</li>
+        <li><strong>Cacheable</strong>：response 可以被 cache 保存並重複使用。</li>
+      </ul>
+
+      <p>以 example-app 的貼文 API 為例，同一個 request 重送兩次的結果如下：</p>
+
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-block-lang">http</span>
+          <button class="code-copy-btn" type="button">複製</button>
+        </div>
+<pre><code><span class="tk-fn">GET</span>    /api/v1/posts/42   <span class="tk-cm"># 讀取貼文：重送不改變任何資料</span>
+<span class="tk-fn">PUT</span>    /api/v1/posts/42   <span class="tk-cm"># 以完整內容取代貼文：重送後狀態相同</span>
+<span class="tk-fn">DELETE</span> /api/v1/posts/42   <span class="tk-cm"># 刪除貼文：重送後貼文同樣不存在</span>
+<span class="tk-fn">POST</span>   /api/v1/posts      <span class="tk-cm"># 建立貼文：每送一次就多一篇</span></code></pre>
+      </div>
+
+      <div class="callout callout-info">
+        <div class="callout-icon">i</div>
+        <div class="callout-body">
+          <strong>Method 的性質決定 retry 是否安全</strong>
+          <code>GET</code>、<code>PUT</code>、<code>DELETE</code> 重送不會改變結果，timeout 後可以直接 retry；<code>POST</code> 與 <code>PATCH</code> 重送可能重複執行，需搭配 <a class="inline-link" href="system_design_12_async.html">Lesson 12</a> 的 idempotency key 才能安全 retry。
+        </div>
+      </div>
+    </section>
+
+    <section id="tcp-udp">
+      <span class="section-eyebrow">04 — TCP 與 UDP</span>
+      <h2>TCP 與 UDP 的取捨</h2>
+      <p>HTTP 屬於 application layer 的協定，實際傳輸仰賴下層的 TCP 或 UDP。兩者的差異在於「是否保證送達」，而保證本身有代價。</p>
+
+      <h3>TCP：保證完整、依序送達</h3>
+      <p>TCP 是建立在 IP 網路上的 connection-oriented 協定：傳輸前以 handshake 建立 connection，結束時同樣以 handshake 關閉。所有封包保證依原始順序、無損毀地抵達，依靠兩組機制：</p>
+      <ul>
+        <li>每個封包帶有 sequence number 與 checksum，接收端據此重組順序、檢查內容是否損毀。</li>
+        <li>接收端回傳 ACK（acknowledgement）；發送端沒有收到正確回應時自動重送，多次 timeout 後放棄並中斷 connection。</li>
+      </ul>
+      <p>TCP 另外實作 flow control 與 congestion control，依接收端與網路狀況調整傳送速度。這些保證帶來延遲，傳輸效率一般低於 UDP。</p>
+
+      <h3>UDP：直接送出，不保證送達</h3>
+      <p>UDP 是 connectionless 的協定，資料以 datagram（相當於封包）為單位送出，保證只到單一 datagram 的層級：datagram 可能亂序抵達，也可能完全遺失，且 UDP 不做 congestion control。少了這些保證，UDP 的效率一般高於 TCP。UDP 也能 broadcast，把 datagram 送給 subnet 上的所有裝置；DHCP 即利用這項特性，因為 client 在取得 IP 位址之前無法建立 TCP connection。</p>
+
+      <div class="diagram">
+        <svg viewBox="0 0 720 286" xmlns="http://www.w3.org/2000/svg" aria-label="TCP 與 UDP 傳輸時序對照：TCP 先以三向 handshake 建立 connection，每筆資料等待 ACK，遺失時 timeout 後重送；UDP 不建立 connection，直接送出 datagram，遺失的 datagram 不重送">
+          <defs>
+            <marker id="f13-3-arrP" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+              <path d="M0,0 L10,5 L0,10 Z" fill="#7c3aed"/>
+            </marker>
+            <marker id="f13-3-arrR" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+              <path d="M0,0 L10,5 L0,10 Z" fill="#ff3d1f"/>
+            </marker>
+          </defs>
+          <g font-family="JetBrains Mono, monospace" font-size="12">
+            <line x1="360" y1="10" x2="360" y2="280" stroke="#d4d3cc" stroke-width="1" stroke-dasharray="4 4"/>
+            <!-- TCP -->
+            <text x="180" y="24" text-anchor="middle" font-size="13" font-weight="700" fill="#0a0a0f">TCP：connection-oriented</text>
+            <text x="70" y="48" text-anchor="middle" font-weight="700" fill="#0a0a0f">Client</text>
+            <text x="290" y="48" text-anchor="middle" font-weight="700" fill="#0a0a0f">Server</text>
+            <line x1="70" y1="56" x2="70" y2="278" stroke="#a8a8b8" stroke-width="1" stroke-dasharray="3 3"/>
+            <line x1="290" y1="56" x2="290" y2="278" stroke="#a8a8b8" stroke-width="1" stroke-dasharray="3 3"/>
+            <line x1="72" y1="68" x2="287" y2="80" stroke="#7c3aed" stroke-width="1.5" marker-end="url(#f13-3-arrP)"/>
+            <text x="180" y="68" text-anchor="middle" font-size="10.5" fill="#7c3aed">SYN</text>
+            <line x1="288" y1="88" x2="73" y2="100" stroke="#ff3d1f" stroke-width="1.5" marker-end="url(#f13-3-arrR)"/>
+            <text x="180" y="88" text-anchor="middle" font-size="10.5" fill="#ff3d1f">SYN-ACK</text>
+            <line x1="72" y1="108" x2="287" y2="120" stroke="#7c3aed" stroke-width="1.5" marker-end="url(#f13-3-arrP)"/>
+            <text x="180" y="108" text-anchor="middle" font-size="10.5" fill="#7c3aed">ACK</text>
+            <text x="180" y="140" text-anchor="middle" font-size="10" fill="#6b6b7e">① 三向 handshake 建立 connection</text>
+            <line x1="72" y1="154" x2="287" y2="166" stroke="#7c3aed" stroke-width="1.5" marker-end="url(#f13-3-arrP)"/>
+            <text x="180" y="154" text-anchor="middle" font-size="10.5" fill="#7c3aed">資料 #1</text>
+            <line x1="288" y1="172" x2="73" y2="184" stroke="#ff3d1f" stroke-width="1.5" marker-end="url(#f13-3-arrR)"/>
+            <text x="180" y="172" text-anchor="middle" font-size="10.5" fill="#ff3d1f">ACK</text>
+            <line x1="72" y1="196" x2="196" y2="203" stroke="#7c3aed" stroke-width="1.5"/>
+            <text x="128" y="194" text-anchor="middle" font-size="10.5" fill="#7c3aed">資料 #2</text>
+            <text x="205" y="208" text-anchor="middle" font-size="14" font-weight="700" fill="#ff3d1f">✗</text>
+            <text x="180" y="225" text-anchor="middle" font-size="10" fill="#ff3d1f">② 未收到 ACK，timeout 後重送</text>
+            <line x1="72" y1="238" x2="287" y2="250" stroke="#7c3aed" stroke-width="1.5" marker-end="url(#f13-3-arrP)"/>
+            <text x="180" y="239" text-anchor="middle" font-size="10.5" fill="#7c3aed">資料 #2（重送）</text>
+            <line x1="288" y1="258" x2="73" y2="270" stroke="#ff3d1f" stroke-width="1.5" marker-end="url(#f13-3-arrR)"/>
+            <text x="180" y="259" text-anchor="middle" font-size="10.5" fill="#ff3d1f">ACK</text>
+            <!-- UDP -->
+            <text x="540" y="24" text-anchor="middle" font-size="13" font-weight="700" fill="#0a0a0f">UDP：connectionless</text>
+            <text x="430" y="48" text-anchor="middle" font-weight="700" fill="#0a0a0f">Client</text>
+            <text x="650" y="48" text-anchor="middle" font-weight="700" fill="#0a0a0f">Server</text>
+            <line x1="430" y1="56" x2="430" y2="278" stroke="#a8a8b8" stroke-width="1" stroke-dasharray="3 3"/>
+            <line x1="650" y1="56" x2="650" y2="278" stroke="#a8a8b8" stroke-width="1" stroke-dasharray="3 3"/>
+            <text x="540" y="78" text-anchor="middle" font-size="10" fill="#6b6b7e">沒有 handshake，直接送出</text>
+            <line x1="432" y1="96" x2="647" y2="108" stroke="#7c3aed" stroke-width="1.5" marker-end="url(#f13-3-arrP)"/>
+            <text x="540" y="96" text-anchor="middle" font-size="10.5" fill="#7c3aed">datagram #1</text>
+            <line x1="432" y1="128" x2="556" y2="135" stroke="#7c3aed" stroke-width="1.5"/>
+            <text x="490" y="126" text-anchor="middle" font-size="10.5" fill="#7c3aed">datagram #2</text>
+            <text x="565" y="140" text-anchor="middle" font-size="14" font-weight="700" fill="#ff3d1f">✗</text>
+            <line x1="432" y1="160" x2="647" y2="172" stroke="#7c3aed" stroke-width="1.5" marker-end="url(#f13-3-arrP)"/>
+            <text x="540" y="160" text-anchor="middle" font-size="10.5" fill="#7c3aed">datagram #3</text>
+            <text x="540" y="206" text-anchor="middle" font-size="10.5" fill="#ff3d1f">遺失不重送，也不保證順序</text>
+            <text x="540" y="228" text-anchor="middle" font-size="10.5" fill="#6b6b7e">沒有 ACK，也沒有 congestion control</text>
+            <text x="540" y="250" text-anchor="middle" font-size="10.5" fill="#0f766e">→ latency 較低</text>
+          </g>
+        </svg>
+        <div class="diagram-caption">圖 13.3 — TCP 以 handshake、ACK 與重送保證資料完整送達；UDP 直接送出 datagram，遺失的 datagram 不重送</div>
+      </div>
+
+      <table>
+        <thead>
+          <tr><th>面向</th><th>TCP</th><th>UDP</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>Connection</td><td>傳輸前以 handshake 建立</td><td>不建立，直接送出</td></tr>
+          <tr><td>送達保證</td><td>依序、完整；遺失時自動重送</td><td>只保證單一 datagram；可能亂序或遺失</td></tr>
+          <tr><td>流量調節</td><td>flow control、congestion control</td><td>沒有 congestion control</td></tr>
+          <tr><td>Latency</td><td>較高</td><td>較低</td></tr>
+          <tr><td>典型用途</td><td>web server、資料庫、SMTP、FTP、SSH</td><td>VoIP、視訊通話、串流、即時多人遊戲</td></tr>
+        </tbody>
+      </table>
+
+      <p>選擇的判斷依據：</p>
+      <ul>
+        <li><strong>選 TCP</strong>：所有資料都必須完整抵達；希望由協定自動盡可能利用網路 throughput。</li>
+        <li><strong>選 UDP</strong>：需要最低的 latency；資料晚到比遺失更糟；打算自行實作錯誤修正。</li>
+      </ul>
+      <p>example-app 的貼文、按讚與資料庫查詢，少一筆資料就會出錯，因此使用 TCP。若日後加入即時視訊功能，晚到的畫面已失去意義，等待重送反而拖慢後續畫面，此時 UDP 較合適。</p>
+
+      <div class="callout callout-info">
+        <div class="callout-icon">i</div>
+        <div class="callout-body">
+          <strong>大量 TCP connection 會消耗 memory</strong>
+          為了提高 throughput，web server 常同時保持大量 TCP connection，代價是 memory 用量升高；web server 的每個 thread 各自與 memcached 這類 cache server 維持 connection，成本相當可觀。primer 建議採用 connection pooling（預先建立一組 connection 並重複使用），並在適用的場景改用 UDP。
+        </div>
+      </div>
+    </section>
+
+    <section id="rpc-rest">
+      <span class="section-eyebrow">05 — RPC 與 REST</span>
+      <h2>RPC 與 REST：暴露行為 vs 暴露資料</h2>
+      <p>傳輸協定之上，還需要決定 API 的設計風格。兩種主流風格的出發點不同：RPC 把遠端的「操作」包裝成函式；REST 把遠端的「資料」包裝成 resource。</p>
+
+      <h3>RPC：像呼叫本地函式一樣呼叫遠端</h3>
+      <p>RPC（remote procedure call）讓 client 在另一個 address space（通常是遠端 server）執行一段 procedure。程式碼寫起來與呼叫本地函式相同，與 server 溝通的細節都被隱藏。由於遠端呼叫通常比本地呼叫更慢、更不可靠，程式中最好能明確區分 RPC 與本地呼叫。常見框架有 Protobuf、Thrift、Avro；gRPC 即以 Protobuf 定義介面（見 <a class="inline-link" href="../grpc/grpc_01_intro.html">gRPC 系列 Lesson 01</a>）。一次 RPC 的流程如下：</p>
+
+      <div class="timeline">
+        <div class="timeline-step">
+          <div class="timeline-num">1</div>
+          <div class="timeline-content">
+            <div class="timeline-title">Client program</div>
+            <div class="timeline-desc">呼叫 client stub，參數如同本地呼叫一般放入 stack。</div>
+          </div>
+        </div>
+        <div class="timeline-step">
+          <div class="timeline-num">2</div>
+          <div class="timeline-content">
+            <div class="timeline-title">Client stub</div>
+            <div class="timeline-desc">把 procedure id 與參數 marshal（打包）成 request message。</div>
+          </div>
+        </div>
+        <div class="timeline-step">
+          <div class="timeline-num">3</div>
+          <div class="timeline-content">
+            <div class="timeline-title">Client communication module</div>
+            <div class="timeline-desc">由作業系統把 message 從 client 送到 server。</div>
+          </div>
+        </div>
+        <div class="timeline-step">
+          <div class="timeline-num">4</div>
+          <div class="timeline-content">
+            <div class="timeline-title">Server communication module</div>
+            <div class="timeline-desc">作業系統把收到的封包交給 server stub。</div>
+          </div>
+        </div>
+        <div class="timeline-step">
+          <div class="timeline-num">5</div>
+          <div class="timeline-content">
+            <div class="timeline-title">Server stub</div>
+            <div class="timeline-desc">unmarshal（解包）參數，依 procedure id 呼叫對應的 server procedure。response 依相反的順序走回 client。</div>
+          </div>
+        </div>
+      </div>
+
+      <p>RPC 的重點是暴露「行為」。服務之間的通訊常基於效能考量採用 RPC，因為可以針對使用情境量身打造呼叫方式。</p>
+
+      <h3>REST：以 resource 為中心</h3>
+      <p>REST（representational state transfer）是一種架構風格：client 操作一組由 server 管理的 resource；server 提供 resource 的表述（representation），以及修改 resource 或取得新表述的動作。所有通訊都必須是 stateless 且 cacheable。RESTful 介面具備四項特質：</p>
+
+      <table>
+        <thead>
+          <tr><th>特質</th><th>HTTP 中的對應</th><th>說明</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>識別 resource</td><td>URI</td><td>無論執行哪種操作，同一個 resource 使用同一個 URI</td></tr>
+          <tr><td>以表述改變狀態</td><td>method、header、body</td><td>以 method 表達動作，以 header 與 body 承載表述</td></tr>
+          <tr><td>自我描述的錯誤訊息</td><td>status code</td><td>使用標準 status code，不另訂錯誤格式</td></tr>
+          <tr><td>HATEOAS</td><td>HTML 介面</td><td>web service 應能完全透過瀏覽器存取</td></tr>
+        </tbody>
+      </table>
+
+      <p>REST 的重點是暴露「資料」，降低 client 與 server 之間的耦合，常用於公開的 HTTP API。由於 stateless，REST 很適合 horizontal scaling 與 partitioning（Lesson 05、Lesson 10）。</p>
+
+      <h3>同一組操作的兩種寫法</h3>
+      <table>
+        <thead>
+          <tr><th>操作</th><th>RPC</th><th>REST</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>註冊</td><td><code>POST /signup</code></td><td><code>POST /persons</code></td></tr>
+          <tr><td>註銷帳號</td><td><code>POST /resign</code><br><code>{"personid": "1234"}</code></td><td><code>DELETE /persons/1234</code></td></tr>
+          <tr><td>讀取使用者</td><td><code>GET /readPerson?personid=1234</code></td><td><code>GET /persons/1234</code></td></tr>
+          <tr><td>讀取使用者的項目清單</td><td><code>GET /readUsersItemsList?personid=1234</code></td><td><code>GET /persons/1234/items</code></td></tr>
+          <tr><td>新增項目</td><td><code>POST /addItemToUsersItemsList</code><br><code>{"personid": "1234", "itemid": "456"}</code></td><td><code>POST /persons/1234/items</code><br><code>{"itemid": "456"}</code></td></tr>
+          <tr><td>更新項目</td><td><code>POST /modifyItem</code><br><code>{"itemid": "456", "key": "value"}</code></td><td><code>PUT /items/456</code><br><code>{"key": "value"}</code></td></tr>
+          <tr><td>刪除項目</td><td><code>POST /removeItem</code><br><code>{"itemid": "456"}</code></td><td><code>DELETE /items/456</code></td></tr>
+        </tbody>
+      </table>
+
+      <p>對照可見：RPC 的 endpoint 是動詞（<code>signup</code>、<code>modifyItem</code>），每多一種操作就多一個 endpoint；REST 的 endpoint 是名詞（<code>persons</code>、<code>items</code>），操作改由 HTTP method 表達。</p>
+
+      <details class="collapse">
+        <summary>RPC 與 REST 各自的代價 <span class="collapse-tag">完整清單</span></summary>
+        <div class="collapse-body">
+          <p><strong>RPC</strong></p>
+          <ul>
+            <li>client 與服務的實作緊密耦合。</li>
+            <li>每個新操作或使用情境，都要定義新的 API。</li>
+            <li>debug 較困難。</li>
+            <li>不一定能直接沿用既有技術；例如要讓 Squid 這類 cache server 正確 cache RPC 呼叫，需要額外處理。</li>
+          </ul>
+          <p><strong>REST</strong></p>
+          <ul>
+            <li>resource 若無法自然組織成簡單的階層，就難以用路徑表達。例如「過去一小時內符合特定事件條件的所有更新紀錄」，通常要組合 URI 路徑、query parameter，甚至 request body。</li>
+            <li>只依賴少數幾個 method（<code>GET</code>、<code>POST</code>、<code>PUT</code>、<code>DELETE</code>、<code>PATCH</code>），有時不符合需求，例如「把過期文件移到封存資料夾」。</li>
+            <li>巢狀階層的資料需要 client 與 server 往返多次才能組出單一畫面，例如同時讀取一篇 blog 文章與底下的留言；網路狀況不穩定的行動裝置尤其不利。</li>
+            <li>API response 的欄位會隨時間增加，舊 client 也會收到用不到的新欄位，造成 payload 膨脹、latency 增加。</li>
+          </ul>
+          <p><strong>適合提供原生 library（SDK）的情況</strong>：已知目標平台；需要控制「邏輯」的存取方式；需要控制 library 的錯誤處理方式；效能與使用者體驗是首要考量。</p>
+        </div>
+      </details>
+
+      <div class="callout callout-tip">
+        <div class="callout-icon">i</div>
+        <div class="callout-body">
+          <strong>對外 API 用 REST，服務之間用 RPC</strong>
+          primer 在 Scaling AWS 解答中的建議：與外部 client 的溝通採用遵循 REST 的 HTTP API，取其低耦合與通用性；服務之間的通訊採用 RPC，取其效能與量身打造的呼叫方式。以 example-app 為例，手機 app 呼叫 REST API，feed service 與 post service 之間則以 RPC 溝通。
+        </div>
+      </div>
+
+      <p>至此，example-app 從單機成長到千萬使用者所需的元件已全部登場。下一堂整理一套四步驟的設計討論流程，說明如何依具體需求挑選並組合這些元件。</p>
+    </section>
+
+    <nav class="lesson-nav" aria-label="上一課/下一課">
+      <a class="lesson-nav-card lesson-nav-prev" href="system_design_12_async.html">
+        <div class="lesson-nav-eyebrow">← 上一課</div>
+        <div class="lesson-nav-title">Lesson 12 · 非同步與流量控制</div>
+      </a>
+      <a class="lesson-nav-card lesson-nav-next" href="system_design_14_design_method.html">
+        <div class="lesson-nav-eyebrow">下一課 →</div>
+        <div class="lesson-nav-title">Lesson 14 · 四步驟與容量估算</div>
+      </a>
+    </nav>
+
+  </article>
+
+  <aside class="lesson-aside">
+    <div class="aside-card">
+      <div class="aside-title">17 堂課程系列 <span class="progress-pill">13 / 17</span></div>
+      <ul class="course-nav">
+        <li><a class="course-nav-item" href="system_design_01_overview.html"><span class="course-nav-num">01</span><span>全景與學習路徑</span></a></li>
+        <li><a class="course-nav-item" href="system_design_02_metrics.html"><span class="course-nav-num">02</span><span>衡量系統與瓶頸</span></a></li>
+        <li><a class="course-nav-item" href="system_design_03_single_server.html"><span class="course-nav-num">03</span><span>單機起步：DNS</span></a></li>
+        <li><a class="course-nav-item" href="system_design_04_first_split.html"><span class="course-nav-num">04</span><span>第一次拆分</span></a></li>
+        <li><a class="course-nav-item" href="system_design_05_load_balancer.html"><span class="course-nav-num">05</span><span>Load Balancer</span></a></li>
+        <li><a class="course-nav-item" href="system_design_06_availability.html"><span class="course-nav-num">06</span><span>Fail-over 與可用性</span></a></li>
+        <li><a class="course-nav-item" href="system_design_07_replication.html"><span class="course-nav-num">07</span><span>Replication 與一致性</span></a></li>
+        <li><a class="course-nav-item" href="system_design_08_cache.html"><span class="course-nav-num">08</span><span>Cache</span></a></li>
+        <li><a class="course-nav-item" href="system_design_09_autoscaling_observability.html"><span class="course-nav-num">09</span><span>Autoscaling 與 Observability</span></a></li>
+        <li><a class="course-nav-item" href="system_design_10_sharding.html"><span class="course-nav-num">10</span><span>Sharding 與 Federation</span></a></li>
+        <li><a class="course-nav-item" href="system_design_11_nosql.html"><span class="course-nav-num">11</span><span>NoSQL 與選型</span></a></li>
+        <li><a class="course-nav-item" href="system_design_12_async.html"><span class="course-nav-num">12</span><span>非同步與流量控制</span></a></li>
+        <li><a class="course-nav-item current" href="system_design_13_services_communication.html"><span class="course-nav-num">13</span><span>服務拆分與通訊</span></a></li>
+        <li><a class="course-nav-item" href="system_design_14_design_method.html"><span class="course-nav-num">14</span><span>四步驟與容量估算</span></a></li>
+        <li><a class="course-nav-item" href="system_design_15_case_pastebin.html"><span class="course-nav-num">15</span><span>案例：Pastebin</span></a></li>
+        <li><a class="course-nav-item" href="system_design_16_case_twitter.html"><span class="course-nav-num">16</span><span>案例：Twitter</span></a></li>
+        <li><a class="course-nav-item" href="system_design_17_case_web_crawler.html"><span class="course-nav-num">17</span><span>案例：Web Crawler</span></a></li>
+      </ul>
+    </div>
+  </aside>
+</main>
+
+<footer class="lesson-footer">
+  Jason 的系統設計課程系列 · Lesson 13<br>
+  內容改編自 <a class="inline-link" href="https://github.com/donnemartin/system-design-primer" target="_blank" rel="noopener">The System Design Primer</a>（Donne Martin，<a class="inline-link" href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>），已依本系列主線重新編排並改寫
+</footer>
+
+<script src="../_shared.js"></script>
+</body>
+</html>

@@ -1,0 +1,669 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Lesson 16｜案例二：Twitter Timeline 與 Search — 系統設計課程</title>
+<meta name="description" content="以四步驟演練 Twitter timeline 與 search：每秒 10 萬次讀取與 6 萬次 fan-out 的用量估算、發文時 fan-out 到 follower 的 home timeline、讀取時以 O(1) 加 multiget 組出 timeline、scatter-gather 搜尋，以及高 follower 帳號改在讀取時合併的取捨。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;500;600;700;800&family=Noto+Sans+TC:wght@300;400;500;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../_shared.css">
+</head>
+<body>
+<div class="reading-progress"></div>
+
+<header class="lesson-hero">
+  <div class="hero-inner">
+    <a class="hero-back" href="../../index.html">← 回到文章入口</a>
+    <div class="hero-eyebrow">Lesson 16 · 實戰篇</div>
+    <h1 class="hero-title">案例二：<span>Twitter Timeline 與 Search</span></h1>
+    <p class="hero-desc">第二個案例：設計 Twitter 的 timeline 與搜尋。發文時要把一則 tweet 送到所有 follower 的 home timeline，讀取時又要求快速回應。<strong>本堂聚焦 fan-out：如何在寫入成本與讀取速度之間取捨，以及 follower 極多的帳號如何例外處理。</strong></p>
+    <div class="hero-badges">
+      <span class="hero-badge"><span class="dot"></span>第 16 / 17 堂</span>
+      <span class="hero-badge"><span class="dot"></span>約 15 分鐘</span>
+      <span class="hero-badge"><span class="dot"></span>進階</span>
+    </div>
+  </div>
+</header>
+
+<nav class="sticky-nav">
+  <div class="sticky-nav-inner">
+    <span class="toc-label">章節</span>
+    <ul class="toc-list">
+      <li><a class="toc-link" href="#requirements">Step 1</a></li>
+      <li><a class="toc-link" href="#high-level">Step 2</a></li>
+      <li><a class="toc-link" href="#post-tweet">Step 3：發文與 fan-out</a></li>
+      <li><a class="toc-link" href="#read-timeline">Step 3：讀取與搜尋</a></li>
+      <li><a class="toc-link" href="#scale">Step 4</a></li>
+    </ul>
+  </div>
+</nav>
+
+<main class="lesson-main">
+  <article class="lesson-article">
+
+    <div class="diagram">
+      <svg viewBox="0 0 720 250" xmlns="http://www.w3.org/2000/svg" aria-label="演進全景圖：服務演進六個階段與 17 堂兩週學習路徑，紫色標示本堂位置">
+        <defs>
+          <marker id="pano16-arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+            <path d="M0,0 L10,5 L0,10 Z" fill="#a8a8b8"/>
+          </marker>
+        </defs>
+        <g font-family="JetBrains Mono, monospace">
+          <text x="360" y="24" text-anchor="middle" font-family="Syne, sans-serif" font-size="17" font-weight="700" fill="#0a0a0f">演進全景圖</text>
+          <text x="360" y="44" text-anchor="middle" font-size="11" fill="#6b6b7e">上排：服務演進的六個階段　下排：17 堂兩週學習路徑（紫色 = 本堂）</text>
+          <!-- 上排：六個演進階段 -->
+          <rect x="8" y="60" width="100" height="86" rx="10" fill="#ede9fe" stroke="#7c3aed" stroke-width="2"/>
+          <text x="58" y="80" text-anchor="middle" font-size="11" fill="#7c3aed">階段 0</text>
+          <text x="58" y="102" text-anchor="middle" font-size="14" font-weight="700" fill="#4c1d95">單機起步</text>
+          <text x="58" y="121" text-anchor="middle" font-size="10.5" fill="#6b6b7e">Single box</text>
+          <text x="58" y="137" text-anchor="middle" font-size="10.5" font-weight="700" fill="#7c3aed">L03</text>
+          <line x1="111" y1="103" x2="124" y2="103" stroke="#a8a8b8" stroke-width="1.5" marker-end="url(#pano16-arr)"/>
+          <rect x="127" y="60" width="100" height="86" rx="10" fill="#ede9fe" stroke="#7c3aed" stroke-width="2"/>
+          <text x="177" y="80" text-anchor="middle" font-size="11" fill="#7c3aed">階段 1</text>
+          <text x="177" y="102" text-anchor="middle" font-size="14" font-weight="700" fill="#4c1d95">第一次拆分</text>
+          <text x="177" y="121" text-anchor="middle" font-size="10.5" fill="#6b6b7e">Users+</text>
+          <text x="177" y="137" text-anchor="middle" font-size="10.5" font-weight="700" fill="#7c3aed">L04</text>
+          <line x1="230" y1="103" x2="243" y2="103" stroke="#a8a8b8" stroke-width="1.5" marker-end="url(#pano16-arr)"/>
+          <rect x="246" y="60" width="100" height="86" rx="10" fill="#ede9fe" stroke="#7c3aed" stroke-width="2"/>
+          <text x="296" y="80" text-anchor="middle" font-size="11" fill="#7c3aed">階段 2</text>
+          <text x="296" y="102" text-anchor="middle" font-size="14" font-weight="700" fill="#4c1d95">水平擴展</text>
+          <text x="296" y="121" text-anchor="middle" font-size="10.5" fill="#6b6b7e">Users++</text>
+          <text x="296" y="137" text-anchor="middle" font-size="10.5" font-weight="700" fill="#7c3aed">L05–L06</text>
+          <line x1="349" y1="103" x2="362" y2="103" stroke="#a8a8b8" stroke-width="1.5" marker-end="url(#pano16-arr)"/>
+          <rect x="365" y="60" width="100" height="86" rx="10" fill="#ede9fe" stroke="#7c3aed" stroke-width="2"/>
+          <text x="415" y="80" text-anchor="middle" font-size="11" fill="#7c3aed">階段 3</text>
+          <text x="415" y="102" text-anchor="middle" font-size="14" font-weight="700" fill="#4c1d95">讀取擴展</text>
+          <text x="415" y="121" text-anchor="middle" font-size="10.5" fill="#6b6b7e">Users+++</text>
+          <text x="415" y="137" text-anchor="middle" font-size="10.5" font-weight="700" fill="#7c3aed">L07–L08</text>
+          <line x1="468" y1="103" x2="481" y2="103" stroke="#a8a8b8" stroke-width="1.5" marker-end="url(#pano16-arr)"/>
+          <rect x="484" y="60" width="100" height="86" rx="10" fill="#ede9fe" stroke="#7c3aed" stroke-width="2"/>
+          <text x="534" y="80" text-anchor="middle" font-size="11" fill="#7c3aed">階段 4</text>
+          <text x="534" y="102" text-anchor="middle" font-size="14" font-weight="700" fill="#4c1d95">自動擴展</text>
+          <text x="534" y="121" text-anchor="middle" font-size="10.5" fill="#6b6b7e">Users++++</text>
+          <text x="534" y="137" text-anchor="middle" font-size="10.5" font-weight="700" fill="#7c3aed">L09</text>
+          <line x1="587" y1="103" x2="600" y2="103" stroke="#a8a8b8" stroke-width="1.5" marker-end="url(#pano16-arr)"/>
+          <rect x="603" y="60" width="100" height="86" rx="10" fill="#ede9fe" stroke="#7c3aed" stroke-width="2"/>
+          <text x="653" y="80" text-anchor="middle" font-size="11" fill="#7c3aed">階段 5</text>
+          <text x="653" y="102" text-anchor="middle" font-size="14" font-weight="700" fill="#4c1d95">深度拆分</text>
+          <text x="653" y="121" text-anchor="middle" font-size="10.5" fill="#6b6b7e">Users+++++</text>
+          <text x="653" y="137" text-anchor="middle" font-size="10.5" font-weight="700" fill="#7c3aed">L10–L13</text>
+          <!-- 下排：17 堂學習路徑 -->
+          <text x="235.5" y="167" text-anchor="middle" font-size="10.5" fill="#6b6b7e">第一週（Day 1–7）</text>
+          <text x="588.25" y="167" text-anchor="middle" font-size="10.5" fill="#6b6b7e">第二週（Day 8–14）</text>
+          <line x1="463.75" y1="156" x2="463.75" y2="208" stroke="#d4d3cc" stroke-width="1" stroke-dasharray="3 3"/>
+          <rect x="10" y="176" width="36" height="28" rx="6" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+          <text x="28" y="194.5" text-anchor="middle" font-size="11" font-weight="500" fill="#6b6b7e">01</text>
+          <rect x="51.5" y="176" width="36" height="28" rx="6" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+          <text x="69.5" y="194.5" text-anchor="middle" font-size="11" font-weight="500" fill="#6b6b7e">02</text>
+          <rect x="93" y="176" width="36" height="28" rx="6" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+          <text x="111" y="194.5" text-anchor="middle" font-size="11" font-weight="500" fill="#6b6b7e">03</text>
+          <rect x="134.5" y="176" width="36" height="28" rx="6" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+          <text x="152.5" y="194.5" text-anchor="middle" font-size="11" font-weight="500" fill="#6b6b7e">04</text>
+          <rect x="176" y="176" width="36" height="28" rx="6" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+          <text x="194" y="194.5" text-anchor="middle" font-size="11" font-weight="500" fill="#6b6b7e">05</text>
+          <rect x="217.5" y="176" width="36" height="28" rx="6" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+          <text x="235.5" y="194.5" text-anchor="middle" font-size="11" font-weight="500" fill="#6b6b7e">06</text>
+          <rect x="259" y="176" width="36" height="28" rx="6" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+          <text x="277" y="194.5" text-anchor="middle" font-size="11" font-weight="500" fill="#6b6b7e">07</text>
+          <rect x="300.5" y="176" width="36" height="28" rx="6" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+          <text x="318.5" y="194.5" text-anchor="middle" font-size="11" font-weight="500" fill="#6b6b7e">08</text>
+          <rect x="342" y="176" width="36" height="28" rx="6" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+          <text x="360" y="194.5" text-anchor="middle" font-size="11" font-weight="500" fill="#6b6b7e">09</text>
+          <rect x="383.5" y="176" width="36" height="28" rx="6" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+          <text x="401.5" y="194.5" text-anchor="middle" font-size="11" font-weight="500" fill="#6b6b7e">10</text>
+          <rect x="425" y="176" width="36" height="28" rx="6" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+          <text x="443" y="194.5" text-anchor="middle" font-size="11" font-weight="500" fill="#6b6b7e">11</text>
+          <rect x="466.5" y="176" width="36" height="28" rx="6" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+          <text x="484.5" y="194.5" text-anchor="middle" font-size="11" font-weight="500" fill="#6b6b7e">12</text>
+          <rect x="508" y="176" width="36" height="28" rx="6" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+          <text x="526" y="194.5" text-anchor="middle" font-size="11" font-weight="500" fill="#6b6b7e">13</text>
+          <rect x="549.5" y="176" width="36" height="28" rx="6" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+          <text x="567.5" y="194.5" text-anchor="middle" font-size="11" font-weight="500" fill="#6b6b7e">14</text>
+          <rect x="591" y="176" width="36" height="28" rx="6" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+          <text x="609" y="194.5" text-anchor="middle" font-size="11" font-weight="500" fill="#6b6b7e">15</text>
+          <rect x="632.5" y="176" width="36" height="28" rx="6" fill="#7c3aed" stroke="#7c3aed" stroke-width="1.2"/>
+          <text x="650.5" y="194.5" text-anchor="middle" font-size="11" font-weight="700" fill="#ffffff">16</text>
+          <rect x="674" y="176" width="36" height="28" rx="6" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+          <text x="692" y="194.5" text-anchor="middle" font-size="11" font-weight="500" fill="#6b6b7e">17</text>
+          <path d="M10,212 L10,217 L87.5,217 L87.5,212" fill="none" stroke="#a8a8b8" stroke-width="1"/>
+          <text x="48.75" y="233" text-anchor="middle" font-size="11" fill="#6b6b7e">基礎</text>
+          <path d="M93,212 L93,217 L544,217 L544,212" fill="none" stroke="#a8a8b8" stroke-width="1"/>
+          <text x="318.5" y="233" text-anchor="middle" font-size="11" fill="#6b6b7e">演進：階段 0–5</text>
+          <path d="M549.5,212 L549.5,217 L585.5,217 L585.5,212" fill="none" stroke="#a8a8b8" stroke-width="1"/>
+          <text x="567.5" y="233" text-anchor="middle" font-size="11" fill="#6b6b7e">方法</text>
+          <path d="M591,212 L591,217 L710,217 L710,212" fill="none" stroke="#a8a8b8" stroke-width="1"/>
+          <text x="650.5" y="233" text-anchor="middle" font-size="11" fill="#6b6b7e">實戰</text>
+        </g>
+      </svg>
+      <div class="diagram-caption">圖 16.0 — 演進全景圖：本堂以案例整合運用階段 0–5 的元件</div>
+    </div>
+    <p><strong>本堂定位</strong>：Twitter 的 home timeline 需要把一則 tweet 送到所有 follower 的時間軸，重點在 fan-out 的寫入成本與讀取速度之間的取捨。</p>
+
+    <section id="requirements">
+      <span class="section-eyebrow">01 — Step 1</span>
+      <h2>Step 1：use case、限制與用量估算</h2>
+      <p>本題設計 Twitter 的 timeline 與搜尋功能；Facebook 的動態消息與搜尋屬於同類問題。開始之前，先區分兩種 timeline：</p>
+      <table>
+        <thead>
+          <tr><th>名稱</th><th>內容</th><th>例</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><strong>user timeline</strong></td><td>某位使用者自己發佈的 tweet</td><td>開啟某人的個人頁面時看到的列表</td></tr>
+          <tr><td><strong>home timeline</strong></td><td>使用者所追蹤的對象發佈的 tweet</td><td>登入後首頁的動態列表</td></tr>
+        </tbody>
+      </table>
+      <p>user timeline 只涉及一位使用者；home timeline 則需要彙整所有追蹤對象的 tweet，本題的難度集中在後者。</p>
+
+      <h3>納入與排除的 use case</h3>
+      <table>
+        <thead>
+          <tr><th>範圍</th><th>Use case</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>納入</td><td>使用者發佈 tweet；服務將 tweet 推送給 follower，並發送推播通知與 email</td></tr>
+          <tr><td>納入</td><td>使用者檢視 user timeline</td></tr>
+          <tr><td>納入</td><td>使用者檢視 home timeline</td></tr>
+          <tr><td>納入</td><td>使用者以關鍵字搜尋</td></tr>
+          <tr><td>納入</td><td>服務具備高可用性</td></tr>
+          <tr><td>排除</td><td>將 tweet 推送到 Twitter Firehose 等其他資料串流</td></tr>
+          <tr><td>排除</td><td>依使用者的可見度設定過濾 tweet（例如隱藏與未追蹤對象之間的 @reply、遵循「隱藏轉推」設定）</td></tr>
+          <tr><td>排除</td><td>Analytics</td></tr>
+        </tbody>
+      </table>
+
+      <h3>限制與假設</h3>
+      <ul>
+        <li><strong>整體</strong>：流量分佈不均。發文必須快速；除非帳號擁有數百萬名 follower，否則 fan-out 也要快速完成。1 億名活躍使用者，每日 5 億則 tweet（每月 150 億則）；每則 tweet 平均投遞給 10 位 follower（fan-out），每日投遞 50 億次、每月 1,500 億次；每月 2,500 億次讀取、100 億次搜尋。</li>
+        <li><strong>Timeline</strong>：檢視必須快速。整體讀多於寫，應優先優化 tweet 的讀取；但收進新 tweet 的過程寫入量很大。</li>
+        <li><strong>搜尋</strong>：必須快速，且以讀取為主。</li>
+      </ul>
+
+      <h3>用量估算</h3>
+      <p>換算基準與 Lesson 14 相同：每月約 250 萬秒，每月 10 億次 request 約等於每秒 400 次。</p>
+
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-block-lang">text</span>
+          <button class="code-copy-btn" type="button">複製</button>
+        </div>
+<pre><code><span class="tk-cm"># 每則 tweet：tweet_id 8 B + user_id 32 B + text 140 B + media 平均 10 KB ≈ 10 KB</span>
+新增內容 ≈ <span class="tk-num">10</span> KB × 每日 <span class="tk-num">5</span> 億則 × <span class="tk-num">30</span> 日 = 每月 <span class="tk-num">150</span> TB；<span class="tk-num">3</span> 年約 <span class="tk-num">5.4</span> PB
+<span class="tk-cm"># 依「每月 10 億次 ≈ 每秒 400 次」換算</span>
+讀取      每月 <span class="tk-num">2,500</span> 億次  ≈ 每秒 <span class="tk-num">10</span> 萬次
+發文      每月 <span class="tk-num">150</span> 億則    ≈ 每秒 <span class="tk-num">6,000</span> 則
+fan-out   每月 <span class="tk-num">1,500</span> 億次  ≈ 每秒 <span class="tk-num">6</span> 萬次
+搜尋      每月 <span class="tk-num">100</span> 億次    ≈ 每秒 <span class="tk-num">4,000</span> 次</code></pre>
+      </div>
+
+      <p>這組數字揭示本題的核心矛盾：讀取每秒 10 萬次，必須優先優化讀取；但每則 tweet 平均要投遞 10 次，發文端每秒也需要 6 萬次寫入。讀寫兩端的負載都很重，設計必須在兩者之間取捨。</p>
+    </section>
+
+    <section id="high-level">
+      <span class="section-eyebrow">02 — Step 2</span>
+      <h2>Step 2：high-level design</h2>
+      <p>Use case 對應三條路徑：發文、讀取 timeline、搜尋。web server（reverse proxy）接收 request 後，分別交給 Write API、Read API 與 Search API；各 API 再呼叫專責的服務完成工作。這是 Lesson 13 的 microservices 拆分方式：對外提供 REST API，服務之間的呼叫則可使用 RPC。</p>
+
+      <div class="diagram">
+        <svg viewBox="0 0 720 340" xmlns="http://www.w3.org/2000/svg" aria-label="Twitter 的 high-level design：client 經 web server 進入三條路徑。發文路徑由 Write API 寫入 SQL 的 user timeline，再交給 Fan Out Service 投遞；讀取路徑由 Read API 經 Timeline Service 從 memory cache 與兩個 info service 組出 home timeline；搜尋路徑由 Search API 經 Search Service 查詢 search cluster">
+          <defs>
+            <marker id="f16-1-arrp" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+              <path d="M0,0 L10,5 L0,10 Z" fill="#7c3aed"/>
+            </marker>
+            <marker id="f16-1-arrt" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+              <path d="M0,0 L10,5 L0,10 Z" fill="#0f766e"/>
+            </marker>
+            <marker id="f16-1-arrb" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+              <path d="M0,0 L10,5 L0,10 Z" fill="#92400e"/>
+            </marker>
+            <marker id="f16-1-arrg" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+              <path d="M0,0 L10,5 L0,10 Z" fill="#6b6b7e"/>
+            </marker>
+          </defs>
+          <g font-family="JetBrains Mono, monospace" font-size="12">
+            <!-- 入口 -->
+            <rect x="8" y="145" width="72" height="50" rx="10" fill="#0a0a0f"/>
+            <text x="44" y="175" text-anchor="middle" font-weight="700" fill="#fafaf8">Client</text>
+            <line x1="80" y1="170" x2="94" y2="170" stroke="#6b6b7e" stroke-width="1.8" marker-end="url(#f16-1-arrg)"/>
+            <rect x="98" y="134" width="94" height="72" rx="10" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.5"/>
+            <text x="145" y="166" text-anchor="middle" font-weight="700" fill="#0a0a0f">Web Server</text>
+            <text x="145" y="184" text-anchor="middle" font-size="10.5" fill="#6b6b7e">reverse proxy</text>
+            <line x1="192" y1="152" x2="216" y2="86" stroke="#7c3aed" stroke-width="1.6" marker-end="url(#f16-1-arrp)"/>
+            <line x1="192" y1="180" x2="216" y2="214" stroke="#0f766e" stroke-width="1.6" marker-end="url(#f16-1-arrt)"/>
+            <line x1="192" y1="196" x2="216" y2="308" stroke="#92400e" stroke-width="1.6" marker-end="url(#f16-1-arrb)"/>
+            <!-- 三條路徑的範圍框 -->
+            <rect x="204" y="8" width="510" height="154" rx="12" fill="none" stroke="#d4d3cc" stroke-width="1" stroke-dasharray="4 3"/>
+            <rect x="204" y="170" width="510" height="94" rx="12" fill="none" stroke="#d4d3cc" stroke-width="1" stroke-dasharray="4 3"/>
+            <rect x="204" y="272" width="510" height="60" rx="12" fill="none" stroke="#d4d3cc" stroke-width="1" stroke-dasharray="4 3"/>
+            <text x="220" y="54" font-size="11" font-weight="700" fill="#7c3aed">發文路徑</text>
+            <text x="220" y="190" font-size="11" font-weight="700" fill="#0f766e">讀取路徑</text>
+            <text x="220" y="292" font-size="11" font-weight="700" fill="#92400e">搜尋路徑</text>
+            <!-- 發文路徑 -->
+            <rect x="220" y="62" width="90" height="40" rx="8" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.5"/>
+            <text x="265" y="87" text-anchor="middle" font-weight="700" fill="#4c1d95">Write API</text>
+            <rect x="334" y="62" width="124" height="40" rx="8" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.5"/>
+            <text x="396" y="87" text-anchor="middle" font-weight="700" fill="#4c1d95">Fan Out Service</text>
+            <line x1="310" y1="82" x2="330" y2="82" stroke="#7c3aed" stroke-width="1.8" marker-end="url(#f16-1-arrp)"/>
+            <rect x="488" y="18" width="218" height="18" rx="5" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+            <text x="597" y="31" text-anchor="middle" font-size="10.5" fill="#0a0a0f">SQL Database：user timeline</text>
+            <rect x="488" y="42" width="218" height="18" rx="5" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+            <text x="597" y="55" text-anchor="middle" font-size="10.5" fill="#0a0a0f">User Graph Service：查 follower</text>
+            <rect x="488" y="66" width="218" height="18" rx="5" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+            <text x="597" y="79" text-anchor="middle" font-size="10.5" fill="#0a0a0f">Memory Cache：home timeline ×n</text>
+            <rect x="488" y="90" width="218" height="18" rx="5" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+            <text x="597" y="103" text-anchor="middle" font-size="10.5" fill="#0a0a0f">Search Index Service</text>
+            <rect x="488" y="114" width="218" height="18" rx="5" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+            <text x="597" y="127" text-anchor="middle" font-size="10.5" fill="#0a0a0f">Object Store：media</text>
+            <rect x="488" y="138" width="218" height="18" rx="5" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+            <text x="597" y="151" text-anchor="middle" font-size="10.5" fill="#0a0a0f">Notification Service（經 queue）</text>
+            <path d="M290,62 L290,27 L484,27" fill="none" stroke="#7c3aed" stroke-width="1.6" marker-end="url(#f16-1-arrp)"/>
+            <line x1="458" y1="82" x2="484" y2="51" stroke="#7c3aed" stroke-width="1.4" marker-end="url(#f16-1-arrp)"/>
+            <line x1="458" y1="82" x2="484" y2="75" stroke="#7c3aed" stroke-width="1.4" marker-end="url(#f16-1-arrp)"/>
+            <line x1="458" y1="82" x2="484" y2="99" stroke="#7c3aed" stroke-width="1.4" marker-end="url(#f16-1-arrp)"/>
+            <line x1="458" y1="82" x2="484" y2="123" stroke="#7c3aed" stroke-width="1.4" marker-end="url(#f16-1-arrp)"/>
+            <line x1="458" y1="82" x2="484" y2="147" stroke="#7c3aed" stroke-width="1.4" marker-end="url(#f16-1-arrp)"/>
+            <!-- 讀取路徑 -->
+            <rect x="220" y="196" width="90" height="40" rx="8" fill="#fafaf8" stroke="#0f766e" stroke-width="1.5"/>
+            <text x="265" y="221" text-anchor="middle" font-weight="700" fill="#0f766e">Read API</text>
+            <rect x="334" y="196" width="124" height="40" rx="8" fill="#fafaf8" stroke="#0f766e" stroke-width="1.5"/>
+            <text x="396" y="221" text-anchor="middle" font-weight="700" fill="#0f766e">Timeline Service</text>
+            <line x1="310" y1="216" x2="330" y2="216" stroke="#0f766e" stroke-width="1.8" marker-end="url(#f16-1-arrt)"/>
+            <rect x="488" y="176" width="218" height="18" rx="5" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+            <text x="597" y="189" text-anchor="middle" font-size="10.5" fill="#0a0a0f">Memory Cache：tweet id、user id</text>
+            <rect x="488" y="198" width="218" height="18" rx="5" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+            <text x="597" y="211" text-anchor="middle" font-size="10.5" fill="#0a0a0f">Tweet Info Service：multiget</text>
+            <rect x="488" y="220" width="218" height="18" rx="5" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+            <text x="597" y="233" text-anchor="middle" font-size="10.5" fill="#0a0a0f">User Info Service：multiget</text>
+            <rect x="488" y="242" width="218" height="18" rx="5" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+            <text x="597" y="255" text-anchor="middle" font-size="10.5" fill="#0a0a0f">SQL Database：user timeline</text>
+            <line x1="458" y1="216" x2="484" y2="185" stroke="#0f766e" stroke-width="1.4" marker-end="url(#f16-1-arrt)"/>
+            <line x1="458" y1="216" x2="484" y2="207" stroke="#0f766e" stroke-width="1.4" marker-end="url(#f16-1-arrt)"/>
+            <line x1="458" y1="216" x2="484" y2="229" stroke="#0f766e" stroke-width="1.4" marker-end="url(#f16-1-arrt)"/>
+            <path d="M265,236 L265,251 L484,251" fill="none" stroke="#0f766e" stroke-width="1.6" marker-end="url(#f16-1-arrt)"/>
+            <!-- 搜尋路徑 -->
+            <rect x="220" y="298" width="90" height="28" rx="8" fill="#fafaf8" stroke="#92400e" stroke-width="1.5"/>
+            <text x="265" y="316" text-anchor="middle" font-weight="700" fill="#92400e">Search API</text>
+            <rect x="334" y="298" width="124" height="28" rx="8" fill="#fafaf8" stroke="#92400e" stroke-width="1.5"/>
+            <text x="396" y="316" text-anchor="middle" font-weight="700" fill="#92400e">Search Service</text>
+            <rect x="488" y="298" width="218" height="28" rx="5" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+            <text x="597" y="316" text-anchor="middle" font-size="10.5" fill="#0a0a0f">Search Cluster（Lucene）</text>
+            <line x1="310" y1="312" x2="330" y2="312" stroke="#92400e" stroke-width="1.8" marker-end="url(#f16-1-arrb)"/>
+            <line x1="458" y1="312" x2="484" y2="312" stroke="#92400e" stroke-width="1.8" marker-end="url(#f16-1-arrb)"/>
+          </g>
+        </svg>
+        <div class="diagram-caption">圖 16.1 — Twitter 的 high-level design：三條路徑（Memory Cache 與 SQL Database 為各路徑共用的同一組儲存）</div>
+      </div>
+
+      <p>各服務的職責如下：</p>
+      <table>
+        <thead>
+          <tr><th>服務</th><th>所屬路徑</th><th>職責</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>Fan Out Service</td><td>發文</td><td>將新 tweet 寫入每位 follower 的 home timeline，並寫入搜尋 index、儲存 media</td></tr>
+          <tr><td>User Graph Service</td><td>發文</td><td>查詢某位使用者的 follower</td></tr>
+          <tr><td>Notification Service</td><td>發文</td><td>發送推播通知與 email，經 queue 非同步送出</td></tr>
+          <tr><td>Timeline Service</td><td>讀取</td><td>從 memory cache 取出 home timeline，並補齊 tweet 與使用者資料</td></tr>
+          <tr><td>Tweet Info Service</td><td>讀取</td><td>依 tweet id 批次提供 tweet 內容</td></tr>
+          <tr><td>User Info Service</td><td>讀取</td><td>依 user id 批次提供使用者資料</td></tr>
+          <tr><td>Search Service</td><td>搜尋</td><td>解析 query，向 search cluster 查詢並排序結果</td></tr>
+        </tbody>
+      </table>
+      <p>儲存分為四類：SQL database 存放 user timeline；memory cache 存放 home timeline 與 follower 關係；object store 存放照片、影片等 media；search cluster 存放搜尋用的 index。</p>
+    </section>
+
+    <section id="post-tweet">
+      <span class="section-eyebrow">03 — Step 3：發文與 fan-out</span>
+      <h2>發文：fan-out 到 follower 的 home timeline</h2>
+      <p>發文要寫入兩種 timeline，兩者的寫入量差距極大：</p>
+      <ul>
+        <li><strong>user timeline</strong>：每則 tweet 只寫一次，存放在 SQL database 即可（SQL 與 NoSQL 的取捨見 Lesson 11）。</li>
+        <li><strong>home timeline</strong>：每則 tweet 要寫入每位 follower 的 home timeline。每秒 6 萬次的 fan-out 寫入會壓垮傳統的關聯式資料庫，需要改用寫入快速的儲存，例如 NoSQL database 或 memory cache。從 memory 循序讀取 1 MB 約需 250 µs，SSD 約為 4 倍，disk 約為 120 倍（Lesson 02）。</li>
+      </ul>
+      <p>照片、影片等 media 則存放在 object store（Lesson 04）。</p>
+
+      <h3>發文流程</h3>
+      <div class="timeline">
+        <div class="timeline-step">
+          <div class="timeline-num">1</div>
+          <div class="timeline-content">
+            <div class="timeline-title">Client 發文</div>
+            <div class="timeline-desc">Request 經 web server（reverse proxy）轉送給 Write API。</div>
+          </div>
+        </div>
+        <div class="timeline-step">
+          <div class="timeline-num">2</div>
+          <div class="timeline-content">
+            <div class="timeline-title">寫入 user timeline</div>
+            <div class="timeline-desc">Write API 將 tweet 存入 SQL database 中該使用者的 user timeline。</div>
+          </div>
+        </div>
+        <div class="timeline-step">
+          <div class="timeline-num">3</div>
+          <div class="timeline-content">
+            <div class="timeline-title">交給 Fan Out Service</div>
+            <div class="timeline-desc">Write API 將後續的投遞工作交給 Fan Out Service。</div>
+          </div>
+        </div>
+        <div class="timeline-step">
+          <div class="timeline-num">4</div>
+          <div class="timeline-content">
+            <div class="timeline-title">查詢 follower</div>
+            <div class="timeline-desc">Fan Out Service 向 User Graph Service 查詢 follower 清單，清單存放在 memory cache。</div>
+          </div>
+        </div>
+        <div class="timeline-step">
+          <div class="timeline-num">5</div>
+          <div class="timeline-content">
+            <div class="timeline-title">寫入每位 follower 的 home timeline</div>
+            <div class="timeline-desc">將 tweet 寫入每位 follower 在 memory cache 中的 home timeline。</div>
+          </div>
+        </div>
+        <div class="timeline-step">
+          <div class="timeline-num">6</div>
+          <div class="timeline-content">
+            <div class="timeline-title">建立搜尋 index、儲存 media、送出通知</div>
+            <div class="timeline-desc">將 tweet 寫入 Search Index Service，media 存入 object store，並透過 Notification Service 經 queue 非同步送出推播通知（Lesson 12）。</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="diagram">
+        <svg viewBox="0 0 720 260" xmlns="http://www.w3.org/2000/svg" aria-label="fan-out 示意：使用者 A 發佈 tweet 987，Fan Out Service 依 User Graph Service 提供的 follower 清單，把 tweet 987 寫到每位 follower 在 memory cache 中的 home timeline 最前端">
+          <defs>
+            <marker id="f16-2-arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+              <path d="M0,0 L10,5 L0,10 Z" fill="#7c3aed"/>
+            </marker>
+            <marker id="f16-2-arrg" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+              <path d="M0,0 L10,5 L0,10 Z" fill="#6b6b7e"/>
+            </marker>
+          </defs>
+          <g font-family="JetBrains Mono, monospace" font-size="12">
+            <!-- 發文者 -->
+            <rect x="10" y="102" width="118" height="56" rx="10" fill="#0a0a0f"/>
+            <text x="69" y="126" text-anchor="middle" font-weight="700" fill="#fafaf8">使用者 A</text>
+            <text x="69" y="145" text-anchor="middle" font-size="11" fill="#a8a8b8">發佈 tweet 987</text>
+            <line x1="128" y1="130" x2="164" y2="130" stroke="#7c3aed" stroke-width="1.8" marker-end="url(#f16-2-arr)"/>
+            <!-- User Graph Service -->
+            <rect x="150" y="14" width="170" height="48" rx="10" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.5"/>
+            <text x="235" y="35" text-anchor="middle" font-weight="700" fill="#0a0a0f">User Graph Service</text>
+            <text x="235" y="53" text-anchor="middle" font-size="11" fill="#6b6b7e">A 的 follower 清單</text>
+            <line x1="235" y1="62" x2="235" y2="98" stroke="#6b6b7e" stroke-width="1.5" stroke-dasharray="4 3" marker-end="url(#f16-2-arrg)"/>
+            <!-- Fan Out Service -->
+            <rect x="168" y="102" width="134" height="56" rx="10" fill="#ede9fe" stroke="#7c3aed" stroke-width="2"/>
+            <text x="235" y="135" text-anchor="middle" font-weight="700" fill="#4c1d95">Fan Out Service</text>
+            <text x="235" y="190" text-anchor="middle" font-size="11" fill="#6b6b7e">寫入次數 = follower 數 n</text>
+            <text x="235" y="208" text-anchor="middle" font-size="11" fill="#6b6b7e">1,000 位 follower → 1,000 次</text>
+            <!-- Memory Cache -->
+            <rect x="338" y="8" width="374" height="244" rx="12" fill="none" stroke="#7c3aed" stroke-width="1.2" stroke-dasharray="5 4"/>
+            <text x="352" y="28" font-size="11" font-weight="700" fill="#7c3aed">Memory Cache（每位 follower 一個 Redis list）</text>
+            <text x="436" y="46" font-size="10.5" fill="#6b6b7e">follower 1 的 home timeline</text>
+            <rect x="436" y="50" width="56" height="28" rx="5" fill="#7c3aed"/>
+            <text x="464" y="68" text-anchor="middle" font-weight="700" fill="#ffffff">987</text>
+            <rect x="496" y="50" width="56" height="28" rx="5" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+            <text x="524" y="68" text-anchor="middle" fill="#6b6b7e">812</text>
+            <rect x="556" y="50" width="56" height="28" rx="5" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+            <text x="584" y="68" text-anchor="middle" fill="#6b6b7e">655</text>
+            <rect x="616" y="50" width="56" height="28" rx="5" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+            <text x="644" y="68" text-anchor="middle" fill="#6b6b7e">…</text>
+            <text x="436" y="96" font-size="10.5" fill="#6b6b7e">follower 2 的 home timeline</text>
+            <rect x="436" y="100" width="56" height="28" rx="5" fill="#7c3aed"/>
+            <text x="464" y="118" text-anchor="middle" font-weight="700" fill="#ffffff">987</text>
+            <rect x="496" y="100" width="56" height="28" rx="5" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+            <text x="524" y="118" text-anchor="middle" fill="#6b6b7e">903</text>
+            <rect x="556" y="100" width="56" height="28" rx="5" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+            <text x="584" y="118" text-anchor="middle" fill="#6b6b7e">812</text>
+            <rect x="616" y="100" width="56" height="28" rx="5" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+            <text x="644" y="118" text-anchor="middle" fill="#6b6b7e">…</text>
+            <text x="436" y="146" font-size="10.5" fill="#6b6b7e">follower 3 的 home timeline</text>
+            <rect x="436" y="150" width="56" height="28" rx="5" fill="#7c3aed"/>
+            <text x="464" y="168" text-anchor="middle" font-weight="700" fill="#ffffff">987</text>
+            <rect x="496" y="150" width="56" height="28" rx="5" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+            <text x="524" y="168" text-anchor="middle" fill="#6b6b7e">655</text>
+            <rect x="556" y="150" width="56" height="28" rx="5" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+            <text x="584" y="168" text-anchor="middle" fill="#6b6b7e">421</text>
+            <rect x="616" y="150" width="56" height="28" rx="5" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+            <text x="644" y="168" text-anchor="middle" fill="#6b6b7e">…</text>
+            <text x="464" y="198" text-anchor="middle" font-size="16" fill="#a8a8b8">⋮</text>
+            <text x="436" y="214" font-size="10.5" fill="#6b6b7e">follower n 的 home timeline</text>
+            <rect x="436" y="218" width="56" height="28" rx="5" fill="#7c3aed"/>
+            <text x="464" y="236" text-anchor="middle" font-weight="700" fill="#ffffff">987</text>
+            <rect x="496" y="218" width="56" height="28" rx="5" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+            <text x="524" y="236" text-anchor="middle" fill="#6b6b7e">870</text>
+            <rect x="556" y="218" width="56" height="28" rx="5" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+            <text x="584" y="236" text-anchor="middle" fill="#6b6b7e">533</text>
+            <rect x="616" y="218" width="56" height="28" rx="5" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+            <text x="644" y="236" text-anchor="middle" fill="#6b6b7e">…</text>
+            <!-- fan-out 箭頭 -->
+            <line x1="302" y1="130" x2="432" y2="64" stroke="#7c3aed" stroke-width="1.4" marker-end="url(#f16-2-arr)"/>
+            <line x1="302" y1="130" x2="432" y2="114" stroke="#7c3aed" stroke-width="1.4" marker-end="url(#f16-2-arr)"/>
+            <line x1="302" y1="130" x2="432" y2="164" stroke="#7c3aed" stroke-width="1.4" marker-end="url(#f16-2-arr)"/>
+            <line x1="302" y1="130" x2="432" y2="232" stroke="#7c3aed" stroke-width="1.4" marker-end="url(#f16-2-arr)"/>
+          </g>
+        </svg>
+        <div class="diagram-caption">圖 16.2 — fan-out：一則 tweet 寫入每位 follower 的 home timeline（紫色為新 tweet，放在 list 最前端）</div>
+      </div>
+
+      <p>fan-out 是 O(n) 的操作：擁有 1,000 位 follower 的帳號，每發一則 tweet 就要執行 1,000 次查詢與寫入。推播通知同樣經由 queue 非同步送出，不阻塞發文的回應。</p>
+
+      <h3>home timeline 的資料結構</h3>
+      <p>若 memory cache 採用 Redis，每位使用者的 home timeline 可存成一個 Redis list。每筆 entry 只存 id 與少量 metadata，新的 tweet 加在最前端：</p>
+
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-block-lang">text</span>
+          <button class="code-copy-btn" type="button">複製</button>
+        </div>
+<pre><code>           tweet n+2                   tweet n+1                   tweet n
+| 8 bytes   8 bytes  1 byte | 8 bytes   8 bytes  1 byte | 8 bytes   8 bytes  1 byte |
+| tweet_id  user_id  meta   | tweet_id  user_id  meta   | tweet_id  user_id  meta   |</code></pre>
+      </div>
+
+      <p>發文的 API 如下：</p>
+
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-block-lang">http</span>
+          <button class="code-copy-btn" type="button">複製</button>
+        </div>
+<pre><code><span class="tk-kw">POST</span> https://tweet.example.com/api/v1/tweet
+{ <span class="tk-st">"user_id"</span>: <span class="tk-st">"123"</span>, <span class="tk-st">"auth_token"</span>: <span class="tk-st">"ABC123"</span>, <span class="tk-st">"status"</span>: <span class="tk-st">"hello world!"</span>, <span class="tk-st">"media_ids"</span>: <span class="tk-st">"ABC987"</span> }
+
+<span class="tk-cm"># response（節錄）</span>
+{ <span class="tk-st">"tweet_id"</span>: <span class="tk-st">"987"</span>, <span class="tk-st">"user_id"</span>: <span class="tk-st">"123"</span>, <span class="tk-st">"status"</span>: <span class="tk-st">"hello world!"</span> }</code></pre>
+      </div>
+
+      <div class="callout callout-info">
+        <div class="callout-icon">i</div>
+        <div class="callout-body">
+          <strong>home timeline 只存 id，完整內容在讀取時補齊</strong>
+          每筆 entry 只有 tweet_id、user_id 與 meta，共 17 bytes；即使保留數百則，每位使用者的 home timeline 也只占數 KB。tweet 本文與使用者資料不必複製到每一份 home timeline 中，讀取時再以 multiget 一次補齊（見下一節）。
+        </div>
+      </div>
+    </section>
+
+    <section id="read-timeline">
+      <span class="section-eyebrow">04 — Step 3：讀取與搜尋</span>
+      <h2>讀取 timeline 與搜尋</h2>
+      <p>home timeline 在發文時已經組好，讀取時只需要組合現成的資料。</p>
+
+      <h3>讀取 home timeline</h3>
+      <div class="timeline">
+        <div class="timeline-step">
+          <div class="timeline-num">1</div>
+          <div class="timeline-content">
+            <div class="timeline-title">Client 送出 request</div>
+            <div class="timeline-desc">Request 經 web server 轉送給 Read API，Read API 呼叫 Timeline Service。</div>
+          </div>
+        </div>
+        <div class="timeline-step">
+          <div class="timeline-num">2</div>
+          <div class="timeline-content">
+            <div class="timeline-title">取出 id：O(1)</div>
+            <div class="timeline-desc">Timeline Service 從 memory cache 讀出該使用者的 home timeline，取得 tweet id 與 user id。</div>
+          </div>
+        </div>
+        <div class="timeline-step">
+          <div class="timeline-num">3</div>
+          <div class="timeline-content">
+            <div class="timeline-title">補齊 tweet 內容：O(n)</div>
+            <div class="timeline-desc">以 multiget 向 Tweet Info Service 一次查詢多個 tweet id 的內容。</div>
+          </div>
+        </div>
+        <div class="timeline-step">
+          <div class="timeline-num">4</div>
+          <div class="timeline-content">
+            <div class="timeline-title">補齊使用者資料：O(n)</div>
+            <div class="timeline-desc">以 multiget 向 User Info Service 一次查詢多個 user id 的資料，組合後回傳。</div>
+          </div>
+        </div>
+      </div>
+      <p>multiget 在一次 request 中取回多個 key 的資料。若改為逐筆查詢，n 則 tweet 就需要 n 次 round trip；即使同一資料中心內每次 round trip 只需約 0.5 ms，累積起來仍會明顯拉長回應時間（Lesson 02）。</p>
+
+      <h3>讀取 user timeline</h3>
+      <p>Read API 直接從 SQL database 取出該使用者的 user timeline。API 的形式與 home timeline 相同，差別僅在所有 tweet 都來自同一位使用者。</p>
+
+      <h3>關鍵字搜尋</h3>
+      <p>Search API 收到 request 後呼叫 Search Service，處理分為兩段：</p>
+      <ol>
+        <li><strong>解析 query</strong>：移除 markup、將文字切成詞（term）、修正錯字、統一大小寫，並把 query 轉為布林運算，決定實際要搜尋的內容。</li>
+        <li><strong>查詢 search cluster</strong>（例如 Lucene）：以 scatter-gather 將 query 同時送到 cluster 中的每台 server（scatter），收集各台的結果（gather），再合併、排序後回傳。</li>
+      </ol>
+      <p>Cluster 中的每台 server 只持有部分資料，因此必須詢問所有 server 才能得到完整結果。</p>
+
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-block-lang">http</span>
+          <button class="code-copy-btn" type="button">複製</button>
+        </div>
+<pre><code><span class="tk-cm"># 讀取 home timeline：回傳 tweet 陣列，每筆含 user_id、tweet_id、status</span>
+<span class="tk-kw">GET</span> https://tweet.example.com/api/v1/home_timeline?user_id=123
+<span class="tk-cm"># 搜尋：回傳符合 query 的 tweet，格式與 home timeline 相同</span>
+<span class="tk-kw">GET</span> https://tweet.example.com/api/v1/search?query=hello+world</code></pre>
+      </div>
+    </section>
+
+    <section id="scale">
+      <span class="section-eyebrow">05 — Step 4</span>
+      <h2>Step 4：擴展與 fan-out 的取捨</h2>
+      <p>擴展的方式與 Lesson 15 相同：從 high-level design 出發，以 load test 與 profile 找出瓶頸，逐輪加入 DNS、CDN、load balancer、多台 web server 與 API server、memory cache、read replica 等元件（Lesson 03–09）。本題特有的瓶頸有三處：Fan Out Service、memory cache 的容量，以及 SQL database。</p>
+
+      <h3>Fan Out Service：follower 極多的帳號</h3>
+      <p>擁有數百萬名 follower 的帳號，一則 tweet 可能需要數分鐘才能完成 fan-out。投遞的延遲會造成 race condition：回覆該 tweet 的 @reply，可能比原 tweet 更早出現在某些 follower 的 home timeline。讀取時依時間重新排序，可以緩解這個問題。</p>
+      <p>更根本的做法是：高 follower 帳號的 tweet 不做 fan-out。讀取 home timeline 時，另外以搜尋取得這些帳號的近期 tweet，與 memory cache 中的 home timeline 合併，再依時間重新排序後回傳。</p>
+
+      <div class="diagram">
+        <svg viewBox="0 0 720 230" xmlns="http://www.w3.org/2000/svg" aria-label="讀取時合併：Timeline Service 同時取得 memory cache 中已 fan-out 的 home timeline，以及透過 Search Service 查到的高 follower 帳號近期 tweet，合併並依時間重新排序後回傳給 client">
+          <defs>
+            <marker id="f16-3-arrp" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+              <path d="M0,0 L10,5 L0,10 Z" fill="#7c3aed"/>
+            </marker>
+            <marker id="f16-3-arrt" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+              <path d="M0,0 L10,5 L0,10 Z" fill="#0f766e"/>
+            </marker>
+            <marker id="f16-3-arrb" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+              <path d="M0,0 L10,5 L0,10 Z" fill="#92400e"/>
+            </marker>
+          </defs>
+          <g font-family="JetBrains Mono, monospace" font-size="12">
+            <rect x="12" y="20" width="250" height="56" rx="10" fill="#fafaf8" stroke="#0f766e" stroke-width="1.5"/>
+            <text x="137" y="43" text-anchor="middle" font-weight="700" fill="#0a0a0f">Memory Cache</text>
+            <text x="137" y="62" text-anchor="middle" font-size="11" fill="#6b6b7e">home timeline（已 fan-out 的 tweet）</text>
+            <rect x="12" y="130" width="250" height="56" rx="10" fill="#fafaf8" stroke="#92400e" stroke-width="1.5"/>
+            <text x="137" y="153" text-anchor="middle" font-weight="700" fill="#0a0a0f">Search Service</text>
+            <text x="137" y="172" text-anchor="middle" font-size="11" fill="#6b6b7e">高 follower 帳號的近期 tweet</text>
+            <rect x="320" y="75" width="190" height="56" rx="10" fill="#ede9fe" stroke="#7c3aed" stroke-width="2"/>
+            <text x="415" y="98" text-anchor="middle" font-weight="700" fill="#4c1d95">Timeline Service</text>
+            <text x="415" y="117" text-anchor="middle" font-size="11" fill="#6b6b7e">合併並依時間重新排序</text>
+            <rect x="562" y="75" width="146" height="56" rx="10" fill="#0a0a0f"/>
+            <text x="635" y="98" text-anchor="middle" font-weight="700" fill="#fafaf8">Client</text>
+            <text x="635" y="117" text-anchor="middle" font-size="11" fill="#a8a8b8">home timeline</text>
+            <line x1="262" y1="48" x2="316" y2="94" stroke="#0f766e" stroke-width="1.8" marker-end="url(#f16-3-arrt)"/>
+            <line x1="262" y1="158" x2="316" y2="112" stroke="#92400e" stroke-width="1.8" marker-end="url(#f16-3-arrb)"/>
+            <line x1="510" y1="103" x2="558" y2="103" stroke="#7c3aed" stroke-width="1.8" marker-end="url(#f16-3-arrp)"/>
+            <text x="360" y="214" text-anchor="middle" font-size="11" fill="#6b6b7e">高 follower 帳號發文時不做 fan-out，改在讀取時查詢並合併</text>
+          </g>
+        </svg>
+        <div class="diagram-caption">圖 16.3 — 讀取時合併：一般帳號的 tweet 已由 fan-out 寫入 home timeline，高 follower 帳號的 tweet 於讀取時併入</div>
+      </div>
+
+      <table>
+        <thead>
+          <tr><th>做法</th><th>發文時</th><th>讀取時</th><th>適用的帳號</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>寫入時 fan-out</td><td>寫入每位 follower 的 home timeline，O(n)</td><td>取出 home timeline，O(1)，再以 multiget 補齊</td><td>一般帳號</td></tr>
+          <tr><td>讀取時合併</td><td>只寫入一份</td><td>另外搜尋並合併、重新排序，成本較高</td><td>follower 極多的帳號</td></tr>
+          <tr><td>兩者並用</td><td>依帳號的 follower 數決定是否 fan-out</td><td>一般帳號直接取出；高 follower 帳號的 tweet 於讀取時併入</td><td>follower 數分佈極不均的服務</td></tr>
+        </tbody>
+      </table>
+
+      <h3>Memory cache 的容量控制</h3>
+      <ul>
+        <li>每份 home timeline 只保留最近數百則 tweet。</li>
+        <li>只保留活躍使用者的 home timeline。過去 30 天未活躍的使用者再次使用時，從 SQL database 重建：向 User Graph Service 查詢其追蹤對象，再從 SQL database 取出 tweet 放入 memory cache。</li>
+        <li>Tweet Info Service 只保存一個月內的 tweet；User Info Service 只保存活躍使用者。</li>
+        <li>Search cluster 需要把 tweet 常駐 memory，才能維持低 latency。</li>
+      </ul>
+
+      <h3>SQL database 的擴展</h3>
+      <p>Memory cache 能分擔資料庫的讀取，但在每秒 10 萬次讀取下，cache miss 的量仍可能超出 read replica 的負荷；每秒 6,000 則的發文寫入，也會壓垮單一的 SQL write primary。兩者都需要 Lesson 10 的擴展模式（federation、sharding、denormalization、SQL tuning），並評估把部分資料移到 NoSQL（Lesson 11）。對照 Lesson 15 平均每秒僅 4 次寫入、單一 primary 即可承擔，兩題的差異來自 Step 1 的數字。</p>
+
+      <div class="callout callout-tip">
+        <div class="callout-icon">i</div>
+        <div class="callout-body">
+          <strong>讀多寫少的服務，把工作前移到寫入時</strong>
+          home timeline 在發文時就已組好，讀取只剩 O(1) 的取出與批次補齊，這是以寫入成本換取讀取速度。寫入成本隨 follower 數成長，因此 follower 極多的帳號應例外處理，改在讀取時合併。
+        </div>
+      </div>
+
+      <p>Pastebin 與 Twitter 都由使用者的 request 驅動。下一堂的 web crawler 則以背景處理為主：系統自行從 queue 取出網址、抓取網頁並建立索引，瓶頸也隨之轉移到處理迴圈與網路。</p>
+    </section>
+
+    <nav class="lesson-nav" aria-label="上一課/下一課">
+      <a class="lesson-nav-card lesson-nav-prev" href="system_design_15_case_pastebin.html">
+        <div class="lesson-nav-eyebrow">← 上一課</div>
+        <div class="lesson-nav-title">Lesson 15 · 案例：Pastebin</div>
+      </a>
+      <a class="lesson-nav-card lesson-nav-next" href="system_design_17_case_web_crawler.html">
+        <div class="lesson-nav-eyebrow">下一課 →</div>
+        <div class="lesson-nav-title">Lesson 17 · 案例：Web Crawler</div>
+      </a>
+    </nav>
+
+  </article>
+
+  <aside class="lesson-aside">
+    <div class="aside-card">
+      <div class="aside-title">17 堂課程系列 <span class="progress-pill">16 / 17</span></div>
+      <ul class="course-nav">
+        <li><a class="course-nav-item" href="system_design_01_overview.html"><span class="course-nav-num">01</span><span>全景與學習路徑</span></a></li>
+        <li><a class="course-nav-item" href="system_design_02_metrics.html"><span class="course-nav-num">02</span><span>衡量系統與瓶頸</span></a></li>
+        <li><a class="course-nav-item" href="system_design_03_single_server.html"><span class="course-nav-num">03</span><span>單機起步：DNS</span></a></li>
+        <li><a class="course-nav-item" href="system_design_04_first_split.html"><span class="course-nav-num">04</span><span>第一次拆分</span></a></li>
+        <li><a class="course-nav-item" href="system_design_05_load_balancer.html"><span class="course-nav-num">05</span><span>Load Balancer</span></a></li>
+        <li><a class="course-nav-item" href="system_design_06_availability.html"><span class="course-nav-num">06</span><span>Fail-over 與可用性</span></a></li>
+        <li><a class="course-nav-item" href="system_design_07_replication.html"><span class="course-nav-num">07</span><span>Replication 與一致性</span></a></li>
+        <li><a class="course-nav-item" href="system_design_08_cache.html"><span class="course-nav-num">08</span><span>Cache</span></a></li>
+        <li><a class="course-nav-item" href="system_design_09_autoscaling_observability.html"><span class="course-nav-num">09</span><span>Autoscaling 與 Observability</span></a></li>
+        <li><a class="course-nav-item" href="system_design_10_sharding.html"><span class="course-nav-num">10</span><span>Sharding 與 Federation</span></a></li>
+        <li><a class="course-nav-item" href="system_design_11_nosql.html"><span class="course-nav-num">11</span><span>NoSQL 與選型</span></a></li>
+        <li><a class="course-nav-item" href="system_design_12_async.html"><span class="course-nav-num">12</span><span>非同步與流量控制</span></a></li>
+        <li><a class="course-nav-item" href="system_design_13_services_communication.html"><span class="course-nav-num">13</span><span>服務拆分與通訊</span></a></li>
+        <li><a class="course-nav-item" href="system_design_14_design_method.html"><span class="course-nav-num">14</span><span>四步驟與容量估算</span></a></li>
+        <li><a class="course-nav-item" href="system_design_15_case_pastebin.html"><span class="course-nav-num">15</span><span>案例：Pastebin</span></a></li>
+        <li><a class="course-nav-item current" href="system_design_16_case_twitter.html"><span class="course-nav-num">16</span><span>案例：Twitter</span></a></li>
+        <li><a class="course-nav-item" href="system_design_17_case_web_crawler.html"><span class="course-nav-num">17</span><span>案例：Web Crawler</span></a></li>
+      </ul>
+    </div>
+  </aside>
+</main>
+
+<footer class="lesson-footer">
+  Jason 的系統設計課程系列 · Lesson 16<br>
+  內容改編自 <a class="inline-link" href="https://github.com/donnemartin/system-design-primer" target="_blank" rel="noopener">The System Design Primer</a>（Donne Martin，<a class="inline-link" href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>），已依本系列主線重新編排並改寫
+</footer>
+
+<script src="../_shared.js"></script>
+</body>
+</html>

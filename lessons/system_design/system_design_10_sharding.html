@@ -1,0 +1,585 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Lesson 10｜寫入擴展：Federation、Sharding 與 Denormalization — 系統設計課程</title>
+<meta name="description" content="寫入量與資料量超過單一 primary 的上限時，SQL 資料庫的四種擴展模式：federation、sharding、denormalization 與 SQL tuning，並補充 consistent hashing 如何降低 rebalancing 的搬移量。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;500;600;700;800&family=Noto+Sans+TC:wght@300;400;500;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../_shared.css">
+</head>
+<body>
+<div class="reading-progress"></div>
+
+<header class="lesson-hero">
+  <div class="hero-inner">
+    <a class="hero-back" href="../../index.html">← 回到文章入口</a>
+    <div class="hero-eyebrow">Lesson 10 · 演進篇 · 階段 5</div>
+    <h1 class="hero-title">寫入擴展：<span>Federation、Sharding 與 Denormalization</span></h1>
+    <p class="hero-desc">Read replica 分擔了讀取，卻分擔不了寫入。本堂介紹 SQL 資料庫的四種擴展模式——federation、sharding、denormalization、SQL tuning，並補充 primer 未展開的 consistent hashing。<strong>四種模式都在拆分資料或工作量，共同的代價是 application 複雜度上升；應依量測結果挑選，而非全部導入。</strong></p>
+    <div class="hero-badges">
+      <span class="hero-badge"><span class="dot"></span>第 10 / 17 堂</span>
+      <span class="hero-badge"><span class="dot"></span>約 17 分鐘</span>
+      <span class="hero-badge"><span class="dot"></span>中階</span>
+    </div>
+  </div>
+</header>
+
+<nav class="sticky-nav">
+  <div class="sticky-nav-inner">
+    <span class="toc-label">章節</span>
+    <ul class="toc-list">
+      <li><a class="toc-link" href="#write-bottleneck">寫入瓶頸</a></li>
+      <li><a class="toc-link" href="#federation">Federation</a></li>
+      <li><a class="toc-link" href="#sharding">Sharding</a></li>
+      <li><a class="toc-link" href="#consistent-hashing">補充：Consistent Hashing</a></li>
+      <li><a class="toc-link" href="#denormalization">Denormalization</a></li>
+      <li><a class="toc-link" href="#sql-tuning">SQL Tuning</a></li>
+    </ul>
+  </div>
+</nav>
+
+<main class="lesson-main">
+  <article class="lesson-article">
+
+    <div class="diagram">
+      <svg viewBox="0 0 720 250" xmlns="http://www.w3.org/2000/svg" aria-label="演進全景圖：服務演進六個階段與 17 堂兩週學習路徑，紫色標示本堂位置">
+        <defs>
+          <marker id="pano10-arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+            <path d="M0,0 L10,5 L0,10 Z" fill="#a8a8b8"/>
+          </marker>
+        </defs>
+        <g font-family="JetBrains Mono, monospace">
+          <text x="360" y="24" text-anchor="middle" font-family="Syne, sans-serif" font-size="17" font-weight="700" fill="#0a0a0f">演進全景圖</text>
+          <text x="360" y="44" text-anchor="middle" font-size="11" fill="#6b6b7e">上排：服務演進的六個階段　下排：17 堂兩週學習路徑（紫色 = 本堂）</text>
+          <!-- 上排：六個演進階段 -->
+          <rect x="8" y="60" width="100" height="86" rx="10" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.5"/>
+          <text x="58" y="80" text-anchor="middle" font-size="11" fill="#6b6b7e">階段 0</text>
+          <text x="58" y="102" text-anchor="middle" font-size="14" font-weight="700" fill="#0a0a0f">單機起步</text>
+          <text x="58" y="121" text-anchor="middle" font-size="10.5" fill="#6b6b7e">Single box</text>
+          <text x="58" y="137" text-anchor="middle" font-size="10.5" font-weight="400" fill="#6b6b7e">L03</text>
+          <line x1="111" y1="103" x2="124" y2="103" stroke="#a8a8b8" stroke-width="1.5" marker-end="url(#pano10-arr)"/>
+          <rect x="127" y="60" width="100" height="86" rx="10" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.5"/>
+          <text x="177" y="80" text-anchor="middle" font-size="11" fill="#6b6b7e">階段 1</text>
+          <text x="177" y="102" text-anchor="middle" font-size="14" font-weight="700" fill="#0a0a0f">第一次拆分</text>
+          <text x="177" y="121" text-anchor="middle" font-size="10.5" fill="#6b6b7e">Users+</text>
+          <text x="177" y="137" text-anchor="middle" font-size="10.5" font-weight="400" fill="#6b6b7e">L04</text>
+          <line x1="230" y1="103" x2="243" y2="103" stroke="#a8a8b8" stroke-width="1.5" marker-end="url(#pano10-arr)"/>
+          <rect x="246" y="60" width="100" height="86" rx="10" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.5"/>
+          <text x="296" y="80" text-anchor="middle" font-size="11" fill="#6b6b7e">階段 2</text>
+          <text x="296" y="102" text-anchor="middle" font-size="14" font-weight="700" fill="#0a0a0f">水平擴展</text>
+          <text x="296" y="121" text-anchor="middle" font-size="10.5" fill="#6b6b7e">Users++</text>
+          <text x="296" y="137" text-anchor="middle" font-size="10.5" font-weight="400" fill="#6b6b7e">L05–L06</text>
+          <line x1="349" y1="103" x2="362" y2="103" stroke="#a8a8b8" stroke-width="1.5" marker-end="url(#pano10-arr)"/>
+          <rect x="365" y="60" width="100" height="86" rx="10" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.5"/>
+          <text x="415" y="80" text-anchor="middle" font-size="11" fill="#6b6b7e">階段 3</text>
+          <text x="415" y="102" text-anchor="middle" font-size="14" font-weight="700" fill="#0a0a0f">讀取擴展</text>
+          <text x="415" y="121" text-anchor="middle" font-size="10.5" fill="#6b6b7e">Users+++</text>
+          <text x="415" y="137" text-anchor="middle" font-size="10.5" font-weight="400" fill="#6b6b7e">L07–L08</text>
+          <line x1="468" y1="103" x2="481" y2="103" stroke="#a8a8b8" stroke-width="1.5" marker-end="url(#pano10-arr)"/>
+          <rect x="484" y="60" width="100" height="86" rx="10" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.5"/>
+          <text x="534" y="80" text-anchor="middle" font-size="11" fill="#6b6b7e">階段 4</text>
+          <text x="534" y="102" text-anchor="middle" font-size="14" font-weight="700" fill="#0a0a0f">自動擴展</text>
+          <text x="534" y="121" text-anchor="middle" font-size="10.5" fill="#6b6b7e">Users++++</text>
+          <text x="534" y="137" text-anchor="middle" font-size="10.5" font-weight="400" fill="#6b6b7e">L09</text>
+          <line x1="587" y1="103" x2="600" y2="103" stroke="#a8a8b8" stroke-width="1.5" marker-end="url(#pano10-arr)"/>
+          <rect x="603" y="60" width="100" height="86" rx="10" fill="#ede9fe" stroke="#7c3aed" stroke-width="2"/>
+          <text x="653" y="80" text-anchor="middle" font-size="11" fill="#7c3aed">階段 5</text>
+          <text x="653" y="102" text-anchor="middle" font-size="14" font-weight="700" fill="#4c1d95">深度拆分</text>
+          <text x="653" y="121" text-anchor="middle" font-size="10.5" fill="#6b6b7e">Users+++++</text>
+          <text x="653" y="137" text-anchor="middle" font-size="10.5" font-weight="700" fill="#7c3aed">L10–L13</text>
+          <!-- 下排：17 堂學習路徑 -->
+          <text x="235.5" y="167" text-anchor="middle" font-size="10.5" fill="#6b6b7e">第一週（Day 1–7）</text>
+          <text x="588.25" y="167" text-anchor="middle" font-size="10.5" fill="#6b6b7e">第二週（Day 8–14）</text>
+          <line x1="463.75" y1="156" x2="463.75" y2="208" stroke="#d4d3cc" stroke-width="1" stroke-dasharray="3 3"/>
+          <rect x="10" y="176" width="36" height="28" rx="6" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+          <text x="28" y="194.5" text-anchor="middle" font-size="11" font-weight="500" fill="#6b6b7e">01</text>
+          <rect x="51.5" y="176" width="36" height="28" rx="6" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+          <text x="69.5" y="194.5" text-anchor="middle" font-size="11" font-weight="500" fill="#6b6b7e">02</text>
+          <rect x="93" y="176" width="36" height="28" rx="6" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+          <text x="111" y="194.5" text-anchor="middle" font-size="11" font-weight="500" fill="#6b6b7e">03</text>
+          <rect x="134.5" y="176" width="36" height="28" rx="6" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+          <text x="152.5" y="194.5" text-anchor="middle" font-size="11" font-weight="500" fill="#6b6b7e">04</text>
+          <rect x="176" y="176" width="36" height="28" rx="6" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+          <text x="194" y="194.5" text-anchor="middle" font-size="11" font-weight="500" fill="#6b6b7e">05</text>
+          <rect x="217.5" y="176" width="36" height="28" rx="6" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+          <text x="235.5" y="194.5" text-anchor="middle" font-size="11" font-weight="500" fill="#6b6b7e">06</text>
+          <rect x="259" y="176" width="36" height="28" rx="6" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+          <text x="277" y="194.5" text-anchor="middle" font-size="11" font-weight="500" fill="#6b6b7e">07</text>
+          <rect x="300.5" y="176" width="36" height="28" rx="6" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+          <text x="318.5" y="194.5" text-anchor="middle" font-size="11" font-weight="500" fill="#6b6b7e">08</text>
+          <rect x="342" y="176" width="36" height="28" rx="6" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+          <text x="360" y="194.5" text-anchor="middle" font-size="11" font-weight="500" fill="#6b6b7e">09</text>
+          <rect x="383.5" y="176" width="36" height="28" rx="6" fill="#7c3aed" stroke="#7c3aed" stroke-width="1.2"/>
+          <text x="401.5" y="194.5" text-anchor="middle" font-size="11" font-weight="700" fill="#ffffff">10</text>
+          <rect x="425" y="176" width="36" height="28" rx="6" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+          <text x="443" y="194.5" text-anchor="middle" font-size="11" font-weight="500" fill="#6b6b7e">11</text>
+          <rect x="466.5" y="176" width="36" height="28" rx="6" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+          <text x="484.5" y="194.5" text-anchor="middle" font-size="11" font-weight="500" fill="#6b6b7e">12</text>
+          <rect x="508" y="176" width="36" height="28" rx="6" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+          <text x="526" y="194.5" text-anchor="middle" font-size="11" font-weight="500" fill="#6b6b7e">13</text>
+          <rect x="549.5" y="176" width="36" height="28" rx="6" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+          <text x="567.5" y="194.5" text-anchor="middle" font-size="11" font-weight="500" fill="#6b6b7e">14</text>
+          <rect x="591" y="176" width="36" height="28" rx="6" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+          <text x="609" y="194.5" text-anchor="middle" font-size="11" font-weight="500" fill="#6b6b7e">15</text>
+          <rect x="632.5" y="176" width="36" height="28" rx="6" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+          <text x="650.5" y="194.5" text-anchor="middle" font-size="11" font-weight="500" fill="#6b6b7e">16</text>
+          <rect x="674" y="176" width="36" height="28" rx="6" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+          <text x="692" y="194.5" text-anchor="middle" font-size="11" font-weight="500" fill="#6b6b7e">17</text>
+          <path d="M10,212 L10,217 L87.5,217 L87.5,212" fill="none" stroke="#a8a8b8" stroke-width="1"/>
+          <text x="48.75" y="233" text-anchor="middle" font-size="11" fill="#6b6b7e">基礎</text>
+          <path d="M93,212 L93,217 L544,217 L544,212" fill="none" stroke="#a8a8b8" stroke-width="1"/>
+          <text x="318.5" y="233" text-anchor="middle" font-size="11" fill="#6b6b7e">演進：階段 0–5</text>
+          <path d="M549.5,212 L549.5,217 L585.5,217 L585.5,212" fill="none" stroke="#a8a8b8" stroke-width="1"/>
+          <text x="567.5" y="233" text-anchor="middle" font-size="11" fill="#6b6b7e">方法</text>
+          <path d="M591,212 L591,217 L710,217 L710,212" fill="none" stroke="#a8a8b8" stroke-width="1"/>
+          <text x="650.5" y="233" text-anchor="middle" font-size="11" fill="#6b6b7e">實戰</text>
+        </g>
+      </svg>
+      <div class="diagram-caption">圖 10.0 — 演進全景圖：本堂位於階段 5「深度拆分」（primer：Users+++++）</div>
+    </div>
+    <p><strong>本堂瓶頸</strong>：使用者達 1,000 萬人，平均每秒約 400 次寫入、尖峰更高，資料每月新增約 1 TB。所有寫入都集中在同一台 primary，寫入能力與儲存空間逼近上限。</p>
+
+    <section id="write-bottleneck">
+      <span class="section-eyebrow">01 — 寫入瓶頸</span>
+      <h2>Replica 為什麼解決不了寫入</h2>
+      <p><a class="inline-link" href="system_design_07_replication.html">Lesson 07</a> 以 read replica 分擔讀取：primary 負責寫入，replica 負責讀取。這個做法擴展的是<strong>讀取能力</strong>；寫入仍然全部經過同一台 primary，而且每一台 replica 都必須重播（replay）primary 上的每一筆寫入。增加 replica 不會減輕 primary 的寫入負擔，反而會增加複寫的工作量與 replication lag。</p>
+
+      <p>來到階段 5，example-app 面對的數字如下（primer 演進主線的最終目標）：</p>
+
+      <table>
+        <thead>
+          <tr><th>指標</th><th>數值</th><th>對資料庫的影響</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>平均寫入</td><td>每秒 400 次（尖峰明顯更高）</td><td>全部集中在單一 primary</td></tr>
+          <tr><td>平均讀取</td><td>每秒 40,000 次</td><td>熱門內容由 memory cache 承擔，cache miss 仍落到 replica</td></tr>
+          <tr><td>新增資料</td><td>每月約 1 TB，3 年約 36 TB</td><td>單一資料庫的儲存空間與 index 持續膨脹</td></tr>
+        </tbody>
+      </table>
+
+      <p>primer 的判斷是：每秒 400 次的平均寫入，對單一組 primary-replica 而言已相當吃力；cache miss 的讀取量也可能超出 replica 的負荷。問題不再是「多加幾台機器」，而是<strong>資料本身需要換一種切分方式</strong>。primer 列出四種 SQL 擴展模式：</p>
+
+      <table>
+        <thead>
+          <tr><th>模式</th><th>拆分方式</th><th>主要解決</th><th>主要代價</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><strong>Federation</strong></td><td>依功能拆成多個資料庫</td><td>不同功能的讀寫互相干擾</td><td>application 需知道讀寫哪個資料庫；跨資料庫 join</td></tr>
+          <tr><td><strong>Sharding</strong></td><td>依 key 把同一份資料分散到多個資料庫</td><td>單一功能的寫入量與資料量過大</td><td>分片邏輯、資料分佈失衡、rebalancing、跨 shard join</td></tr>
+          <tr><td><strong>Denormalization</strong></td><td>冗餘複製資料以避免 join</td><td>昂貴 join 造成的讀取成本</td><td>資料重複、寫入變重、副本需保持一致</td></tr>
+          <tr><td><strong>SQL tuning</strong></td><td>調整 schema、index、query</td><td>單一資料庫內的執行效率</td><td>需持續量測，效益有上限</td></tr>
+        </tbody>
+      </table>
+
+      <p>資料量的問題還有另一個出口：若資料庫持續膨脹，可只在資料庫中保留一段時間內的資料，較舊的資料移往 data warehouse（如 Amazon Redshift、Google BigQuery、Azure Synapse Analytics）。primer 指出，data warehouse 足以應付每月新增 1 TB 的規模。</p>
+
+      <div class="callout callout-tip">
+        <div class="callout-icon">i</div>
+        <div class="callout-body">
+          <strong>依量測結果挑選模式，不必全部導入</strong>
+          四種模式都會提高 application 的複雜度。primer 在演進主線中多次強調：依 benchmark／load test 與 profiling 的結果，可能只需要其中一兩種。先確認瓶頸落在寫入量、資料量還是昂貴的 join，再選擇對應的模式。
+        </div>
+      </div>
+    </section>
+
+    <section id="federation">
+      <span class="section-eyebrow">02 — Federation</span>
+      <h2>Federation：依功能拆資料庫</h2>
+      <p>Federation（又稱 functional partitioning，依功能分割）依<strong>功能</strong>拆分資料庫。primer 的例子是把單一資料庫拆成 forums、users、products 三個資料庫；套用到 example-app，可拆成 users（帳號與個人資料）、posts（貼文與留言）、likes（按讚紀錄）三個資料庫，各自擁有 primary 與 replica。</p>
+
+      <div class="diagram">
+        <svg viewBox="0 0 720 290" xmlns="http://www.w3.org/2000/svg" aria-label="Federation 示意：application server 依功能把讀寫導向 users、posts、likes 三個資料庫，每個資料庫各有 primary 與 replica">
+          <defs>
+            <marker id="f10-1-arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto">
+              <path d="M0,0 L10,5 L0,10 Z" fill="#7c3aed"/>
+            </marker>
+          </defs>
+          <g font-family="JetBrains Mono, monospace" font-size="12">
+            <rect x="30" y="110" width="180" height="70" rx="10" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.5"/>
+            <text x="120" y="139" text-anchor="middle" font-weight="700" fill="#4c1d95">Application Server</text>
+            <text x="120" y="160" text-anchor="middle" font-size="11" fill="#6b6b7e">依功能選擇資料庫</text>
+
+            <line x1="210" y1="145" x2="416" y2="60" stroke="#7c3aed" stroke-width="1.6" marker-end="url(#f10-1-arr)"/>
+            <line x1="210" y1="145" x2="416" y2="145" stroke="#7c3aed" stroke-width="1.6" marker-end="url(#f10-1-arr)"/>
+            <line x1="210" y1="145" x2="416" y2="230" stroke="#7c3aed" stroke-width="1.6" marker-end="url(#f10-1-arr)"/>
+
+            <rect x="420" y="30" width="270" height="60" rx="10" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.5"/>
+            <text x="438" y="56" font-weight="700" fill="#0a0a0f">users DB</text>
+            <text x="438" y="76" font-size="11" fill="#6b6b7e">帳號、個人資料</text>
+            <rect x="566" y="45" width="54" height="30" rx="6" fill="#ffffff" stroke="#7c3aed" stroke-width="1.2"/>
+            <text x="593" y="64" text-anchor="middle" font-size="10" fill="#4c1d95">primary</text>
+            <rect x="626" y="45" width="54" height="30" rx="6" fill="#ffffff" stroke="#d4d3cc" stroke-width="1.2"/>
+            <text x="653" y="64" text-anchor="middle" font-size="10" fill="#6b6b7e">replica</text>
+
+            <rect x="420" y="115" width="270" height="60" rx="10" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.5"/>
+            <text x="438" y="141" font-weight="700" fill="#0a0a0f">posts DB</text>
+            <text x="438" y="161" font-size="11" fill="#6b6b7e">貼文、留言</text>
+            <rect x="566" y="130" width="54" height="30" rx="6" fill="#ffffff" stroke="#7c3aed" stroke-width="1.2"/>
+            <text x="593" y="149" text-anchor="middle" font-size="10" fill="#4c1d95">primary</text>
+            <rect x="626" y="130" width="54" height="30" rx="6" fill="#ffffff" stroke="#d4d3cc" stroke-width="1.2"/>
+            <text x="653" y="149" text-anchor="middle" font-size="10" fill="#6b6b7e">replica</text>
+
+            <rect x="420" y="200" width="270" height="60" rx="10" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.5"/>
+            <text x="438" y="226" font-weight="700" fill="#0a0a0f">likes DB</text>
+            <text x="438" y="246" font-size="11" fill="#6b6b7e">按讚紀錄</text>
+            <rect x="566" y="215" width="54" height="30" rx="6" fill="#ffffff" stroke="#7c3aed" stroke-width="1.2"/>
+            <text x="593" y="234" text-anchor="middle" font-size="10" fill="#4c1d95">primary</text>
+            <rect x="626" y="215" width="54" height="30" rx="6" fill="#ffffff" stroke="#d4d3cc" stroke-width="1.2"/>
+            <text x="653" y="234" text-anchor="middle" font-size="10" fill="#6b6b7e">replica</text>
+
+            <text x="360" y="282" text-anchor="middle" font-size="11" fill="#6b6b7e">三個 primary 各自處理所屬功能的寫入，可以平行進行</text>
+          </g>
+        </svg>
+        <div class="diagram-caption">圖 10.1 — Federation：依功能把 example-app 的資料拆成三個資料庫</div>
+      </div>
+
+      <p>拆分後的好處，來自每個資料庫「變小、變專一」：</p>
+      <ul>
+        <li><strong>讀寫流量分散</strong>：每個資料庫只承擔一種功能的讀寫，複寫量與 replication lag 隨之降低。</li>
+        <li><strong>cache 命中率提升</strong>：資料庫變小，更多資料能留在 memory，cache locality 改善。</li>
+        <li><strong>寫入可以平行</strong>：不再由單一 primary 依序處理全部寫入，三個 primary 同時寫入，throughput 提高。</li>
+      </ul>
+
+      <p>primer 列出的代價：</p>
+      <ul>
+        <li>若 schema 需要超大的功能或 table，federation 的效果有限。</li>
+        <li>application 需要知道每種資料該讀寫哪個資料庫。</li>
+        <li>跨資料庫的 join 變得複雜。例如「列出貼文並附上作者名稱」需要同時查詢 posts 與 users，只能透過 server link 或在 application 端合併結果。</li>
+        <li>硬體與維運複雜度增加。</li>
+      </ul>
+
+      <p>第一點正是 example-app 的處境：寫入量最大的貼文與按讚，各自集中在 posts 與 likes 兩個資料庫。Federation 只能把不同功能分開，無法把<strong>同一種功能</strong>的寫入再拆小；拆分同一張 table 的方法是下一節的 sharding。</p>
+    </section>
+
+    <section id="sharding">
+      <span class="section-eyebrow">03 — Sharding</span>
+      <h2>Sharding：依資料範圍拆資料庫</h2>
+      <p>Sharding 把<strong>同一份資料</strong>依某個 key 分散到多個資料庫，每個資料庫（稱為 shard）只管理其中一部分。以 users 資料庫為例，使用者越多，就加入越多 shard。兩種模式的差異如下：</p>
+
+      <table>
+        <thead>
+          <tr><th></th><th>Federation</th><th>Sharding</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>拆分依據</td><td>功能（users／posts／likes）</td><td>資料的 key（例如 user_id）</td></tr>
+          <tr><td>各資料庫的 schema</td><td>彼此不同</td><td>完全相同</td></tr>
+          <tr><td>適用情境</td><td>不同功能的流量互相干擾</td><td>單一功能的資料量與寫入量過大</td></tr>
+        </tbody>
+      </table>
+
+      <p>決定資料落在哪個 shard 的規則稱為分片函式。primer 提到的常見做法是依使用者姓氏字首或地理位置分片；實務上也常對 user_id 取 hash 後再取餘數：</p>
+
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-block-lang">text</span>
+          <button class="code-copy-btn" type="button">複製</button>
+        </div>
+<pre><code><span class="tk-cm"># 以 user_id 決定資料所在的 shard（共 4 個 shard）</span>
+shard_id = <span class="tk-fn">hash</span>(user_id) <span class="tk-op">%</span> <span class="tk-num">4</span>
+<span class="tk-cm"># 例：hash(1001) % 4 = 1 → 寫入 shard 1</span></code></pre>
+      </div>
+
+      <div class="diagram">
+        <svg viewBox="0 0 720 300" xmlns="http://www.w3.org/2000/svg" aria-label="Sharding 示意：application server 以 hash(user_id) % 4 決定 shard，user 1001 的資料寫入 shard 1，四個 shard 的 schema 相同">
+          <defs>
+            <marker id="f10-2-arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto">
+              <path d="M0,0 L10,5 L0,10 Z" fill="#a8a8b8"/>
+            </marker>
+            <marker id="f10-2-arrP" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto">
+              <path d="M0,0 L10,5 L0,10 Z" fill="#7c3aed"/>
+            </marker>
+          </defs>
+          <g font-family="JetBrains Mono, monospace" font-size="12">
+            <rect x="24" y="100" width="210" height="90" rx="10" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.5"/>
+            <text x="129" y="128" text-anchor="middle" font-weight="700" fill="#4c1d95">Application Server</text>
+            <text x="129" y="152" text-anchor="middle" font-size="11" fill="#0a0a0f">shard_id =</text>
+            <text x="129" y="170" text-anchor="middle" font-size="11" fill="#0a0a0f">hash(user_id) % 4</text>
+
+            <line x1="234" y1="145" x2="436" y2="50" stroke="#a8a8b8" stroke-width="1.5" marker-end="url(#f10-2-arr)"/>
+            <line x1="234" y1="145" x2="436" y2="115" stroke="#7c3aed" stroke-width="2" marker-end="url(#f10-2-arrP)"/>
+            <line x1="234" y1="145" x2="436" y2="180" stroke="#a8a8b8" stroke-width="1.5" marker-end="url(#f10-2-arr)"/>
+            <line x1="234" y1="145" x2="436" y2="245" stroke="#a8a8b8" stroke-width="1.5" marker-end="url(#f10-2-arr)"/>
+            <text x="385" y="113" text-anchor="middle" font-size="11" font-weight="700" fill="#7c3aed">user 1001</text>
+
+            <rect x="440" y="25" width="250" height="50" rx="10" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.5"/>
+            <text x="456" y="46" font-weight="700" fill="#0a0a0f">shard 0</text>
+            <text x="456" y="64" font-size="11" fill="#6b6b7e">部分 user 的資料</text>
+            <text x="676" y="55" text-anchor="end" font-size="10" fill="#6b6b7e">primary + replica</text>
+
+            <rect x="440" y="90" width="250" height="50" rx="10" fill="#ede9fe" stroke="#7c3aed" stroke-width="2"/>
+            <text x="456" y="111" font-weight="700" fill="#4c1d95">shard 1</text>
+            <text x="456" y="129" font-size="11" fill="#6b6b7e">部分 user 的資料</text>
+            <text x="676" y="120" text-anchor="end" font-size="10" fill="#6b6b7e">primary + replica</text>
+
+            <rect x="440" y="155" width="250" height="50" rx="10" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.5"/>
+            <text x="456" y="176" font-weight="700" fill="#0a0a0f">shard 2</text>
+            <text x="456" y="194" font-size="11" fill="#6b6b7e">部分 user 的資料</text>
+            <text x="676" y="185" text-anchor="end" font-size="10" fill="#6b6b7e">primary + replica</text>
+
+            <rect x="440" y="220" width="250" height="50" rx="10" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.5"/>
+            <text x="456" y="241" font-weight="700" fill="#0a0a0f">shard 3</text>
+            <text x="456" y="259" font-size="11" fill="#6b6b7e">部分 user 的資料</text>
+            <text x="676" y="250" text-anchor="end" font-size="10" fill="#6b6b7e">primary + replica</text>
+
+            <text x="360" y="290" text-anchor="middle" font-size="11" fill="#6b6b7e">四個 shard 的 schema 相同，各自承擔約 1/4 的資料與寫入</text>
+          </g>
+        </svg>
+        <div class="diagram-caption">圖 10.2 — Sharding：依 user_id 的 hash 值把同一份資料分散到 4 個 shard</div>
+      </div>
+
+      <p>Sharding 的好處與 federation 相近：每個 shard 的讀寫流量與複寫量都較少、cache 命中率較高；index 隨之變小，查詢通常更快。某個 shard 故障時，其他 shard 仍可運作（每個 shard 仍需配置 replication 以免資料遺失）。寫入同樣不再集中於單一 primary，可以平行進行。</p>
+
+      <p>分片的 key 也決定了哪些查詢能留在單一 shard。以 user_id 分片時，「某位使用者的所有貼文」位於同一個 shard，一次查詢即可完成；「全站最新的貼文」則需要查詢每一個 shard 再合併結果。選擇 key 時，應讓最常見的查詢落在單一 shard。</p>
+
+      <p>primer 列出的代價：</p>
+      <ul>
+        <li>application 需要配合分片邏輯，SQL 可能變得複雜。</li>
+        <li>資料分佈可能失衡。例如一群 power user 集中在同一個 shard，該 shard 的負載明顯高於其他 shard。</li>
+        <li>重新分配資料（rebalancing）增加複雜度；以 consistent hashing 為基礎的分片函式可以減少需要搬移的資料量（下一節補充）。</li>
+        <li>跨 shard 的 join 更加複雜。</li>
+        <li>硬體與維運複雜度增加。</li>
+      </ul>
+
+      <div class="callout callout-warn">
+        <div class="callout-icon">!</div>
+        <div class="callout-body">
+          <strong>分佈失衡會形成 hot shard</strong>
+          分片函式只保證 key 平均分散，不保證流量平均分散。擁有大量 follower 的帳號集中在某個 shard 時，該 shard 會最先達到上限，整體容量取決於最忙的那一個 shard。設計分片時，除了資料量，也應評估各 key 的存取頻率。
+        </div>
+      </div>
+    </section>
+
+    <section id="consistent-hashing">
+      <span class="section-eyebrow">04 — 補充：Consistent Hashing</span>
+      <h2>Consistent hashing：降低 rebalancing 的搬移量</h2>
+      <p>本節為 primer 未涵蓋的補充內容。primer 只在 sharding 的缺點中提到「以 consistent hashing 為基礎的分片函式可以減少搬移的資料量」，並將 consistent hashing 列為尚在撰寫中（Under development）的主題。</p>
+
+      <h3>取餘數分片的問題</h3>
+      <p>上一節的 <code>hash(user_id) % 4</code> 在 shard 數量固定時運作良好；一旦 shard 從 4 個擴充為 5 個，取餘數的結果幾乎全面改變。只有 <code>hash % 4</code> 與 <code>hash % 5</code> 恰好相等的 key 能留在原處，在 hash 均勻分佈的前提下約占 20%，其餘約 80% 的資料都必須搬到其他 shard。資料量達數十 TB 時，這樣的搬移會長時間占用網路與磁碟頻寬。</p>
+
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-block-lang">text</span>
+          <button class="code-copy-btn" type="button">複製</button>
+        </div>
+<pre><code><span class="tk-cm"># shard 由 4 個擴充為 5 個時，需要搬移的資料比例（hash 均勻分佈）</span>
+hash % N             ≈ <span class="tk-num">80%</span>   <span class="tk-cm"># 只有 hash % 20 &lt; 4 的 key 留在原處</span>
+consistent hashing   ≈ <span class="tk-num">20%</span>   <span class="tk-cm"># 只有新 node 接手的區段需要搬移</span></code></pre>
+      </div>
+
+      <h3>Hash ring</h3>
+      <p>Consistent hashing 把 node（shard）與 key 都映射到同一個 hash 空間，並把這個空間首尾相接，視為一個環（例如 0 到 2<sup>32</sup> − 1）。每個 key 歸屬於「從自己的位置出發、順時針方向遇到的第一個 node」。</p>
+
+      <div class="diagram">
+        <svg viewBox="0 0 720 310" xmlns="http://www.w3.org/2000/svg" aria-label="Consistent hashing 的 hash ring：node A 到 D 與 key k1 到 k5 位於同一個環上，新增 node E 後只有 A 到 E 之間的 k1 改歸 E">
+          <defs>
+            <marker id="f10-3-arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+              <path d="M0,0 L10,5 L0,10 Z" fill="#a8a8b8"/>
+            </marker>
+          </defs>
+          <g font-family="JetBrains Mono, monospace" font-size="12">
+            <circle cx="220" cy="165" r="110" fill="none" stroke="#d4d3cc" stroke-width="2"/>
+            <path d="M275,69.7 A110,110 0 0 1 326.3,136.5" fill="none" stroke="#ff3d1f" stroke-width="5" stroke-linecap="round"/>
+            <path d="M180,95.7 A80,80 0 0 1 260,95.7" fill="none" stroke="#a8a8b8" stroke-width="1.5" marker-end="url(#f10-3-arr)"/>
+            <text x="220" y="118" text-anchor="middle" font-size="11" fill="#6b6b7e">順時針</text>
+            <text x="220" y="162" text-anchor="middle" fill="#6b6b7e">hash ring</text>
+            <text x="220" y="180" text-anchor="middle" font-size="11" fill="#6b6b7e">0 ～ 2³² − 1</text>
+
+            <rect x="299.8" y="89.8" width="9" height="9" fill="#ff3d1f"/>
+            <text x="318" y="86" text-anchor="middle" font-size="11" font-weight="700" fill="#ff3d1f">k1</text>
+            <rect x="325.1" y="170.1" width="9" height="9" fill="#6b6b7e"/>
+            <text x="348" y="180" text-anchor="middle" font-size="11" fill="#6b6b7e">k2</text>
+            <rect x="253.1" y="263.9" width="9" height="9" fill="#6b6b7e"/>
+            <text x="264" y="289" text-anchor="middle" font-size="11" fill="#6b6b7e">k3</text>
+            <rect x="112.1" y="198.1" width="9" height="9" fill="#6b6b7e"/>
+            <text x="98" y="212" text-anchor="middle" font-size="11" fill="#6b6b7e">k4</text>
+            <rect x="177.9" y="57.1" width="9" height="9" fill="#6b6b7e"/>
+            <text x="176" y="48" text-anchor="middle" font-size="11" fill="#6b6b7e">k5</text>
+
+            <circle cx="275" cy="69.7" r="12" fill="#7c3aed"/>
+            <text x="275" y="74" text-anchor="middle" font-weight="700" fill="#ffffff">A</text>
+            <circle cx="315.3" cy="220" r="12" fill="#7c3aed"/>
+            <text x="315.3" y="224.3" text-anchor="middle" font-weight="700" fill="#ffffff">B</text>
+            <circle cx="165" cy="260.3" r="12" fill="#7c3aed"/>
+            <text x="165" y="264.6" text-anchor="middle" font-weight="700" fill="#ffffff">C</text>
+            <circle cx="124.7" cy="110" r="12" fill="#7c3aed"/>
+            <text x="124.7" y="114.3" text-anchor="middle" font-weight="700" fill="#ffffff">D</text>
+            <circle cx="326.3" cy="136.5" r="12" fill="#ff3d1f"/>
+            <text x="326.3" y="140.8" text-anchor="middle" font-weight="700" fill="#ffffff">E</text>
+
+            <circle cx="442" cy="66" r="7" fill="#7c3aed"/>
+            <text x="458" y="70" fill="#0a0a0f">A–D：既有的 node（shard）</text>
+            <circle cx="442" cy="94" r="7" fill="#ff3d1f"/>
+            <text x="458" y="98" fill="#0a0a0f">E：新增的 node</text>
+            <rect x="437.5" y="117.5" width="9" height="9" fill="#6b6b7e"/>
+            <text x="458" y="126" fill="#0a0a0f">k1–k5：key 的位置</text>
+
+            <text x="436" y="168" fill="#0a0a0f">規則：key 歸屬於順時針方向</text>
+            <text x="436" y="188" fill="#0a0a0f">遇到的第一個 node</text>
+            <text x="436" y="222" fill="#6b6b7e">新增 E 之前：k1 歸 B</text>
+            <text x="436" y="242" font-weight="700" fill="#ff3d1f">新增 E 之後：k1 改歸 E</text>
+            <text x="436" y="262" fill="#6b6b7e">k2–k5 的歸屬不變</text>
+          </g>
+        </svg>
+        <div class="diagram-caption">圖 10.3 — Consistent hashing：新增 node E 時，只有 A 到 E 之間（橘紅色弧線）的 key 需要搬移</div>
+      </div>
+
+      <p>新增 node 時，只有「新 node 與前一個 node 之間」那一段的 key 改由新 node 負責，其餘 key 的歸屬不變。在 node 分佈均勻的前提下，N 個 node 增加為 N + 1 個，只需搬移約 1/(N + 1) 的資料；移除 node 時，也只有該 node 負責的區段需要交給下一個 node。</p>
+
+      <h3>Virtual node</h3>
+      <p>只有少數幾個 node 時，各 node 在環上的間距難以平均，部分 node 會負責特別大的區段。常見的改善方式是 virtual node：每台實體 node 在環上占據多個位置（例如各 100 個），使每台負責的資料量趨於平均；某台 node 移除時，它的區段也會分散給多台 node 接手，而非全部落在同一個鄰居身上。</p>
+
+      <div class="callout callout-info">
+        <div class="callout-icon">i</div>
+        <div class="callout-body">
+          <strong>延伸閱讀：Cassandra 的 token ring</strong>
+          Cassandra 以 token ring 與 vnode 實作同樣的概念，把資料分散到叢集中的各個節點。詳見 <a class="inline-link" href="../cassandra/cassandra_02_architecture.html">Cassandra 02｜環狀架構與一致性</a>。
+        </div>
+      </div>
+    </section>
+
+    <section id="denormalization">
+      <span class="section-eyebrow">05 — Denormalization</span>
+      <h2>Denormalization：以寫入成本換取讀取速度</h2>
+      <p>Denormalization（反正規化）以部分寫入效能換取讀取效能：把同一份資料冗餘地寫入多個 table，讓讀取時不必執行昂貴的 join。PostgreSQL、Oracle 等 RDBMS 提供 materialized view，可由資料庫負責儲存冗餘資料，並維持各份副本一致。</p>
+
+      <p>經過 federation 與 sharding 之後，原本在同一個資料庫內完成的 join，可能橫跨多台機器、甚至多個資料中心，複雜度與 latency 都隨之上升；denormalization 可以避開這類 join。primer 也指出，多數系統的讀取量遠大於寫入量（100:1 甚至 1000:1），而一次需要複雜 join 的讀取，可能把大量時間花在磁碟操作上。把成本移到次數較少的寫入端，整體較為划算。</p>
+
+      <p>以 example-app 的貼文列表為例：每則貼文都要顯示作者名稱。正規化的設計需要 join users 與 posts，federation 之後兩者更位於不同資料庫。反正規化的做法，是在 posts 中冗餘存放作者名稱：</p>
+
+      <table>
+        <thead>
+          <tr><th>欄位</th><th>type</th><th>用途</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><code>post_id</code></td><td><code>BIGINT</code></td><td>貼文 ID</td></tr>
+          <tr><td><code>author_id</code></td><td><code>BIGINT</code></td><td>作者的 user_id</td></tr>
+          <tr><td><code>author_name</code></td><td><code>VARCHAR(64)</code></td><td><strong>冗餘欄位</strong>：作者名稱的副本，讀取列表時不必 join users</td></tr>
+          <tr><td><code>caption</code></td><td><code>TEXT</code></td><td>貼文文字</td></tr>
+          <tr><td><code>photo_url</code></td><td><code>VARCHAR(255)</code></td><td>照片在 object storage 的位置</td></tr>
+          <tr><td><code>created_at</code></td><td><code>DATETIME</code></td><td>發佈時間</td></tr>
+        </tbody>
+      </table>
+
+      <p>代價出現在寫入端：使用者修改名稱時，除了更新 users，也必須更新此人所有貼文的 <code>author_name</code>。primer 列出的缺點：</p>
+      <ul>
+        <li>資料重複儲存。</li>
+        <li>可用 constraint 協助冗餘副本保持同步，但資料庫設計的複雜度隨之提高。</li>
+        <li>寫入負載很高時，反正規化的資料庫可能比正規化的版本更慢。</li>
+      </ul>
+
+      <p>判斷某個欄位是否值得冗餘，可比較它被讀取與被修改的頻率。作者名稱的讀取頻率遠高於修改頻率，適合冗餘存放；按讚數則變動頻繁，冗餘存放在多處反而會放大寫入。</p>
+    </section>
+
+    <section id="sql-tuning">
+      <span class="section-eyebrow">06 — SQL Tuning</span>
+      <h2>SQL tuning：先量測，再調整</h2>
+      <p>SQL tuning 涵蓋的範圍很廣。primer 的建議是先 <strong>benchmark</strong> 與 <strong>profile</strong>，以模擬與量測找出真正的瓶頸，再決定調整方向：</p>
+      <ul>
+        <li><strong>Benchmark</strong>：以 <code>ab</code>（Apache Bench）等工具模擬高負載。</li>
+        <li><strong>Profile</strong>：開啟 slow query log 等工具，追蹤效能問題的來源。</li>
+      </ul>
+
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-block-lang">bash / sql</span>
+          <button class="code-copy-btn" type="button">複製</button>
+        </div>
+<pre><code><span class="tk-cm"># Benchmark：以 100 個並行 request 共送出 10,000 個 request</span>
+<span class="tk-pn">$</span> <span class="tk-fn">ab</span> <span class="tk-op">-n</span> <span class="tk-num">10000</span> <span class="tk-op">-c</span> <span class="tk-num">100</span> https://www.example.com/
+<span class="tk-cm"># Profile：在 MySQL 開啟 slow query log，記錄執行超過 1 秒的 query</span>
+<span class="tk-pn">mysql&gt;</span> <span class="tk-kw">SET GLOBAL</span> slow_query_log = <span class="tk-st">'ON'</span>;
+<span class="tk-pn">mysql&gt;</span> <span class="tk-kw">SET GLOBAL</span> long_query_time = <span class="tk-num">1</span>;</code></pre>
+      </div>
+
+      <p>量測結果通常指向以下幾個方向：</p>
+
+      <table>
+        <thead>
+          <tr><th>方向</th><th>做法</th><th>注意事項</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>收斂 schema</td><td>依資料特性選擇欄位 type，例如固定長度用 <code>CHAR</code>、金額用 <code>DECIMAL</code>、大型檔案只存位置</td><td>細項見下方摺疊區塊</td></tr>
+          <tr><td>建立合適的 index</td><td>為 <code>SELECT</code>、<code>GROUP BY</code>、<code>ORDER BY</code>、<code>JOIN</code> 用到的欄位建立 index</td><td>index 占用 memory，寫入時也需同步更新 index</td></tr>
+          <tr><td>避免昂貴的 join</td><td>在效能需要時 denormalize</td><td>見上一節的取捨</td></tr>
+          <tr><td>Partition table</td><td>把熱點資料拆到獨立的 table，使其容易留在 memory</td><td>查詢需知道資料位於哪張 table</td></tr>
+          <tr><td>調整 query cache</td><td>依量測結果調整或關閉</td><td>某些情況下 query cache 反而造成效能問題</td></tr>
+        </tbody>
+      </table>
+
+      <details class="collapse">
+        <summary>schema 與 index 的調整細項 <span class="collapse-tag">完整清單</span></summary>
+        <div class="collapse-body">
+          <p><strong>收斂 schema</strong></p>
+          <ul>
+            <li>MySQL 以連續區塊寫入磁碟，便於快速存取。</li>
+            <li>固定長度的欄位用 <code>CHAR</code> 而非 <code>VARCHAR</code>：<code>CHAR</code> 可直接隨機存取；<code>VARCHAR</code> 必須先找到字串結尾，才能讀取下一個欄位。</li>
+            <li>部落格文章等大段文字用 <code>TEXT</code>。<code>TEXT</code> 支援 boolean search；欄位中只存放指標，指向磁碟上的文字區塊。</li>
+            <li>較大的整數用 <code>INT</code>（上限約 2<sup>32</sup>，即約 40 億）。</li>
+            <li>金額用 <code>DECIMAL</code>，避免浮點數的表示誤差。</li>
+            <li>避免在資料庫中存放大型 <code>BLOB</code>，改存物件所在的位置。</li>
+            <li><code>VARCHAR(255)</code> 是 8 bit 數字所能計數的最大字元數，在部分 RDBMS 中能充分利用一個 byte。</li>
+            <li>適用時加上 <code>NOT NULL</code> constraint，以改善搜尋效能。</li>
+          </ul>
+          <p style="margin-top:0.6rem;"><strong>建立合適的 index</strong></p>
+          <ul>
+            <li>index 通常以 self-balancing B-tree 實作，保持資料有序，搜尋、循序存取、插入與刪除皆為對數時間。</li>
+            <li>index 可讓資料留在 memory，但需要更多空間。</li>
+            <li>寫入可能變慢，因為 index 也必須同步更新。</li>
+            <li>大量匯入資料時，先停用 index、匯入後再重建，可能比較快。</li>
+          </ul>
+        </div>
+      </details>
+
+      <p>經過本堂的拆分與調校，SQL 資料庫可以承擔更大的寫入量與資料量。然而 example-app 中還有一類資料不需要 join 與 transaction，讀寫量卻極高，例如 session、按讚數、點擊紀錄。<a class="inline-link" href="system_design_11_nosql.html">Lesson 11</a> 討論這類資料是否應離開關聯式資料庫，以及 NoSQL 的四種類型。</p>
+    </section>
+
+    <nav class="lesson-nav" aria-label="上一課/下一課">
+      <a class="lesson-nav-card lesson-nav-prev" href="system_design_09_autoscaling_observability.html">
+        <div class="lesson-nav-eyebrow">← 上一課</div>
+        <div class="lesson-nav-title">Lesson 09 · Autoscaling 與 Observability</div>
+      </a>
+      <a class="lesson-nav-card lesson-nav-next" href="system_design_11_nosql.html">
+        <div class="lesson-nav-eyebrow">下一課 →</div>
+        <div class="lesson-nav-title">Lesson 11 · NoSQL 與選型</div>
+      </a>
+    </nav>
+
+  </article>
+
+  <aside class="lesson-aside">
+    <div class="aside-card">
+      <div class="aside-title">17 堂課程系列 <span class="progress-pill">10 / 17</span></div>
+      <ul class="course-nav">
+        <li><a class="course-nav-item" href="system_design_01_overview.html"><span class="course-nav-num">01</span><span>全景與學習路徑</span></a></li>
+        <li><a class="course-nav-item" href="system_design_02_metrics.html"><span class="course-nav-num">02</span><span>衡量系統與瓶頸</span></a></li>
+        <li><a class="course-nav-item" href="system_design_03_single_server.html"><span class="course-nav-num">03</span><span>單機起步：DNS</span></a></li>
+        <li><a class="course-nav-item" href="system_design_04_first_split.html"><span class="course-nav-num">04</span><span>第一次拆分</span></a></li>
+        <li><a class="course-nav-item" href="system_design_05_load_balancer.html"><span class="course-nav-num">05</span><span>Load Balancer</span></a></li>
+        <li><a class="course-nav-item" href="system_design_06_availability.html"><span class="course-nav-num">06</span><span>Fail-over 與可用性</span></a></li>
+        <li><a class="course-nav-item" href="system_design_07_replication.html"><span class="course-nav-num">07</span><span>Replication 與一致性</span></a></li>
+        <li><a class="course-nav-item" href="system_design_08_cache.html"><span class="course-nav-num">08</span><span>Cache</span></a></li>
+        <li><a class="course-nav-item" href="system_design_09_autoscaling_observability.html"><span class="course-nav-num">09</span><span>Autoscaling 與 Observability</span></a></li>
+        <li><a class="course-nav-item current" href="system_design_10_sharding.html"><span class="course-nav-num">10</span><span>Sharding 與 Federation</span></a></li>
+        <li><a class="course-nav-item" href="system_design_11_nosql.html"><span class="course-nav-num">11</span><span>NoSQL 與選型</span></a></li>
+        <li><a class="course-nav-item" href="system_design_12_async.html"><span class="course-nav-num">12</span><span>非同步與流量控制</span></a></li>
+        <li><a class="course-nav-item" href="system_design_13_services_communication.html"><span class="course-nav-num">13</span><span>服務拆分與通訊</span></a></li>
+        <li><a class="course-nav-item" href="system_design_14_design_method.html"><span class="course-nav-num">14</span><span>四步驟與容量估算</span></a></li>
+        <li><a class="course-nav-item" href="system_design_15_case_pastebin.html"><span class="course-nav-num">15</span><span>案例：Pastebin</span></a></li>
+        <li><a class="course-nav-item" href="system_design_16_case_twitter.html"><span class="course-nav-num">16</span><span>案例：Twitter</span></a></li>
+        <li><a class="course-nav-item" href="system_design_17_case_web_crawler.html"><span class="course-nav-num">17</span><span>案例：Web Crawler</span></a></li>
+      </ul>
+    </div>
+  </aside>
+</main>
+
+<footer class="lesson-footer">
+  Jason 的系統設計課程系列 · Lesson 10<br>
+  內容改編自 <a class="inline-link" href="https://github.com/donnemartin/system-design-primer" target="_blank" rel="noopener">The System Design Primer</a>（Donne Martin，<a class="inline-link" href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>），已依本系列主線重新編排並改寫
+</footer>
+
+<script src="../_shared.js"></script>
+</body>
+</html>

@@ -1,0 +1,530 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Lesson 14｜設計方法：四步驟與容量估算 — 系統設計課程</title>
+<meta name="description" content="設計討論的四個步驟：釐清 use case 與限制、high-level design、設計核心元件、擴展設計；附 L03–L13 的瓶頸對照表，以及 back-of-the-envelope 容量估算的公式與實例。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;500;600;700;800&family=Noto+Sans+TC:wght@300;400;500;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../_shared.css">
+</head>
+<body>
+<div class="reading-progress"></div>
+
+<header class="lesson-hero">
+  <div class="hero-inner">
+    <a class="hero-back" href="../../index.html">← 回到文章入口</a>
+    <div class="hero-eyebrow">Lesson 14 · 方法篇</div>
+    <h1 class="hero-title">設計方法：<span>四步驟與容量估算</span></h1>
+    <p class="hero-desc">元件到齊之後，問題變成「拿到一份需求，該從哪裡開始」。本堂整理一套四步驟的設計討論流程，並說明如何以容量估算判斷需要哪些元件。<strong>本堂的瓶頸對照表整理了 L03–L13 的全部元件，可作為全系列的索引。</strong></p>
+    <div class="hero-badges">
+      <span class="hero-badge"><span class="dot"></span>第 14 / 17 堂</span>
+      <span class="hero-badge"><span class="dot"></span>約 16 分鐘</span>
+      <span class="hero-badge"><span class="dot"></span>進階</span>
+    </div>
+  </div>
+</header>
+
+<nav class="sticky-nav">
+  <div class="sticky-nav-inner">
+    <span class="toc-label">章節</span>
+    <ul class="toc-list">
+      <li><a class="toc-link" href="#overview">四步驟總覽</a></li>
+      <li><a class="toc-link" href="#step1">Step 1</a></li>
+      <li><a class="toc-link" href="#step2-3">Step 2 與 Step 3</a></li>
+      <li><a class="toc-link" href="#step4">Step 4</a></li>
+      <li><a class="toc-link" href="#estimation">容量估算</a></li>
+    </ul>
+  </div>
+</nav>
+
+<main class="lesson-main">
+  <article class="lesson-article">
+
+    <div class="diagram">
+      <svg viewBox="0 0 720 250" xmlns="http://www.w3.org/2000/svg" aria-label="演進全景圖：服務演進六個階段與 17 堂兩週學習路徑，紫色標示本堂位置">
+        <defs>
+          <marker id="pano14-arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+            <path d="M0,0 L10,5 L0,10 Z" fill="#a8a8b8"/>
+          </marker>
+        </defs>
+        <g font-family="JetBrains Mono, monospace">
+          <text x="360" y="24" text-anchor="middle" font-family="Syne, sans-serif" font-size="17" font-weight="700" fill="#0a0a0f">演進全景圖</text>
+          <text x="360" y="44" text-anchor="middle" font-size="11" fill="#6b6b7e">上排：服務演進的六個階段　下排：17 堂兩週學習路徑（紫色 = 本堂）</text>
+          <!-- 上排：六個演進階段 -->
+          <rect x="8" y="60" width="100" height="86" rx="10" fill="#ede9fe" stroke="#7c3aed" stroke-width="2"/>
+          <text x="58" y="80" text-anchor="middle" font-size="11" fill="#7c3aed">階段 0</text>
+          <text x="58" y="102" text-anchor="middle" font-size="14" font-weight="700" fill="#4c1d95">單機起步</text>
+          <text x="58" y="121" text-anchor="middle" font-size="10.5" fill="#6b6b7e">Single box</text>
+          <text x="58" y="137" text-anchor="middle" font-size="10.5" font-weight="700" fill="#7c3aed">L03</text>
+          <line x1="111" y1="103" x2="124" y2="103" stroke="#a8a8b8" stroke-width="1.5" marker-end="url(#pano14-arr)"/>
+          <rect x="127" y="60" width="100" height="86" rx="10" fill="#ede9fe" stroke="#7c3aed" stroke-width="2"/>
+          <text x="177" y="80" text-anchor="middle" font-size="11" fill="#7c3aed">階段 1</text>
+          <text x="177" y="102" text-anchor="middle" font-size="14" font-weight="700" fill="#4c1d95">第一次拆分</text>
+          <text x="177" y="121" text-anchor="middle" font-size="10.5" fill="#6b6b7e">Users+</text>
+          <text x="177" y="137" text-anchor="middle" font-size="10.5" font-weight="700" fill="#7c3aed">L04</text>
+          <line x1="230" y1="103" x2="243" y2="103" stroke="#a8a8b8" stroke-width="1.5" marker-end="url(#pano14-arr)"/>
+          <rect x="246" y="60" width="100" height="86" rx="10" fill="#ede9fe" stroke="#7c3aed" stroke-width="2"/>
+          <text x="296" y="80" text-anchor="middle" font-size="11" fill="#7c3aed">階段 2</text>
+          <text x="296" y="102" text-anchor="middle" font-size="14" font-weight="700" fill="#4c1d95">水平擴展</text>
+          <text x="296" y="121" text-anchor="middle" font-size="10.5" fill="#6b6b7e">Users++</text>
+          <text x="296" y="137" text-anchor="middle" font-size="10.5" font-weight="700" fill="#7c3aed">L05–L06</text>
+          <line x1="349" y1="103" x2="362" y2="103" stroke="#a8a8b8" stroke-width="1.5" marker-end="url(#pano14-arr)"/>
+          <rect x="365" y="60" width="100" height="86" rx="10" fill="#ede9fe" stroke="#7c3aed" stroke-width="2"/>
+          <text x="415" y="80" text-anchor="middle" font-size="11" fill="#7c3aed">階段 3</text>
+          <text x="415" y="102" text-anchor="middle" font-size="14" font-weight="700" fill="#4c1d95">讀取擴展</text>
+          <text x="415" y="121" text-anchor="middle" font-size="10.5" fill="#6b6b7e">Users+++</text>
+          <text x="415" y="137" text-anchor="middle" font-size="10.5" font-weight="700" fill="#7c3aed">L07–L08</text>
+          <line x1="468" y1="103" x2="481" y2="103" stroke="#a8a8b8" stroke-width="1.5" marker-end="url(#pano14-arr)"/>
+          <rect x="484" y="60" width="100" height="86" rx="10" fill="#ede9fe" stroke="#7c3aed" stroke-width="2"/>
+          <text x="534" y="80" text-anchor="middle" font-size="11" fill="#7c3aed">階段 4</text>
+          <text x="534" y="102" text-anchor="middle" font-size="14" font-weight="700" fill="#4c1d95">自動擴展</text>
+          <text x="534" y="121" text-anchor="middle" font-size="10.5" fill="#6b6b7e">Users++++</text>
+          <text x="534" y="137" text-anchor="middle" font-size="10.5" font-weight="700" fill="#7c3aed">L09</text>
+          <line x1="587" y1="103" x2="600" y2="103" stroke="#a8a8b8" stroke-width="1.5" marker-end="url(#pano14-arr)"/>
+          <rect x="603" y="60" width="100" height="86" rx="10" fill="#ede9fe" stroke="#7c3aed" stroke-width="2"/>
+          <text x="653" y="80" text-anchor="middle" font-size="11" fill="#7c3aed">階段 5</text>
+          <text x="653" y="102" text-anchor="middle" font-size="14" font-weight="700" fill="#4c1d95">深度拆分</text>
+          <text x="653" y="121" text-anchor="middle" font-size="10.5" fill="#6b6b7e">Users+++++</text>
+          <text x="653" y="137" text-anchor="middle" font-size="10.5" font-weight="700" fill="#7c3aed">L10–L13</text>
+          <!-- 下排：17 堂學習路徑 -->
+          <text x="235.5" y="167" text-anchor="middle" font-size="10.5" fill="#6b6b7e">第一週（Day 1–7）</text>
+          <text x="588.25" y="167" text-anchor="middle" font-size="10.5" fill="#6b6b7e">第二週（Day 8–14）</text>
+          <line x1="463.75" y1="156" x2="463.75" y2="208" stroke="#d4d3cc" stroke-width="1" stroke-dasharray="3 3"/>
+          <rect x="10" y="176" width="36" height="28" rx="6" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+          <text x="28" y="194.5" text-anchor="middle" font-size="11" font-weight="500" fill="#6b6b7e">01</text>
+          <rect x="51.5" y="176" width="36" height="28" rx="6" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+          <text x="69.5" y="194.5" text-anchor="middle" font-size="11" font-weight="500" fill="#6b6b7e">02</text>
+          <rect x="93" y="176" width="36" height="28" rx="6" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+          <text x="111" y="194.5" text-anchor="middle" font-size="11" font-weight="500" fill="#6b6b7e">03</text>
+          <rect x="134.5" y="176" width="36" height="28" rx="6" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+          <text x="152.5" y="194.5" text-anchor="middle" font-size="11" font-weight="500" fill="#6b6b7e">04</text>
+          <rect x="176" y="176" width="36" height="28" rx="6" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+          <text x="194" y="194.5" text-anchor="middle" font-size="11" font-weight="500" fill="#6b6b7e">05</text>
+          <rect x="217.5" y="176" width="36" height="28" rx="6" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+          <text x="235.5" y="194.5" text-anchor="middle" font-size="11" font-weight="500" fill="#6b6b7e">06</text>
+          <rect x="259" y="176" width="36" height="28" rx="6" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+          <text x="277" y="194.5" text-anchor="middle" font-size="11" font-weight="500" fill="#6b6b7e">07</text>
+          <rect x="300.5" y="176" width="36" height="28" rx="6" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+          <text x="318.5" y="194.5" text-anchor="middle" font-size="11" font-weight="500" fill="#6b6b7e">08</text>
+          <rect x="342" y="176" width="36" height="28" rx="6" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+          <text x="360" y="194.5" text-anchor="middle" font-size="11" font-weight="500" fill="#6b6b7e">09</text>
+          <rect x="383.5" y="176" width="36" height="28" rx="6" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+          <text x="401.5" y="194.5" text-anchor="middle" font-size="11" font-weight="500" fill="#6b6b7e">10</text>
+          <rect x="425" y="176" width="36" height="28" rx="6" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+          <text x="443" y="194.5" text-anchor="middle" font-size="11" font-weight="500" fill="#6b6b7e">11</text>
+          <rect x="466.5" y="176" width="36" height="28" rx="6" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+          <text x="484.5" y="194.5" text-anchor="middle" font-size="11" font-weight="500" fill="#6b6b7e">12</text>
+          <rect x="508" y="176" width="36" height="28" rx="6" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+          <text x="526" y="194.5" text-anchor="middle" font-size="11" font-weight="500" fill="#6b6b7e">13</text>
+          <rect x="549.5" y="176" width="36" height="28" rx="6" fill="#7c3aed" stroke="#7c3aed" stroke-width="1.2"/>
+          <text x="567.5" y="194.5" text-anchor="middle" font-size="11" font-weight="700" fill="#ffffff">14</text>
+          <rect x="591" y="176" width="36" height="28" rx="6" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+          <text x="609" y="194.5" text-anchor="middle" font-size="11" font-weight="500" fill="#6b6b7e">15</text>
+          <rect x="632.5" y="176" width="36" height="28" rx="6" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+          <text x="650.5" y="194.5" text-anchor="middle" font-size="11" font-weight="500" fill="#6b6b7e">16</text>
+          <rect x="674" y="176" width="36" height="28" rx="6" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+          <text x="692" y="194.5" text-anchor="middle" font-size="11" font-weight="500" fill="#6b6b7e">17</text>
+          <path d="M10,212 L10,217 L87.5,217 L87.5,212" fill="none" stroke="#a8a8b8" stroke-width="1"/>
+          <text x="48.75" y="233" text-anchor="middle" font-size="11" fill="#6b6b7e">基礎</text>
+          <path d="M93,212 L93,217 L544,217 L544,212" fill="none" stroke="#a8a8b8" stroke-width="1"/>
+          <text x="318.5" y="233" text-anchor="middle" font-size="11" fill="#6b6b7e">演進：階段 0–5</text>
+          <path d="M549.5,212 L549.5,217 L585.5,217 L585.5,212" fill="none" stroke="#a8a8b8" stroke-width="1"/>
+          <text x="567.5" y="233" text-anchor="middle" font-size="11" fill="#6b6b7e">方法</text>
+          <path d="M591,212 L591,217 L710,217 L710,212" fill="none" stroke="#a8a8b8" stroke-width="1"/>
+          <text x="650.5" y="233" text-anchor="middle" font-size="11" fill="#6b6b7e">實戰</text>
+        </g>
+      </svg>
+      <div class="diagram-caption">圖 14.0 — 演進全景圖：本堂整理設計方法，串起階段 0–5 的全部元件</div>
+    </div>
+    <p><strong>本堂定位</strong>：L03–L13 已介紹所有元件。本堂整理一套四步驟的設計討論流程與容量估算方法，把元件組合成回應具體需求的設計。</p>
+
+    <section id="overview">
+      <span class="section-eyebrow">01 — 四步驟總覽</span>
+      <h2>設計討論的四個步驟</h2>
+      <p>L03 到 L13 依序介紹了 example-app 每個成長階段所需的元件。實際工作中，設計很少照這個順序從單機推演，而是從一份需求出發：先釐清要解決的問題與規模，再決定採用哪些元件、用到什麼程度。設計討論沒有標準答案，是一段開放式的對話；提出設計的人需要主導討論的節奏，以下四個步驟提供這段對話的骨架。</p>
+
+      <div class="timeline">
+        <div class="timeline-step">
+          <div class="timeline-num">1</div>
+          <div class="timeline-content">
+            <div class="timeline-title">Step 1：釐清 use case、限制與假設</div>
+            <div class="timeline-desc">產出：本次處理的 use case 清單、out of scope、限制與用量估算。</div>
+          </div>
+        </div>
+        <div class="timeline-step">
+          <div class="timeline-num">2</div>
+          <div class="timeline-content">
+            <div class="timeline-title">Step 2：High-level design</div>
+            <div class="timeline-desc">產出：主要元件與連線的架構圖，並說明每個選擇的理由。</div>
+          </div>
+        </div>
+        <div class="timeline-step">
+          <div class="timeline-num">3</div>
+          <div class="timeline-content">
+            <div class="timeline-title">Step 3：設計核心元件</div>
+            <div class="timeline-desc">產出：核心元件的細節，例如資料模型、API、關鍵演算法。</div>
+          </div>
+        </div>
+        <div class="timeline-step">
+          <div class="timeline-num">4</div>
+          <div class="timeline-content">
+            <div class="timeline-title">Step 4：擴展設計</div>
+            <div class="timeline-desc">產出：依限制找出的瓶頸，以及對應的擴展方案與取捨。</div>
+          </div>
+        </div>
+      </div>
+
+      <p>四個步驟由粗到細：Step 1 決定「做什麼、做多大」，Step 2 與 Step 3 決定「怎麼做」，Step 4 回答「規模成長後哪裡會先出問題」。前一步的產出是後一步的依據——Step 4 引入的每個元件，都應該能對應到 Step 1 的某項限制。</p>
+    </section>
+
+    <section id="step1">
+      <span class="section-eyebrow">02 — Step 1</span>
+      <h2>Step 1：釐清 use case、限制與假設</h2>
+      <p>Step 1 的目的是蒐集需求並界定範圍：提出問題釐清 use case 與限制，無法當下確認的部分則寫成明確的假設。primer 列出的基本問題如下，每個問題都會影響後續的設計決策：</p>
+
+      <table>
+        <thead>
+          <tr><th>問題</th><th>目的</th><th>影響的設計決策</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>誰會使用這個系統？</td><td>界定使用者類型</td><td>是否需要帳號、權限分層</td></tr>
+          <tr><td>使用者如何使用？</td><td>找出主要操作與流程</td><td>讀取與寫入路徑的設計重點</td></tr>
+          <tr><td>有多少使用者？</td><td>估算規模</td><td>是否需要 horizontal scaling（L05）</td></tr>
+          <tr><td>系統要做什麼？</td><td>界定功能範圍</td><td>服務如何切分（L13）</td></tr>
+          <tr><td>輸入與輸出是什麼？</td><td>定義介面與資料格式</td><td>API 設計（L13）</td></tr>
+          <tr><td>預期處理多少資料？</td><td>估算儲存量</td><td>object storage、sharding 的需求（L04、L10）</td></tr>
+          <tr><td>每秒有多少 request？</td><td>估算 QPS</td><td>load balancer、cache、replica 的需求（L05、L07、L08）</td></tr>
+          <tr><td>讀寫比是多少？</td><td>判斷讀多或寫多</td><td>讀多：cache、replica；寫多：sharding、queue（L07、L08、L10、L12）</td></tr>
+        </tbody>
+      </table>
+
+      <p>問題釐清後，將結果整理成三段：本次只處理哪些 use case、明確排除哪些（out of scope）、限制與假設為何。無法當下確認的數字，先以合理的假設代入並明確標示，之後再以實際量測修正。example-app 的寫法如下（use case 與數字取自 primer 的 Scaling AWS 解答）：</p>
+
+      <div class="section-card">
+        <p><strong>Use cases（本次只處理）</strong></p>
+        <ul>
+          <li>使用者發佈貼文（照片 + 短文），或瀏覽、按讚其他使用者的貼文</li>
+          <li>服務需從少量使用者逐步擴展到 1,000 萬使用者</li>
+          <li>服務需具備高可用性</li>
+        </ul>
+        <p><strong>Out of scope</strong></p>
+        <ul>
+          <li>私訊、留言、搜尋（另案討論）</li>
+        </ul>
+        <p><strong>限制與假設</strong></p>
+        <ul>
+          <li>流量分布不均，集中在特定時段</li>
+          <li>需要關聯式資料</li>
+          <li>1,000 萬使用者；每月 10 億次寫入、1,000 億次讀取；讀寫比 100:1；每次寫入約 1 KB</li>
+        </ul>
+      </div>
+
+      <div class="callout callout-warn">
+        <div class="callout-icon">!</div>
+        <div class="callout-body">
+          <strong>需求未釐清就開始畫架構，後續容易整體偏離方向</strong>
+          例如未確認讀寫比就決定導入 sharding，可能為不存在的寫入壓力付出跨 shard join 的代價，真正的讀取瓶頸卻沒有處理。Step 1 多花的時間，能避免後續大幅返工。
+        </div>
+      </div>
+    </section>
+
+    <section id="step2-3">
+      <span class="section-eyebrow">03 — Step 2 與 Step 3</span>
+      <h2>High-level design 與核心元件</h2>
+
+      <h3>Step 2：畫出主要元件與連線</h3>
+      <p>Step 2 先勾勒出包含所有重要元件的 high-level design：在白板或設計文件上畫出方塊圖，每個方塊是一個元件，每條連線代表資料的流向；每個元件都要說明為何需要，理由應對應 Step 1 的限制。此時刻意保持粗略，cache、sharding 等擴展手段留到 Step 4 再討論。</p>
+
+      <div class="diagram">
+        <svg viewBox="0 0 720 256" xmlns="http://www.w3.org/2000/svg" aria-label="example-app 的 high-level design：Client 經 Web Server 分流到 Write API 與 Read API；Write API 寫入 SQL Database 並把照片存入 Object Storage，Read API 從 SQL Database 讀取；下方註明每個選擇對應的限制">
+          <defs>
+            <marker id="f14-1-arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+              <path d="M0,0 L10,5 L0,10 Z" fill="#7c3aed"/>
+            </marker>
+          </defs>
+          <g font-family="JetBrains Mono, monospace" font-size="12">
+            <rect x="16" y="100" width="112" height="50" rx="10" fill="#0a0a0f" stroke="#0a0a0f"/>
+            <text x="72" y="121" text-anchor="middle" font-weight="700" fill="#fafaf8">Client</text>
+            <text x="72" y="139" text-anchor="middle" font-size="11" fill="#a8a8b8">瀏覽器、App</text>
+            <rect x="168" y="100" width="132" height="50" rx="10" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.5"/>
+            <text x="234" y="121" text-anchor="middle" font-weight="700" fill="#0a0a0f">Web Server</text>
+            <text x="234" y="139" text-anchor="middle" font-size="11" fill="#6b6b7e">reverse proxy</text>
+            <rect x="352" y="46" width="132" height="46" rx="10" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.5"/>
+            <text x="418" y="74" text-anchor="middle" font-weight="700" fill="#4c1d95">Write API</text>
+            <rect x="352" y="158" width="132" height="46" rx="10" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.5"/>
+            <text x="418" y="186" text-anchor="middle" font-weight="700" fill="#4c1d95">Read API</text>
+            <rect x="560" y="16" width="144" height="48" rx="10" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.5"/>
+            <text x="632" y="36" text-anchor="middle" font-weight="700" fill="#0a0a0f">Object Storage</text>
+            <text x="632" y="54" text-anchor="middle" font-size="11" fill="#6b6b7e">照片</text>
+            <rect x="560" y="110" width="144" height="56" rx="10" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.5"/>
+            <text x="632" y="134" text-anchor="middle" font-weight="700" fill="#0a0a0f">SQL Database</text>
+            <text x="632" y="153" text-anchor="middle" font-size="11" fill="#6b6b7e">貼文、使用者、按讚</text>
+            <line x1="128" y1="125" x2="165" y2="125" stroke="#7c3aed" stroke-width="1.5" marker-end="url(#f14-1-arr)"/>
+            <line x1="300" y1="114" x2="349" y2="79" stroke="#7c3aed" stroke-width="1.5" marker-end="url(#f14-1-arr)"/>
+            <text x="314" y="88" text-anchor="middle" font-size="10.5" fill="#7c3aed">寫入</text>
+            <line x1="300" y1="136" x2="349" y2="173" stroke="#7c3aed" stroke-width="1.5" marker-end="url(#f14-1-arr)"/>
+            <text x="314" y="174" text-anchor="middle" font-size="10.5" fill="#7c3aed">讀取</text>
+            <line x1="484" y1="58" x2="557" y2="44" stroke="#7c3aed" stroke-width="1.5" marker-end="url(#f14-1-arr)"/>
+            <line x1="484" y1="80" x2="557" y2="124" stroke="#7c3aed" stroke-width="1.5" marker-end="url(#f14-1-arr)"/>
+            <line x1="484" y1="178" x2="557" y2="154" stroke="#7c3aed" stroke-width="1.5" marker-end="url(#f14-1-arr)"/>
+            <text x="360" y="230" text-anchor="middle" font-size="11" fill="#0f766e">讀寫比 100:1 → 讀寫 API 分開，可依各自負載擴展</text>
+            <text x="360" y="248" text-anchor="middle" font-size="11" fill="#0f766e">照片不放資料庫 → 存入 object storage，資料庫只記錄 URL</text>
+          </g>
+        </svg>
+        <div class="diagram-caption">圖 14.1 — example-app 的 high-level design（Step 2）：先畫出主要元件與連線，再以 Step 1 的限制說明每個選擇的理由</div>
+      </div>
+
+      <p>「說明理由」是 Step 2 最容易省略的部分。每個元件都應能回答「為何需要」，並指出對應的 use case 或限制：</p>
+
+      <table>
+        <thead>
+          <tr><th>元件</th><th>理由</th><th>對應的 use case 或限制</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>Web Server（reverse proxy）</td><td>統一對外入口，日後可在前方加入 load balancer</td><td>需從少量使用者擴展到千萬使用者</td></tr>
+          <tr><td>Read API 與 Write API 分開</td><td>讀取量是寫入的 100 倍，兩者可依各自負載擴展</td><td>讀寫比 100:1</td></tr>
+          <tr><td>SQL Database</td><td>貼文、使用者、按讚彼此關聯，需要 join 與 transaction</td><td>需要關聯式資料</td></tr>
+          <tr><td>Object Storage</td><td>照片體積遠大於文字，放進資料庫會拖累查詢與備份</td><td>使用者上傳照片；每次寫入的文字僅約 1 KB</td></tr>
+        </tbody>
+      </table>
+
+      <h3>Step 3：深入每個核心元件</h3>
+      <p>Step 3 逐一深入核心元件的細節。primer 以短網址服務為例：要討論如何以 MD5 與 Base62 產生並儲存 hash、如何處理 hash collision、資料存在 SQL 或 NoSQL、schema 如何設計、如何由短網址查回原始網址，以及 API 與物件導向設計的形式；這個例子在 Lesson 15 完整演練。套用到 example-app，Step 3 需要決定的事項如下：</p>
+
+      <table>
+        <thead>
+          <tr><th>核心元件</th><th>需要決定的事項</th><th>相關課次</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>貼文資料</td><td>schema 與 index；SQL 或 NoSQL</td><td>L10、L11</td></tr>
+          <tr><td>照片上傳</td><td>照片的存放位置；縮圖同步產生，或交給 worker 非同步處理</td><td>L04、L12</td></tr>
+          <tr><td>首頁 feed</td><td>讀取時即時組合，或發文時預先組合；cache 策略</td><td>L08、L16</td></tr>
+          <tr><td>API</td><td>對外 REST、服務之間 RPC；method 的 idempotent 性質</td><td>L12、L13</td></tr>
+        </tbody>
+      </table>
+
+      <p>以「貼文資料」為例，Step 3 的產出可以是一份 schema 草稿，並附上支撐主要查詢的 index：</p>
+
+      <table>
+        <thead>
+          <tr><th>欄位</th><th>Type</th><th>用途</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><code>post_id</code></td><td><code>BIGINT</code></td><td>primary key</td></tr>
+          <tr><td><code>user_id</code></td><td><code>BIGINT</code></td><td>發文者，對應 <code>users</code> 表</td></tr>
+          <tr><td><code>caption</code></td><td><code>VARCHAR(500)</code></td><td>貼文的短文</td></tr>
+          <tr><td><code>photo_url</code></td><td><code>VARCHAR(255)</code></td><td>照片在 object storage 中的位置</td></tr>
+          <tr><td><code>created_at</code></td><td><code>DATETIME</code></td><td>發文時間</td></tr>
+        </tbody>
+      </table>
+      <p>index 建立在 <code>(user_id, created_at)</code>，支撐「讀取某位使用者最新的貼文」這項最常見的查詢。按讚數沒有放進這張表：按讚的寫入頻率遠高於發文、結構也簡單，依 Lesson 11 的選型原則改放在 key-value store。</p>
+    </section>
+
+    <section id="step4">
+      <span class="section-eyebrow">04 — Step 4</span>
+      <h2>Step 4：擴展設計</h2>
+      <p>Step 4 依 Step 1 的限制找出瓶頸並逐一處理：是否需要 load balancer、horizontal scaling、cache、database sharding？每個方案都要討論可行的替代做法與取捨——primer 的原話是「Everything is a trade-off」。實際運作中，這一步會反覆進行：以 <a class="inline-link" href="system_design_02_metrics.html">Lesson 02</a> 的 load test 與 profiling 找出當下的瓶頸，處理後重新量測，再找下一個瓶頸。</p>
+      <p>下表整理 L03–L13 介紹過的全部元件，依「觀察到的症狀」反查候選元件與代價，可作為全系列的索引：</p>
+
+      <table>
+        <thead>
+          <tr><th>症狀</th><th>候選元件</th><th>主要代價</th><th>課次</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>使用者需要以網域名稱找到服務</td><td>DNS</td><td>查詢延遲（以 cache 緩解）、管理複雜</td><td>L03</td></tr>
+          <tr><td>單機的 CPU、memory 逐漸吃緊</td><td>vertical scaling</td><td>成本陡增；仍沒有 redundancy</td><td>L03</td></tr>
+          <tr><td>web server 與資料庫互搶資源，無法各自擴展</td><td>獨立資料庫（managed database）</td><td>元件增加，需額外的安全設定與成本</td><td>L04</td></tr>
+          <tr><td>靜態檔占用 web server 頻寬；遠地使用者載入慢</td><td>object storage、CDN</td><td>CDN 成本；TTL 到期前可能提供過時內容</td><td>L04</td></tr>
+          <tr><td>單台 web server 在尖峰滿載</td><td>horizontal scaling + load balancer</td><td>server 必須 stateless；load balancer 本身可能成為瓶頸</td><td>L05</td></tr>
+          <tr><td>需要統一的對外入口，並隱藏後端</td><td>reverse proxy</td><td>多一層元件；單一 reverse proxy 為單點故障</td><td>L05</td></tr>
+          <tr><td>任一元件故障，服務即中斷</td><td>fail-over、multi-AZ</td><td>硬體與複雜度增加；複寫完成前故障可能遺失資料</td><td>L06</td></tr>
+          <tr><td>資料庫讀取壓力大（讀多寫少）</td><td>read replica</td><td>replication lag，可能讀到舊資料</td><td>L07</td></tr>
+          <tr><td>熱門資料被反覆查詢</td><td>cache</td><td>cache invalidation 困難，資料可能過時</td><td>L08</td></tr>
+          <tr><td>流量有明顯的尖峰與離峰</td><td>autoscaling</td><td>擴容需要時間，設定較複雜</td><td>L09</td></tr>
+          <tr><td>瓶頸位置難以判斷</td><td>observability（metrics、logs、traces）</td><td>需要建置收集與查詢資料的系統</td><td>L09</td></tr>
+          <tr><td>寫入量或資料量超過單一 primary 的上限</td><td>federation、sharding、denormalization</td><td>跨資料庫 join 困難、rebalancing、資料重複</td><td>L10</td></tr>
+          <tr><td>資料結構簡單、讀寫量極高、不需要 join</td><td>NoSQL</td><td>多數缺乏 ACID transaction，偏向 eventual consistency</td><td>L11</td></tr>
+          <tr><td>耗時的工作拉長 response time</td><td>message queue + worker</td><td>增加延遲與複雜度；需處理重複投遞</td><td>L12</td></tr>
+          <tr><td>流量突增，後端被瞬間壓垮</td><td>back pressure、rate limiting</td><td>部分 request 被拒絕（503、429），client 需要 retry</td><td>L12</td></tr>
+          <tr><td>單一 application 難以獨立部署與擴展</td><td>microservices + service discovery</td><td>部署與維運複雜度上升</td><td>L13</td></tr>
+        </tbody>
+      </table>
+
+      <div class="callout callout-success">
+        <div class="callout-icon">✓</div>
+        <div class="callout-body">
+          <strong>依量測結果，只導入必要的技術</strong>
+          primer 在 Scaling AWS 解答的每個階段都提醒：依 benchmark、load test 與 profiling 的結果，可能只需要導入其中一兩項技術。對照表列出的是可選的工具，而非必須全部套用的清單；每多一個元件，就多一份維運成本與故障點。
+        </div>
+      </div>
+    </section>
+
+    <section id="estimation">
+      <span class="section-eyebrow">05 — 容量估算</span>
+      <h2>Back-of-the-envelope 容量估算</h2>
+      <p>Step 1 的「有多少使用者、每秒多少 request、多少資料」需要轉換成具體數字，才能在 Step 4 判斷瓶頸。back-of-the-envelope 估算指以簡單算式快速估出數量級，常用三項工具：Lesson 02 的 latency numbers、powers of two 表，以及時間單位的換算。</p>
+
+      <h3>Powers of two 與時間換算</h3>
+      <table>
+        <thead>
+          <tr><th>次方</th><th>精確值</th><th>約略值</th><th>容量</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>2<sup>10</sup></td><td>1,024</td><td>一千</td><td>1 KB</td></tr>
+          <tr><td>2<sup>20</sup></td><td>1,048,576</td><td>一百萬</td><td>1 MB</td></tr>
+          <tr><td>2<sup>30</sup></td><td>1,073,741,824</td><td>十億</td><td>1 GB</td></tr>
+          <tr><td>2<sup>32</sup></td><td>4,294,967,296</td><td>約四十億</td><td>4 GB</td></tr>
+          <tr><td>2<sup>40</sup></td><td>1,099,511,627,776</td><td>一兆</td><td>1 TB</td></tr>
+        </tbody>
+      </table>
+      <p>時間換算以「每月約 250 萬秒」為基準：1 rps 約等於每月 250 萬次 request，40 rps 約等於每月 1 億次，400 rps 約等於每月 10 億次。</p>
+
+      <h3>先列公式，再代入數字</h3>
+      <p>估算時先寫出公式骨架，確認每個量的來源，再代入實際數字：</p>
+
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-block-lang">text</span>
+          <button class="code-copy-btn" type="button">複製</button>
+        </div>
+<pre><code><span class="tk-cm"># 公式骨架（每月約 2,500,000 秒）</span>
+平均 QPS     = &lt;每月 request 數&gt; ÷ 2,500,000
+每月新增儲存 = &lt;每次寫入大小&gt; × &lt;每月寫入次數&gt;
+N 年累積儲存 = &lt;每月新增儲存&gt; × 12 × N
+讀寫比       = &lt;每月讀取次數&gt; ÷ &lt;每月寫入次數&gt;</code></pre>
+      </div>
+
+      <p>代入 example-app 的需求（Scaling AWS 解答的數字；假設多數寫入是新增內容，而非更新既有資料）：</p>
+
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-block-lang">text</span>
+          <button class="code-copy-btn" type="button">複製</button>
+        </div>
+<pre><code><span class="tk-cm"># example-app：1,000 萬使用者</span>
+平均寫入 QPS = 10 億 ÷ 250 萬      ≈ 400 writes/s
+平均讀取 QPS = 1,000 億 ÷ 250 萬   ≈ 40,000 reads/s
+每月新增儲存 = 1 KB × 10 億         = 1 TB
+3 年累積儲存 = 1 TB × 36            = 36 TB
+讀寫比       = 1,000 億 ÷ 10 億     = 100:1</code></pre>
+      </div>
+
+      <p>以上皆為平均值，尖峰會顯著高於平均。估算的價值在於把數字轉換成設計決策：</p>
+
+      <div class="diagram">
+        <svg viewBox="0 0 720 236" xmlns="http://www.w3.org/2000/svg" aria-label="估算結果與設計決策的對應：讀寫比 100 比 1 對應讀寫分離；讀取 40,000 rps 對應 cache 與 replica；寫入 400 rps 對應 federation 與 sharding；3 年累積 36 TB 對應把舊資料移往 data warehouse">
+          <defs>
+            <marker id="f14-2-arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+              <path d="M0,0 L10,5 L0,10 Z" fill="#7c3aed"/>
+            </marker>
+          </defs>
+          <g font-family="JetBrains Mono, monospace" font-size="12">
+            <rect x="16" y="16" width="220" height="42" rx="8" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.5"/>
+            <text x="126" y="33" text-anchor="middle" font-weight="700" fill="#0a0a0f">讀寫比 100:1</text>
+            <text x="126" y="50" text-anchor="middle" font-size="10.5" fill="#6b6b7e">讀多寫少</text>
+            <line x1="240" y1="37" x2="292" y2="37" stroke="#7c3aed" stroke-width="1.5" marker-end="url(#f14-2-arr)"/>
+            <rect x="296" y="16" width="408" height="42" rx="8" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.5"/>
+            <text x="310" y="33" font-weight="700" fill="#4c1d95">讀寫分離：分開 Read / Write API、加入 read replica</text>
+            <text x="310" y="50" font-size="10.5" fill="#6b6b7e">L05、L07</text>
+            <rect x="16" y="72" width="220" height="42" rx="8" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.5"/>
+            <text x="126" y="89" text-anchor="middle" font-weight="700" fill="#0a0a0f">讀取 40,000 rps</text>
+            <text x="126" y="106" text-anchor="middle" font-size="10.5" fill="#6b6b7e">平均值，尖峰更高</text>
+            <line x1="240" y1="93" x2="292" y2="93" stroke="#7c3aed" stroke-width="1.5" marker-end="url(#f14-2-arr)"/>
+            <rect x="296" y="72" width="408" height="42" rx="8" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.5"/>
+            <text x="310" y="89" font-weight="700" fill="#4c1d95">memory cache 吸收熱門讀取，replica 處理 cache miss</text>
+            <text x="310" y="106" font-size="10.5" fill="#6b6b7e">L07、L08</text>
+            <rect x="16" y="128" width="220" height="42" rx="8" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.5"/>
+            <text x="126" y="145" text-anchor="middle" font-weight="700" fill="#0a0a0f">寫入 400 rps</text>
+            <text x="126" y="162" text-anchor="middle" font-size="10.5" fill="#6b6b7e">平均值，尖峰更高</text>
+            <line x1="240" y1="149" x2="292" y2="149" stroke="#7c3aed" stroke-width="1.5" marker-end="url(#f14-2-arr)"/>
+            <rect x="296" y="128" width="408" height="42" rx="8" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.5"/>
+            <text x="310" y="145" font-weight="700" fill="#4c1d95">單一 primary 難以負荷，評估 federation、sharding</text>
+            <text x="310" y="162" font-size="10.5" fill="#6b6b7e">L10</text>
+            <rect x="16" y="184" width="220" height="42" rx="8" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.5"/>
+            <text x="126" y="201" text-anchor="middle" font-weight="700" fill="#0a0a0f">3 年累積 36 TB</text>
+            <text x="126" y="218" text-anchor="middle" font-size="10.5" fill="#6b6b7e">每月新增 1 TB</text>
+            <line x1="240" y1="205" x2="292" y2="205" stroke="#7c3aed" stroke-width="1.5" marker-end="url(#f14-2-arr)"/>
+            <rect x="296" y="184" width="408" height="42" rx="8" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.5"/>
+            <text x="310" y="201" font-weight="700" fill="#4c1d95">近期資料留在資料庫，舊資料移往 data warehouse</text>
+            <text x="310" y="218" font-size="10.5" fill="#6b6b7e">L10</text>
+          </g>
+        </svg>
+        <div class="diagram-caption">圖 14.2 — 從估算結果到元件選擇：每個數字對應一項設計決策</div>
+      </div>
+
+      <h3>以 latency numbers 估算時間</h3>
+      <p>第三項工具是 Lesson 02 的 latency numbers，用來估算「一件工作需要多久」。以每月新增的 1 TB 資料為例，依 primer 列出的循序讀取速度（HDD 約 30 MB/s、SSD 約 1 GB/s、memory 約 4 GB/s）估算完整掃描一次的時間：</p>
+
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-block-lang">text</span>
+          <button class="code-copy-btn" type="button">複製</button>
+        </div>
+<pre><code><span class="tk-cm"># 循序讀取 1 TB（每月新增量）需要多久？</span>
+HDD     30 MB/s：1,000,000 MB ÷ 30   ≈ 33,000 秒 ≈ 9 小時
+SSD      1 GB/s：1,000 GB ÷ 1        ≈ 1,000 秒  ≈ 17 分鐘
+Memory   4 GB/s：1,000 GB ÷ 4        ≈ 250 秒    ≈ 4 分鐘</code></pre>
+      </div>
+
+      <p>即使放在 SSD，完整掃描一個月的資料也需要十幾分鐘。統計分析這類需要掃描大量資料的工作，不適合在 request 中同步執行，應交給 worker 離線批次處理（Lesson 12），或移往 data warehouse（Lesson 10）。</p>
+
+      <div class="callout callout-tip">
+        <div class="callout-icon">i</div>
+        <div class="callout-body">
+          <strong>估算看的是數量級</strong>
+          400 與 450 writes/s 對設計沒有差別，400 與 40,000 則代表截然不同的架構。估算的目的是判斷是否需要某個元件，例如 cache、sharding 或 data warehouse；數字取整、單位換算正確即可，不必追求精確。
+        </div>
+      </div>
+
+      <p>下一堂以 Pastebin 為例，依四步驟完整演練一次：從釐清需求、估算用量，到設計短網址的產生方式與擴展方案。</p>
+    </section>
+
+    <nav class="lesson-nav" aria-label="上一課/下一課">
+      <a class="lesson-nav-card lesson-nav-prev" href="system_design_13_services_communication.html">
+        <div class="lesson-nav-eyebrow">← 上一課</div>
+        <div class="lesson-nav-title">Lesson 13 · 服務拆分與通訊</div>
+      </a>
+      <a class="lesson-nav-card lesson-nav-next" href="system_design_15_case_pastebin.html">
+        <div class="lesson-nav-eyebrow">下一課 →</div>
+        <div class="lesson-nav-title">Lesson 15 · 案例：Pastebin</div>
+      </a>
+    </nav>
+
+  </article>
+
+  <aside class="lesson-aside">
+    <div class="aside-card">
+      <div class="aside-title">17 堂課程系列 <span class="progress-pill">14 / 17</span></div>
+      <ul class="course-nav">
+        <li><a class="course-nav-item" href="system_design_01_overview.html"><span class="course-nav-num">01</span><span>全景與學習路徑</span></a></li>
+        <li><a class="course-nav-item" href="system_design_02_metrics.html"><span class="course-nav-num">02</span><span>衡量系統與瓶頸</span></a></li>
+        <li><a class="course-nav-item" href="system_design_03_single_server.html"><span class="course-nav-num">03</span><span>單機起步：DNS</span></a></li>
+        <li><a class="course-nav-item" href="system_design_04_first_split.html"><span class="course-nav-num">04</span><span>第一次拆分</span></a></li>
+        <li><a class="course-nav-item" href="system_design_05_load_balancer.html"><span class="course-nav-num">05</span><span>Load Balancer</span></a></li>
+        <li><a class="course-nav-item" href="system_design_06_availability.html"><span class="course-nav-num">06</span><span>Fail-over 與可用性</span></a></li>
+        <li><a class="course-nav-item" href="system_design_07_replication.html"><span class="course-nav-num">07</span><span>Replication 與一致性</span></a></li>
+        <li><a class="course-nav-item" href="system_design_08_cache.html"><span class="course-nav-num">08</span><span>Cache</span></a></li>
+        <li><a class="course-nav-item" href="system_design_09_autoscaling_observability.html"><span class="course-nav-num">09</span><span>Autoscaling 與 Observability</span></a></li>
+        <li><a class="course-nav-item" href="system_design_10_sharding.html"><span class="course-nav-num">10</span><span>Sharding 與 Federation</span></a></li>
+        <li><a class="course-nav-item" href="system_design_11_nosql.html"><span class="course-nav-num">11</span><span>NoSQL 與選型</span></a></li>
+        <li><a class="course-nav-item" href="system_design_12_async.html"><span class="course-nav-num">12</span><span>非同步與流量控制</span></a></li>
+        <li><a class="course-nav-item" href="system_design_13_services_communication.html"><span class="course-nav-num">13</span><span>服務拆分與通訊</span></a></li>
+        <li><a class="course-nav-item current" href="system_design_14_design_method.html"><span class="course-nav-num">14</span><span>四步驟與容量估算</span></a></li>
+        <li><a class="course-nav-item" href="system_design_15_case_pastebin.html"><span class="course-nav-num">15</span><span>案例：Pastebin</span></a></li>
+        <li><a class="course-nav-item" href="system_design_16_case_twitter.html"><span class="course-nav-num">16</span><span>案例：Twitter</span></a></li>
+        <li><a class="course-nav-item" href="system_design_17_case_web_crawler.html"><span class="course-nav-num">17</span><span>案例：Web Crawler</span></a></li>
+      </ul>
+    </div>
+  </aside>
+</main>
+
+<footer class="lesson-footer">
+  Jason 的系統設計課程系列 · Lesson 14<br>
+  內容改編自 <a class="inline-link" href="https://github.com/donnemartin/system-design-primer" target="_blank" rel="noopener">The System Design Primer</a>（Donne Martin，<a class="inline-link" href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>），已依本系列主線重新編排並改寫
+</footer>
+
+<script src="../_shared.js"></script>
+</body>
+</html>

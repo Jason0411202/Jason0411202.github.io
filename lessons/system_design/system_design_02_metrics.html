@@ -1,0 +1,483 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Lesson 02｜衡量系統：Performance、Latency 與瓶頸 — 系統設計課程</title>
+<meta name="description" content="區分 performance 問題與 scalability 問題、latency 與 throughput 的關係，以 latency numbers 建立數量級的直覺，並說明量測、找出瓶頸、解決、重複的迭代方法。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;500;600;700;800&family=Noto+Sans+TC:wght@300;400;500;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../_shared.css">
+</head>
+<body>
+<div class="reading-progress"></div>
+
+<header class="lesson-hero">
+  <div class="hero-inner">
+    <a class="hero-back" href="../../index.html">← 回到文章入口</a>
+    <div class="hero-eyebrow">Lesson 02 · 基礎篇</div>
+    <h1 class="hero-title">衡量系統：<span>Performance、Latency 與瓶頸</span></h1>
+    <p class="hero-desc">後續每一堂都在處理某一種「慢」。本堂建立描述慢的共同語言：performance 與 scalability、latency 與 throughput，以及設計時需要記住的延遲數量級。<strong>重點不在背誦數字，而在判斷慢的類型，並以量測找出瓶頸。</strong></p>
+    <div class="hero-badges">
+      <span class="hero-badge"><span class="dot"></span>第 2 / 17 堂</span>
+      <span class="hero-badge"><span class="dot"></span>約 12 分鐘</span>
+      <span class="hero-badge"><span class="dot"></span>初階</span>
+    </div>
+  </div>
+</header>
+
+<nav class="sticky-nav">
+  <div class="sticky-nav-inner">
+    <span class="toc-label">章節</span>
+    <ul class="toc-list">
+      <li><a class="toc-link" href="#perf-vs-scale">Performance vs Scalability</a></li>
+      <li><a class="toc-link" href="#latency-throughput">Latency vs Throughput</a></li>
+      <li><a class="toc-link" href="#latency-numbers">延遲的數量級</a></li>
+      <li><a class="toc-link" href="#bottleneck-loop">找出瓶頸</a></li>
+    </ul>
+  </div>
+</nav>
+
+<main class="lesson-main">
+  <article class="lesson-article">
+
+    <div class="diagram">
+      <svg viewBox="0 0 720 250" xmlns="http://www.w3.org/2000/svg" aria-label="演進全景圖：服務演進六個階段與 17 堂兩週學習路徑，紫色標示本堂位置">
+        <defs>
+          <marker id="pano02-arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+            <path d="M0,0 L10,5 L0,10 Z" fill="#a8a8b8"/>
+          </marker>
+        </defs>
+        <g font-family="JetBrains Mono, monospace">
+          <text x="360" y="24" text-anchor="middle" font-family="Syne, sans-serif" font-size="17" font-weight="700" fill="#0a0a0f">演進全景圖</text>
+          <text x="360" y="44" text-anchor="middle" font-size="11" fill="#6b6b7e">上排：服務演進的六個階段　下排：17 堂兩週學習路徑（紫色 = 本堂）</text>
+          <!-- 上排：六個演進階段 -->
+          <rect x="8" y="60" width="100" height="86" rx="10" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.5"/>
+          <text x="58" y="80" text-anchor="middle" font-size="11" fill="#6b6b7e">階段 0</text>
+          <text x="58" y="102" text-anchor="middle" font-size="14" font-weight="700" fill="#0a0a0f">單機起步</text>
+          <text x="58" y="121" text-anchor="middle" font-size="10.5" fill="#6b6b7e">Single box</text>
+          <text x="58" y="137" text-anchor="middle" font-size="10.5" font-weight="400" fill="#6b6b7e">L03</text>
+          <line x1="111" y1="103" x2="124" y2="103" stroke="#a8a8b8" stroke-width="1.5" marker-end="url(#pano02-arr)"/>
+          <rect x="127" y="60" width="100" height="86" rx="10" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.5"/>
+          <text x="177" y="80" text-anchor="middle" font-size="11" fill="#6b6b7e">階段 1</text>
+          <text x="177" y="102" text-anchor="middle" font-size="14" font-weight="700" fill="#0a0a0f">第一次拆分</text>
+          <text x="177" y="121" text-anchor="middle" font-size="10.5" fill="#6b6b7e">Users+</text>
+          <text x="177" y="137" text-anchor="middle" font-size="10.5" font-weight="400" fill="#6b6b7e">L04</text>
+          <line x1="230" y1="103" x2="243" y2="103" stroke="#a8a8b8" stroke-width="1.5" marker-end="url(#pano02-arr)"/>
+          <rect x="246" y="60" width="100" height="86" rx="10" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.5"/>
+          <text x="296" y="80" text-anchor="middle" font-size="11" fill="#6b6b7e">階段 2</text>
+          <text x="296" y="102" text-anchor="middle" font-size="14" font-weight="700" fill="#0a0a0f">水平擴展</text>
+          <text x="296" y="121" text-anchor="middle" font-size="10.5" fill="#6b6b7e">Users++</text>
+          <text x="296" y="137" text-anchor="middle" font-size="10.5" font-weight="400" fill="#6b6b7e">L05–L06</text>
+          <line x1="349" y1="103" x2="362" y2="103" stroke="#a8a8b8" stroke-width="1.5" marker-end="url(#pano02-arr)"/>
+          <rect x="365" y="60" width="100" height="86" rx="10" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.5"/>
+          <text x="415" y="80" text-anchor="middle" font-size="11" fill="#6b6b7e">階段 3</text>
+          <text x="415" y="102" text-anchor="middle" font-size="14" font-weight="700" fill="#0a0a0f">讀取擴展</text>
+          <text x="415" y="121" text-anchor="middle" font-size="10.5" fill="#6b6b7e">Users+++</text>
+          <text x="415" y="137" text-anchor="middle" font-size="10.5" font-weight="400" fill="#6b6b7e">L07–L08</text>
+          <line x1="468" y1="103" x2="481" y2="103" stroke="#a8a8b8" stroke-width="1.5" marker-end="url(#pano02-arr)"/>
+          <rect x="484" y="60" width="100" height="86" rx="10" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.5"/>
+          <text x="534" y="80" text-anchor="middle" font-size="11" fill="#6b6b7e">階段 4</text>
+          <text x="534" y="102" text-anchor="middle" font-size="14" font-weight="700" fill="#0a0a0f">自動擴展</text>
+          <text x="534" y="121" text-anchor="middle" font-size="10.5" fill="#6b6b7e">Users++++</text>
+          <text x="534" y="137" text-anchor="middle" font-size="10.5" font-weight="400" fill="#6b6b7e">L09</text>
+          <line x1="587" y1="103" x2="600" y2="103" stroke="#a8a8b8" stroke-width="1.5" marker-end="url(#pano02-arr)"/>
+          <rect x="603" y="60" width="100" height="86" rx="10" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.5"/>
+          <text x="653" y="80" text-anchor="middle" font-size="11" fill="#6b6b7e">階段 5</text>
+          <text x="653" y="102" text-anchor="middle" font-size="14" font-weight="700" fill="#0a0a0f">深度拆分</text>
+          <text x="653" y="121" text-anchor="middle" font-size="10.5" fill="#6b6b7e">Users+++++</text>
+          <text x="653" y="137" text-anchor="middle" font-size="10.5" font-weight="400" fill="#6b6b7e">L10–L13</text>
+          <!-- 下排：17 堂學習路徑 -->
+          <text x="235.5" y="167" text-anchor="middle" font-size="10.5" fill="#6b6b7e">第一週（Day 1–7）</text>
+          <text x="588.25" y="167" text-anchor="middle" font-size="10.5" fill="#6b6b7e">第二週（Day 8–14）</text>
+          <line x1="463.75" y1="156" x2="463.75" y2="208" stroke="#d4d3cc" stroke-width="1" stroke-dasharray="3 3"/>
+          <rect x="10" y="176" width="36" height="28" rx="6" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+          <text x="28" y="194.5" text-anchor="middle" font-size="11" font-weight="500" fill="#6b6b7e">01</text>
+          <rect x="51.5" y="176" width="36" height="28" rx="6" fill="#7c3aed" stroke="#7c3aed" stroke-width="1.2"/>
+          <text x="69.5" y="194.5" text-anchor="middle" font-size="11" font-weight="700" fill="#ffffff">02</text>
+          <rect x="93" y="176" width="36" height="28" rx="6" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+          <text x="111" y="194.5" text-anchor="middle" font-size="11" font-weight="500" fill="#6b6b7e">03</text>
+          <rect x="134.5" y="176" width="36" height="28" rx="6" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+          <text x="152.5" y="194.5" text-anchor="middle" font-size="11" font-weight="500" fill="#6b6b7e">04</text>
+          <rect x="176" y="176" width="36" height="28" rx="6" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+          <text x="194" y="194.5" text-anchor="middle" font-size="11" font-weight="500" fill="#6b6b7e">05</text>
+          <rect x="217.5" y="176" width="36" height="28" rx="6" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+          <text x="235.5" y="194.5" text-anchor="middle" font-size="11" font-weight="500" fill="#6b6b7e">06</text>
+          <rect x="259" y="176" width="36" height="28" rx="6" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+          <text x="277" y="194.5" text-anchor="middle" font-size="11" font-weight="500" fill="#6b6b7e">07</text>
+          <rect x="300.5" y="176" width="36" height="28" rx="6" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+          <text x="318.5" y="194.5" text-anchor="middle" font-size="11" font-weight="500" fill="#6b6b7e">08</text>
+          <rect x="342" y="176" width="36" height="28" rx="6" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+          <text x="360" y="194.5" text-anchor="middle" font-size="11" font-weight="500" fill="#6b6b7e">09</text>
+          <rect x="383.5" y="176" width="36" height="28" rx="6" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+          <text x="401.5" y="194.5" text-anchor="middle" font-size="11" font-weight="500" fill="#6b6b7e">10</text>
+          <rect x="425" y="176" width="36" height="28" rx="6" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+          <text x="443" y="194.5" text-anchor="middle" font-size="11" font-weight="500" fill="#6b6b7e">11</text>
+          <rect x="466.5" y="176" width="36" height="28" rx="6" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+          <text x="484.5" y="194.5" text-anchor="middle" font-size="11" font-weight="500" fill="#6b6b7e">12</text>
+          <rect x="508" y="176" width="36" height="28" rx="6" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+          <text x="526" y="194.5" text-anchor="middle" font-size="11" font-weight="500" fill="#6b6b7e">13</text>
+          <rect x="549.5" y="176" width="36" height="28" rx="6" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+          <text x="567.5" y="194.5" text-anchor="middle" font-size="11" font-weight="500" fill="#6b6b7e">14</text>
+          <rect x="591" y="176" width="36" height="28" rx="6" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+          <text x="609" y="194.5" text-anchor="middle" font-size="11" font-weight="500" fill="#6b6b7e">15</text>
+          <rect x="632.5" y="176" width="36" height="28" rx="6" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+          <text x="650.5" y="194.5" text-anchor="middle" font-size="11" font-weight="500" fill="#6b6b7e">16</text>
+          <rect x="674" y="176" width="36" height="28" rx="6" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+          <text x="692" y="194.5" text-anchor="middle" font-size="11" font-weight="500" fill="#6b6b7e">17</text>
+          <path d="M10,212 L10,217 L87.5,217 L87.5,212" fill="none" stroke="#a8a8b8" stroke-width="1"/>
+          <text x="48.75" y="233" text-anchor="middle" font-size="11" fill="#6b6b7e">基礎</text>
+          <path d="M93,212 L93,217 L544,217 L544,212" fill="none" stroke="#a8a8b8" stroke-width="1"/>
+          <text x="318.5" y="233" text-anchor="middle" font-size="11" fill="#6b6b7e">演進：階段 0–5</text>
+          <path d="M549.5,212 L549.5,217 L585.5,217 L585.5,212" fill="none" stroke="#a8a8b8" stroke-width="1"/>
+          <text x="567.5" y="233" text-anchor="middle" font-size="11" fill="#6b6b7e">方法</text>
+          <path d="M591,212 L591,217 L710,217 L710,212" fill="none" stroke="#a8a8b8" stroke-width="1"/>
+          <text x="650.5" y="233" text-anchor="middle" font-size="11" fill="#6b6b7e">實戰</text>
+        </g>
+      </svg>
+      <div class="diagram-caption">圖 2.0 — 演進全景圖：本堂屬基礎篇，建立描述瓶頸所需的共同語言</div>
+    </div>
+    <p><strong>本堂定位</strong>：尚未進入任何演進階段。本堂建立後續每一堂都會用到的共同語言：如何描述「慢」、如何判斷慢的類型，以及如何找出瓶頸。</p>
+
+    <section id="perf-vs-scale">
+      <span class="section-eyebrow">01 — Performance vs Scalability</span>
+      <h2>兩種慢：performance 問題與 scalability 問題</h2>
+      <p>使用者回報「網站很慢」時，第一步是釐清慢的類型。primer 以兩句話區分兩種問題：</p>
+      <ul>
+        <li><strong>performance 問題</strong>：系統對<strong>單一使用者</strong>就很慢。</li>
+        <li><strong>scalability 問題</strong>：系統對單一使用者很快，但在<strong>大量負載</strong>下變慢。</li>
+      </ul>
+      <p>scalability（可擴展性）的定義是：增加資源後，系統的 performance 能依增加的資源比例提升。此處的 performance 提升，通常指能處理更多單位的工作（更多 request），也可以指能處理更大單位的工作（例如資料集成長後仍維持原本的速度）。</p>
+
+      <h3>數字情境：同一支 API，兩種量測結果</h3>
+      <p>以 example-app 的貼文列表 API 為例（假設情境），在不同負載下量測回應時間：</p>
+      <table>
+        <thead>
+          <tr><th>量測條件</th><th>回應時間</th><th>判讀</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>1 位使用者</td><td>80 ms</td><td>單一使用者情況正常</td></tr>
+          <tr><td>1,000 位使用者同時使用</td><td>3 s</td><td>負載上升後才變慢 → scalability 問題</td></tr>
+          <tr><td>（對照）1 位使用者就需 3 s</td><td>3 s</td><td>與負載無關 → performance 問題</td></tr>
+        </tbody>
+      </table>
+
+      <div class="diagram">
+        <svg viewBox="0 0 720 300" xmlns="http://www.w3.org/2000/svg" aria-label="回應時間隨同時使用者數變化的三條曲線：具 scalability 的系統維持低 latency，scalability 問題在負載上升後急遽變慢，performance 問題在單一使用者時即偏慢">
+          <g font-family="JetBrains Mono, monospace" font-size="12">
+            <!-- 座標軸 -->
+            <line x1="80" y1="250" x2="660" y2="250" stroke="#0a0a0f" stroke-width="1.5"/>
+            <line x1="80" y1="250" x2="80" y2="40" stroke="#0a0a0f" stroke-width="1.5"/>
+            <text x="80" y="30" text-anchor="middle" font-size="11" fill="#6b6b7e">回應時間</text>
+            <text x="370" y="288" text-anchor="middle" font-size="11" fill="#6b6b7e">同時使用者數</text>
+            <!-- y 軸刻度 -->
+            <line x1="80" y1="192.9" x2="660" y2="192.9" stroke="#d4d3cc" stroke-width="1" stroke-dasharray="3 3"/>
+            <line x1="80" y1="135.7" x2="660" y2="135.7" stroke="#d4d3cc" stroke-width="1" stroke-dasharray="3 3"/>
+            <line x1="80" y1="78.6" x2="660" y2="78.6" stroke="#d4d3cc" stroke-width="1" stroke-dasharray="3 3"/>
+            <text x="70" y="254" text-anchor="end" font-size="10.5" fill="#6b6b7e">0</text>
+            <text x="70" y="196.9" text-anchor="end" font-size="10.5" fill="#6b6b7e">1 s</text>
+            <text x="70" y="139.7" text-anchor="end" font-size="10.5" fill="#6b6b7e">2 s</text>
+            <text x="70" y="82.6" text-anchor="end" font-size="10.5" fill="#6b6b7e">3 s</text>
+            <!-- x 軸刻度 -->
+            <text x="80" y="268" text-anchor="middle" font-size="10.5" fill="#6b6b7e">1</text>
+            <text x="220" y="268" text-anchor="middle" font-size="10.5" fill="#6b6b7e">250</text>
+            <text x="360" y="268" text-anchor="middle" font-size="10.5" fill="#6b6b7e">500</text>
+            <text x="500" y="268" text-anchor="middle" font-size="10.5" fill="#6b6b7e">750</text>
+            <text x="640" y="268" text-anchor="middle" font-size="10.5" fill="#6b6b7e">1,000</text>
+            <!-- 曲線 -->
+            <polyline points="80,78.6 220,77 360,73 500,66 640,55" fill="none" stroke="#92400e" stroke-width="2.2"/>
+            <polyline points="80,245.4 220,244 360,238 430,225 500,195 570,140 640,78.6" fill="none" stroke="#ff3d1f" stroke-width="2.2"/>
+            <polyline points="80,245.4 360,244 640,241.4" fill="none" stroke="#7c3aed" stroke-width="2.2"/>
+            <!-- 圖例 -->
+            <line x1="100" y1="120" x2="130" y2="120" stroke="#92400e" stroke-width="2.2"/>
+            <text x="138" y="124" font-size="11" fill="#0a0a0f">performance 問題：單一使用者就慢</text>
+            <line x1="100" y1="144" x2="130" y2="144" stroke="#ff3d1f" stroke-width="2.2"/>
+            <text x="138" y="148" font-size="11" fill="#0a0a0f">scalability 問題：負載上升後急遽變慢</text>
+            <line x1="100" y1="168" x2="130" y2="168" stroke="#7c3aed" stroke-width="2.2"/>
+            <text x="138" y="172" font-size="11" fill="#0a0a0f">具 scalability：依負載增加資源，latency 維持穩定</text>
+          </g>
+        </svg>
+        <div class="diagram-caption">圖 2.1 — 回應時間隨負載變化的三種型態（示意）：performance 問題在單一使用者時即出現，scalability 問題在負載上升後才出現</div>
+      </div>
+
+      <p>兩類問題的處理方向不同：</p>
+      <table>
+        <thead>
+          <tr><th>症狀</th><th>問題類型</th><th>常見方向</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>單一使用者就慢</td><td>performance</td><td>優化程式與查詢：演算法、index、減少不必要的 I/O</td></tr>
+          <tr><td>單一使用者快，負載高時變慢</td><td>scalability</td><td>增加資源，並讓系統能利用增加的資源：水平擴展、cache、拆分（Lesson 05 起）</td></tr>
+          <tr><td>增加 server 後，回應時間仍未改善</td><td>scalability（共用元件受限）</td><td>找出所有 request 共用的元件，例如單一資料庫（Lesson 07、Lesson 10）</td></tr>
+        </tbody>
+      </table>
+
+      <div class="callout callout-warn">
+        <div class="callout-icon">!</div>
+        <div class="callout-body">
+          <strong>增加機器無法修正 performance 問題</strong>
+          單一使用者就需 3 秒的 API，即使 server 增加到 10 台，每個 request 仍需 3 秒；增加的只是可同時處理的 request 數。應先以單一使用者量測，排除 performance 問題，再討論擴展。
+        </div>
+      </div>
+    </section>
+
+    <section id="latency-throughput">
+      <span class="section-eyebrow">02 — Latency vs Throughput</span>
+      <h2>Latency 與 throughput</h2>
+      <p>描述「快慢」時，有兩個不同的量：</p>
+      <ul>
+        <li><strong>latency（延遲）</strong>：完成一個動作或產生一個結果所需的時間。對 API 而言，即一個 request 從送出到收到 response 的時間。</li>
+        <li><strong>throughput（吞吐量）</strong>：單位時間內完成的動作或結果數量。對 API 而言，即每秒處理的 request 數，單位為 rps（requests per second）。</li>
+      </ul>
+      <p>latency 描述單一 request 的體感速度，throughput 描述系統整體的處理量；兩者相關，但不能互相取代。primer 的原則是：<strong>在可接受的 latency 下，追求最大的 throughput</strong>。「可接受」的範圍由需求決定，釐清需求的方法在 Lesson 14 說明。</p>
+
+      <h3>數字情境：同時處理數、latency 與 throughput</h3>
+      <p>一台 server 同時處理多個 request 時，throughput 約等於「同時處理中的 request 數 ÷ 每個 request 的 latency」：</p>
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-block-lang">text</span>
+          <button class="code-copy-btn" type="button">複製</button>
+        </div>
+<pre><code><span class="tk-cm"># 情境 A：同時處理 50 個 request，每個 200 ms</span>
+throughput ≈ 50 ÷ 0.2 s = <span class="tk-num">250</span> rps
+<span class="tk-cm"># 情境 B：同時處理 100 個，資源競爭使 latency 升至 500 ms</span>
+throughput ≈ 100 ÷ 0.5 s = <span class="tk-num">200</span> rps</code></pre>
+      </div>
+      <p>情境 B 同時處理的 request 較多，但 CPU 與 memory 的競爭拉長了每個 request 的 latency，throughput 反而下降，使用者等待的時間也更長。調整系統時需同時觀察兩個數字：只看 throughput 會忽略使用者的體感，只看 latency 則無法判斷系統還能承受多少流量。</p>
+
+      <h3>平均流量與尖峰流量</h3>
+      <p>throughput 的需求常以平均值估算，但 primer 的各個案例反覆出現同一個前提：流量並非平均分布。上班時段、熱門事件都會讓流量集中，尖峰可能是平均值的數倍。系統的處理能力必須以尖峰為準：以 example-app 的階段 2 為例，平均約 400 rps、尖峰約 1,500 rps；若只準備 400 rps 的處理能力，尖峰時段的 request 會排隊等待，latency 隨之上升。閱讀後續各堂的流量數字時，需留意標示的是平均值還是尖峰值。</p>
+    </section>
+
+    <section id="latency-numbers">
+      <span class="section-eyebrow">03 — 延遲的數量級</span>
+      <h2>Latency numbers：記住數量級</h2>
+      <p>設計時經常需要比較「從 memory 讀取」與「從磁碟讀取」、「同機房呼叫」與「跨洲呼叫」的差距。primer 收錄一份常被引用的對照表（Latency numbers every programmer should know），以下摘錄與設計最相關的 8 項：</p>
+      <table>
+        <thead>
+          <tr><th>操作</th><th>latency</th><th>相對比較</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>Main memory reference（讀取一次 memory）</td><td>100 ns</td><td>—</td></tr>
+          <tr><td>SSD 隨機讀取 4 KB</td><td>150 µs</td><td>—</td></tr>
+          <tr><td>從 memory 循序讀取 1 MB</td><td>250 µs</td><td>比較基準</td></tr>
+          <tr><td>同一資料中心內的 round trip</td><td>500 µs</td><td>即 0.5 ms</td></tr>
+          <tr><td>從 SSD 循序讀取 1 MB</td><td>1 ms</td><td>memory 的 4 倍</td></tr>
+          <tr><td>HDD seek</td><td>10 ms</td><td>同機房 round trip 的 20 倍</td></tr>
+          <tr><td>從 HDD 循序讀取 1 MB</td><td>30 ms</td><td>memory 的 120 倍、SSD 的 30 倍</td></tr>
+          <tr><td>封包往返：美國加州 → 荷蘭 → 加州</td><td>150 ms</td><td>同機房 round trip 的 300 倍</td></tr>
+        </tbody>
+      </table>
+
+      <div class="diagram">
+        <svg viewBox="0 0 720 280" xmlns="http://www.w3.org/2000/svg" aria-label="六種常用操作的延遲長條圖，採對數刻度：memory 250 微秒、同機房 round trip 500 微秒、SSD 1 毫秒、HDD seek 10 毫秒、HDD 30 毫秒、跨洲 round trip 150 毫秒">
+          <g font-family="JetBrains Mono, monospace" font-size="12">
+            <text x="470" y="22" text-anchor="middle" font-size="11" fill="#6b6b7e">對數刻度：每一格相差 10 倍</text>
+            <!-- 刻度線：100 µs / 1 ms / 10 ms / 100 ms / 1 s -->
+            <line x1="250" y1="36" x2="250" y2="246" stroke="#d4d3cc" stroke-width="1" stroke-dasharray="3 3"/>
+            <line x1="360" y1="36" x2="360" y2="246" stroke="#d4d3cc" stroke-width="1" stroke-dasharray="3 3"/>
+            <line x1="470" y1="36" x2="470" y2="246" stroke="#d4d3cc" stroke-width="1" stroke-dasharray="3 3"/>
+            <line x1="580" y1="36" x2="580" y2="246" stroke="#d4d3cc" stroke-width="1" stroke-dasharray="3 3"/>
+            <line x1="690" y1="36" x2="690" y2="246" stroke="#d4d3cc" stroke-width="1" stroke-dasharray="3 3"/>
+            <text x="250" y="264" text-anchor="middle" font-size="10.5" fill="#6b6b7e">100 µs</text>
+            <text x="360" y="264" text-anchor="middle" font-size="10.5" fill="#6b6b7e">1 ms</text>
+            <text x="470" y="264" text-anchor="middle" font-size="10.5" fill="#6b6b7e">10 ms</text>
+            <text x="580" y="264" text-anchor="middle" font-size="10.5" fill="#6b6b7e">100 ms</text>
+            <text x="690" y="264" text-anchor="middle" font-size="10.5" fill="#6b6b7e">1 s</text>
+            <!-- 長條 -->
+            <text x="240" y="60" text-anchor="end" font-size="11" fill="#0a0a0f">從 memory 循序讀 1 MB</text>
+            <rect x="250" y="45" width="43.8" height="22" rx="3" fill="#7c3aed"/>
+            <text x="300" y="60" font-size="10.5" fill="#4c1d95">250 µs</text>
+            <text x="240" y="94" text-anchor="end" font-size="11" fill="#0a0a0f">同機房 round trip</text>
+            <rect x="250" y="79" width="76.9" height="22" rx="3" fill="#ff3d1f"/>
+            <text x="333" y="94" font-size="10.5" fill="#0a0a0f">500 µs</text>
+            <text x="240" y="128" text-anchor="end" font-size="11" fill="#0a0a0f">從 SSD 循序讀 1 MB</text>
+            <rect x="250" y="113" width="110" height="22" rx="3" fill="#0f766e"/>
+            <text x="366" y="128" font-size="10.5" fill="#0a0a0f">1 ms</text>
+            <text x="240" y="162" text-anchor="end" font-size="11" fill="#0a0a0f">HDD seek</text>
+            <rect x="250" y="147" width="220" height="22" rx="3" fill="#92400e"/>
+            <text x="476" y="162" font-size="10.5" fill="#0a0a0f">10 ms</text>
+            <text x="240" y="196" text-anchor="end" font-size="11" fill="#0a0a0f">從 HDD 循序讀 1 MB</text>
+            <rect x="250" y="181" width="272.5" height="22" rx="3" fill="#92400e"/>
+            <text x="528" y="196" font-size="10.5" fill="#0a0a0f">30 ms</text>
+            <text x="240" y="230" text-anchor="end" font-size="11" fill="#0a0a0f">跨洲 round trip</text>
+            <rect x="250" y="215" width="349.4" height="22" rx="3" fill="#ff3d1f"/>
+            <text x="605" y="230" font-size="10.5" fill="#0a0a0f">150 ms</text>
+            <!-- 圖例 -->
+            <text x="12" y="22" font-size="10.5" fill="#6b6b7e">紫 = memory　青綠 = SSD　棕 = HDD　橘紅 = 網路</text>
+          </g>
+        </svg>
+        <div class="diagram-caption">圖 2.2 — 常用延遲的數量級（對數刻度）：每往右一格，延遲增加 10 倍</div>
+      </div>
+
+      <p>從表中可得出三個在後續課程反覆使用的結論：</p>
+      <ol>
+        <li><strong>memory 遠快於 SSD，SSD 遠快於 HDD</strong>：循序讀取 1 MB，memory 約 250 µs、SSD 約 1 ms、HDD 約 30 ms。這是 cache 把熱門資料放在 memory 的根本原因（Lesson 08）。</li>
+        <li><strong>跨洲網路最慢</strong>：一次跨洲 round trip 約 150 ms。把內容放到使用者附近的 CDN 即針對此問題（Lesson 04）。</li>
+        <li><strong>同機房 round trip 約 0.5 ms</strong>：資料中心內的元件互相呼叫，單次成本不高；但一個 request 若需依序呼叫數十次，累積的 latency 仍相當可觀（Lesson 13）。</li>
+      </ol>
+
+      <details class="collapse">
+        <summary>完整對照表與常用換算 <span class="collapse-tag">完整清單</span></summary>
+        <div class="collapse-body">
+          <table>
+            <thead>
+              <tr><th>操作</th><th>latency</th><th>備註</th></tr>
+            </thead>
+            <tbody>
+              <tr><td>L1 cache reference</td><td>0.5 ns</td><td></td></tr>
+              <tr><td>Branch mispredict</td><td>5 ns</td><td></td></tr>
+              <tr><td>L2 cache reference</td><td>7 ns</td><td>L1 的 14 倍</td></tr>
+              <tr><td>Mutex lock／unlock</td><td>25 ns</td><td></td></tr>
+              <tr><td>Main memory reference</td><td>100 ns</td><td>L2 的 20 倍、L1 的 200 倍</td></tr>
+              <tr><td>以 Zippy 壓縮 1 KB</td><td>10 µs</td><td></td></tr>
+              <tr><td>透過 1 Gbps 網路傳送 1 KB</td><td>10 µs</td><td></td></tr>
+              <tr><td>SSD 隨機讀取 4 KB</td><td>150 µs</td><td>SSD 約 1 GB/s</td></tr>
+              <tr><td>從 memory 循序讀取 1 MB</td><td>250 µs</td><td></td></tr>
+              <tr><td>同一資料中心內的 round trip</td><td>500 µs</td><td></td></tr>
+              <tr><td>從 SSD 循序讀取 1 MB</td><td>1 ms</td><td>memory 的 4 倍</td></tr>
+              <tr><td>HDD seek</td><td>10 ms</td><td>同機房 round trip 的 20 倍</td></tr>
+              <tr><td>透過 1 Gbps 網路循序讀取 1 MB</td><td>10 ms</td><td>memory 的 40 倍、SSD 的 10 倍</td></tr>
+              <tr><td>從 HDD 循序讀取 1 MB</td><td>30 ms</td><td>memory 的 120 倍、SSD 的 30 倍</td></tr>
+              <tr><td>封包往返：加州 → 荷蘭 → 加州</td><td>150 ms</td><td></td></tr>
+            </tbody>
+          </table>
+          <p>以上數字可換算為以下常用的吞吐量與次數：</p>
+          <ul>
+            <li>HDD 循序讀取約 30 MB/s；1 Gbps Ethernet 循序讀取約 100 MB/s。</li>
+            <li>SSD 循序讀取約 1 GB/s；memory 循序讀取約 4 GB/s。</li>
+            <li>全球範圍的 round trip 每秒約 6–7 次；同一資料中心內的 round trip 每秒約 2,000 次。</li>
+          </ul>
+          <p>單位換算：1 ns = 10<sup>-9</sup> 秒；1 µs = 1,000 ns；1 ms = 1,000 µs = 1,000,000 ns。</p>
+        </div>
+      </details>
+
+      <div class="callout callout-info">
+        <div class="callout-icon">i</div>
+        <div class="callout-body">
+          <strong>數字的年代較早，重點是數量級</strong>
+          此表整理於十多年前，部分數值已隨硬體進步而改變。設計時使用的是數量級與相對倍數：memory、SSD、HDD、同機房網路、跨洲網路之間的落差仍然成立。
+        </div>
+      </div>
+    </section>
+
+    <section id="bottleneck-loop">
+      <span class="section-eyebrow">04 — 找出瓶頸</span>
+      <h2>量測 → 找出瓶頸 → 解決 → 重複</h2>
+      <p>能描述慢之後，下一個問題是「哪裡慢」。primer 在演進案例中採用一個反覆執行的循環，這也是本系列每一堂的推進方式：</p>
+
+      <div class="timeline">
+        <div class="timeline-step">
+          <div class="timeline-num">1</div>
+          <div class="timeline-content">
+            <div class="timeline-title">Benchmark／load test</div>
+            <div class="timeline-desc">以工具模擬大量 request，量測系統在不同負載下的 latency 與 throughput。</div>
+          </div>
+        </div>
+        <div class="timeline-step">
+          <div class="timeline-num">2</div>
+          <div class="timeline-content">
+            <div class="timeline-title">Profile</div>
+            <div class="timeline-desc">分析時間與資源花在哪裡，找出最先撐不住的元件，即瓶頸。</div>
+          </div>
+        </div>
+        <div class="timeline-step">
+          <div class="timeline-num">3</div>
+          <div class="timeline-content">
+            <div class="timeline-title">解決瓶頸並評估取捨</div>
+            <div class="timeline-desc">針對瓶頸選擇做法，同時比較替代方案與各自的代價。</div>
+          </div>
+        </div>
+        <div class="timeline-step">
+          <div class="timeline-num">4</div>
+          <div class="timeline-content">
+            <div class="timeline-title">重複</div>
+            <div class="timeline-desc">一個瓶頸解決後，下一個瓶頸會出現在別處，回到步驟 1。</div>
+          </div>
+        </div>
+      </div>
+
+      <p>起步階段的量測不必複雜。primer 在單機階段建議以基本監控觀察 CPU、memory、I/O、network 等指標，作為判斷是否需要擴展的依據（工具例：<code>top</code>、CloudWatch、Nagios、StatsD、Graphite）。四項指標各自對應不同類型的瓶頸，也對應後續課程的處理方式：</p>
+      <table>
+        <thead>
+          <tr><th>指標</th><th>滿載時的常見徵兆</th><th>後續對應的做法</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>CPU</td><td>使用率長時間接近 100%，request 開始排隊</td><td>更大的機器（L03）、增加 server 數量（L05）</td></tr>
+          <tr><td>memory</td><td>可用 memory 耗盡，開始使用 swap 而大幅變慢</td><td>更大的機器（L03）、資料庫移到獨立機器（L04）</td></tr>
+          <tr><td>disk I/O</td><td>讀寫等待時間上升，多見於資料庫</td><td>read replica（L07）、cache（L08）、index 與 SQL tuning（L10）</td></tr>
+          <tr><td>network</td><td>頻寬飽和，大檔案傳輸拖慢其他 request</td><td>照片移到 object storage 與 CDN（L04）</td></tr>
+        </tbody>
+      </table>
+
+      <h3>數字情境：一輪完整的循環</h3>
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-block-lang">text</span>
+          <button class="code-copy-btn" type="button">複製</button>
+        </div>
+<pre><code><span class="tk-cm"># 假設情境：example-app 的貼文列表 API</span>
+load test：<span class="tk-num">500</span> rps 時，回應時間升至 <span class="tk-num">2</span> s
+profile  ：<span class="tk-num">80%</span> 的時間花在一個缺少 index 的查詢（單一使用者時亦需 300 ms）
+解決     ：為查詢條件建立 index（代價：每次寫入需同步更新 index）
+重新量測 ：<span class="tk-num">500</span> rps 時回應 <span class="tk-num">120</span> ms；新的瓶頸是 web server 的 CPU</code></pre>
+      </div>
+      <p>第一輪的瓶頸是查詢本身效率不佳：即使只有一位使用者，該查詢也偏慢，屬於 performance 問題，建立 index 即可改善。第二輪出現的 web server CPU 滿載則屬於 scalability 問題：單台 server 的運算資源不足以應付負載，需要更多機器分擔，此做法在 Lesson 05 說明。</p>
+
+      <div class="callout callout-tip">
+        <div class="callout-icon">i</div>
+        <div class="callout-body">
+          <strong>先量測，再擴展</strong>
+          未經量測就加入 cache、replica 或更多 server，可能處理的是不存在的問題，同時引入新的複雜度。primer 在演進案例中多次提醒：依 benchmark 與 profile 的結果，同一階段列出的做法可能只需要其中一兩項。
+        </div>
+      </div>
+      <p>下一堂進入演進的起點：example-app 只有一台 server 時，使用者如何透過網域名稱找到它，以及這台 server 資源吃緊時的第一個選擇。</p>
+    </section>
+
+    <nav class="lesson-nav" aria-label="上一課/下一課">
+      <a class="lesson-nav-card lesson-nav-prev" href="system_design_01_overview.html">
+        <div class="lesson-nav-eyebrow">← 上一課</div>
+        <div class="lesson-nav-title">Lesson 01 · 全景與學習路徑</div>
+      </a>
+      <a class="lesson-nav-card lesson-nav-next" href="system_design_03_single_server.html">
+        <div class="lesson-nav-eyebrow">下一課 →</div>
+        <div class="lesson-nav-title">Lesson 03 · 單機起步：DNS</div>
+      </a>
+    </nav>
+
+  </article>
+
+  <aside class="lesson-aside">
+    <div class="aside-card">
+      <div class="aside-title">17 堂課程系列 <span class="progress-pill">2 / 17</span></div>
+      <ul class="course-nav">
+        <li><a class="course-nav-item" href="system_design_01_overview.html"><span class="course-nav-num">01</span><span>全景與學習路徑</span></a></li>
+        <li><a class="course-nav-item current" href="system_design_02_metrics.html"><span class="course-nav-num">02</span><span>衡量系統與瓶頸</span></a></li>
+        <li><a class="course-nav-item" href="system_design_03_single_server.html"><span class="course-nav-num">03</span><span>單機起步：DNS</span></a></li>
+        <li><a class="course-nav-item" href="system_design_04_first_split.html"><span class="course-nav-num">04</span><span>第一次拆分</span></a></li>
+        <li><a class="course-nav-item" href="system_design_05_load_balancer.html"><span class="course-nav-num">05</span><span>Load Balancer</span></a></li>
+        <li><a class="course-nav-item" href="system_design_06_availability.html"><span class="course-nav-num">06</span><span>Fail-over 與可用性</span></a></li>
+        <li><a class="course-nav-item" href="system_design_07_replication.html"><span class="course-nav-num">07</span><span>Replication 與一致性</span></a></li>
+        <li><a class="course-nav-item" href="system_design_08_cache.html"><span class="course-nav-num">08</span><span>Cache</span></a></li>
+        <li><a class="course-nav-item" href="system_design_09_autoscaling_observability.html"><span class="course-nav-num">09</span><span>Autoscaling 與 Observability</span></a></li>
+        <li><a class="course-nav-item" href="system_design_10_sharding.html"><span class="course-nav-num">10</span><span>Sharding 與 Federation</span></a></li>
+        <li><a class="course-nav-item" href="system_design_11_nosql.html"><span class="course-nav-num">11</span><span>NoSQL 與選型</span></a></li>
+        <li><a class="course-nav-item" href="system_design_12_async.html"><span class="course-nav-num">12</span><span>非同步與流量控制</span></a></li>
+        <li><a class="course-nav-item" href="system_design_13_services_communication.html"><span class="course-nav-num">13</span><span>服務拆分與通訊</span></a></li>
+        <li><a class="course-nav-item" href="system_design_14_design_method.html"><span class="course-nav-num">14</span><span>四步驟與容量估算</span></a></li>
+        <li><a class="course-nav-item" href="system_design_15_case_pastebin.html"><span class="course-nav-num">15</span><span>案例：Pastebin</span></a></li>
+        <li><a class="course-nav-item" href="system_design_16_case_twitter.html"><span class="course-nav-num">16</span><span>案例：Twitter</span></a></li>
+        <li><a class="course-nav-item" href="system_design_17_case_web_crawler.html"><span class="course-nav-num">17</span><span>案例：Web Crawler</span></a></li>
+      </ul>
+    </div>
+  </aside>
+</main>
+
+<footer class="lesson-footer">
+  Jason 的系統設計課程系列 · Lesson 02<br>
+  內容改編自 <a class="inline-link" href="https://github.com/donnemartin/system-design-primer" target="_blank" rel="noopener">The System Design Primer</a>（Donne Martin，<a class="inline-link" href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>），已依本系列主線重新編排並改寫
+</footer>
+
+<script src="../_shared.js"></script>
+</body>
+</html>

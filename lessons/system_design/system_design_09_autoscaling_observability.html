@@ -1,0 +1,509 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Lesson 09｜Autoscaling 與 Observability — 系統設計課程</title>
+<meta name="description" content="依實際負載自動增減機器的 autoscaling：group、min 與 max、觸發條件與擴容延遲；primer 列出的六個監控層次；並補充 metrics、logs、traces 三種 observability 訊號的分工。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;500;600;700;800&family=Noto+Sans+TC:wght@300;400;500;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../_shared.css">
+</head>
+<body>
+<div class="reading-progress"></div>
+
+<header class="lesson-hero">
+  <div class="hero-inner">
+    <a class="hero-back" href="../../index.html">← 回到文章入口</a>
+    <div class="hero-eyebrow">Lesson 09 · 演進篇 · 階段 4</div>
+    <h1 class="hero-title">Autoscaling<span> 與 Observability</span></h1>
+    <p class="hero-desc">流量在一天之中起伏，機器數量也應隨之增減；元件越多，也越需要從外部看見系統的狀態。本堂說明 autoscaling 的運作方式與限制，以及持續監控、找出瓶頸所需的訊號。<strong>Autoscaling 的前提是 server 保持 stateless，判斷何時擴展、瓶頸在哪的依據則是監控數據。</strong></p>
+    <div class="hero-badges">
+      <span class="hero-badge"><span class="dot"></span>第 9 / 17 堂</span>
+      <span class="hero-badge"><span class="dot"></span>約 13 分鐘</span>
+      <span class="hero-badge"><span class="dot"></span>中階</span>
+    </div>
+  </div>
+</header>
+
+<nav class="sticky-nav">
+  <div class="sticky-nav-inner">
+    <span class="toc-label">章節</span>
+    <ul class="toc-list">
+      <li><a class="toc-link" href="#traffic-pattern">流量的週期</a></li>
+      <li><a class="toc-link" href="#autoscaling">Autoscaling</a></li>
+      <li><a class="toc-link" href="#monitoring">監控層次</a></li>
+      <li><a class="toc-link" href="#observability">補充：Observability</a></li>
+    </ul>
+  </div>
+</nav>
+
+<main class="lesson-main">
+  <article class="lesson-article">
+
+    <div class="diagram">
+      <svg viewBox="0 0 720 250" xmlns="http://www.w3.org/2000/svg" aria-label="演進全景圖：服務演進六個階段與 17 堂兩週學習路徑，紫色標示本堂位置">
+        <defs>
+          <marker id="pano09-arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+            <path d="M0,0 L10,5 L0,10 Z" fill="#a8a8b8"/>
+          </marker>
+        </defs>
+        <g font-family="JetBrains Mono, monospace">
+          <text x="360" y="24" text-anchor="middle" font-family="Syne, sans-serif" font-size="17" font-weight="700" fill="#0a0a0f">演進全景圖</text>
+          <text x="360" y="44" text-anchor="middle" font-size="11" fill="#6b6b7e">上排：服務演進的六個階段　下排：17 堂兩週學習路徑（紫色 = 本堂）</text>
+          <!-- 上排：六個演進階段 -->
+          <rect x="8" y="60" width="100" height="86" rx="10" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.5"/>
+          <text x="58" y="80" text-anchor="middle" font-size="11" fill="#6b6b7e">階段 0</text>
+          <text x="58" y="102" text-anchor="middle" font-size="14" font-weight="700" fill="#0a0a0f">單機起步</text>
+          <text x="58" y="121" text-anchor="middle" font-size="10.5" fill="#6b6b7e">Single box</text>
+          <text x="58" y="137" text-anchor="middle" font-size="10.5" font-weight="400" fill="#6b6b7e">L03</text>
+          <line x1="111" y1="103" x2="124" y2="103" stroke="#a8a8b8" stroke-width="1.5" marker-end="url(#pano09-arr)"/>
+          <rect x="127" y="60" width="100" height="86" rx="10" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.5"/>
+          <text x="177" y="80" text-anchor="middle" font-size="11" fill="#6b6b7e">階段 1</text>
+          <text x="177" y="102" text-anchor="middle" font-size="14" font-weight="700" fill="#0a0a0f">第一次拆分</text>
+          <text x="177" y="121" text-anchor="middle" font-size="10.5" fill="#6b6b7e">Users+</text>
+          <text x="177" y="137" text-anchor="middle" font-size="10.5" font-weight="400" fill="#6b6b7e">L04</text>
+          <line x1="230" y1="103" x2="243" y2="103" stroke="#a8a8b8" stroke-width="1.5" marker-end="url(#pano09-arr)"/>
+          <rect x="246" y="60" width="100" height="86" rx="10" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.5"/>
+          <text x="296" y="80" text-anchor="middle" font-size="11" fill="#6b6b7e">階段 2</text>
+          <text x="296" y="102" text-anchor="middle" font-size="14" font-weight="700" fill="#0a0a0f">水平擴展</text>
+          <text x="296" y="121" text-anchor="middle" font-size="10.5" fill="#6b6b7e">Users++</text>
+          <text x="296" y="137" text-anchor="middle" font-size="10.5" font-weight="400" fill="#6b6b7e">L05–L06</text>
+          <line x1="349" y1="103" x2="362" y2="103" stroke="#a8a8b8" stroke-width="1.5" marker-end="url(#pano09-arr)"/>
+          <rect x="365" y="60" width="100" height="86" rx="10" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.5"/>
+          <text x="415" y="80" text-anchor="middle" font-size="11" fill="#6b6b7e">階段 3</text>
+          <text x="415" y="102" text-anchor="middle" font-size="14" font-weight="700" fill="#0a0a0f">讀取擴展</text>
+          <text x="415" y="121" text-anchor="middle" font-size="10.5" fill="#6b6b7e">Users+++</text>
+          <text x="415" y="137" text-anchor="middle" font-size="10.5" font-weight="400" fill="#6b6b7e">L07–L08</text>
+          <line x1="468" y1="103" x2="481" y2="103" stroke="#a8a8b8" stroke-width="1.5" marker-end="url(#pano09-arr)"/>
+          <rect x="484" y="60" width="100" height="86" rx="10" fill="#ede9fe" stroke="#7c3aed" stroke-width="2"/>
+          <text x="534" y="80" text-anchor="middle" font-size="11" fill="#7c3aed">階段 4</text>
+          <text x="534" y="102" text-anchor="middle" font-size="14" font-weight="700" fill="#4c1d95">自動擴展</text>
+          <text x="534" y="121" text-anchor="middle" font-size="10.5" fill="#6b6b7e">Users++++</text>
+          <text x="534" y="137" text-anchor="middle" font-size="10.5" font-weight="700" fill="#7c3aed">L09</text>
+          <line x1="587" y1="103" x2="600" y2="103" stroke="#a8a8b8" stroke-width="1.5" marker-end="url(#pano09-arr)"/>
+          <rect x="603" y="60" width="100" height="86" rx="10" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.5"/>
+          <text x="653" y="80" text-anchor="middle" font-size="11" fill="#6b6b7e">階段 5</text>
+          <text x="653" y="102" text-anchor="middle" font-size="14" font-weight="700" fill="#0a0a0f">深度拆分</text>
+          <text x="653" y="121" text-anchor="middle" font-size="10.5" fill="#6b6b7e">Users+++++</text>
+          <text x="653" y="137" text-anchor="middle" font-size="10.5" font-weight="400" fill="#6b6b7e">L10–L13</text>
+          <!-- 下排：17 堂學習路徑 -->
+          <text x="235.5" y="167" text-anchor="middle" font-size="10.5" fill="#6b6b7e">第一週（Day 1–7）</text>
+          <text x="588.25" y="167" text-anchor="middle" font-size="10.5" fill="#6b6b7e">第二週（Day 8–14）</text>
+          <line x1="463.75" y1="156" x2="463.75" y2="208" stroke="#d4d3cc" stroke-width="1" stroke-dasharray="3 3"/>
+          <rect x="10" y="176" width="36" height="28" rx="6" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+          <text x="28" y="194.5" text-anchor="middle" font-size="11" font-weight="500" fill="#6b6b7e">01</text>
+          <rect x="51.5" y="176" width="36" height="28" rx="6" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+          <text x="69.5" y="194.5" text-anchor="middle" font-size="11" font-weight="500" fill="#6b6b7e">02</text>
+          <rect x="93" y="176" width="36" height="28" rx="6" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+          <text x="111" y="194.5" text-anchor="middle" font-size="11" font-weight="500" fill="#6b6b7e">03</text>
+          <rect x="134.5" y="176" width="36" height="28" rx="6" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+          <text x="152.5" y="194.5" text-anchor="middle" font-size="11" font-weight="500" fill="#6b6b7e">04</text>
+          <rect x="176" y="176" width="36" height="28" rx="6" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+          <text x="194" y="194.5" text-anchor="middle" font-size="11" font-weight="500" fill="#6b6b7e">05</text>
+          <rect x="217.5" y="176" width="36" height="28" rx="6" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+          <text x="235.5" y="194.5" text-anchor="middle" font-size="11" font-weight="500" fill="#6b6b7e">06</text>
+          <rect x="259" y="176" width="36" height="28" rx="6" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+          <text x="277" y="194.5" text-anchor="middle" font-size="11" font-weight="500" fill="#6b6b7e">07</text>
+          <rect x="300.5" y="176" width="36" height="28" rx="6" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+          <text x="318.5" y="194.5" text-anchor="middle" font-size="11" font-weight="500" fill="#6b6b7e">08</text>
+          <rect x="342" y="176" width="36" height="28" rx="6" fill="#7c3aed" stroke="#7c3aed" stroke-width="1.2"/>
+          <text x="360" y="194.5" text-anchor="middle" font-size="11" font-weight="700" fill="#ffffff">09</text>
+          <rect x="383.5" y="176" width="36" height="28" rx="6" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+          <text x="401.5" y="194.5" text-anchor="middle" font-size="11" font-weight="500" fill="#6b6b7e">10</text>
+          <rect x="425" y="176" width="36" height="28" rx="6" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+          <text x="443" y="194.5" text-anchor="middle" font-size="11" font-weight="500" fill="#6b6b7e">11</text>
+          <rect x="466.5" y="176" width="36" height="28" rx="6" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+          <text x="484.5" y="194.5" text-anchor="middle" font-size="11" font-weight="500" fill="#6b6b7e">12</text>
+          <rect x="508" y="176" width="36" height="28" rx="6" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+          <text x="526" y="194.5" text-anchor="middle" font-size="11" font-weight="500" fill="#6b6b7e">13</text>
+          <rect x="549.5" y="176" width="36" height="28" rx="6" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+          <text x="567.5" y="194.5" text-anchor="middle" font-size="11" font-weight="500" fill="#6b6b7e">14</text>
+          <rect x="591" y="176" width="36" height="28" rx="6" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+          <text x="609" y="194.5" text-anchor="middle" font-size="11" font-weight="500" fill="#6b6b7e">15</text>
+          <rect x="632.5" y="176" width="36" height="28" rx="6" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+          <text x="650.5" y="194.5" text-anchor="middle" font-size="11" font-weight="500" fill="#6b6b7e">16</text>
+          <rect x="674" y="176" width="36" height="28" rx="6" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+          <text x="692" y="194.5" text-anchor="middle" font-size="11" font-weight="500" fill="#6b6b7e">17</text>
+          <path d="M10,212 L10,217 L87.5,217 L87.5,212" fill="none" stroke="#a8a8b8" stroke-width="1"/>
+          <text x="48.75" y="233" text-anchor="middle" font-size="11" fill="#6b6b7e">基礎</text>
+          <path d="M93,212 L93,217 L544,217 L544,212" fill="none" stroke="#a8a8b8" stroke-width="1"/>
+          <text x="318.5" y="233" text-anchor="middle" font-size="11" fill="#6b6b7e">演進：階段 0–5</text>
+          <path d="M549.5,212 L549.5,217 L585.5,217 L585.5,212" fill="none" stroke="#a8a8b8" stroke-width="1"/>
+          <text x="567.5" y="233" text-anchor="middle" font-size="11" fill="#6b6b7e">方法</text>
+          <path d="M591,212 L591,217 L710,217 L710,212" fill="none" stroke="#a8a8b8" stroke-width="1"/>
+          <text x="650.5" y="233" text-anchor="middle" font-size="11" fill="#6b6b7e">實戰</text>
+        </g>
+      </svg>
+      <div class="diagram-caption">圖 9.0 — 演進全景圖：本堂位於階段 4「自動擴展」（primer：Users++++）</div>
+    </div>
+    <p><strong>本堂瓶頸</strong>：使用者約 300 萬人，流量集中在上班時段，尖峰約為離峰的 5 倍；固定的機器數量不是尖峰不足，就是離峰閒置。同時元件越來越多，瓶頸的位置越來越難判斷。</p>
+
+    <section id="traffic-pattern">
+      <span class="section-eyebrow">01 — 流量的週期</span>
+      <h2>尖峰與離峰</h2>
+      <p>階段 4 的 load test 與 profiling 顯示：example-app 的流量集中在上班時段，下班後大幅下降。以假設情境示意，尖峰需要約 55 台 application server，離峰只需約 11 台，相差 5 倍。機器數量若固定，只有兩種結果：</p>
+      <ul>
+        <li><strong>依尖峰配置 60 台</strong>：離峰時約 50 台閒置，付出不必要的成本。</li>
+        <li><strong>依離峰配置 12 台</strong>：尖峰時容量嚴重不足，回應變慢甚至 timeout。</li>
+      </ul>
+
+      <div class="diagram">
+        <svg viewBox="0 0 720 280" xmlns="http://www.w3.org/2000/svg" aria-label="一天之中的需求與機器數示意：需求在上班時段約為離峰的 5 倍；固定 60 台時離峰約 50 台閒置；autoscaling 隨需求增減，但擴充落後於需求上升">
+          <defs>
+            <marker id="f9-1-arrB" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+              <path d="M0,0 L10,5 L0,10 Z" fill="#92400e"/>
+            </marker>
+          </defs>
+          <g font-family="JetBrains Mono, monospace" font-size="12">
+            <!-- 圖例 -->
+            <line x1="80" y1="24" x2="104" y2="24" stroke="#7c3aed" stroke-width="2.2"/>
+            <text x="110" y="28" fill="#0a0a0f" font-size="11">實際需求</text>
+            <line x1="210" y1="24" x2="234" y2="24" stroke="#0f766e" stroke-width="2.2"/>
+            <text x="240" y="28" fill="#0a0a0f" font-size="11">Autoscaling 的機器數</text>
+            <line x1="400" y1="24" x2="424" y2="24" stroke="#a8a8b8" stroke-width="2" stroke-dasharray="6 4"/>
+            <text x="430" y="28" fill="#0a0a0f" font-size="11">固定 60 台</text>
+            <!-- 座標軸 -->
+            <text x="70" y="46" fill="#6b6b7e" font-size="10.5">機器數（台）</text>
+            <line x1="70" y1="52" x2="70" y2="250" stroke="#a8a8b8" stroke-width="1"/>
+            <line x1="70" y1="250" x2="690" y2="250" stroke="#a8a8b8" stroke-width="1"/>
+            <line x1="66" y1="186" x2="70" y2="186" stroke="#a8a8b8" stroke-width="1"/>
+            <line x1="66" y1="122" x2="70" y2="122" stroke="#a8a8b8" stroke-width="1"/>
+            <line x1="66" y1="58" x2="70" y2="58" stroke="#a8a8b8" stroke-width="1"/>
+            <text x="62" y="254" text-anchor="end" fill="#6b6b7e" font-size="10.5">0</text>
+            <text x="62" y="190" text-anchor="end" fill="#6b6b7e" font-size="10.5">20</text>
+            <text x="62" y="126" text-anchor="end" fill="#6b6b7e" font-size="10.5">40</text>
+            <text x="62" y="62" text-anchor="end" fill="#6b6b7e" font-size="10.5">60</text>
+            <text x="70" y="268" text-anchor="middle" fill="#6b6b7e" font-size="10.5">00:00</text>
+            <text x="225" y="268" text-anchor="middle" fill="#6b6b7e" font-size="10.5">06:00</text>
+            <text x="380" y="268" text-anchor="middle" fill="#6b6b7e" font-size="10.5">12:00</text>
+            <text x="535" y="268" text-anchor="middle" fill="#6b6b7e" font-size="10.5">18:00</text>
+            <text x="690" y="268" text-anchor="middle" fill="#6b6b7e" font-size="10.5">24:00</text>
+            <!-- 固定 60 台 -->
+            <line x1="70" y1="58" x2="690" y2="58" stroke="#a8a8b8" stroke-width="2" stroke-dasharray="6 4"/>
+            <!-- 實際需求 -->
+            <polyline points="70,214.8 95.8,214.8 121.7,214.8 147.5,214.8 173.3,214.8 199.2,214.8 225,208.4 250.8,179.6 276.7,122 302.5,83.6 328.3,74 354.2,74 380,90 405.8,80.4 431.7,74 457.5,77.2 483.3,90 509.2,122 535,166.8 560.8,192.4 586.7,202 612.5,208.4 638.3,211.6 664.2,214.8 690,214.8" fill="none" stroke="#7c3aed" stroke-width="2.2" stroke-linejoin="round"/>
+            <!-- autoscaling 的機器數 -->
+            <path d="M70,205.2 H237.9 V192.4 H263.75 V147.6 H289.6 V96.4 H315.4 V67.6 H522.1 V109.2 H547.9 V154 H573.75 V186 H612.5 V205.2 H690" fill="none" stroke="#0f766e" stroke-width="2.2"/>
+            <!-- 離峰閒置 -->
+            <line x1="650" y1="62" x2="650" y2="210" stroke="#92400e" stroke-width="1.3" marker-start="url(#f9-1-arrB)" marker-end="url(#f9-1-arrB)"/>
+            <text x="642" y="140" text-anchor="end" fill="#92400e" font-size="11">閒置約 50 台</text>
+            <!-- 擴容延遲 -->
+            <line x1="220" y1="127" x2="265" y2="140" stroke="#ff3d1f" stroke-width="1.2"/>
+            <line x1="270" y1="137" x2="270" y2="147.6" stroke="#ff3d1f" stroke-width="3"/>
+            <text x="196" y="128" text-anchor="middle" fill="#ff3d1f" font-size="11" font-weight="700">擴容延遲</text>
+          </g>
+        </svg>
+        <div class="diagram-caption">圖 9.1 — 一天之中的需求與機器數（示意）：固定機器數造成離峰閒置，autoscaling 隨需求增減，但擴充落後於需求</div>
+      </div>
+
+      <p>以圖 9.1 的示意數字計算一天的機器時數，可以看出兩種做法的成本差距：</p>
+
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-block-lang">text</span>
+          <button class="code-copy-btn" type="button">複製</button>
+        </div>
+<pre><code><span class="tk-cm"># 一天的機器時數（依圖 9.1 的示意數字）</span>
+固定 60 台 ：60 台 × 24 小時 = <span class="tk-num">1,440</span> 台時
+Autoscaling：各時段機器數 × 時數，合計 ≈ <span class="tk-num">791</span> 台時（約為前者的 55%）</code></pre>
+      </div>
+
+      <p>這個階段的方向是：依實際負載自動增減機器，以降低成本；同時盡可能把維運工作自動化——不只 autoscaling 本身，也包括新機器的安裝與設定（例如以 Chef、Puppet、Ansible 等工具完成），新機器才能在無人介入的情況下加入服務。</p>
+    </section>
+
+    <section id="autoscaling">
+      <span class="section-eyebrow">02 — Autoscaling</span>
+      <h2>Autoscaling 的運作方式</h2>
+      <p><strong>Autoscaling</strong> 依負載自動調整機器數量：流量上升時增加機器以應付尖峰，流量下降時關閉閒置的機器以節省成本。雲端平台多半提供託管服務（AWS Auto Scaling、Azure Virtual Machine Scale Sets、Google Cloud managed instance groups），設定方式大同小異：</p>
+      <ol>
+        <li><strong>每種 server 一個 group</strong>：web server 一個 group，每一種 application server 各一個 group，彼此獨立擴展；每個 group 都分散在多個 availability zone（Lesson 06）。</li>
+        <li><strong>設定 min 與 max</strong>：機器數量的下限保證基本容量，上限避免成本失控。</li>
+        <li><strong>設定觸發條件</strong>：負載可預測時，依時段排程；否則依一段時間內的 metrics 觸發，例如 CPU 使用率、latency、網路流量或自訂 metric。</li>
+      </ol>
+
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-block-lang">text — autoscaling 設定示意</span>
+          <button class="code-copy-btn" type="button">複製</button>
+        </div>
+<pre><code>group:     app-server-feed            <span class="tk-cm"># 每種 server 各一個 group</span>
+zones:     [az-a, az-b]               <span class="tk-cm"># 跨多個 availability zone</span>
+min: <span class="tk-num">14</span>    max: <span class="tk-num">80</span>                <span class="tk-cm"># 機器數量的下限與上限</span>
+scale_out: CPU &gt; 60% 持續 5 分鐘  <span class="tk-op">→</span> +4 台
+scale_in:  CPU &lt; 30% 持續 15 分鐘 <span class="tk-op">→</span> −2 台
+schedule:  平日 08:30 預先調整到 40 台   <span class="tk-cm"># 可預期的尖峰改用排程</span></code></pre>
+      </div>
+
+      <p>上例以通用欄位示意，實際語法依平台而定。縮減的條件通常比擴充保守，避免機器數量在門檻附近反覆增減。</p>
+
+      <h3>兩種觸發方式</h3>
+      <table>
+        <thead>
+          <tr><th>觸發方式</th><th>依據</th><th>適用</th><th>限制</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>排程</td><td>時段，例如平日 08:30 擴充、20:00 縮減</td><td>可預測的週期性負載，如 example-app 的上班時段尖峰</td><td>無法應付排程以外的突發流量</td></tr>
+          <tr><td>Metrics</td><td>一段時間內的 CPU 使用率、latency、網路流量或自訂 metric</td><td>無法預測的負載變化</td><td>metric 越過門檻後才開始擴充，存在延遲</td></tr>
+        </tbody>
+      </table>
+      <p>兩者通常並用：排程處理可預期的尖峰，metrics 處理排程以外的變化。</p>
+
+      <h3>前提：server 必須 stateless</h3>
+      <p>Autoscaling 隨時新增或關閉機器，任何一台都可能在下一分鐘消失。若 session 存在 web server 的 memory 中，機器被關閉時，使用者就會被登出。Lesson 05 把 session 移到集中式的 store，Lesson 08 進一步把 session 放進 memory cache，正是為此鋪路：server 不保存使用者狀態，才能被自由地增減。Kubernetes 的 HorizontalPodAutoscaler（HPA）以相同的概念調整 Pod 數量。</p>
+      <h3>一次擴充經過哪些步驟</h3>
+      <div class="timeline">
+        <div class="timeline-step">
+          <div class="timeline-num">1</div>
+          <div class="timeline-content">
+            <div class="timeline-title">Metric 越過門檻</div>
+            <div class="timeline-desc">CPU 使用率在一段觀察期間內持續高於 60%，觸發擴充。</div>
+          </div>
+        </div>
+        <div class="timeline-step">
+          <div class="timeline-num">2</div>
+          <div class="timeline-content">
+            <div class="timeline-title">啟動新機器</div>
+            <div class="timeline-desc">Group 依設定啟動新的 instance，並分散到各個 availability zone。</div>
+          </div>
+        </div>
+        <div class="timeline-step">
+          <div class="timeline-num">3</div>
+          <div class="timeline-content">
+            <div class="timeline-title">自動安裝與設定</div>
+            <div class="timeline-desc">以預先準備的映像檔，或 Chef、Puppet、Ansible 等工具完成安裝與設定。</div>
+          </div>
+        </div>
+        <div class="timeline-step">
+          <div class="timeline-num">4</div>
+          <div class="timeline-content">
+            <div class="timeline-title">通過健康檢查，開始接收流量</div>
+            <div class="timeline-desc">Load balancer 確認新機器健康後，才把 request 分配過去（Lesson 05）。</div>
+          </div>
+        </div>
+      </div>
+
+      <p>每個步驟都需要時間，加總起來就是圖 9.1 的擴容延遲。因此 autoscaling 的代價有兩項：系統的複雜度增加；擴充與縮減都需要時間，系統無法在需求改變的瞬間完成調整。</p>
+
+      <div class="callout callout-warn">
+        <div class="callout-icon">!</div>
+        <div class="callout-body">
+          <strong>擴容需要時間，突發流量時新機器可能尚未就緒</strong>
+          從 metric 越過門檻、啟動新機器、完成設定到開始接收流量，通常需要數分鐘，即圖 9.1 的「擴容延遲」。可預期的尖峰應以排程提前擴充，並以 min 保留足夠的基本容量，不完全依賴 metrics 觸發。
+        </div>
+      </div>
+    </section>
+
+    <section id="monitoring">
+      <span class="section-eyebrow">03 — 監控層次</span>
+      <h2>持續監控以找出瓶頸</h2>
+      <p>Lesson 02 的「量測 → 找出瓶頸 → 解決 → 重複」並未在上線後結束。單機階段只需觀察 CPU、memory、I/O、network 等基本指標（常見工具如 top、CloudWatch、Nagios、StatsD、Graphite）；元件增加、機器數量又隨 autoscaling 變動之後，需要從多個層次持續監控：</p>
+
+      <table>
+        <thead>
+          <tr><th>層次</th><th>看什麼</th><th>primer 列出的工具例</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>Host level</td><td>單台機器的 CPU、memory、I/O、network</td><td>CloudWatch（檢視單台 instance）</td></tr>
+          <tr><td>Aggregate level</td><td>整體的 request 量、回應時間、錯誤數</td><td>Load balancer 的統計</td></tr>
+          <tr><td>Log analysis</td><td>彙整並搜尋各元件的 log</td><td>CloudWatch、CloudTrail、Loggly、Splunk、Sumo Logic</td></tr>
+          <tr><td>External site performance</td><td>從外部量測網站的可用性與回應時間</td><td>Pingdom、New Relic</td></tr>
+          <tr><td>Notifications and incidents</td><td>異常發生時通知負責人，並追蹤處理進度</td><td>PagerDuty</td></tr>
+          <tr><td>Error reporting</td><td>收集 application 拋出的錯誤與 stack trace</td><td>Sentry</td></tr>
+        </tbody>
+      </table>
+
+      <p>其中 aggregate level 在導入 autoscaling 後格外重要：單台機器隨時被新增或關閉，個別機器的數據只反映片段，判斷整體是否健康要看 load balancer 層級的彙總統計。</p>
+
+      <h3>example-app 在階段 4 的監控重點</h3>
+      <ul>
+        <li><strong>Host level</strong>：每台 application server 的 CPU 使用率，同時也是 autoscaling 的觸發依據。</li>
+        <li><strong>Aggregate level</strong>：load balancer 上的每秒 request 數、5xx 錯誤比例與整體回應時間。</li>
+        <li><strong>Log analysis</strong>：所有 server 的 log 集中收集，依 route、使用者或時間區間搜尋。</li>
+        <li><strong>External site performance</strong>：從多個地區定期請求首頁，量測使用者實際感受到的回應時間。</li>
+        <li><strong>Notifications 與 error reporting</strong>：錯誤比例或回應時間超過門檻時通知值班人員；application 的 exception 依類型彙整，方便追查。</li>
+      </ul>
+
+      <div class="callout callout-warn">
+        <div class="callout-icon">!</div>
+        <div class="callout-body">
+          <strong>Autoscaling 環境中，log 不能只存在本機</strong>
+          機器被縮減時，存放在本機磁碟上的 log 會隨之消失，事後無從追查。導入 autoscaling 之前，應先把各台 server 的 log 集中收集到 log analysis 系統。
+        </div>
+      </div>
+    </section>
+
+    <section id="observability">
+      <span class="section-eyebrow">04 — 補充：Observability</span>
+      <h2>Metrics、logs、traces 的分工</h2>
+      <p>本節為 primer 未涵蓋的補充內容。primer 列出了監控的層次與工具；<strong>observability（可觀測性）</strong>進一步把這些數據歸納為三種訊號，各自回答不同的問題。三者並用，才能從外部判斷系統內部發生了什麼。</p>
+
+      <table>
+        <thead>
+          <tr><th>訊號</th><th>形式</th><th>回答的問題</th><th>example-app 的例子</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><strong>Metrics</strong></td><td>數值的時間序列：每秒 request 數、error rate、latency percentile、CPU 使用率</td><td>有沒有問題、多嚴重</td><td><code>/feed</code> 的 p99 latency 從 300 ms 升到 2 s</td></tr>
+          <tr><td><strong>Logs</strong></td><td>帶有 context 的離散事件紀錄，建議採結構化格式（如 JSON）</td><td>發生了什麼</td><td>某次查詢的完整 SQL 與執行時間</td></tr>
+          <tr><td><strong>Traces</strong></td><td>單一 request 跨元件的完整路徑，由多段 span 組成</td><td>慢在哪一段</td><td>一次 1,950 ms 的 request 中，資料庫查詢占 1,800 ms</td></tr>
+        </tbody>
+      </table>
+
+      <h3>Percentile：比平均值更能反映使用者體驗</h3>
+      <p>Metrics 中最常用來代表使用者體驗的是 latency。平均值會掩蓋少數極慢的 request，因此改用 percentile：<strong>p99</strong> 表示 99% 的 request 快於此值。以 1,000 個 request 為例：</p>
+
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-block-lang">text</span>
+          <button class="code-copy-btn" type="button">複製</button>
+        </div>
+<pre><code><span class="tk-cm"># 1,000 個 request：980 個耗時 100 ms，20 個耗時 3 s</span>
+平均 = (980 × 100 ms + 20 × 3,000 ms) ÷ 1,000 ≈ <span class="tk-num">158 ms</span>   <span class="tk-cm">← 看似正常</span>
+p50  = <span class="tk-num">100 ms</span>
+p99  = <span class="tk-num">3 s</span>                                           <span class="tk-cm">← 2% 的 request 需等待 3 秒</span></code></pre>
+      </div>
+
+      <h3>三種訊號如何串起來</h3>
+      <p>Trace 的運作方式如下：request 進入系統時被指派一個唯一的 <code>trace_id</code>，經過的每個元件都把 <code>trace_id</code> 傳給下一個元件，並各自記錄一段 <strong>span</strong>（元件名稱、開始時間、耗時）。依 <code>trace_id</code> 收集所有 span，即可還原這個 request 的完整路徑與各段耗時。服務拆分之後（Lesson 13），一個 request 會經過多個服務，trace 的價值更加明顯。圖 9.2 是一個慢 request 的 span 時間軸：</p>
+
+      <div class="diagram">
+        <svg viewBox="0 0 720 270" xmlns="http://www.w3.org/2000/svg" aria-label="Trace 時間軸示意：GET /feed 共 1,950 ms，其中資料庫查詢占 1,800 ms，cache get 為 miss">
+          <g font-family="JetBrains Mono, monospace" font-size="12">
+            <text x="360" y="28" text-anchor="middle" fill="#0a0a0f" font-size="12.5">一個慢 request 的 trace：時間花在哪一段</text>
+            <!-- span 名稱 -->
+            <text x="200" y="79" text-anchor="end" fill="#0a0a0f" font-size="11.5">web server：GET /feed</text>
+            <text x="200" y="113" text-anchor="end" fill="#0a0a0f" font-size="11.5">app server：組裝動態</text>
+            <text x="200" y="147" text-anchor="end" fill="#0a0a0f" font-size="11.5">cache get：miss</text>
+            <text x="200" y="181" text-anchor="end" fill="#0a0a0f" font-size="11.5">DB query</text>
+            <text x="200" y="215" text-anchor="end" fill="#0a0a0f" font-size="11.5">cache set</text>
+            <!-- span 時間條（220 = 0 ms，690 = 2,000 ms） -->
+            <rect x="220" y="62" width="458" height="24" rx="4" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.2"/>
+            <text x="670" y="79" text-anchor="end" fill="#4c1d95" font-size="11" font-weight="700">1,950 ms</text>
+            <rect x="223.5" y="96" width="452.4" height="24" rx="4" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.2"/>
+            <text x="668" y="113" text-anchor="end" fill="#4c1d95" font-size="11" font-weight="700">1,925 ms</text>
+            <rect x="224.7" y="130" width="3" height="24" fill="#0f766e"/>
+            <text x="234" y="147" fill="#0f766e" font-size="11">2 ms</text>
+            <rect x="227" y="164" width="423" height="24" rx="4" fill="#ff3d1f"/>
+            <text x="642" y="181" text-anchor="end" fill="#ffffff" font-size="11" font-weight="700">1,800 ms</text>
+            <rect x="651.2" y="198" width="3" height="24" fill="#0f766e"/>
+            <text x="660" y="215" fill="#0f766e" font-size="11">3 ms</text>
+            <!-- 時間軸 -->
+            <line x1="220" y1="236" x2="690" y2="236" stroke="#a8a8b8" stroke-width="1"/>
+            <line x1="220" y1="232" x2="220" y2="240" stroke="#a8a8b8" stroke-width="1"/>
+            <line x1="337.5" y1="232" x2="337.5" y2="240" stroke="#a8a8b8" stroke-width="1"/>
+            <line x1="455" y1="232" x2="455" y2="240" stroke="#a8a8b8" stroke-width="1"/>
+            <line x1="572.5" y1="232" x2="572.5" y2="240" stroke="#a8a8b8" stroke-width="1"/>
+            <line x1="690" y1="232" x2="690" y2="240" stroke="#a8a8b8" stroke-width="1"/>
+            <text x="220" y="254" text-anchor="middle" fill="#6b6b7e" font-size="10.5">0</text>
+            <text x="337.5" y="254" text-anchor="middle" fill="#6b6b7e" font-size="10.5">500</text>
+            <text x="455" y="254" text-anchor="middle" fill="#6b6b7e" font-size="10.5">1,000</text>
+            <text x="572.5" y="254" text-anchor="middle" fill="#6b6b7e" font-size="10.5">1,500</text>
+            <text x="690" y="254" text-anchor="end" fill="#6b6b7e" font-size="10.5">2,000 ms</text>
+          </g>
+        </svg>
+        <div class="diagram-caption">圖 9.2 — Trace 的 span 時間軸（示意）：1,950 ms 中有 1,800 ms 花在一次資料庫查詢</div>
+      </div>
+
+      <p>以 <code>/feed</code> 變慢為例，三種訊號依序登場：</p>
+      <div class="timeline">
+        <div class="timeline-step">
+          <div class="timeline-num">1</div>
+          <div class="timeline-content">
+            <div class="timeline-title">Metrics 發出警報</div>
+            <div class="timeline-desc"><code>/feed</code> 的 p99 latency 由 300 ms 升到 2 s；error rate 沒有變化，問題是「慢」而不是「錯」。</div>
+          </div>
+        </div>
+        <div class="timeline-step">
+          <div class="timeline-num">2</div>
+          <div class="timeline-content">
+            <div class="timeline-title">Trace 定位慢的一段</div>
+            <div class="timeline-desc">取一個慢 request 的 trace（圖 9.2）：1,950 ms 中有 1,800 ms 花在一次資料庫查詢。</div>
+          </div>
+        </div>
+        <div class="timeline-step">
+          <div class="timeline-num">3</div>
+          <div class="timeline-content">
+            <div class="timeline-title">Log 找出原因</div>
+            <div class="timeline-desc">依 <code>trace_id</code> 找到對應的 log，再對照資料庫的 slow query log：該查詢沒有使用 index（SQL tuning 於 Lesson 10 說明）。</div>
+          </div>
+        </div>
+        <div class="timeline-step">
+          <div class="timeline-num">4</div>
+          <div class="timeline-content">
+            <div class="timeline-title">修正後回到 metrics 驗證</div>
+            <div class="timeline-desc">補上 index 後，p99 latency 回到約 300 ms，完成一輪「量測 → 找出瓶頸 → 解決」。</div>
+          </div>
+        </div>
+      </div>
+
+      <p>步驟 3 能從 trace 找到 log，是因為 log 以結構化格式記錄了同一個 <code>trace_id</code>：</p>
+
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-block-lang">json — 結構化 log 示意</span>
+          <button class="code-copy-btn" type="button">複製</button>
+        </div>
+<pre><code>{<span class="tk-st">"time"</span>: <span class="tk-st">"2026-12-02T09:15:03Z"</span>, <span class="tk-st">"level"</span>: <span class="tk-st">"warn"</span>, <span class="tk-st">"service"</span>: <span class="tk-st">"app-server"</span>,
+ <span class="tk-st">"trace_id"</span>: <span class="tk-st">"4bf92f35"</span>, <span class="tk-st">"route"</span>: <span class="tk-st">"/feed"</span>, <span class="tk-st">"duration_ms"</span>: <span class="tk-num">1950</span>}</code></pre>
+      </div>
+
+      <p>Metrics 與 logs 的實際操作，可延伸閱讀 <a class="inline-link" href="../devops/04_prometheus_grafana.html">DevOps 04｜Prometheus + Grafana</a> 與 <a class="inline-link" href="../devops/05_elk_log_analysis.html">DevOps 05｜ELK 日誌分析</a>。</p>
+
+      <div class="callout callout-tip">
+        <div class="callout-icon">i</div>
+        <div class="callout-body">
+          <strong>Latency 的警報與擴展門檻，以 percentile 設定</strong>
+          平均值會被大量正常的 request 稀釋，看不出少數使用者的長時間等待。以 latency 設定警報或 autoscaling 門檻時，應以 p95、p99 等 percentile 為準。
+        </div>
+      </div>
+
+      <p>階段 4 至此能讓機器數量隨流量增減，也能從 metrics、logs、traces 找出瓶頸所在。使用者成長到 1,000 萬人時，瓶頸轉移到寫入：每秒約 400 次寫入全部集中在單一 primary，資料量每月增加約 1 TB。Lesson 10 處理寫入與資料量的擴展。</p>
+    </section>
+
+    <nav class="lesson-nav" aria-label="上一課/下一課">
+      <a class="lesson-nav-card lesson-nav-prev" href="system_design_08_cache.html">
+        <div class="lesson-nav-eyebrow">← 上一課</div>
+        <div class="lesson-nav-title">Lesson 08 · Cache</div>
+      </a>
+      <a class="lesson-nav-card lesson-nav-next" href="system_design_10_sharding.html">
+        <div class="lesson-nav-eyebrow">下一課 →</div>
+        <div class="lesson-nav-title">Lesson 10 · Sharding 與 Federation</div>
+      </a>
+    </nav>
+
+  </article>
+
+  <aside class="lesson-aside">
+    <div class="aside-card">
+      <div class="aside-title">17 堂課程系列 <span class="progress-pill">9 / 17</span></div>
+      <ul class="course-nav">
+        <li><a class="course-nav-item" href="system_design_01_overview.html"><span class="course-nav-num">01</span><span>全景與學習路徑</span></a></li>
+        <li><a class="course-nav-item" href="system_design_02_metrics.html"><span class="course-nav-num">02</span><span>衡量系統與瓶頸</span></a></li>
+        <li><a class="course-nav-item" href="system_design_03_single_server.html"><span class="course-nav-num">03</span><span>單機起步：DNS</span></a></li>
+        <li><a class="course-nav-item" href="system_design_04_first_split.html"><span class="course-nav-num">04</span><span>第一次拆分</span></a></li>
+        <li><a class="course-nav-item" href="system_design_05_load_balancer.html"><span class="course-nav-num">05</span><span>Load Balancer</span></a></li>
+        <li><a class="course-nav-item" href="system_design_06_availability.html"><span class="course-nav-num">06</span><span>Fail-over 與可用性</span></a></li>
+        <li><a class="course-nav-item" href="system_design_07_replication.html"><span class="course-nav-num">07</span><span>Replication 與一致性</span></a></li>
+        <li><a class="course-nav-item" href="system_design_08_cache.html"><span class="course-nav-num">08</span><span>Cache</span></a></li>
+        <li><a class="course-nav-item current" href="system_design_09_autoscaling_observability.html"><span class="course-nav-num">09</span><span>Autoscaling 與 Observability</span></a></li>
+        <li><a class="course-nav-item" href="system_design_10_sharding.html"><span class="course-nav-num">10</span><span>Sharding 與 Federation</span></a></li>
+        <li><a class="course-nav-item" href="system_design_11_nosql.html"><span class="course-nav-num">11</span><span>NoSQL 與選型</span></a></li>
+        <li><a class="course-nav-item" href="system_design_12_async.html"><span class="course-nav-num">12</span><span>非同步與流量控制</span></a></li>
+        <li><a class="course-nav-item" href="system_design_13_services_communication.html"><span class="course-nav-num">13</span><span>服務拆分與通訊</span></a></li>
+        <li><a class="course-nav-item" href="system_design_14_design_method.html"><span class="course-nav-num">14</span><span>四步驟與容量估算</span></a></li>
+        <li><a class="course-nav-item" href="system_design_15_case_pastebin.html"><span class="course-nav-num">15</span><span>案例：Pastebin</span></a></li>
+        <li><a class="course-nav-item" href="system_design_16_case_twitter.html"><span class="course-nav-num">16</span><span>案例：Twitter</span></a></li>
+        <li><a class="course-nav-item" href="system_design_17_case_web_crawler.html"><span class="course-nav-num">17</span><span>案例：Web Crawler</span></a></li>
+      </ul>
+    </div>
+  </aside>
+</main>
+
+<footer class="lesson-footer">
+  Jason 的系統設計課程系列 · Lesson 09<br>
+  內容改編自 <a class="inline-link" href="https://github.com/donnemartin/system-design-primer" target="_blank" rel="noopener">The System Design Primer</a>（Donne Martin，<a class="inline-link" href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>），已依本系列主線重新編排並改寫
+</footer>
+
+<script src="../_shared.js"></script>
+</body>
+</html>

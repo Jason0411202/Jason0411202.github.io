@@ -1,0 +1,659 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Lesson 15｜案例一：Pastebin / Bit.ly — 系統設計課程</title>
+<meta name="description" content="以四步驟演練 Pastebin／Bit.ly：界定 use case 與用量估算、high-level design、MD5 + Base62 產生 7 碼 shortlink、讀寫路徑與 MapReduce 統計，以及依讀寫比決定 cache、replica 與 object store 的擴展取捨。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;500;600;700;800&family=Noto+Sans+TC:wght@300;400;500;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../_shared.css">
+</head>
+<body>
+<div class="reading-progress"></div>
+
+<header class="lesson-hero">
+  <div class="hero-inner">
+    <a class="hero-back" href="../../index.html">← 回到文章入口</a>
+    <div class="hero-eyebrow">Lesson 15 · 實戰篇</div>
+    <h1 class="hero-title">案例一：<span>Pastebin / Bit.ly</span></h1>
+    <p class="hero-desc">第一個完整案例：使用者貼上一段文字，取得一個可分享的短網址。依 Lesson 14 的四步驟，從需求與用量估算一路推導到擴展後的架構。<strong>本堂的重點不在程式碼，而在每個設計決策背後的數字與取捨。</strong></p>
+    <div class="hero-badges">
+      <span class="hero-badge"><span class="dot"></span>第 15 / 17 堂</span>
+      <span class="hero-badge"><span class="dot"></span>約 15 分鐘</span>
+      <span class="hero-badge"><span class="dot"></span>進階</span>
+    </div>
+  </div>
+</header>
+
+<nav class="sticky-nav">
+  <div class="sticky-nav-inner">
+    <span class="toc-label">章節</span>
+    <ul class="toc-list">
+      <li><a class="toc-link" href="#requirements">Step 1</a></li>
+      <li><a class="toc-link" href="#high-level">Step 2</a></li>
+      <li><a class="toc-link" href="#write-path">Step 3：寫入</a></li>
+      <li><a class="toc-link" href="#read-path">Step 3：讀取與統計</a></li>
+      <li><a class="toc-link" href="#scale">Step 4</a></li>
+    </ul>
+  </div>
+</nav>
+
+<main class="lesson-main">
+  <article class="lesson-article">
+
+    <div class="diagram">
+      <svg viewBox="0 0 720 250" xmlns="http://www.w3.org/2000/svg" aria-label="演進全景圖：服務演進六個階段與 17 堂兩週學習路徑，紫色標示本堂位置">
+        <defs>
+          <marker id="pano15-arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+            <path d="M0,0 L10,5 L0,10 Z" fill="#a8a8b8"/>
+          </marker>
+        </defs>
+        <g font-family="JetBrains Mono, monospace">
+          <text x="360" y="24" text-anchor="middle" font-family="Syne, sans-serif" font-size="17" font-weight="700" fill="#0a0a0f">演進全景圖</text>
+          <text x="360" y="44" text-anchor="middle" font-size="11" fill="#6b6b7e">上排：服務演進的六個階段　下排：17 堂兩週學習路徑（紫色 = 本堂）</text>
+          <!-- 上排：六個演進階段 -->
+          <rect x="8" y="60" width="100" height="86" rx="10" fill="#ede9fe" stroke="#7c3aed" stroke-width="2"/>
+          <text x="58" y="80" text-anchor="middle" font-size="11" fill="#7c3aed">階段 0</text>
+          <text x="58" y="102" text-anchor="middle" font-size="14" font-weight="700" fill="#4c1d95">單機起步</text>
+          <text x="58" y="121" text-anchor="middle" font-size="10.5" fill="#6b6b7e">Single box</text>
+          <text x="58" y="137" text-anchor="middle" font-size="10.5" font-weight="700" fill="#7c3aed">L03</text>
+          <line x1="111" y1="103" x2="124" y2="103" stroke="#a8a8b8" stroke-width="1.5" marker-end="url(#pano15-arr)"/>
+          <rect x="127" y="60" width="100" height="86" rx="10" fill="#ede9fe" stroke="#7c3aed" stroke-width="2"/>
+          <text x="177" y="80" text-anchor="middle" font-size="11" fill="#7c3aed">階段 1</text>
+          <text x="177" y="102" text-anchor="middle" font-size="14" font-weight="700" fill="#4c1d95">第一次拆分</text>
+          <text x="177" y="121" text-anchor="middle" font-size="10.5" fill="#6b6b7e">Users+</text>
+          <text x="177" y="137" text-anchor="middle" font-size="10.5" font-weight="700" fill="#7c3aed">L04</text>
+          <line x1="230" y1="103" x2="243" y2="103" stroke="#a8a8b8" stroke-width="1.5" marker-end="url(#pano15-arr)"/>
+          <rect x="246" y="60" width="100" height="86" rx="10" fill="#ede9fe" stroke="#7c3aed" stroke-width="2"/>
+          <text x="296" y="80" text-anchor="middle" font-size="11" fill="#7c3aed">階段 2</text>
+          <text x="296" y="102" text-anchor="middle" font-size="14" font-weight="700" fill="#4c1d95">水平擴展</text>
+          <text x="296" y="121" text-anchor="middle" font-size="10.5" fill="#6b6b7e">Users++</text>
+          <text x="296" y="137" text-anchor="middle" font-size="10.5" font-weight="700" fill="#7c3aed">L05–L06</text>
+          <line x1="349" y1="103" x2="362" y2="103" stroke="#a8a8b8" stroke-width="1.5" marker-end="url(#pano15-arr)"/>
+          <rect x="365" y="60" width="100" height="86" rx="10" fill="#ede9fe" stroke="#7c3aed" stroke-width="2"/>
+          <text x="415" y="80" text-anchor="middle" font-size="11" fill="#7c3aed">階段 3</text>
+          <text x="415" y="102" text-anchor="middle" font-size="14" font-weight="700" fill="#4c1d95">讀取擴展</text>
+          <text x="415" y="121" text-anchor="middle" font-size="10.5" fill="#6b6b7e">Users+++</text>
+          <text x="415" y="137" text-anchor="middle" font-size="10.5" font-weight="700" fill="#7c3aed">L07–L08</text>
+          <line x1="468" y1="103" x2="481" y2="103" stroke="#a8a8b8" stroke-width="1.5" marker-end="url(#pano15-arr)"/>
+          <rect x="484" y="60" width="100" height="86" rx="10" fill="#ede9fe" stroke="#7c3aed" stroke-width="2"/>
+          <text x="534" y="80" text-anchor="middle" font-size="11" fill="#7c3aed">階段 4</text>
+          <text x="534" y="102" text-anchor="middle" font-size="14" font-weight="700" fill="#4c1d95">自動擴展</text>
+          <text x="534" y="121" text-anchor="middle" font-size="10.5" fill="#6b6b7e">Users++++</text>
+          <text x="534" y="137" text-anchor="middle" font-size="10.5" font-weight="700" fill="#7c3aed">L09</text>
+          <line x1="587" y1="103" x2="600" y2="103" stroke="#a8a8b8" stroke-width="1.5" marker-end="url(#pano15-arr)"/>
+          <rect x="603" y="60" width="100" height="86" rx="10" fill="#ede9fe" stroke="#7c3aed" stroke-width="2"/>
+          <text x="653" y="80" text-anchor="middle" font-size="11" fill="#7c3aed">階段 5</text>
+          <text x="653" y="102" text-anchor="middle" font-size="14" font-weight="700" fill="#4c1d95">深度拆分</text>
+          <text x="653" y="121" text-anchor="middle" font-size="10.5" fill="#6b6b7e">Users+++++</text>
+          <text x="653" y="137" text-anchor="middle" font-size="10.5" font-weight="700" fill="#7c3aed">L10–L13</text>
+          <!-- 下排：17 堂學習路徑 -->
+          <text x="235.5" y="167" text-anchor="middle" font-size="10.5" fill="#6b6b7e">第一週（Day 1–7）</text>
+          <text x="588.25" y="167" text-anchor="middle" font-size="10.5" fill="#6b6b7e">第二週（Day 8–14）</text>
+          <line x1="463.75" y1="156" x2="463.75" y2="208" stroke="#d4d3cc" stroke-width="1" stroke-dasharray="3 3"/>
+          <rect x="10" y="176" width="36" height="28" rx="6" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+          <text x="28" y="194.5" text-anchor="middle" font-size="11" font-weight="500" fill="#6b6b7e">01</text>
+          <rect x="51.5" y="176" width="36" height="28" rx="6" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+          <text x="69.5" y="194.5" text-anchor="middle" font-size="11" font-weight="500" fill="#6b6b7e">02</text>
+          <rect x="93" y="176" width="36" height="28" rx="6" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+          <text x="111" y="194.5" text-anchor="middle" font-size="11" font-weight="500" fill="#6b6b7e">03</text>
+          <rect x="134.5" y="176" width="36" height="28" rx="6" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+          <text x="152.5" y="194.5" text-anchor="middle" font-size="11" font-weight="500" fill="#6b6b7e">04</text>
+          <rect x="176" y="176" width="36" height="28" rx="6" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+          <text x="194" y="194.5" text-anchor="middle" font-size="11" font-weight="500" fill="#6b6b7e">05</text>
+          <rect x="217.5" y="176" width="36" height="28" rx="6" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+          <text x="235.5" y="194.5" text-anchor="middle" font-size="11" font-weight="500" fill="#6b6b7e">06</text>
+          <rect x="259" y="176" width="36" height="28" rx="6" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+          <text x="277" y="194.5" text-anchor="middle" font-size="11" font-weight="500" fill="#6b6b7e">07</text>
+          <rect x="300.5" y="176" width="36" height="28" rx="6" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+          <text x="318.5" y="194.5" text-anchor="middle" font-size="11" font-weight="500" fill="#6b6b7e">08</text>
+          <rect x="342" y="176" width="36" height="28" rx="6" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+          <text x="360" y="194.5" text-anchor="middle" font-size="11" font-weight="500" fill="#6b6b7e">09</text>
+          <rect x="383.5" y="176" width="36" height="28" rx="6" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+          <text x="401.5" y="194.5" text-anchor="middle" font-size="11" font-weight="500" fill="#6b6b7e">10</text>
+          <rect x="425" y="176" width="36" height="28" rx="6" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+          <text x="443" y="194.5" text-anchor="middle" font-size="11" font-weight="500" fill="#6b6b7e">11</text>
+          <rect x="466.5" y="176" width="36" height="28" rx="6" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+          <text x="484.5" y="194.5" text-anchor="middle" font-size="11" font-weight="500" fill="#6b6b7e">12</text>
+          <rect x="508" y="176" width="36" height="28" rx="6" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+          <text x="526" y="194.5" text-anchor="middle" font-size="11" font-weight="500" fill="#6b6b7e">13</text>
+          <rect x="549.5" y="176" width="36" height="28" rx="6" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+          <text x="567.5" y="194.5" text-anchor="middle" font-size="11" font-weight="500" fill="#6b6b7e">14</text>
+          <rect x="591" y="176" width="36" height="28" rx="6" fill="#7c3aed" stroke="#7c3aed" stroke-width="1.2"/>
+          <text x="609" y="194.5" text-anchor="middle" font-size="11" font-weight="700" fill="#ffffff">15</text>
+          <rect x="632.5" y="176" width="36" height="28" rx="6" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+          <text x="650.5" y="194.5" text-anchor="middle" font-size="11" font-weight="500" fill="#6b6b7e">16</text>
+          <rect x="674" y="176" width="36" height="28" rx="6" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+          <text x="692" y="194.5" text-anchor="middle" font-size="11" font-weight="500" fill="#6b6b7e">17</text>
+          <path d="M10,212 L10,217 L87.5,217 L87.5,212" fill="none" stroke="#a8a8b8" stroke-width="1"/>
+          <text x="48.75" y="233" text-anchor="middle" font-size="11" fill="#6b6b7e">基礎</text>
+          <path d="M93,212 L93,217 L544,217 L544,212" fill="none" stroke="#a8a8b8" stroke-width="1"/>
+          <text x="318.5" y="233" text-anchor="middle" font-size="11" fill="#6b6b7e">演進：階段 0–5</text>
+          <path d="M549.5,212 L549.5,217 L585.5,217 L585.5,212" fill="none" stroke="#a8a8b8" stroke-width="1"/>
+          <text x="567.5" y="233" text-anchor="middle" font-size="11" fill="#6b6b7e">方法</text>
+          <path d="M591,212 L591,217 L710,217 L710,212" fill="none" stroke="#a8a8b8" stroke-width="1"/>
+          <text x="650.5" y="233" text-anchor="middle" font-size="11" fill="#6b6b7e">實戰</text>
+        </g>
+      </svg>
+      <div class="diagram-caption">圖 15.0 — 演進全景圖：本堂以案例整合運用階段 0–5 的元件</div>
+    </div>
+    <p><strong>本堂定位</strong>：以四步驟演練第一個完整案例。Pastebin（貼上一段文字、取得短網址）是讀多寫少的典型服務，重點在短網址的產生方式與資料的存放位置。</p>
+
+    <section id="requirements">
+      <span class="section-eyebrow">01 — Step 1</span>
+      <h2>Step 1：use case、限制與用量估算</h2>
+      <p>Pastebin 讓使用者貼上一段文字並取得一個隨機產生的連結，其他人開啟連結即可閱讀內容。Bit.ly 屬於同一類問題，差別僅在 Bit.ly 儲存的是原始的長網址，而非一段文字，因此本堂的設計幾乎可以直接沿用。</p>
+      <p>依 Lesson 14 的 Step 1，先界定範圍，再列出限制與假設，最後把假設換算成具體用量。</p>
+
+      <h3>納入與排除的 use case</h3>
+      <table>
+        <thead>
+          <tr><th>範圍</th><th>Use case</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>納入</td><td>使用者貼上一段文字，取得隨機產生的連結；預設不過期，可選擇設定到期時間</td></tr>
+          <tr><td>納入</td><td>使用者開啟 paste 的網址，檢視內容</td></tr>
+          <tr><td>納入</td><td>使用者為匿名，不需登入</td></tr>
+          <tr><td>納入</td><td>服務追蹤頁面的造訪統計（每月造訪次數）</td></tr>
+          <tr><td>納入</td><td>服務刪除過期的 paste</td></tr>
+          <tr><td>納入</td><td>服務具備高可用性</td></tr>
+          <tr><td>排除</td><td>註冊帳號與驗證 email</td></tr>
+          <tr><td>排除</td><td>登入後編輯內容</td></tr>
+          <tr><td>排除</td><td>設定可見範圍</td></tr>
+          <tr><td>排除</td><td>自訂 shortlink</td></tr>
+        </tbody>
+      </table>
+      <p>明確列出排除項目，可避免討論途中範圍不斷擴大。以「自訂 shortlink」為例，一旦納入，就必須額外檢查使用者指定的名稱是否已被占用。</p>
+
+      <h3>限制與假設</h3>
+      <ul>
+        <li>流量分佈不均，熱門 paste 的讀取量遠高於其他 paste</li>
+        <li>開啟短網址必須快速</li>
+        <li>paste 只包含文字</li>
+        <li>造訪統計不需即時</li>
+        <li>1,000 萬名使用者；每月 1,000 萬次寫入、1 億次讀取；讀寫比 10:1</li>
+      </ul>
+
+      <h3>用量估算</h3>
+      <p>先列出每筆 paste 的大小，再換算成每月儲存量與每秒 request 數。換算基準與 Lesson 14 相同：每月約 250 萬秒。</p>
+
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-block-lang">text</span>
+          <button class="code-copy-btn" type="button">複製</button>
+        </div>
+<pre><code><span class="tk-cm"># 每筆 paste：內容 1 KB + shortlink 7 B + expiration 4 B + created_at 5 B + paste_path 255 B</span>
+每筆大小 ≈ <span class="tk-num">1.27</span> KB
+每月新增 ≈ <span class="tk-num">1.27</span> KB × <span class="tk-num">1,000</span> 萬筆 = <span class="tk-num">12.7</span> GB；<span class="tk-num">3</span> 年約 <span class="tk-num">450</span> GB、<span class="tk-num">3.6</span> 億個 shortlink
+寫入 ≈ <span class="tk-num">1,000</span> 萬 ÷ <span class="tk-num">250</span> 萬秒 ≈ 每秒 <span class="tk-num">4</span> 次
+讀取 ≈ <span class="tk-num">1</span> 億 ÷ <span class="tk-num">250</span> 萬秒 ≈ 每秒 <span class="tk-num">40</span> 次</code></pre>
+      </div>
+
+      <p>這組數字決定了後續設計的重心：寫入量極低，平均每秒僅 4 次；讀取量是寫入的 10 倍，且集中在熱門內容。設計的重點因此在於「讀取要快」，而非寫入擴展。</p>
+    </section>
+
+    <section id="high-level">
+      <span class="section-eyebrow">02 — Step 2</span>
+      <h2>Step 2：high-level design</h2>
+      <p>Step 1 的 use case 可歸納為兩條主要路徑與兩項背景工作：建立 paste（寫入）、讀取 paste（讀取），以及造訪統計與清除過期資料。寫入與讀取分別交給 Write API 與 Read API 兩組 application server，前方由作為 reverse proxy 的 web server 統一接收 request，與 Lesson 05 將 Read API、Write API 分組的做法相同。</p>
+
+      <div class="diagram">
+        <svg viewBox="0 0 720 300" xmlns="http://www.w3.org/2000/svg" aria-label="Pastebin 的 high-level design：client 經 web server 分流至 Write API 與 Read API，兩者存取 SQL database 與 object store；web server 的 log 另交由 analytics 批次統計">
+          <defs>
+            <marker id="f15-1-arrp" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+              <path d="M0,0 L10,5 L0,10 Z" fill="#7c3aed"/>
+            </marker>
+            <marker id="f15-1-arrt" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+              <path d="M0,0 L10,5 L0,10 Z" fill="#0f766e"/>
+            </marker>
+            <marker id="f15-1-arrg" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+              <path d="M0,0 L10,5 L0,10 Z" fill="#6b6b7e"/>
+            </marker>
+          </defs>
+          <g font-family="JetBrains Mono, monospace" font-size="12">
+            <!-- Client -->
+            <rect x="16" y="122" width="96" height="52" rx="10" fill="#0a0a0f"/>
+            <text x="64" y="153" text-anchor="middle" font-weight="700" fill="#fafaf8">Client</text>
+            <!-- Web Server -->
+            <rect x="150" y="114" width="136" height="68" rx="10" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.5"/>
+            <text x="218" y="143" text-anchor="middle" font-weight="700" fill="#0a0a0f">Web Server</text>
+            <text x="218" y="162" text-anchor="middle" font-size="11" fill="#6b6b7e">reverse proxy</text>
+            <!-- Write API / Read API -->
+            <rect x="330" y="56" width="128" height="56" rx="10" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.5"/>
+            <text x="394" y="81" text-anchor="middle" font-weight="700" fill="#4c1d95">Write API</text>
+            <text x="394" y="99" text-anchor="middle" font-size="11" fill="#6b6b7e">產生 shortlink</text>
+            <rect x="330" y="184" width="128" height="56" rx="10" fill="#fafaf8" stroke="#0f766e" stroke-width="1.5"/>
+            <text x="394" y="209" text-anchor="middle" font-weight="700" fill="#0f766e">Read API</text>
+            <text x="394" y="227" text-anchor="middle" font-size="11" fill="#6b6b7e">查詢並回傳本文</text>
+            <!-- 儲存 -->
+            <rect x="528" y="40" width="176" height="60" rx="10" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.5"/>
+            <text x="616" y="66" text-anchor="middle" font-weight="700" fill="#0a0a0f">SQL Database</text>
+            <text x="616" y="85" text-anchor="middle" font-size="11" fill="#6b6b7e">pastes 表（metadata）</text>
+            <rect x="528" y="128" width="176" height="60" rx="10" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.5"/>
+            <text x="616" y="154" text-anchor="middle" font-weight="700" fill="#0a0a0f">Object Store</text>
+            <text x="616" y="173" text-anchor="middle" font-size="11" fill="#6b6b7e">paste 本文</text>
+            <rect x="528" y="216" width="176" height="60" rx="10" fill="#fafaf8" stroke="#a8a8b8" stroke-width="1.5" stroke-dasharray="4 3"/>
+            <text x="616" y="242" text-anchor="middle" font-weight="700" fill="#0a0a0f">Analytics</text>
+            <text x="616" y="261" text-anchor="middle" font-size="11" fill="#6b6b7e">MapReduce 批次統計</text>
+            <!-- 箭頭 -->
+            <line x1="112" y1="148" x2="146" y2="148" stroke="#6b6b7e" stroke-width="1.8" marker-end="url(#f15-1-arrg)"/>
+            <line x1="286" y1="134" x2="326" y2="96" stroke="#7c3aed" stroke-width="1.8" marker-end="url(#f15-1-arrp)"/>
+            <line x1="286" y1="162" x2="326" y2="200" stroke="#0f766e" stroke-width="1.8" marker-end="url(#f15-1-arrt)"/>
+            <line x1="458" y1="72" x2="524" y2="66" stroke="#7c3aed" stroke-width="1.8" marker-end="url(#f15-1-arrp)"/>
+            <line x1="458" y1="98" x2="524" y2="150" stroke="#7c3aed" stroke-width="1.8" marker-end="url(#f15-1-arrp)"/>
+            <line x1="458" y1="196" x2="524" y2="90" stroke="#0f766e" stroke-width="1.8" marker-end="url(#f15-1-arrt)"/>
+            <line x1="458" y1="222" x2="524" y2="170" stroke="#0f766e" stroke-width="1.8" marker-end="url(#f15-1-arrt)"/>
+            <path d="M218,182 L218,248 L524,248" fill="none" stroke="#6b6b7e" stroke-width="1.5" stroke-dasharray="4 3" marker-end="url(#f15-1-arrg)"/>
+            <text x="372" y="264" text-anchor="middle" font-size="11" fill="#6b6b7e">web server log</text>
+            <text x="360" y="292" text-anchor="middle" font-size="11" fill="#6b6b7e">紫色 = 寫入路徑　青綠 = 讀取路徑　虛線 = 背景統計</text>
+          </g>
+        </svg>
+        <div class="diagram-caption">圖 15.1 — Pastebin 的 high-level design</div>
+      </div>
+
+      <p>資料依性質分成兩處存放：</p>
+      <ul>
+        <li><strong>SQL database</strong>：存放 <code>pastes</code> 表，記錄「shortlink → paste 存放路徑」的對應與到期設定。這張表的角色近似一張大型 hash table。</li>
+        <li><strong>Object store</strong>：存放 paste 本文（Lesson 04），不必自行管理 file server；也可改用 document store（Lesson 11）。</li>
+      </ul>
+      <p>「shortlink → 存放路徑」的查詢只依單一 key，SQL database 與 key-value store 都能承擔，兩者的取捨依 Lesson 11 的選型原則討論。primer 的解答採用 SQL database，本堂以此為準。</p>
+      <p>需求不同，儲存設計也隨之不同。Bit.ly 要保存的是原始網址，長度有限，可直接存放在資料表的欄位中，不需要 object store；Pastebin 的本文長度不定，才需要把本文與 metadata 分開存放。</p>
+
+      <table>
+        <thead>
+          <tr><th>元件</th><th>職責</th><th>對應課次</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>Web server（reverse proxy）</td><td>統一接收 request，轉送至 Write API 或 Read API</td><td>Lesson 05</td></tr>
+          <tr><td>Write API</td><td>產生 shortlink，寫入 metadata 與 paste 本文</td><td>Lesson 05、13</td></tr>
+          <tr><td>Read API</td><td>依 shortlink 查詢並回傳 paste 本文</td><td>Lesson 05、13</td></tr>
+          <tr><td>SQL database</td><td>存放 <code>pastes</code> 表（shortlink、到期設定、存放路徑）</td><td>Lesson 07、10</td></tr>
+          <tr><td>Object store</td><td>存放 paste 本文</td><td>Lesson 04</td></tr>
+          <tr><td>Analytics</td><td>批次處理 web server 的 log，產生造訪統計</td><td>Lesson 12</td></tr>
+        </tbody>
+      </table>
+
+      <div class="callout callout-info">
+        <div class="callout-icon">i</div>
+        <div class="callout-body">
+          <strong>資料庫只存「位置」，本文交給 object store</strong>
+          此做法與 Lesson 10 SQL tuning 的建議一致：避免在資料庫中存放大型 BLOB，改存取得該物件的位置。資料庫因此維持精簡，較多資料能常駐 memory，查詢也較快。
+        </div>
+      </div>
+    </section>
+
+    <section id="write-path">
+      <span class="section-eyebrow">03 — Step 3：寫入</span>
+      <h2>建立 paste 與產生短網址</h2>
+      <p>Step 3 逐一深入核心元件。寫入路徑的重點有兩項：<strong>產生不重複的 shortlink</strong>，以及<strong>把 metadata 與本文分別寫入兩個儲存位置</strong>。</p>
+
+      <h3>寫入流程</h3>
+      <div class="timeline">
+        <div class="timeline-step">
+          <div class="timeline-num">1</div>
+          <div class="timeline-content">
+            <div class="timeline-title">Client 送出建立 paste 的 request</div>
+            <div class="timeline-desc">Request 先抵達 web server（reverse proxy），再轉送給 Write API。</div>
+          </div>
+        </div>
+        <div class="timeline-step">
+          <div class="timeline-num">2</div>
+          <div class="timeline-content">
+            <div class="timeline-title">產生 shortlink 並檢查重複</div>
+            <div class="timeline-desc">Write API 產生 shortlink，查詢 SQL database 是否已有相同的值；若重複，重新產生一組。若支援自訂網址，使用者指定的名稱同樣需要檢查。</div>
+          </div>
+        </div>
+        <div class="timeline-step">
+          <div class="timeline-num">3</div>
+          <div class="timeline-content">
+            <div class="timeline-title">寫入 <code>pastes</code> 表</div>
+            <div class="timeline-desc">將 shortlink、到期設定、建立時間與存放路徑寫入 SQL database。</div>
+          </div>
+        </div>
+        <div class="timeline-step">
+          <div class="timeline-num">4</div>
+          <div class="timeline-content">
+            <div class="timeline-title">寫入 paste 本文</div>
+            <div class="timeline-desc">將 paste 本文存入 object store。</div>
+          </div>
+        </div>
+        <div class="timeline-step">
+          <div class="timeline-num">5</div>
+          <div class="timeline-content">
+            <div class="timeline-title">回傳短網址</div>
+            <div class="timeline-desc">將包含 shortlink 的網址回傳給 client。</div>
+          </div>
+        </div>
+      </div>
+
+      <h3><code>pastes</code> 表</h3>
+      <table>
+        <thead>
+          <tr><th>欄位</th><th>type</th><th>用途</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><code>shortlink</code></td><td><code>char(7)</code>，primary key</td><td>7 碼短網址；primary key 會自動建立 index 並保證唯一</td></tr>
+          <tr><td><code>expiration_length_in_minutes</code></td><td><code>int</code></td><td>到期時間長度（分鐘）</td></tr>
+          <tr><td><code>created_at</code></td><td><code>datetime</code></td><td>建立時間；另建 index，加速依時間的查詢</td></tr>
+          <tr><td><code>paste_path</code></td><td><code>varchar(255)</code></td><td>paste 本文在 object store 中的路徑</td></tr>
+        </tbody>
+      </table>
+      <p>四個欄位皆為 <code>NOT NULL</code>。shortlink 是讀取時唯一的查詢條件，設為 primary key 後，資料庫會自動建立 index 並保證唯一性。<code>created_at</code> 上的 index 讓依時間的查詢從掃描整張表變成 log-time，且 index 較容易常駐 memory：從 memory 循序讀取 1 MB 約需 250 µs，SSD 約為 4 倍，disk 約為 120 倍（Lesson 02）。</p>
+
+      <h3>產生 shortlink：MD5 + Base62</h3>
+      <p>shortlink 的產生分為三步：對「使用者的 IP 位址 + timestamp」取 MD5 hash，以 Base62 編碼，再取前 7 個字元。</p>
+
+      <div class="diagram">
+        <svg viewBox="0 0 720 140" xmlns="http://www.w3.org/2000/svg" aria-label="shortlink 的產生流程：IP 位址加 timestamp 經 MD5 得到 128-bit hash value，經 Base62 編碼成英數字串，再取前 7 碼作為 shortlink">
+          <defs>
+            <marker id="f15-2-arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+              <path d="M0,0 L10,5 L0,10 Z" fill="#7c3aed"/>
+            </marker>
+          </defs>
+          <g font-family="JetBrains Mono, monospace" font-size="12">
+            <rect x="12" y="36" width="140" height="56" rx="10" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.5"/>
+            <text x="82" y="60" text-anchor="middle" font-weight="700" fill="#0a0a0f">ip_address</text>
+            <text x="82" y="78" text-anchor="middle" fill="#6b6b7e">+ timestamp</text>
+            <line x1="152" y1="64" x2="204" y2="64" stroke="#7c3aed" stroke-width="1.8" marker-end="url(#f15-2-arr)"/>
+            <text x="180" y="54" text-anchor="middle" font-size="11" fill="#7c3aed">MD5</text>
+            <rect x="208" y="36" width="120" height="56" rx="10" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.5"/>
+            <text x="268" y="60" text-anchor="middle" font-weight="700" fill="#0a0a0f">128-bit</text>
+            <text x="268" y="78" text-anchor="middle" fill="#6b6b7e">hash value</text>
+            <line x1="328" y1="64" x2="380" y2="64" stroke="#7c3aed" stroke-width="1.8" marker-end="url(#f15-2-arr)"/>
+            <text x="356" y="54" text-anchor="middle" font-size="11" fill="#7c3aed">Base62</text>
+            <rect x="384" y="36" width="140" height="56" rx="10" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.5"/>
+            <text x="454" y="60" text-anchor="middle" font-weight="700" fill="#0a0a0f">Base62 字串</text>
+            <text x="454" y="78" text-anchor="middle" fill="#6b6b7e">[a-zA-Z0-9]</text>
+            <line x1="524" y1="64" x2="576" y2="64" stroke="#7c3aed" stroke-width="1.8" marker-end="url(#f15-2-arr)"/>
+            <text x="550" y="54" text-anchor="middle" font-size="11" fill="#7c3aed">取前 7 碼</text>
+            <rect x="580" y="36" width="128" height="56" rx="10" fill="#ede9fe" stroke="#7c3aed" stroke-width="2"/>
+            <text x="644" y="60" text-anchor="middle" font-weight="700" fill="#4c1d95">shortlink</text>
+            <text x="644" y="78" text-anchor="middle" fill="#6b6b7e">例：x7Kp2Qa</text>
+            <!-- 註記 -->
+            <text x="82" y="118" text-anchor="middle" font-size="11" fill="#6b6b7e">亦可改用隨機資料</text>
+            <text x="268" y="118" text-anchor="middle" font-size="11" fill="#6b6b7e">分佈均勻</text>
+            <text x="454" y="118" text-anchor="middle" font-size="11" fill="#6b6b7e">可直接放進 URL</text>
+            <text x="644" y="118" text-anchor="middle" font-size="11" fill="#6b6b7e">62⁷ ≈ 3.5 兆種組合</text>
+          </g>
+        </svg>
+        <div class="diagram-caption">圖 15.2 — shortlink 的產生流程</div>
+      </div>
+
+      <ul>
+        <li><strong>MD5</strong>：廣泛使用的 hash function，輸出 128-bit 的 hash value，且分佈均勻。也可改為對隨機產生的資料取 MD5。</li>
+        <li><strong>Base62</strong>：輸出只包含 <code>[a-zA-Z0-9]</code>，可直接放進 URL，不需跳脫特殊字元；編碼過程不含隨機性，同一輸入只會得到同一結果。編碼方式是反覆對 62 取餘數得出每一位字元，時間複雜度為 O(k)，k 為位數（此處為 7）。Base64 雖然常見，但多出的 <code>+</code> 與 <code>/</code> 會在 URL 中造成問題。</li>
+        <li><strong>取前 7 碼</strong>：7 碼共有 62<sup>7</sup> ≈ 3.5 兆種組合，3 年所需的 3.6 億個 shortlink 約占其萬分之一。</li>
+      </ul>
+
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-block-lang">python</span>
+          <button class="code-copy-btn" type="button">複製</button>
+        </div>
+<pre><code><span class="tk-cm"># 對 IP 位址 + timestamp 取 MD5 → Base62 編碼 → 取前 7 碼</span>
+url = <span class="tk-fn">base_encode</span>(<span class="tk-fn">md5</span>(ip_address + timestamp))[:URL_LENGTH]</code></pre>
+      </div>
+
+      <h3>API</h3>
+      <p>對外提供 REST API（Lesson 13），服務之間的呼叫則可使用 RPC。建立 paste 的 request 與 response 如下：</p>
+
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-block-lang">http</span>
+          <button class="code-copy-btn" type="button">複製</button>
+        </div>
+<pre><code><span class="tk-kw">POST</span> https://paste.example.com/api/v1/paste
+{ <span class="tk-st">"expiration_length_in_minutes"</span>: <span class="tk-st">"60"</span>, <span class="tk-st">"paste_contents"</span>: <span class="tk-st">"Hello World!"</span> }
+
+<span class="tk-cm"># response</span>
+{ <span class="tk-st">"shortlink"</span>: <span class="tk-st">"x7Kp2Qa"</span> }</code></pre>
+      </div>
+
+      <div class="callout callout-warn">
+        <div class="callout-icon">!</div>
+        <div class="callout-body">
+          <strong>截短後的 hash 可能重複</strong>
+          只保留前 7 碼後，不同的輸入仍可能得到相同的 shortlink。寫入前必須檢查是否重複：shortlink 作為 primary key，可由資料庫保證唯一性，偵測到重複時重新產生即可。
+        </div>
+      </div>
+    </section>
+
+    <section id="read-path">
+      <span class="section-eyebrow">04 — Step 3：讀取與統計</span>
+      <h2>讀取、統計與清除過期資料</h2>
+      <p>讀取路徑比寫入單純：以 shortlink 查詢 metadata，再依存放路徑取回本文。造訪統計與清除過期資料則不在 request 路徑上，改以背景批次處理。</p>
+
+      <h3>讀取 paste</h3>
+      <div class="timeline">
+        <div class="timeline-step">
+          <div class="timeline-num">1</div>
+          <div class="timeline-content">
+            <div class="timeline-title">Client 送出讀取 request</div>
+            <div class="timeline-desc">Request 經 web server 轉送給 Read API。</div>
+          </div>
+        </div>
+        <div class="timeline-step">
+          <div class="timeline-num">2</div>
+          <div class="timeline-content">
+            <div class="timeline-title">查詢 <code>pastes</code> 表</div>
+            <div class="timeline-desc">Read API 以 shortlink 查詢 SQL database。</div>
+          </div>
+        </div>
+        <div class="timeline-step">
+          <div class="timeline-num">3</div>
+          <div class="timeline-content">
+            <div class="timeline-title">取回本文或回傳錯誤</div>
+            <div class="timeline-desc">查得到時，依 <code>paste_path</code> 從 object store 取回本文並回傳；查不到時，回傳錯誤訊息。</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-block-lang">http</span>
+          <button class="code-copy-btn" type="button">複製</button>
+        </div>
+<pre><code><span class="tk-kw">GET</span> https://paste.example.com/api/v1/paste?shortlink=x7Kp2Qa
+
+<span class="tk-cm"># response</span>
+{ <span class="tk-st">"paste_contents"</span>: <span class="tk-st">"Hello World!"</span>,
+  <span class="tk-st">"created_at"</span>: <span class="tk-st">"YYYY-MM-DD HH:MM:SS"</span>,
+  <span class="tk-st">"expiration_length_in_minutes"</span>: <span class="tk-st">"60"</span> }</code></pre>
+      </div>
+
+      <h3>造訪統計：以 MapReduce 批次處理 log</h3>
+      <p>造訪統計不需即時，因此不在每次讀取時同步累加計數，而是定期對 web server 的 log 執行 MapReduce：</p>
+      <ul>
+        <li><strong>Map</strong>：逐行解析 log，取出 shortlink 與年月，每行輸出一筆 <code>((年月, shortlink), 1)</code>。</li>
+        <li><strong>Reduce</strong>：將 key 相同的值加總，得出每個 shortlink 每月的造訪次數。</li>
+      </ul>
+
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-block-lang">text</span>
+          <button class="code-copy-btn" type="button">複製</button>
+        </div>
+<pre><code><span class="tk-cm"># map 的輸出：每行 log 一筆</span>
+(2026-11, x7Kp2Qa), <span class="tk-num">1</span>
+(2026-11, x7Kp2Qa), <span class="tk-num">1</span>
+(2026-11, b9TzR4m), <span class="tk-num">1</span>
+<span class="tk-cm"># reduce 的輸出：相同 key 加總</span>
+(2026-11, x7Kp2Qa), <span class="tk-num">2</span>
+(2026-11, b9TzR4m), <span class="tk-num">1</span></code></pre>
+      </div>
+
+      <p>統計結果寫入獨立的 analytics database（Step 4 採用 data warehouse）。讀取 request 因此只需查詢，不必附帶一次寫入。</p>
+
+      <h3>清除過期的 paste</h3>
+      <p>定期掃描 SQL database，找出到期時間早於當前時間的資料，予以刪除或標記為過期。</p>
+
+      <div class="callout callout-success">
+        <div class="callout-icon">✓</div>
+        <div class="callout-body">
+          <strong>不需即時的工作，移出 request 路徑</strong>
+          造訪統計與清除過期資料都不影響使用者當下取得的結果，以背景批次處理即可。request 路徑上只保留回應使用者所必需的步驟，讀取 latency 與資料庫負載都因此降低。這與 Lesson 12 把慢操作交給 queue 與 worker 的原則一致。
+        </div>
+      </div>
+    </section>
+
+    <section id="scale">
+      <span class="section-eyebrow">05 — Step 4</span>
+      <h2>Step 4：擴展與取捨</h2>
+      <p>Step 4 依 Step 1 的限制找出瓶頸並逐一處理，過程與 Lesson 02 的循環相同：load test → profile 找出瓶頸 → 評估替代方案與取捨後處理 → 重複。每加入一個元件，都應能說明它解決哪個瓶頸，以及有哪些替代方案。</p>
+
+      <div class="diagram">
+        <svg viewBox="0 0 720 350" xmlns="http://www.w3.org/2000/svg" aria-label="Pastebin 擴展後的架構：client 經 DNS 與 load balancer 進入多台 web server，再分流至 Write API 與 Read API；寫入至 SQL write primary 與 object store，讀取先查 memory cache，cache miss 時查 SQL read replicas；web server 的 log 批次寫入 analytics DB">
+          <defs>
+            <marker id="f15-3-arrp" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+              <path d="M0,0 L10,5 L0,10 Z" fill="#7c3aed"/>
+            </marker>
+            <marker id="f15-3-arrt" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+              <path d="M0,0 L10,5 L0,10 Z" fill="#0f766e"/>
+            </marker>
+            <marker id="f15-3-arrg" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+              <path d="M0,0 L10,5 L0,10 Z" fill="#6b6b7e"/>
+            </marker>
+          </defs>
+          <g font-family="JetBrains Mono, monospace" font-size="12">
+            <!-- 左欄：DNS / Client / CDN -->
+            <rect x="14" y="36" width="90" height="40" rx="8" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.5"/>
+            <text x="59" y="61" text-anchor="middle" font-weight="700" fill="#0a0a0f">DNS</text>
+            <rect x="14" y="150" width="90" height="52" rx="10" fill="#0a0a0f"/>
+            <text x="59" y="181" text-anchor="middle" font-weight="700" fill="#fafaf8">Client</text>
+            <rect x="14" y="276" width="90" height="40" rx="8" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.5"/>
+            <text x="59" y="301" text-anchor="middle" font-weight="700" fill="#0a0a0f">CDN</text>
+            <line x1="59" y1="150" x2="59" y2="80" stroke="#6b6b7e" stroke-width="1.5" stroke-dasharray="4 3" marker-end="url(#f15-3-arrg)"/>
+            <text x="68" y="120" font-size="10.5" fill="#6b6b7e">解析網域</text>
+            <line x1="59" y1="202" x2="59" y2="272" stroke="#6b6b7e" stroke-width="1.5" stroke-dasharray="4 3" marker-end="url(#f15-3-arrg)"/>
+            <text x="68" y="244" font-size="10.5" fill="#6b6b7e">靜態資源</text>
+            <!-- Load Balancer / Web Servers -->
+            <rect x="134" y="148" width="108" height="56" rx="10" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.5"/>
+            <text x="188" y="181" text-anchor="middle" font-weight="700" fill="#0a0a0f">Load Balancer</text>
+            <rect x="262" y="144" width="118" height="64" rx="10" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.5"/>
+            <text x="321" y="170" text-anchor="middle" font-weight="700" fill="#0a0a0f">Web Servers</text>
+            <text x="321" y="189" text-anchor="middle" font-size="10.5" fill="#6b6b7e">reverse proxy ×N</text>
+            <line x1="104" y1="176" x2="130" y2="176" stroke="#6b6b7e" stroke-width="1.8" marker-end="url(#f15-3-arrg)"/>
+            <line x1="242" y1="176" x2="258" y2="176" stroke="#6b6b7e" stroke-width="1.8" marker-end="url(#f15-3-arrg)"/>
+            <!-- Write API / Read API -->
+            <rect x="404" y="54" width="118" height="58" rx="10" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.5"/>
+            <text x="463" y="79" text-anchor="middle" font-weight="700" fill="#4c1d95">Write API</text>
+            <text x="463" y="98" text-anchor="middle" font-size="10.5" fill="#6b6b7e">×N</text>
+            <rect x="404" y="214" width="118" height="58" rx="10" fill="#fafaf8" stroke="#0f766e" stroke-width="1.5"/>
+            <text x="463" y="239" text-anchor="middle" font-weight="700" fill="#0f766e">Read API</text>
+            <text x="463" y="258" text-anchor="middle" font-size="10.5" fill="#6b6b7e">×N</text>
+            <line x1="380" y1="160" x2="400" y2="102" stroke="#7c3aed" stroke-width="1.8" marker-end="url(#f15-3-arrp)"/>
+            <line x1="380" y1="192" x2="400" y2="226" stroke="#0f766e" stroke-width="1.8" marker-end="url(#f15-3-arrt)"/>
+            <!-- 右欄：儲存 -->
+            <rect x="554" y="20" width="152" height="50" rx="10" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.5"/>
+            <text x="630" y="41" text-anchor="middle" font-weight="700" fill="#0a0a0f">SQL Write Primary</text>
+            <text x="630" y="59" text-anchor="middle" font-size="10.5" fill="#6b6b7e">+ standby fail-over</text>
+            <rect x="554" y="82" width="152" height="46" rx="10" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.5"/>
+            <text x="630" y="110" text-anchor="middle" font-weight="700" fill="#0a0a0f">Object Store</text>
+            <rect x="554" y="140" width="152" height="46" rx="10" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.5"/>
+            <text x="630" y="168" text-anchor="middle" font-weight="700" fill="#0a0a0f">Memory Cache</text>
+            <rect x="554" y="198" width="152" height="50" rx="10" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.5"/>
+            <text x="630" y="219" text-anchor="middle" font-weight="700" fill="#0a0a0f">SQL Read Replicas</text>
+            <text x="630" y="237" text-anchor="middle" font-size="10.5" fill="#6b6b7e">處理 cache miss</text>
+            <rect x="554" y="270" width="152" height="50" rx="10" fill="#fafaf8" stroke="#a8a8b8" stroke-width="1.5" stroke-dasharray="4 3"/>
+            <text x="630" y="291" text-anchor="middle" font-weight="700" fill="#0a0a0f">Analytics DB</text>
+            <text x="630" y="309" text-anchor="middle" font-size="10.5" fill="#6b6b7e">data warehouse</text>
+            <!-- 寫入與讀取 -->
+            <line x1="522" y1="70" x2="550" y2="48" stroke="#7c3aed" stroke-width="1.8" marker-end="url(#f15-3-arrp)"/>
+            <line x1="522" y1="94" x2="550" y2="102" stroke="#7c3aed" stroke-width="1.8" marker-end="url(#f15-3-arrp)"/>
+            <line x1="522" y1="226" x2="550" y2="120" stroke="#0f766e" stroke-width="1.8" marker-end="url(#f15-3-arrt)"/>
+            <line x1="522" y1="236" x2="550" y2="168" stroke="#0f766e" stroke-width="1.8" marker-end="url(#f15-3-arrt)"/>
+            <line x1="522" y1="250" x2="550" y2="226" stroke="#0f766e" stroke-width="1.8" marker-end="url(#f15-3-arrt)"/>
+            <!-- replication 與 log -->
+            <path d="M706,45 L714,45 L714,223 L710,223" fill="none" stroke="#6b6b7e" stroke-width="1.5" stroke-dasharray="4 3" marker-end="url(#f15-3-arrg)"/>
+            <path d="M321,208 L321,295 L550,295" fill="none" stroke="#6b6b7e" stroke-width="1.5" stroke-dasharray="4 3" marker-end="url(#f15-3-arrg)"/>
+            <text x="436" y="288" text-anchor="middle" font-size="10.5" fill="#6b6b7e">web server log（批次）</text>
+            <text x="360" y="340" text-anchor="middle" font-size="11" fill="#6b6b7e">紫：寫入　青綠：讀取　灰虛線：log 與 replication</text>
+          </g>
+        </svg>
+        <div class="diagram-caption">圖 15.3 — Pastebin 擴展後的架構（API server 前方的 load balancer 未畫出，以保持圖面簡潔）</div>
+      </div>
+
+      <p>下表整理各項決策與其依據的數字：</p>
+      <table>
+        <thead>
+          <tr><th>需求或瓶頸</th><th>採用的做法</th><th>替代方案</th><th>依據</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>入口的單點故障與水平擴展</td><td>DNS、load balancer、多台 web server（Lesson 03、05、06）</td><td>單台 web server</td><td>任一台故障不致中斷服務，流量增加時可直接增加機器</td></tr>
+          <tr><td>靜態資源的傳輸</td><td>CDN（Lesson 04）</td><td>由 web server 直接提供</td><td>降低 web server 負載與使用者端的 latency</td></tr>
+          <tr><td>熱門 paste 的讀取</td><td>memory cache（Lesson 08）</td><td>每次讀取都查詢資料庫</td><td>平均每秒 40 次讀取、尖峰更高，且集中於熱門內容；cache 也能吸收流量尖峰</td></tr>
+          <tr><td>cache miss 的讀取</td><td>SQL read replicas（Lesson 07）</td><td>由 primary 同時承擔讀寫</td><td>replica 分擔 cache miss；前提是 replica 未被大量複寫的寫入拖慢</td></tr>
+          <tr><td>寫入</td><td>單一 SQL write primary，搭配 standby fail-over（Lesson 06、07）</td><td>federation、sharding（Lesson 10）</td><td>平均每秒 4 次寫入，單一 primary 即可承擔；尖峰明顯偏高時才需要 Lesson 10 的模式</td></tr>
+          <tr><td>paste 本文</td><td>object store（Lesson 04）</td><td>存入資料庫或 document store</td><td>每月新增 12.7 GB，object store 足以容納</td></tr>
+          <tr><td>造訪統計</td><td>以 MapReduce 處理 log，結果存入 data warehouse，如 Amazon Redshift、Google BigQuery（Lesson 10、12）</td><td>讀取時即時累加計數</td><td>統計不需即時；批次處理不增加讀取路徑的負擔</td></tr>
+        </tbody>
+      </table>
+      <p>資料量持續成長後，也可評估把部分資料移到 NoSQL：「shortlink → 存放路徑」本身就是單一 key 的查詢，適合 key-value store（Lesson 11）。</p>
+
+      <div class="callout callout-warn">
+        <div class="callout-icon">!</div>
+        <div class="callout-body">
+          <strong>不要從初始設計直接跳到最終架構</strong>
+          圖 15.3 是多輪「量測 → 找出瓶頸 → 處理」之後的結果，而非一開始就該畫出的架構。討論時應從 Step 2 的 high-level design 出發，逐輪說明遇到的瓶頸、加入的元件，以及該元件的替代方案與代價。
+        </div>
+      </div>
+
+      <div class="callout callout-tip">
+        <div class="callout-icon">i</div>
+        <div class="callout-body">
+          <strong>讓 Step 1 的數字決定需要哪些元件</strong>
+          本題平均每秒僅 4 次寫入，sharding 等寫入擴展模式並非必要；讀取每秒 40 次且集中在熱門內容，cache 的效益最高。取捨應從 Step 1 的數字推導，而非直接套用最完整的架構。
+        </div>
+      </div>
+
+      <p>Pastebin 的一次寫入只產生一筆資料。下一堂的 Twitter 則不同：一則 tweet 必須送達所有 follower 的 timeline，寫入本身成為設計的核心難題。</p>
+    </section>
+
+    <nav class="lesson-nav" aria-label="上一課/下一課">
+      <a class="lesson-nav-card lesson-nav-prev" href="system_design_14_design_method.html">
+        <div class="lesson-nav-eyebrow">← 上一課</div>
+        <div class="lesson-nav-title">Lesson 14 · 四步驟與容量估算</div>
+      </a>
+      <a class="lesson-nav-card lesson-nav-next" href="system_design_16_case_twitter.html">
+        <div class="lesson-nav-eyebrow">下一課 →</div>
+        <div class="lesson-nav-title">Lesson 16 · 案例：Twitter</div>
+      </a>
+    </nav>
+
+  </article>
+
+  <aside class="lesson-aside">
+    <div class="aside-card">
+      <div class="aside-title">17 堂課程系列 <span class="progress-pill">15 / 17</span></div>
+      <ul class="course-nav">
+        <li><a class="course-nav-item" href="system_design_01_overview.html"><span class="course-nav-num">01</span><span>全景與學習路徑</span></a></li>
+        <li><a class="course-nav-item" href="system_design_02_metrics.html"><span class="course-nav-num">02</span><span>衡量系統與瓶頸</span></a></li>
+        <li><a class="course-nav-item" href="system_design_03_single_server.html"><span class="course-nav-num">03</span><span>單機起步：DNS</span></a></li>
+        <li><a class="course-nav-item" href="system_design_04_first_split.html"><span class="course-nav-num">04</span><span>第一次拆分</span></a></li>
+        <li><a class="course-nav-item" href="system_design_05_load_balancer.html"><span class="course-nav-num">05</span><span>Load Balancer</span></a></li>
+        <li><a class="course-nav-item" href="system_design_06_availability.html"><span class="course-nav-num">06</span><span>Fail-over 與可用性</span></a></li>
+        <li><a class="course-nav-item" href="system_design_07_replication.html"><span class="course-nav-num">07</span><span>Replication 與一致性</span></a></li>
+        <li><a class="course-nav-item" href="system_design_08_cache.html"><span class="course-nav-num">08</span><span>Cache</span></a></li>
+        <li><a class="course-nav-item" href="system_design_09_autoscaling_observability.html"><span class="course-nav-num">09</span><span>Autoscaling 與 Observability</span></a></li>
+        <li><a class="course-nav-item" href="system_design_10_sharding.html"><span class="course-nav-num">10</span><span>Sharding 與 Federation</span></a></li>
+        <li><a class="course-nav-item" href="system_design_11_nosql.html"><span class="course-nav-num">11</span><span>NoSQL 與選型</span></a></li>
+        <li><a class="course-nav-item" href="system_design_12_async.html"><span class="course-nav-num">12</span><span>非同步與流量控制</span></a></li>
+        <li><a class="course-nav-item" href="system_design_13_services_communication.html"><span class="course-nav-num">13</span><span>服務拆分與通訊</span></a></li>
+        <li><a class="course-nav-item" href="system_design_14_design_method.html"><span class="course-nav-num">14</span><span>四步驟與容量估算</span></a></li>
+        <li><a class="course-nav-item current" href="system_design_15_case_pastebin.html"><span class="course-nav-num">15</span><span>案例：Pastebin</span></a></li>
+        <li><a class="course-nav-item" href="system_design_16_case_twitter.html"><span class="course-nav-num">16</span><span>案例：Twitter</span></a></li>
+        <li><a class="course-nav-item" href="system_design_17_case_web_crawler.html"><span class="course-nav-num">17</span><span>案例：Web Crawler</span></a></li>
+      </ul>
+    </div>
+  </aside>
+</main>
+
+<footer class="lesson-footer">
+  Jason 的系統設計課程系列 · Lesson 15<br>
+  內容改編自 <a class="inline-link" href="https://github.com/donnemartin/system-design-primer" target="_blank" rel="noopener">The System Design Primer</a>（Donne Martin，<a class="inline-link" href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>），已依本系列主線重新編排並改寫
+</footer>
+
+<script src="../_shared.js"></script>
+</body>
+</html>

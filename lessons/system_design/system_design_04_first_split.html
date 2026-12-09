@@ -1,0 +1,515 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Lesson 04｜第一次拆分：獨立資料庫、Object Storage 與 CDN — 系統設計課程</title>
+<meta name="description" content="階段 1（Users+）：將資料庫移到獨立機器並以 VPC 的 public／private subnet 隔離、靜態內容改存 object storage，以及 CDN 的 push 與 pull 兩種模式與 TTL 的取捨。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;500;600;700;800&family=Noto+Sans+TC:wght@300;400;500;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../_shared.css">
+</head>
+<body>
+<div class="reading-progress"></div>
+
+<header class="lesson-hero">
+  <div class="hero-inner">
+    <a class="hero-back" href="../../index.html">← 回到文章入口</a>
+    <div class="hero-eyebrow">Lesson 04 · 演進篇 · 階段 1</div>
+    <h1 class="hero-title">第一次拆分：<span>資料庫、Object Storage 與 CDN</span></h1>
+    <p class="hero-desc">將單機上性質不同的負載拆開：資料庫移到獨立機器並以 private subnet 隔離，靜態內容交給 object storage，再由 CDN 把內容送到使用者附近。<strong>本堂的核心是讓每個元件可以獨立擴展，這也是後續各階段擴展的基礎。</strong></p>
+    <div class="hero-badges">
+      <span class="hero-badge"><span class="dot"></span>第 4 / 17 堂</span>
+      <span class="hero-badge"><span class="dot"></span>約 15 分鐘</span>
+      <span class="hero-badge"><span class="dot"></span>初階</span>
+    </div>
+  </div>
+</header>
+
+<nav class="sticky-nav">
+  <div class="sticky-nav-inner">
+    <span class="toc-label">章節</span>
+    <ul class="toc-list">
+      <li><a class="toc-link" href="#why-split">為什麼要拆</a></li>
+      <li><a class="toc-link" href="#separate-db">獨立資料庫</a></li>
+      <li><a class="toc-link" href="#object-storage">Object Storage</a></li>
+      <li><a class="toc-link" href="#cdn">CDN</a></li>
+    </ul>
+  </div>
+</nav>
+
+<main class="lesson-main">
+  <article class="lesson-article">
+
+    <div class="diagram">
+      <svg viewBox="0 0 720 250" xmlns="http://www.w3.org/2000/svg" aria-label="演進全景圖：服務演進六個階段與 17 堂兩週學習路徑，紫色標示本堂位置">
+        <defs>
+          <marker id="pano04-arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+            <path d="M0,0 L10,5 L0,10 Z" fill="#a8a8b8"/>
+          </marker>
+        </defs>
+        <g font-family="JetBrains Mono, monospace">
+          <text x="360" y="24" text-anchor="middle" font-family="Syne, sans-serif" font-size="17" font-weight="700" fill="#0a0a0f">演進全景圖</text>
+          <text x="360" y="44" text-anchor="middle" font-size="11" fill="#6b6b7e">上排：服務演進的六個階段　下排：17 堂兩週學習路徑（紫色 = 本堂）</text>
+          <!-- 上排：六個演進階段 -->
+          <rect x="8" y="60" width="100" height="86" rx="10" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.5"/>
+          <text x="58" y="80" text-anchor="middle" font-size="11" fill="#6b6b7e">階段 0</text>
+          <text x="58" y="102" text-anchor="middle" font-size="14" font-weight="700" fill="#0a0a0f">單機起步</text>
+          <text x="58" y="121" text-anchor="middle" font-size="10.5" fill="#6b6b7e">Single box</text>
+          <text x="58" y="137" text-anchor="middle" font-size="10.5" font-weight="400" fill="#6b6b7e">L03</text>
+          <line x1="111" y1="103" x2="124" y2="103" stroke="#a8a8b8" stroke-width="1.5" marker-end="url(#pano04-arr)"/>
+          <rect x="127" y="60" width="100" height="86" rx="10" fill="#ede9fe" stroke="#7c3aed" stroke-width="2"/>
+          <text x="177" y="80" text-anchor="middle" font-size="11" fill="#7c3aed">階段 1</text>
+          <text x="177" y="102" text-anchor="middle" font-size="14" font-weight="700" fill="#4c1d95">第一次拆分</text>
+          <text x="177" y="121" text-anchor="middle" font-size="10.5" fill="#6b6b7e">Users+</text>
+          <text x="177" y="137" text-anchor="middle" font-size="10.5" font-weight="700" fill="#7c3aed">L04</text>
+          <line x1="230" y1="103" x2="243" y2="103" stroke="#a8a8b8" stroke-width="1.5" marker-end="url(#pano04-arr)"/>
+          <rect x="246" y="60" width="100" height="86" rx="10" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.5"/>
+          <text x="296" y="80" text-anchor="middle" font-size="11" fill="#6b6b7e">階段 2</text>
+          <text x="296" y="102" text-anchor="middle" font-size="14" font-weight="700" fill="#0a0a0f">水平擴展</text>
+          <text x="296" y="121" text-anchor="middle" font-size="10.5" fill="#6b6b7e">Users++</text>
+          <text x="296" y="137" text-anchor="middle" font-size="10.5" font-weight="400" fill="#6b6b7e">L05–L06</text>
+          <line x1="349" y1="103" x2="362" y2="103" stroke="#a8a8b8" stroke-width="1.5" marker-end="url(#pano04-arr)"/>
+          <rect x="365" y="60" width="100" height="86" rx="10" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.5"/>
+          <text x="415" y="80" text-anchor="middle" font-size="11" fill="#6b6b7e">階段 3</text>
+          <text x="415" y="102" text-anchor="middle" font-size="14" font-weight="700" fill="#0a0a0f">讀取擴展</text>
+          <text x="415" y="121" text-anchor="middle" font-size="10.5" fill="#6b6b7e">Users+++</text>
+          <text x="415" y="137" text-anchor="middle" font-size="10.5" font-weight="400" fill="#6b6b7e">L07–L08</text>
+          <line x1="468" y1="103" x2="481" y2="103" stroke="#a8a8b8" stroke-width="1.5" marker-end="url(#pano04-arr)"/>
+          <rect x="484" y="60" width="100" height="86" rx="10" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.5"/>
+          <text x="534" y="80" text-anchor="middle" font-size="11" fill="#6b6b7e">階段 4</text>
+          <text x="534" y="102" text-anchor="middle" font-size="14" font-weight="700" fill="#0a0a0f">自動擴展</text>
+          <text x="534" y="121" text-anchor="middle" font-size="10.5" fill="#6b6b7e">Users++++</text>
+          <text x="534" y="137" text-anchor="middle" font-size="10.5" font-weight="400" fill="#6b6b7e">L09</text>
+          <line x1="587" y1="103" x2="600" y2="103" stroke="#a8a8b8" stroke-width="1.5" marker-end="url(#pano04-arr)"/>
+          <rect x="603" y="60" width="100" height="86" rx="10" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.5"/>
+          <text x="653" y="80" text-anchor="middle" font-size="11" fill="#6b6b7e">階段 5</text>
+          <text x="653" y="102" text-anchor="middle" font-size="14" font-weight="700" fill="#0a0a0f">深度拆分</text>
+          <text x="653" y="121" text-anchor="middle" font-size="10.5" fill="#6b6b7e">Users+++++</text>
+          <text x="653" y="137" text-anchor="middle" font-size="10.5" font-weight="400" fill="#6b6b7e">L10–L13</text>
+          <!-- 下排：17 堂學習路徑 -->
+          <text x="235.5" y="167" text-anchor="middle" font-size="10.5" fill="#6b6b7e">第一週（Day 1–7）</text>
+          <text x="588.25" y="167" text-anchor="middle" font-size="10.5" fill="#6b6b7e">第二週（Day 8–14）</text>
+          <line x1="463.75" y1="156" x2="463.75" y2="208" stroke="#d4d3cc" stroke-width="1" stroke-dasharray="3 3"/>
+          <rect x="10" y="176" width="36" height="28" rx="6" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+          <text x="28" y="194.5" text-anchor="middle" font-size="11" font-weight="500" fill="#6b6b7e">01</text>
+          <rect x="51.5" y="176" width="36" height="28" rx="6" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+          <text x="69.5" y="194.5" text-anchor="middle" font-size="11" font-weight="500" fill="#6b6b7e">02</text>
+          <rect x="93" y="176" width="36" height="28" rx="6" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+          <text x="111" y="194.5" text-anchor="middle" font-size="11" font-weight="500" fill="#6b6b7e">03</text>
+          <rect x="134.5" y="176" width="36" height="28" rx="6" fill="#7c3aed" stroke="#7c3aed" stroke-width="1.2"/>
+          <text x="152.5" y="194.5" text-anchor="middle" font-size="11" font-weight="700" fill="#ffffff">04</text>
+          <rect x="176" y="176" width="36" height="28" rx="6" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+          <text x="194" y="194.5" text-anchor="middle" font-size="11" font-weight="500" fill="#6b6b7e">05</text>
+          <rect x="217.5" y="176" width="36" height="28" rx="6" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+          <text x="235.5" y="194.5" text-anchor="middle" font-size="11" font-weight="500" fill="#6b6b7e">06</text>
+          <rect x="259" y="176" width="36" height="28" rx="6" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+          <text x="277" y="194.5" text-anchor="middle" font-size="11" font-weight="500" fill="#6b6b7e">07</text>
+          <rect x="300.5" y="176" width="36" height="28" rx="6" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+          <text x="318.5" y="194.5" text-anchor="middle" font-size="11" font-weight="500" fill="#6b6b7e">08</text>
+          <rect x="342" y="176" width="36" height="28" rx="6" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+          <text x="360" y="194.5" text-anchor="middle" font-size="11" font-weight="500" fill="#6b6b7e">09</text>
+          <rect x="383.5" y="176" width="36" height="28" rx="6" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+          <text x="401.5" y="194.5" text-anchor="middle" font-size="11" font-weight="500" fill="#6b6b7e">10</text>
+          <rect x="425" y="176" width="36" height="28" rx="6" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+          <text x="443" y="194.5" text-anchor="middle" font-size="11" font-weight="500" fill="#6b6b7e">11</text>
+          <rect x="466.5" y="176" width="36" height="28" rx="6" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+          <text x="484.5" y="194.5" text-anchor="middle" font-size="11" font-weight="500" fill="#6b6b7e">12</text>
+          <rect x="508" y="176" width="36" height="28" rx="6" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+          <text x="526" y="194.5" text-anchor="middle" font-size="11" font-weight="500" fill="#6b6b7e">13</text>
+          <rect x="549.5" y="176" width="36" height="28" rx="6" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+          <text x="567.5" y="194.5" text-anchor="middle" font-size="11" font-weight="500" fill="#6b6b7e">14</text>
+          <rect x="591" y="176" width="36" height="28" rx="6" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+          <text x="609" y="194.5" text-anchor="middle" font-size="11" font-weight="500" fill="#6b6b7e">15</text>
+          <rect x="632.5" y="176" width="36" height="28" rx="6" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+          <text x="650.5" y="194.5" text-anchor="middle" font-size="11" font-weight="500" fill="#6b6b7e">16</text>
+          <rect x="674" y="176" width="36" height="28" rx="6" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+          <text x="692" y="194.5" text-anchor="middle" font-size="11" font-weight="500" fill="#6b6b7e">17</text>
+          <path d="M10,212 L10,217 L87.5,217 L87.5,212" fill="none" stroke="#a8a8b8" stroke-width="1"/>
+          <text x="48.75" y="233" text-anchor="middle" font-size="11" fill="#6b6b7e">基礎</text>
+          <path d="M93,212 L93,217 L544,217 L544,212" fill="none" stroke="#a8a8b8" stroke-width="1"/>
+          <text x="318.5" y="233" text-anchor="middle" font-size="11" fill="#6b6b7e">演進：階段 0–5</text>
+          <path d="M549.5,212 L549.5,217 L585.5,217 L585.5,212" fill="none" stroke="#a8a8b8" stroke-width="1"/>
+          <text x="567.5" y="233" text-anchor="middle" font-size="11" fill="#6b6b7e">方法</text>
+          <path d="M591,212 L591,217 L710,217 L710,212" fill="none" stroke="#a8a8b8" stroke-width="1"/>
+          <text x="650.5" y="233" text-anchor="middle" font-size="11" fill="#6b6b7e">實戰</text>
+        </g>
+      </svg>
+      <div class="diagram-caption">圖 4.0 — 演進全景圖：本堂位於階段 1「第一次拆分」（primer：Users+）</div>
+    </div>
+    <p><strong>本堂瓶頸</strong>：使用者成長到約 1 萬人，web server 與資料庫在同一台機器上互搶 CPU 與 memory，兩者無法各自擴展；使用者上傳的照片也占用 web server 的磁碟與頻寬。</p>
+
+    <section id="why-split">
+      <span class="section-eyebrow">01 — 為什麼要拆</span>
+      <h2>資源互搶與無法獨立擴展</h2>
+      <p><a class="inline-link" href="system_design_03_single_server.html">Lesson 03</a> 以 vertical scaling 因應單機階段的成長。使用者增加到約 1 萬人（平均約 40 rps、尖峰約 100 rps）後，量測結果指向兩個問題：資料庫占用的 CPU 與 memory 持續上升，使用者上傳的照片也逐漸占滿磁碟。繼續升級機器的成本越來越高，而且資料庫與 web server 只能一起升級，無法依各自的需求擴展。</p>
+      <p>問題的根源在於同一台機器上混合了三種性質不同的負載，各自消耗不同的資源，也隨不同的因素成長：</p>
+
+      <table>
+        <thead>
+          <tr><th>負載</th><th>主要消耗的資源</th><th>成長的驅動因素</th><th>拆分後的去處</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>Web server（處理 request）</td><td>CPU、memory</td><td>request 數</td><td>留在原機器</td></tr>
+          <tr><td>資料庫</td><td>CPU、memory、disk I/O</td><td>資料量與查詢數</td><td>獨立機器（managed database）</td></tr>
+          <tr><td>靜態內容（照片、JS、CSS）</td><td>磁碟空間、網路頻寬</td><td>上傳量與瀏覽量</td><td>object storage，再加上 CDN</td></tr>
+        </tbody>
+      </table>
+
+      <p>拆分的目標是減輕單機的負載，並讓每個元件可以獨立擴展。primer 在此階段提出兩個動作：把靜態內容移到 object storage，把資料庫移到獨立的機器。兩者不一定要同時進行，應依 <a class="inline-link" href="system_design_02_metrics.html">Lesson 02</a> 的量測結果決定先處理哪一個。拆分同時帶來三項代價：</p>
+      <ul>
+        <li><strong>複雜度增加</strong>：web server 的程式與設定需改為連線到 object storage 與獨立的資料庫。</li>
+        <li><strong>安全範圍擴大</strong>：每個新元件都需要額外的安全措施（下一節的 private subnet）。</li>
+        <li><strong>雲端費用可能增加</strong>：但應與自行管理同等系統所需的人力與硬體成本一併比較。</li>
+      </ul>
+    </section>
+
+    <section id="separate-db">
+      <span class="section-eyebrow">02 — 獨立資料庫</span>
+      <h2>資料庫移到獨立機器</h2>
+      <p>資料庫移出後，web server 改以網路 connection 存取資料庫。兩台機器的規格可以依各自的負載選擇與升級：web server 偏重 CPU，資料庫偏重 memory 與 disk I/O。</p>
+      <p>primer 建議使用 managed database（AWS RDS、Azure Database for MySQL、Google Cloud SQL），由雲端供應商負責安裝、備份、修補與規格調整。其主要特性如下：</p>
+      <ul>
+        <li><strong>管理與擴展較簡單</strong>：日常維運交由供應商處理，調整規格不必自行搬遷整台機器。</li>
+        <li><strong>支援多個 availability zone</strong>：可在不同的資料中心保留備援，細節見 <a class="inline-link" href="system_design_06_availability.html">Lesson 06</a>。</li>
+        <li><strong>Encryption at rest</strong>：儲存在磁碟上的資料以加密形式保存。</li>
+      </ul>
+      <p>是否採用 managed database，本身也是一個取捨。primer 提醒雲端費用可能增加，但應與自行管理同等系統的成本一併比較：</p>
+      <table>
+        <thead>
+          <tr><th>項目</th><th>自行架設（在 VM 上安裝 MySQL）</th><th>Managed database</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>安裝、修補、備份</td><td>自行處理</td><td>由供應商處理</td></tr>
+          <tr><td>跨 availability zone 的備援</td><td>自行設計與設定</td><td>以設定選項啟用</td></tr>
+          <tr><td>費用結構</td><td>機器費用，加上維運所需的人力</td><td>服務費用通常較高，維運人力較少</td></tr>
+          <tr><td>可調整的範圍</td><td>完整掌控版本與設定</td><td>受限於供應商提供的選項</td></tr>
+        </tbody>
+      </table>
+
+      <h3>以 VPC 隔離：public subnet 與 private subnet</h3>
+      <p>資料庫成為獨立的網路節點後，必須確保網際網路無法直接連入。primer 的做法是使用 Virtual Private Cloud（VPC），把網路切成兩種 subnet，並要求資料在傳輸中（in transit）與儲存時（at rest）皆加密：</p>
+      <ul>
+        <li><strong>public subnet</strong>：放置 web server，可以收發來自網際網路的流量。</li>
+        <li><strong>private subnet</strong>：放置其餘所有元件（此階段為資料庫），外部無法存取。</li>
+        <li>每個元件只對白名單 IP 開放必要的 port；後續新增的元件一律沿用此模式。</li>
+      </ul>
+
+      <div class="diagram">
+        <svg viewBox="0 0 720 320" xmlns="http://www.w3.org/2000/svg" aria-label="拆分後的網路配置：VPC 內的 public subnet 放置 web server，private subnet 放置資料庫；client 經 443 連到 web server，web server 經 3306 連到資料庫，網際網路無法直接連到資料庫">
+          <defs>
+            <marker id="f4-1-arrP" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto">
+              <path d="M0,0 L10,5 L0,10 Z" fill="#7c3aed"/>
+            </marker>
+            <marker id="f4-1-arrT" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto">
+              <path d="M0,0 L10,5 L0,10 Z" fill="#0f766e"/>
+            </marker>
+          </defs>
+          <g font-family="JetBrains Mono, monospace" font-size="12">
+            <text x="360" y="24" text-anchor="middle" font-family="Syne, sans-serif" font-size="15" font-weight="700" fill="#0a0a0f">拆分後的網路配置</text>
+            <text x="360" y="44" text-anchor="middle" font-size="11" fill="#6b6b7e">web server 位於 public subnet，資料庫位於 private subnet</text>
+            <!-- Client -->
+            <rect x="12" y="145" width="110" height="60" rx="10" fill="#0a0a0f"/>
+            <text x="67" y="170" text-anchor="middle" font-size="13" font-weight="700" fill="#fafaf8">Client</text>
+            <text x="67" y="190" text-anchor="middle" font-size="11" fill="#a8a8b8">瀏覽器／App</text>
+            <!-- VPC -->
+            <rect x="160" y="62" width="548" height="222" rx="14" fill="none" stroke="#a8a8b8" stroke-width="1.5" stroke-dasharray="5 4"/>
+            <text x="176" y="80" font-size="11" fill="#6b6b7e">VPC 10.0.0.0/16</text>
+            <!-- public subnet -->
+            <rect x="178" y="92" width="236" height="168" rx="12" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.5"/>
+            <text x="296" y="114" text-anchor="middle" font-size="11" fill="#4c1d95">public subnet 10.0.1.0/24</text>
+            <rect x="206" y="135" width="180" height="80" rx="10" fill="#fafaf8" stroke="#7c3aed" stroke-width="1.5"/>
+            <text x="296" y="160" text-anchor="middle" font-size="13" font-weight="700" fill="#0a0a0f">Web Server</text>
+            <text x="296" y="180" text-anchor="middle" font-size="11" fill="#6b6b7e">public 203.0.113.10</text>
+            <text x="296" y="198" text-anchor="middle" font-size="11" fill="#6b6b7e">private 10.0.1.10</text>
+            <!-- private subnet -->
+            <rect x="446" y="92" width="244" height="168" rx="12" fill="#fafaf8" stroke="#0f766e" stroke-width="1.5"/>
+            <text x="568" y="114" text-anchor="middle" font-size="11" fill="#0f766e">private subnet 10.0.2.0/24</text>
+            <rect x="478" y="135" width="180" height="80" rx="10" fill="#fafaf8" stroke="#0f766e" stroke-width="1.5"/>
+            <text x="568" y="160" text-anchor="middle" font-size="13" font-weight="700" fill="#0a0a0f">Database</text>
+            <text x="568" y="180" text-anchor="middle" font-size="11" fill="#6b6b7e">managed database</text>
+            <text x="568" y="198" text-anchor="middle" font-size="11" fill="#6b6b7e">10.0.2.20:3306</text>
+            <!-- 允許的連線 -->
+            <line x1="122" y1="175" x2="204" y2="175" stroke="#7c3aed" stroke-width="1.8" marker-end="url(#f4-1-arrP)"/>
+            <text x="141" y="166" text-anchor="middle" font-size="11" fill="#7c3aed">443</text>
+            <line x1="386" y1="175" x2="476" y2="175" stroke="#0f766e" stroke-width="1.8" marker-end="url(#f4-1-arrT)"/>
+            <text x="431" y="166" text-anchor="middle" font-size="11" fill="#0f766e">3306</text>
+            <!-- 被拒絕的連線 -->
+            <path d="M67,205 V300 H568 V277" fill="none" stroke="#ff3d1f" stroke-width="1.5" stroke-dasharray="4 3"/>
+            <text x="568" y="275" text-anchor="middle" font-size="15" font-weight="700" fill="#ff3d1f">✗</text>
+            <text x="318" y="316" text-anchor="middle" font-size="11" fill="#ff3d1f">網際網路無法直接連到 private subnet 中的資料庫</text>
+          </g>
+        </svg>
+        <div class="diagram-caption">圖 4.1 — 拆分後的網路配置：資料庫位於 private subnet，只接受來自 web server 的 connection</div>
+      </div>
+
+      <p>以 example-app 為例，兩台機器的存取規則如下：</p>
+      <table>
+        <thead>
+          <tr><th>元件</th><th>所在 subnet</th><th>開放的 port</th><th>允許的來源</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>Web server</td><td>public（10.0.1.0/24）</td><td>443（HTTPS）、80（HTTP）</td><td>網際網路</td></tr>
+          <tr><td>Web server</td><td>public（10.0.1.0/24）</td><td>22（SSH）</td><td>管理用的白名單 IP</td></tr>
+          <tr><td>資料庫</td><td>private（10.0.2.0/24）</td><td>3306（MySQL）</td><td>僅 web server（10.0.1.10）</td></tr>
+        </tbody>
+      </table>
+
+      <p>拆分後，web server 設定中的資料庫位址也需同步修改，這正是前一節「web server 需改為連線到新元件」的具體內容：</p>
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-block-lang">env</span>
+          <button class="code-copy-btn" type="button">複製</button>
+        </div>
+<pre><code><span class="tk-cm"># 拆分前：資料庫與 web server 位於同一台機器</span>
+DB_HOST=<span class="tk-st">127.0.0.1</span>
+<span class="tk-cm"># 拆分後：指向 private subnet 中的資料庫</span>
+DB_HOST=<span class="tk-st">10.0.2.20</span></code></pre>
+      </div>
+
+      <div class="callout callout-danger">
+        <div class="callout-icon">!</div>
+        <div class="callout-body">
+          <strong>資料庫不應暴露於網際網路</strong>
+          資料庫一旦擁有可從網際網路直接連入的位址，任何掃描到該 port 的來源都能嘗試登入或利用漏洞，而外洩的資料無法收回。資料庫應一律放在 private subnet，只接受 web server 等特定來源的 connection。
+        </div>
+      </div>
+    </section>
+
+    <section id="object-storage">
+      <span class="section-eyebrow">03 — Object Storage</span>
+      <h2>靜態內容移到 object storage</h2>
+      <p>靜態內容是指對每位使用者都相同、不必經過 application 邏輯即可回應的檔案。primer 列出的範圍包括使用者上傳的檔案、JS、CSS、圖片與影片；在 example-app 中，占比最大的是使用者上傳的照片。</p>
+      <p>這類檔案適合交給 object storage（AWS S3、Azure Blob Storage、Google Cloud Storage）保存。Object storage 以 key 存取整個檔案（object），容量隨用量增長，不需預先規劃磁碟。primer 指出的兩項特性：</p>
+      <ul>
+        <li><strong>高擴展性與高可靠性</strong>：儲存容量與下載流量由服務本身承擔，不占用 web server 的資源。</li>
+        <li><strong>Server-side encryption</strong>：檔案在 object storage 端以加密形式保存。</li>
+      </ul>
+
+      <h3>Request 路徑的變化</h3>
+      <p>移到 object storage 之後，照片的上傳與讀取路徑如下：</p>
+
+      <div class="diagram">
+        <svg viewBox="0 0 720 290" xmlns="http://www.w3.org/2000/svg" aria-label="照片的上傳與讀取路徑：上傳時 web server 將照片寫入 object storage，並在資料庫記錄 photo_url；讀取時 web server 只回傳 photo_url，瀏覽器再直接向 object storage 下載照片">
+          <defs>
+            <marker id="f4-2-arrP" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto">
+              <path d="M0,0 L10,5 L0,10 Z" fill="#7c3aed"/>
+            </marker>
+            <marker id="f4-2-arrR" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto">
+              <path d="M0,0 L10,5 L0,10 Z" fill="#ff3d1f"/>
+            </marker>
+          </defs>
+          <g font-family="JetBrains Mono, monospace" font-size="12">
+            <text x="360" y="24" text-anchor="middle" font-family="Syne, sans-serif" font-size="15" font-weight="700" fill="#0a0a0f">照片的上傳與讀取路徑</text>
+            <text x="360" y="44" text-anchor="middle" font-size="11" fill="#6b6b7e">紫色 = 上傳；橘色 = 讀取</text>
+            <!-- Client -->
+            <rect x="20" y="120" width="120" height="70" rx="10" fill="#0a0a0f"/>
+            <text x="80" y="150" text-anchor="middle" font-size="13" font-weight="700" fill="#fafaf8">Client</text>
+            <text x="80" y="170" text-anchor="middle" font-size="11" fill="#a8a8b8">瀏覽器／App</text>
+            <!-- Web Server -->
+            <rect x="270" y="120" width="170" height="70" rx="10" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.5"/>
+            <text x="355" y="150" text-anchor="middle" font-size="13" font-weight="700" fill="#0a0a0f">Web Server</text>
+            <text x="355" y="170" text-anchor="middle" font-size="11" fill="#6b6b7e">處理 request</text>
+            <!-- Object Storage -->
+            <rect x="550" y="70" width="150" height="70" rx="10" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.5"/>
+            <text x="625" y="100" text-anchor="middle" font-size="13" font-weight="700" fill="#4c1d95">Object Storage</text>
+            <text x="625" y="120" text-anchor="middle" font-size="11" fill="#6b6b7e">照片本體</text>
+            <!-- Database -->
+            <rect x="550" y="200" width="150" height="70" rx="10" fill="#fafaf8" stroke="#0f766e" stroke-width="1.5"/>
+            <text x="625" y="230" text-anchor="middle" font-size="13" font-weight="700" fill="#0a0a0f">Database</text>
+            <text x="625" y="250" text-anchor="middle" font-size="11" fill="#6b6b7e">貼文與 photo_url</text>
+            <!-- 上傳（紫） -->
+            <line x1="140" y1="140" x2="268" y2="140" stroke="#7c3aed" stroke-width="1.8" marker-end="url(#f4-2-arrP)"/>
+            <text x="204" y="132" text-anchor="middle" font-size="11" fill="#7c3aed">① 上傳照片</text>
+            <line x1="440" y1="135" x2="548" y2="108" stroke="#7c3aed" stroke-width="1.8" marker-end="url(#f4-2-arrP)"/>
+            <text x="476" y="108" text-anchor="middle" font-size="11" fill="#7c3aed">② 存入照片</text>
+            <line x1="440" y1="175" x2="548" y2="222" stroke="#7c3aed" stroke-width="1.8" marker-end="url(#f4-2-arrP)"/>
+            <text x="470" y="224" text-anchor="middle" font-size="11" fill="#7c3aed">③ 寫入 photo_url</text>
+            <!-- 讀取（橘） -->
+            <line x1="140" y1="170" x2="268" y2="170" stroke="#ff3d1f" stroke-width="1.8" marker-end="url(#f4-2-arrR)"/>
+            <text x="204" y="188" text-anchor="middle" font-size="11" fill="#ff3d1f">④ 取得貼文</text>
+            <path d="M80,118 V88 H548" fill="none" stroke="#ff3d1f" stroke-width="1.8" marker-end="url(#f4-2-arrR)"/>
+            <text x="314" y="80" text-anchor="middle" font-size="11" fill="#ff3d1f">⑤ 依 photo_url 直接下載照片，不經過 web server</text>
+          </g>
+        </svg>
+        <div class="diagram-caption">圖 4.2 — 照片的上傳與讀取路徑：資料庫只存 photo_url，照片由 object storage 直接提供給瀏覽器</div>
+      </div>
+
+      <ol>
+        <li><strong>上傳</strong>：web server 收到照片後寫入 object storage，資料庫只記錄貼文內容與照片的 URL（<code>photo_url</code>）。</li>
+        <li><strong>讀取</strong>：web server 回傳的 response 只包含 <code>photo_url</code>；瀏覽器再依此 URL 直接向 object storage 下載照片，照片的流量不再經過 web server。</li>
+      </ol>
+
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-block-lang">json — 讀取貼文的 response</span>
+          <button class="code-copy-btn" type="button">複製</button>
+        </div>
+<pre><code>{
+  <span class="tk-st">"post_id"</span>: <span class="tk-num">42</span>,
+  <span class="tk-st">"caption"</span>: <span class="tk-st">"週末的海邊"</span>,
+  <span class="tk-st">"photo_url"</span>: <span class="tk-st">"https://static.example.com/p/42.jpg"</span>
+}</code></pre>
+      </div>
+
+      <p>如此一來，web server 的磁碟與頻寬不再隨照片數量成長；資料庫中的每筆貼文也只增加約 1 KB 的文字與 URL，符合 example-app「每次寫入約 1 KB、照片本體另存」的假設。</p>
+      <p>照片不留在 web server 的本機磁碟，還為下一階段預先排除了一個障礙：下一堂要把 web server 擴充為多台，若照片只存在其中一台的磁碟上，其餘機器就無法提供這張照片。primer 將這類「server 保存了使用者資料」的情況，列為水平擴展必須先解決的問題（見 Lesson 05 的 stateless）。</p>
+
+      <div class="callout callout-success">
+        <div class="callout-icon">✓</div>
+        <div class="callout-body">
+          <strong>資料庫只存檔案的位置，不存檔案本體</strong>
+          primer 在 SQL tuning 的建議中也提到：避免在資料庫中存放大型 BLOB，改為儲存取得該 object 的位置（SQL tuning 見 <a class="inline-link" href="system_design_10_sharding.html">Lesson 10</a>）。檔案交給 object storage、資料庫只存 URL，兩者即可各自擴展。
+        </div>
+      </div>
+    </section>
+
+    <section id="cdn">
+      <span class="section-eyebrow">04 — CDN</span>
+      <h2>CDN：把內容放到使用者附近</h2>
+      <p>照片移到 object storage 之後，距離仍是一個問題：object storage 位於單一地區，遠方的使用者每次下載都要跨越長距離的網路。依 Lesson 02 的 latency numbers，一次跨洲的 round trip 約 150 ms。</p>
+      <p>Content delivery network（CDN）是分散在全球各地的 proxy server 網路，從離使用者較近的位置提供內容。一般用於 HTML／CSS／JS、照片、影片等靜態檔案，部分 CDN（例如 Amazon CloudFront）也支援動態內容。使用者該連到哪一台 CDN server，由網站的 DNS 解析結果決定：DNS 依使用者所在的位置回傳較近的 CDN server 位址，概念上類似 Lesson 03 介紹的 geolocation-based routing。CDN 從兩個方面提升效能：</p>
+      <ul>
+        <li><strong>距離更近</strong>：使用者從附近的資料中心取得內容，latency 隨之降低。</li>
+        <li><strong>減輕 origin 的負載</strong>：CDN 已回應的 request，不必再由 origin（此處為 object storage）處理。</li>
+      </ul>
+      <p>primer 將 CDN 安排在下一個階段（Users++）才加入；本系列與 object storage 一併說明，因為兩者處理的是同一批靜態內容。</p>
+
+      <h3>Push CDN 與 Pull CDN</h3>
+      <p>兩者的差異在於「內容如何進入 CDN」：</p>
+      <table>
+        <thead>
+          <tr><th>項目</th><th>Push CDN</th><th>Pull CDN</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>內容如何進入 CDN</td><td>內容變動時，由服務端主動上傳到 CDN</td><td>第一位使用者請求時，CDN 才向 origin 取回</td></tr>
+          <tr><td>第一次 request</td><td>內容已在 CDN 上</td><td>較慢，需先回源取檔</td></tr>
+          <tr><td>過期與更新</td><td>由服務端設定何時過期、何時更新</td><td>由 TTL 決定在 CDN 上保留多久</td></tr>
+          <tr><td>CDN 儲存量</td><td>最大：所有內容都放在 CDN</td><td>最小：只保留近期被請求的內容</td></tr>
+          <tr><td>流量</td><td>只在新增或變更時上傳，流量最少</td><td>檔案到期後即使未變更也會重新回源，可能產生多餘流量</td></tr>
+          <tr><td>適合的網站</td><td>流量小，或內容不常更新</td><td>流量大，流量分佈較平均</td></tr>
+        </tbody>
+      </table>
+
+      <div class="diagram">
+        <svg viewBox="0 0 720 280" xmlns="http://www.w3.org/2000/svg" aria-label="Pull CDN 的運作：使用者 A 第一次請求時，CDN 發生 cache miss 而回源取檔並存入 cache；使用者 B 之後請求同一檔案時，CDN 由 cache 直接回應">
+          <defs>
+            <marker id="f4-3-arrP" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto">
+              <path d="M0,0 L10,5 L0,10 Z" fill="#7c3aed"/>
+            </marker>
+            <marker id="f4-3-arrO" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto">
+              <path d="M0,0 L10,5 L0,10 Z" fill="#ff3d1f"/>
+            </marker>
+            <marker id="f4-3-arrT" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto">
+              <path d="M0,0 L10,5 L0,10 Z" fill="#0f766e"/>
+            </marker>
+          </defs>
+          <g font-family="JetBrains Mono, monospace" font-size="12">
+            <text x="360" y="24" text-anchor="middle" font-family="Syne, sans-serif" font-size="15" font-weight="700" fill="#0a0a0f">Pull CDN 的運作</text>
+            <text x="360" y="44" text-anchor="middle" font-size="11" fill="#6b6b7e">第一次 request 回源取檔，TTL 內的後續 request 由 CDN 直接回應</text>
+            <!-- 使用者 -->
+            <rect x="20" y="70" width="130" height="56" rx="10" fill="#0a0a0f"/>
+            <text x="85" y="94" text-anchor="middle" font-size="12" font-weight="700" fill="#fafaf8">使用者 A</text>
+            <text x="85" y="113" text-anchor="middle" font-size="11" fill="#a8a8b8">第一次 request</text>
+            <rect x="20" y="180" width="130" height="56" rx="10" fill="#0a0a0f"/>
+            <text x="85" y="204" text-anchor="middle" font-size="12" font-weight="700" fill="#fafaf8">使用者 B</text>
+            <text x="85" y="223" text-anchor="middle" font-size="11" fill="#a8a8b8">之後的 request</text>
+            <!-- CDN Edge -->
+            <rect x="290" y="110" width="160" height="86" rx="10" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.5"/>
+            <text x="370" y="138" text-anchor="middle" font-size="13" font-weight="700" fill="#4c1d95">CDN Edge</text>
+            <text x="370" y="158" text-anchor="middle" font-size="11" fill="#6b6b7e">cdn.example.com</text>
+            <text x="370" y="178" text-anchor="middle" font-size="11" fill="#6b6b7e">依 TTL 保留 cache</text>
+            <!-- Origin -->
+            <rect x="560" y="110" width="140" height="86" rx="10" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.5"/>
+            <text x="630" y="138" text-anchor="middle" font-size="13" font-weight="700" fill="#0a0a0f">Origin</text>
+            <text x="630" y="158" text-anchor="middle" font-size="11" fill="#6b6b7e">object storage</text>
+            <text x="630" y="178" text-anchor="middle" font-size="11" fill="#6b6b7e">照片原檔</text>
+            <!-- 使用者 A：cache miss -->
+            <line x1="150" y1="100" x2="288" y2="134" stroke="#7c3aed" stroke-width="1.8" marker-end="url(#f4-3-arrP)"/>
+            <text x="212" y="102" text-anchor="middle" font-size="11" fill="#7c3aed">① 請求 /p/42.jpg</text>
+            <line x1="450" y1="140" x2="558" y2="140" stroke="#ff3d1f" stroke-width="1.8" marker-end="url(#f4-3-arrO)"/>
+            <text x="505" y="132" text-anchor="middle" font-size="11" fill="#ff3d1f">② miss，回源</text>
+            <line x1="558" y1="170" x2="452" y2="170" stroke="#0f766e" stroke-width="1.8" marker-end="url(#f4-3-arrT)"/>
+            <text x="505" y="188" text-anchor="middle" font-size="11" fill="#0f766e">③ 存入 cache</text>
+            <!-- 使用者 B：cache hit -->
+            <line x1="150" y1="208" x2="288" y2="172" stroke="#7c3aed" stroke-width="1.8" marker-end="url(#f4-3-arrP)"/>
+            <text x="212" y="222" text-anchor="middle" font-size="11" fill="#7c3aed">④ 同一檔案</text>
+            <text x="370" y="216" text-anchor="middle" font-size="11" fill="#0f766e">⑤ cache hit，直接回應</text>
+            <text x="360" y="262" text-anchor="middle" font-size="11" fill="#6b6b7e">TTL 到期後的下一次 request 會再次回源；檔案若在到期前更新，CDN 仍回應舊版本</text>
+          </g>
+        </svg>
+        <div class="diagram-caption">圖 4.3 — Pull CDN：使用者 A 第一次請求時，CDN 回源取檔、存入 cache 並回應；使用者 B 在 TTL 內請求同一檔案時，由 CDN 直接回應</div>
+      </div>
+
+      <p>example-app 的照片數量持續成長，流量也逐步變大；pull CDN 只保留近期被請求的內容，不必把所有照片預先上傳，較符合此情境。改用 CDN 時，靜態內容的 URL 需改指 CDN 的網域：</p>
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-block-lang">text</span>
+          <button class="code-copy-btn" type="button">複製</button>
+        </div>
+<pre><code><span class="tk-cm"># 改寫前：直接向 object storage 取檔</span>
+https://static.example.com/p/42.jpg
+<span class="tk-cm"># 改寫後：經由 CDN 取檔</span>
+https://cdn.example.com/p/42.jpg</code></pre>
+      </div>
+
+      <p>CDN 的代價有三項：依流量計價的費用可能相當可觀，但需與不使用 CDN 時的額外成本比較；內容若在 TTL 到期前更新，使用者可能拿到過時的版本；靜態內容的 URL 必須改指 CDN。</p>
+
+      <div class="callout callout-warn">
+        <div class="callout-icon">!</div>
+        <div class="callout-body">
+          <strong>TTL 決定「回源流量」與「內容新鮮度」的取捨</strong>
+          TTL 越長，回源的次數越少，但內容更新後，舊版本留在 CDN 上的時間也越長；TTL 越短則相反。設定 TTL 前，應先確認該類內容多久更新一次、可以容忍多久的舊版本。
+        </div>
+      </div>
+
+      <p>拆分完成後，web server 仍只有一台。使用者成長到約 10 萬人、尖峰約 1,500 rps 時，這台 web server 將成為下一個瓶頸——<a class="inline-link" href="system_design_05_load_balancer.html">Lesson 05</a> 以 horizontal scaling 與 load balancer 處理。</p>
+    </section>
+
+    <nav class="lesson-nav" aria-label="上一課/下一課">
+      <a class="lesson-nav-card lesson-nav-prev" href="system_design_03_single_server.html">
+        <div class="lesson-nav-eyebrow">← 上一課</div>
+        <div class="lesson-nav-title">Lesson 03 · 單機起步：DNS</div>
+      </a>
+      <a class="lesson-nav-card lesson-nav-next" href="system_design_05_load_balancer.html">
+        <div class="lesson-nav-eyebrow">下一課 →</div>
+        <div class="lesson-nav-title">Lesson 05 · Load Balancer</div>
+      </a>
+    </nav>
+
+  </article>
+
+  <aside class="lesson-aside">
+    <div class="aside-card">
+      <div class="aside-title">17 堂課程系列 <span class="progress-pill">4 / 17</span></div>
+      <ul class="course-nav">
+        <li><a class="course-nav-item" href="system_design_01_overview.html"><span class="course-nav-num">01</span><span>全景與學習路徑</span></a></li>
+        <li><a class="course-nav-item" href="system_design_02_metrics.html"><span class="course-nav-num">02</span><span>衡量系統與瓶頸</span></a></li>
+        <li><a class="course-nav-item" href="system_design_03_single_server.html"><span class="course-nav-num">03</span><span>單機起步：DNS</span></a></li>
+        <li><a class="course-nav-item current" href="system_design_04_first_split.html"><span class="course-nav-num">04</span><span>第一次拆分</span></a></li>
+        <li><a class="course-nav-item" href="system_design_05_load_balancer.html"><span class="course-nav-num">05</span><span>Load Balancer</span></a></li>
+        <li><a class="course-nav-item" href="system_design_06_availability.html"><span class="course-nav-num">06</span><span>Fail-over 與可用性</span></a></li>
+        <li><a class="course-nav-item" href="system_design_07_replication.html"><span class="course-nav-num">07</span><span>Replication 與一致性</span></a></li>
+        <li><a class="course-nav-item" href="system_design_08_cache.html"><span class="course-nav-num">08</span><span>Cache</span></a></li>
+        <li><a class="course-nav-item" href="system_design_09_autoscaling_observability.html"><span class="course-nav-num">09</span><span>Autoscaling 與 Observability</span></a></li>
+        <li><a class="course-nav-item" href="system_design_10_sharding.html"><span class="course-nav-num">10</span><span>Sharding 與 Federation</span></a></li>
+        <li><a class="course-nav-item" href="system_design_11_nosql.html"><span class="course-nav-num">11</span><span>NoSQL 與選型</span></a></li>
+        <li><a class="course-nav-item" href="system_design_12_async.html"><span class="course-nav-num">12</span><span>非同步與流量控制</span></a></li>
+        <li><a class="course-nav-item" href="system_design_13_services_communication.html"><span class="course-nav-num">13</span><span>服務拆分與通訊</span></a></li>
+        <li><a class="course-nav-item" href="system_design_14_design_method.html"><span class="course-nav-num">14</span><span>四步驟與容量估算</span></a></li>
+        <li><a class="course-nav-item" href="system_design_15_case_pastebin.html"><span class="course-nav-num">15</span><span>案例：Pastebin</span></a></li>
+        <li><a class="course-nav-item" href="system_design_16_case_twitter.html"><span class="course-nav-num">16</span><span>案例：Twitter</span></a></li>
+        <li><a class="course-nav-item" href="system_design_17_case_web_crawler.html"><span class="course-nav-num">17</span><span>案例：Web Crawler</span></a></li>
+      </ul>
+    </div>
+  </aside>
+</main>
+
+<footer class="lesson-footer">
+  Jason 的系統設計課程系列 · Lesson 04<br>
+  內容改編自 <a class="inline-link" href="https://github.com/donnemartin/system-design-primer" target="_blank" rel="noopener">The System Design Primer</a>（Donne Martin，<a class="inline-link" href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>），已依本系列主線重新編排並改寫
+</footer>
+
+<script src="../_shared.js"></script>
+</body>
+</html>

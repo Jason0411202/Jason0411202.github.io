@@ -1,0 +1,516 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Lesson 06｜高可用：Fail-over 與可用性計算 — 系統設計課程</title>
+<meta name="description" content="階段 2（Users++）：辨識 single point of failure、active-passive 與 active-active fail-over、以幾個 9 量化 availability、元件串聯與並聯的可用性計算，以及跨 availability zone 部署。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;500;600;700;800&family=Noto+Sans+TC:wght@300;400;500;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../_shared.css">
+</head>
+<body>
+<div class="reading-progress"></div>
+
+<header class="lesson-hero">
+  <div class="hero-inner">
+    <a class="hero-back" href="../../index.html">← 回到文章入口</a>
+    <div class="hero-eyebrow">Lesson 06 · 演進篇 · 階段 2</div>
+    <h1 class="hero-title">高可用：<span>Fail-over 與可用性計算</span></h1>
+    <p class="hero-desc">盤點架構中的單點故障，說明 active-passive 與 active-active 兩種 fail-over，並以「幾個 9」量化可用性。<strong>元件串聯會降低可用性、並聯會提高可用性，這項計算是判斷是否需要增加備援的依據。</strong></p>
+    <div class="hero-badges">
+      <span class="hero-badge"><span class="dot"></span>第 6 / 17 堂</span>
+      <span class="hero-badge"><span class="dot"></span>約 12 分鐘</span>
+      <span class="hero-badge"><span class="dot"></span>中階</span>
+    </div>
+  </div>
+</header>
+
+<nav class="sticky-nav">
+  <div class="sticky-nav-inner">
+    <span class="toc-label">章節</span>
+    <ul class="toc-list">
+      <li><a class="toc-link" href="#spof">Single Point of Failure</a></li>
+      <li><a class="toc-link" href="#failover">Fail-over</a></li>
+      <li><a class="toc-link" href="#nines">幾個 9</a></li>
+      <li><a class="toc-link" href="#sequence-parallel">串聯與並聯</a></li>
+      <li><a class="toc-link" href="#multi-az">Multi-AZ</a></li>
+    </ul>
+  </div>
+</nav>
+
+<main class="lesson-main">
+  <article class="lesson-article">
+
+    <div class="diagram">
+      <svg viewBox="0 0 720 250" xmlns="http://www.w3.org/2000/svg" aria-label="演進全景圖：服務演進六個階段與 17 堂兩週學習路徑，紫色標示本堂位置">
+        <defs>
+          <marker id="pano06-arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+            <path d="M0,0 L10,5 L0,10 Z" fill="#a8a8b8"/>
+          </marker>
+        </defs>
+        <g font-family="JetBrains Mono, monospace">
+          <text x="360" y="24" text-anchor="middle" font-family="Syne, sans-serif" font-size="17" font-weight="700" fill="#0a0a0f">演進全景圖</text>
+          <text x="360" y="44" text-anchor="middle" font-size="11" fill="#6b6b7e">上排：服務演進的六個階段　下排：17 堂兩週學習路徑（紫色 = 本堂）</text>
+          <!-- 上排：六個演進階段 -->
+          <rect x="8" y="60" width="100" height="86" rx="10" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.5"/>
+          <text x="58" y="80" text-anchor="middle" font-size="11" fill="#6b6b7e">階段 0</text>
+          <text x="58" y="102" text-anchor="middle" font-size="14" font-weight="700" fill="#0a0a0f">單機起步</text>
+          <text x="58" y="121" text-anchor="middle" font-size="10.5" fill="#6b6b7e">Single box</text>
+          <text x="58" y="137" text-anchor="middle" font-size="10.5" font-weight="400" fill="#6b6b7e">L03</text>
+          <line x1="111" y1="103" x2="124" y2="103" stroke="#a8a8b8" stroke-width="1.5" marker-end="url(#pano06-arr)"/>
+          <rect x="127" y="60" width="100" height="86" rx="10" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.5"/>
+          <text x="177" y="80" text-anchor="middle" font-size="11" fill="#6b6b7e">階段 1</text>
+          <text x="177" y="102" text-anchor="middle" font-size="14" font-weight="700" fill="#0a0a0f">第一次拆分</text>
+          <text x="177" y="121" text-anchor="middle" font-size="10.5" fill="#6b6b7e">Users+</text>
+          <text x="177" y="137" text-anchor="middle" font-size="10.5" font-weight="400" fill="#6b6b7e">L04</text>
+          <line x1="230" y1="103" x2="243" y2="103" stroke="#a8a8b8" stroke-width="1.5" marker-end="url(#pano06-arr)"/>
+          <rect x="246" y="60" width="100" height="86" rx="10" fill="#ede9fe" stroke="#7c3aed" stroke-width="2"/>
+          <text x="296" y="80" text-anchor="middle" font-size="11" fill="#7c3aed">階段 2</text>
+          <text x="296" y="102" text-anchor="middle" font-size="14" font-weight="700" fill="#4c1d95">水平擴展</text>
+          <text x="296" y="121" text-anchor="middle" font-size="10.5" fill="#6b6b7e">Users++</text>
+          <text x="296" y="137" text-anchor="middle" font-size="10.5" font-weight="700" fill="#7c3aed">L05–L06</text>
+          <line x1="349" y1="103" x2="362" y2="103" stroke="#a8a8b8" stroke-width="1.5" marker-end="url(#pano06-arr)"/>
+          <rect x="365" y="60" width="100" height="86" rx="10" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.5"/>
+          <text x="415" y="80" text-anchor="middle" font-size="11" fill="#6b6b7e">階段 3</text>
+          <text x="415" y="102" text-anchor="middle" font-size="14" font-weight="700" fill="#0a0a0f">讀取擴展</text>
+          <text x="415" y="121" text-anchor="middle" font-size="10.5" fill="#6b6b7e">Users+++</text>
+          <text x="415" y="137" text-anchor="middle" font-size="10.5" font-weight="400" fill="#6b6b7e">L07–L08</text>
+          <line x1="468" y1="103" x2="481" y2="103" stroke="#a8a8b8" stroke-width="1.5" marker-end="url(#pano06-arr)"/>
+          <rect x="484" y="60" width="100" height="86" rx="10" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.5"/>
+          <text x="534" y="80" text-anchor="middle" font-size="11" fill="#6b6b7e">階段 4</text>
+          <text x="534" y="102" text-anchor="middle" font-size="14" font-weight="700" fill="#0a0a0f">自動擴展</text>
+          <text x="534" y="121" text-anchor="middle" font-size="10.5" fill="#6b6b7e">Users++++</text>
+          <text x="534" y="137" text-anchor="middle" font-size="10.5" font-weight="400" fill="#6b6b7e">L09</text>
+          <line x1="587" y1="103" x2="600" y2="103" stroke="#a8a8b8" stroke-width="1.5" marker-end="url(#pano06-arr)"/>
+          <rect x="603" y="60" width="100" height="86" rx="10" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.5"/>
+          <text x="653" y="80" text-anchor="middle" font-size="11" fill="#6b6b7e">階段 5</text>
+          <text x="653" y="102" text-anchor="middle" font-size="14" font-weight="700" fill="#0a0a0f">深度拆分</text>
+          <text x="653" y="121" text-anchor="middle" font-size="10.5" fill="#6b6b7e">Users+++++</text>
+          <text x="653" y="137" text-anchor="middle" font-size="10.5" font-weight="400" fill="#6b6b7e">L10–L13</text>
+          <!-- 下排：17 堂學習路徑 -->
+          <text x="235.5" y="167" text-anchor="middle" font-size="10.5" fill="#6b6b7e">第一週（Day 1–7）</text>
+          <text x="588.25" y="167" text-anchor="middle" font-size="10.5" fill="#6b6b7e">第二週（Day 8–14）</text>
+          <line x1="463.75" y1="156" x2="463.75" y2="208" stroke="#d4d3cc" stroke-width="1" stroke-dasharray="3 3"/>
+          <rect x="10" y="176" width="36" height="28" rx="6" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+          <text x="28" y="194.5" text-anchor="middle" font-size="11" font-weight="500" fill="#6b6b7e">01</text>
+          <rect x="51.5" y="176" width="36" height="28" rx="6" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+          <text x="69.5" y="194.5" text-anchor="middle" font-size="11" font-weight="500" fill="#6b6b7e">02</text>
+          <rect x="93" y="176" width="36" height="28" rx="6" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+          <text x="111" y="194.5" text-anchor="middle" font-size="11" font-weight="500" fill="#6b6b7e">03</text>
+          <rect x="134.5" y="176" width="36" height="28" rx="6" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+          <text x="152.5" y="194.5" text-anchor="middle" font-size="11" font-weight="500" fill="#6b6b7e">04</text>
+          <rect x="176" y="176" width="36" height="28" rx="6" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+          <text x="194" y="194.5" text-anchor="middle" font-size="11" font-weight="500" fill="#6b6b7e">05</text>
+          <rect x="217.5" y="176" width="36" height="28" rx="6" fill="#7c3aed" stroke="#7c3aed" stroke-width="1.2"/>
+          <text x="235.5" y="194.5" text-anchor="middle" font-size="11" font-weight="700" fill="#ffffff">06</text>
+          <rect x="259" y="176" width="36" height="28" rx="6" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+          <text x="277" y="194.5" text-anchor="middle" font-size="11" font-weight="500" fill="#6b6b7e">07</text>
+          <rect x="300.5" y="176" width="36" height="28" rx="6" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+          <text x="318.5" y="194.5" text-anchor="middle" font-size="11" font-weight="500" fill="#6b6b7e">08</text>
+          <rect x="342" y="176" width="36" height="28" rx="6" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+          <text x="360" y="194.5" text-anchor="middle" font-size="11" font-weight="500" fill="#6b6b7e">09</text>
+          <rect x="383.5" y="176" width="36" height="28" rx="6" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+          <text x="401.5" y="194.5" text-anchor="middle" font-size="11" font-weight="500" fill="#6b6b7e">10</text>
+          <rect x="425" y="176" width="36" height="28" rx="6" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+          <text x="443" y="194.5" text-anchor="middle" font-size="11" font-weight="500" fill="#6b6b7e">11</text>
+          <rect x="466.5" y="176" width="36" height="28" rx="6" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+          <text x="484.5" y="194.5" text-anchor="middle" font-size="11" font-weight="500" fill="#6b6b7e">12</text>
+          <rect x="508" y="176" width="36" height="28" rx="6" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+          <text x="526" y="194.5" text-anchor="middle" font-size="11" font-weight="500" fill="#6b6b7e">13</text>
+          <rect x="549.5" y="176" width="36" height="28" rx="6" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+          <text x="567.5" y="194.5" text-anchor="middle" font-size="11" font-weight="500" fill="#6b6b7e">14</text>
+          <rect x="591" y="176" width="36" height="28" rx="6" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+          <text x="609" y="194.5" text-anchor="middle" font-size="11" font-weight="500" fill="#6b6b7e">15</text>
+          <rect x="632.5" y="176" width="36" height="28" rx="6" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+          <text x="650.5" y="194.5" text-anchor="middle" font-size="11" font-weight="500" fill="#6b6b7e">16</text>
+          <rect x="674" y="176" width="36" height="28" rx="6" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+          <text x="692" y="194.5" text-anchor="middle" font-size="11" font-weight="500" fill="#6b6b7e">17</text>
+          <path d="M10,212 L10,217 L87.5,217 L87.5,212" fill="none" stroke="#a8a8b8" stroke-width="1"/>
+          <text x="48.75" y="233" text-anchor="middle" font-size="11" fill="#6b6b7e">基礎</text>
+          <path d="M93,212 L93,217 L544,217 L544,212" fill="none" stroke="#a8a8b8" stroke-width="1"/>
+          <text x="318.5" y="233" text-anchor="middle" font-size="11" fill="#6b6b7e">演進：階段 0–5</text>
+          <path d="M549.5,212 L549.5,217 L585.5,217 L585.5,212" fill="none" stroke="#a8a8b8" stroke-width="1"/>
+          <text x="567.5" y="233" text-anchor="middle" font-size="11" fill="#6b6b7e">方法</text>
+          <path d="M591,212 L591,217 L710,217 L710,212" fill="none" stroke="#a8a8b8" stroke-width="1"/>
+          <text x="650.5" y="233" text-anchor="middle" font-size="11" fill="#6b6b7e">實戰</text>
+        </g>
+      </svg>
+      <div class="diagram-caption">圖 6.0 — 演進全景圖：本堂位於階段 2「水平擴展」（primer：Users++）</div>
+    </div>
+    <p><strong>本堂瓶頸</strong>：架構中仍有只存在一台的元件——load balancer 與資料庫；任一台故障，整個 example-app 即中斷。</p>
+
+    <section id="spof">
+      <span class="section-eyebrow">01 — Single Point of Failure</span>
+      <h2>找出架構中的單點故障</h2>
+      <p>Single point of failure（SPOF，單點故障）是指：只要該元件故障，整個服務就無法運作的元件。消除 SPOF 是提高 availability（可用性）的第一步。找出 SPOF 的方法，是沿著 request 經過的路徑逐一檢查每個元件：該元件是否只有一台？故障時有沒有其他機器能夠接手？以 <a class="inline-link" href="system_design_05_load_balancer.html">Lesson 05</a> 結束時的階段 2 架構（圖 5.3）逐一檢查：</p>
+      <table>
+        <thead>
+          <tr><th>元件</th><th>目前數量</th><th>故障時的影響</th><th>是否為 SPOF</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>DNS</td><td>managed DNS 服務</td><td>由供應商提供 redundancy</td><td>否（取決於供應商的 availability）</td></tr>
+          <tr><td>Load balancer</td><td>1 台</td><td>所有 request 都無法進入</td><td>是</td></tr>
+          <tr><td>Web server</td><td>多台</td><td>load balancer 停止分配給故障的機器，由其餘機器服務</td><td>否</td></tr>
+          <tr><td>Application server</td><td>多台</td><td>同上，由 internal load balancer 排除故障的機器</td><td>否</td></tr>
+          <tr><td>Session store</td><td>1 台</td><td>所有使用者的 session 消失，需要重新登入</td><td>是</td></tr>
+          <tr><td>資料庫</td><td>1 台</td><td>無法讀寫任何資料</td><td>是</td></tr>
+          <tr><td>Object storage、CDN</td><td>managed service</td><td>由供應商在服務內部提供 redundancy</td><td>否（取決於供應商的 availability）</td></tr>
+        </tbody>
+      </table>
+      <p>Web server 與 application server 在 Lesson 05 已改為多台，問題集中在只有一台的元件。primer 提出兩個互補的 availability pattern 處理這類元件：</p>
+      <ul>
+        <li><strong>Fail-over</strong>：準備另一台機器，原本的機器故障時接手服務——本堂的主題。</li>
+        <li><strong>Replication</strong>：把資料持續複寫到其他機器，讓接手的機器擁有相同的資料——資料庫的 replication 在 <a class="inline-link" href="system_design_07_replication.html">Lesson 07</a> 詳述。</li>
+      </ul>
+    </section>
+
+    <section id="failover">
+      <span class="section-eyebrow">02 — Fail-over</span>
+      <h2>Active-passive 與 active-active</h2>
+      <h3>Active-passive</h3>
+      <p>兩台機器中，只有 active 處理流量，passive 處於待命（standby）狀態。兩台之間持續互傳 heartbeat；heartbeat 中斷時，passive 判定 active 已故障，接手 active 的 IP address 並恢復服務。</p>
+
+      <div class="diagram">
+        <svg viewBox="0 0 720 270" xmlns="http://www.w3.org/2000/svg" aria-label="Active-passive fail-over：正常運作時只有 active 處理流量，並與 passive 互傳 heartbeat；active 故障後 heartbeat 中斷，passive 接手對外 IP 並開始處理流量">
+          <defs>
+            <marker id="f6-1-arrP" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto">
+              <path d="M0,0 L10,5 L0,10 Z" fill="#7c3aed"/>
+            </marker>
+          </defs>
+          <g font-family="JetBrains Mono, monospace" font-size="12">
+            <!-- 左：正常運作 -->
+            <text x="175" y="28" text-anchor="middle" font-size="13" font-weight="700" fill="#0a0a0f">正常運作</text>
+            <text x="175" y="50" text-anchor="middle" font-size="11" fill="#7c3aed">對外 IP：203.0.113.20</text>
+            <rect x="115" y="62" width="120" height="36" rx="8" fill="#0a0a0f"/>
+            <text x="175" y="85" text-anchor="middle" font-size="12" font-weight="700" fill="#fafaf8">Client</text>
+            <rect x="20" y="140" width="120" height="60" rx="10" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.5"/>
+            <text x="80" y="166" text-anchor="middle" font-size="13" font-weight="700" fill="#4c1d95">Active</text>
+            <text x="80" y="186" text-anchor="middle" font-size="11" fill="#6b6b7e">處理流量</text>
+            <rect x="210" y="140" width="120" height="60" rx="10" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.5"/>
+            <text x="270" y="166" text-anchor="middle" font-size="13" font-weight="700" fill="#0a0a0f">Passive</text>
+            <text x="270" y="186" text-anchor="middle" font-size="11" fill="#6b6b7e">standby</text>
+            <line x1="150" y1="98" x2="98" y2="138" stroke="#7c3aed" stroke-width="1.8" marker-end="url(#f6-1-arrP)"/>
+            <line x1="140" y1="172" x2="210" y2="172" stroke="#0f766e" stroke-width="1.5" stroke-dasharray="4 3"/>
+            <text x="175" y="164" text-anchor="middle" font-size="11" fill="#0f766e">heartbeat</text>
+            <!-- 分隔線 -->
+            <line x1="360" y1="16" x2="360" y2="228" stroke="#d4d3cc" stroke-width="1" stroke-dasharray="3 3"/>
+            <!-- 右：active 故障後 -->
+            <text x="545" y="28" text-anchor="middle" font-size="13" font-weight="700" fill="#ff3d1f">Active 故障後</text>
+            <text x="545" y="50" text-anchor="middle" font-size="11" fill="#7c3aed">對外 IP：203.0.113.20 改由 passive 接手</text>
+            <rect x="485" y="62" width="120" height="36" rx="8" fill="#0a0a0f"/>
+            <text x="545" y="85" text-anchor="middle" font-size="12" font-weight="700" fill="#fafaf8">Client</text>
+            <rect x="390" y="140" width="120" height="60" rx="10" fill="#fafaf8" stroke="#ff3d1f" stroke-width="1.5" stroke-dasharray="4 3"/>
+            <text x="450" y="166" text-anchor="middle" font-size="13" font-weight="700" fill="#ff3d1f">Active</text>
+            <text x="450" y="186" text-anchor="middle" font-size="11" fill="#ff3d1f">故障</text>
+            <rect x="580" y="140" width="120" height="60" rx="10" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.5"/>
+            <text x="640" y="166" text-anchor="middle" font-size="13" font-weight="700" fill="#4c1d95">Passive</text>
+            <text x="640" y="186" text-anchor="middle" font-size="11" fill="#6b6b7e">接手並處理流量</text>
+            <line x1="575" y1="98" x2="628" y2="138" stroke="#7c3aed" stroke-width="1.8" marker-end="url(#f6-1-arrP)"/>
+            <line x1="510" y1="172" x2="580" y2="172" stroke="#ff3d1f" stroke-width="1.5" stroke-dasharray="4 3"/>
+            <text x="545" y="164" text-anchor="middle" font-size="11" fill="#ff3d1f">中斷</text>
+            <text x="545" y="192" text-anchor="middle" font-size="14" font-weight="700" fill="#ff3d1f">✗</text>
+            <!-- 底部說明 -->
+            <text x="360" y="254" text-anchor="middle" font-size="11" fill="#6b6b7e">停機時間取決於 passive 為 hot standby（已在執行）或 cold standby（需先啟動）</text>
+          </g>
+        </svg>
+        <div class="diagram-caption">圖 6.1 — Active-passive fail-over：heartbeat 中斷時，passive 接手 active 的 IP address 並恢復服務</div>
+      </div>
+
+      <p>從 active 故障到 passive 接手，依序經過以下步驟：</p>
+      <div class="timeline">
+        <div class="timeline-step">
+          <div class="timeline-num">1</div>
+          <div class="timeline-content">
+            <div class="timeline-title">Active 故障</div>
+            <div class="timeline-desc">Active 停止回應，送往對外 IP 的 request 開始失敗。</div>
+          </div>
+        </div>
+        <div class="timeline-step">
+          <div class="timeline-num">2</div>
+          <div class="timeline-content">
+            <div class="timeline-title">偵測</div>
+            <div class="timeline-desc">Passive 在設定的時間內未收到 heartbeat，判定 active 已故障。例如 heartbeat 每秒一次、連續 3 次未收到才判定，偵測本身就需要約 3 秒。</div>
+          </div>
+        </div>
+        <div class="timeline-step">
+          <div class="timeline-num">3</div>
+          <div class="timeline-content">
+            <div class="timeline-title">接手</div>
+            <div class="timeline-desc">Passive 取得 active 的 IP address，開始處理 request。</div>
+          </div>
+        </div>
+        <div class="timeline-step">
+          <div class="timeline-num">4</div>
+          <div class="timeline-content">
+            <div class="timeline-title">恢復服務</div>
+            <div class="timeline-desc">Client 仍連到同一個 IP，不需要任何變更；故障的機器修復後，可改為新的 passive。</div>
+          </div>
+        </div>
+      </div>
+      <p>步驟 2 到 3 的時間長短，取決於 passive 的待命方式：</p>
+      <ul>
+        <li><strong>Hot standby</strong>：passive 已在執行，判定故障後即可接手，停機時間短。</li>
+        <li><strong>Cold standby</strong>：passive 需要先開機並啟動服務，停機時間較長。</li>
+      </ul>
+
+      <h3>Active-active</h3>
+      <p>兩台機器同時處理流量、分擔負載；其中一台故障時，另一台繼續服務。由於兩台都要接收 request，必須有對象知道兩台的位址：</p>
+      <ul>
+        <li><strong>對網際網路提供服務的 server</strong>：DNS 需記錄兩台的 public IP（DNS 見 Lesson 03）。</li>
+        <li><strong>只供其他服務呼叫的 server</strong>：呼叫端的 application 邏輯需知道兩台 server。</li>
+      </ul>
+      <p>兩種模式的比較如下：</p>
+      <table>
+        <thead>
+          <tr><th>項目</th><th>Active-passive</th><th>Active-active</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>平時處理流量的機器</td><td>只有 active</td><td>兩台同時處理</td></tr>
+          <tr><td>故障時</td><td>passive 接手 active 的 IP；停機時間取決於 hot 或 cold standby</td><td>剩下的一台承擔全部流量</td></tr>
+          <tr><td>資源利用</td><td>passive 平時閒置</td><td>兩台都在使用</td></tr>
+          <tr><td>誰需要知道兩台的位址</td><td>不需要（IP 由 passive 接手）</td><td>DNS，或呼叫端的 application</td></tr>
+          <tr><td>primer 的別稱</td><td>master-slave failover</td><td>master-master failover</td></tr>
+        </tbody>
+      </table>
+      <p>套用到 example-app：自行架設的 load balancer 可以設定多台，以 active-passive 或 active-active 運作；managed load balancer（如 AWS Elastic Load Balancing）本身即為高可用的服務。資料庫與 session store 則以 active-passive 的方式各配置一台 standby，資料庫的細節在 Lesson 07。</p>
+
+      <div class="callout callout-warn">
+        <div class="callout-icon">!</div>
+        <div class="callout-body">
+          <strong>Fail-over 可能遺失尚未複寫的資料</strong>
+          Fail-over 需要額外的硬體，也增加複雜度。此外，active 若在新寫入的資料複寫到 passive 之前故障，這些資料就會遺失：接手後的 passive 只擁有最後一次複寫完成時的資料。
+        </div>
+      </div>
+    </section>
+
+    <section id="nines">
+      <span class="section-eyebrow">03 — 幾個 9</span>
+      <h2>可用性的數字：幾個 9</h2>
+      <p>Availability 通常以 uptime（或 downtime）占總時間的百分比量化，並以「幾個 9」描述：99.9% 稱為 three 9s，99.99% 稱為 four 9s。每多一個 9，可容許的停機時間縮短為原本的 1/10：</p>
+      <table>
+        <thead>
+          <tr><th>Availability</th><th>每年停機</th><th>每月停機</th><th>每週停機</th><th>每日停機</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>99.9%（three 9s）</td><td>8h 45min 57s</td><td>43m 49.7s</td><td>10m 4.8s</td><td>1m 26.4s</td></tr>
+          <tr><td>99.99%（four 9s）</td><td>52min 35.7s</td><td>4m 23s</td><td>1m 5s</td><td>8.6s</td></tr>
+        </tbody>
+      </table>
+      <p>表中的數字可由「總時間 × 不可用的比例」算出，以每月的停機額度為例：</p>
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-block-lang">text</span>
+          <button class="code-copy-btn" type="button">複製</button>
+        </div>
+<pre><code><span class="tk-cm"># 每月停機額度 = 每月分鐘數 × (1 − availability)，一個月以約 30.44 天計</span>
+每月分鐘數 ≈ 30.44 × 24 × 60 ≈ <span class="tk-num">43,834</span> 分鐘
+99%     → 43,834 × 1%     ≈ <span class="tk-num">438</span> 分鐘（約 7.3 小時）
+99.9%   → 43,834 × 0.1%   ≈ <span class="tk-num">43.8</span> 分鐘
+99.99%  → 43,834 × 0.01%  ≈ <span class="tk-num">4.4</span> 分鐘
+99.999% → 43,834 × 0.001% ≈ <span class="tk-num">0.44</span> 分鐘（約 26 秒）</code></pre>
+      </div>
+      <p>這些數字直接影響架構的選擇。以 99.9% 為目標時，每月只有約 44 分鐘的停機額度，一次需要停機 1 小時的維護就會超出；以 99.99% 為目標時，每月只剩約 4 分鐘，以人工方式偵測並處理故障很難在時限內完成，必須仰賴自動化的 fail-over。</p>
+    </section>
+
+    <section id="sequence-parallel">
+      <span class="section-eyebrow">04 — 串聯與並聯</span>
+      <h2>元件串聯與並聯時的可用性</h2>
+      <p>一個服務由多個可能故障的元件組成時，整體的 availability 取決於元件之間是串聯（in sequence）還是並聯（in parallel）：</p>
+      <ul>
+        <li><strong>串聯</strong>：request 必須依序通過每個元件，任一個故障即失敗。整體 availability ＝ 各元件的 availability 相乘，結果會<strong>下降</strong>。兩個 99.9% 的元件串聯，整體為 99.8%。</li>
+        <li><strong>並聯</strong>：多台元件提供相同的功能，任一台可用即可服務。整體 availability ＝ 1 −（各元件不可用的機率相乘），結果會<strong>上升</strong>。兩個 99.9% 的元件並聯，整體為 99.9999%。</li>
+      </ul>
+
+      <div class="diagram">
+        <svg viewBox="0 0 720 236" xmlns="http://www.w3.org/2000/svg" aria-label="串聯與並聯的可用性：兩個 99.9% 的元件串聯時整體約為 99.8%，並聯時整體為 99.9999%">
+          <defs>
+            <marker id="f6-2-arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto">
+              <path d="M0,0 L10,5 L0,10 Z" fill="#6b6b7e"/>
+            </marker>
+          </defs>
+          <g font-family="JetBrains Mono, monospace" font-size="12">
+            <!-- 左：串聯 -->
+            <text x="175" y="28" text-anchor="middle" font-size="13" font-weight="700" fill="#0a0a0f">串聯：兩者都要正常</text>
+            <line x1="14" y1="115" x2="48" y2="115" stroke="#6b6b7e" stroke-width="1.5" marker-end="url(#f6-2-arr)"/>
+            <rect x="50" y="90" width="110" height="50" rx="8" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.5"/>
+            <text x="105" y="112" text-anchor="middle" font-size="13" font-weight="700" fill="#0a0a0f">Foo</text>
+            <text x="105" y="130" text-anchor="middle" font-size="11" fill="#6b6b7e">99.9%</text>
+            <line x1="160" y1="115" x2="188" y2="115" stroke="#6b6b7e" stroke-width="1.5" marker-end="url(#f6-2-arr)"/>
+            <rect x="190" y="90" width="110" height="50" rx="8" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.5"/>
+            <text x="245" y="112" text-anchor="middle" font-size="13" font-weight="700" fill="#0a0a0f">Bar</text>
+            <text x="245" y="130" text-anchor="middle" font-size="11" fill="#6b6b7e">99.9%</text>
+            <line x1="300" y1="115" x2="336" y2="115" stroke="#6b6b7e" stroke-width="1.5" marker-end="url(#f6-2-arr)"/>
+            <text x="175" y="196" text-anchor="middle" font-size="12" font-weight="700" fill="#ff3d1f">0.999 × 0.999 ≈ 99.8%</text>
+            <text x="175" y="218" text-anchor="middle" font-size="11" fill="#6b6b7e">可用性下降</text>
+            <!-- 分隔線 -->
+            <line x1="360" y1="14" x2="360" y2="226" stroke="#d4d3cc" stroke-width="1" stroke-dasharray="3 3"/>
+            <!-- 右：並聯 -->
+            <text x="545" y="28" text-anchor="middle" font-size="13" font-weight="700" fill="#0a0a0f">並聯：任一者正常即可</text>
+            <line x1="380" y1="115" x2="430" y2="115" stroke="#6b6b7e" stroke-width="1.5"/>
+            <line x1="430" y1="115" x2="476" y2="79" stroke="#6b6b7e" stroke-width="1.5" marker-end="url(#f6-2-arr)"/>
+            <line x1="430" y1="115" x2="476" y2="151" stroke="#6b6b7e" stroke-width="1.5" marker-end="url(#f6-2-arr)"/>
+            <rect x="478" y="54" width="110" height="46" rx="8" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.5"/>
+            <text x="533" y="74" text-anchor="middle" font-size="13" font-weight="700" fill="#0a0a0f">Foo</text>
+            <text x="533" y="91" text-anchor="middle" font-size="11" fill="#6b6b7e">99.9%</text>
+            <rect x="478" y="128" width="110" height="46" rx="8" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.5"/>
+            <text x="533" y="148" text-anchor="middle" font-size="13" font-weight="700" fill="#0a0a0f">Bar</text>
+            <text x="533" y="165" text-anchor="middle" font-size="11" fill="#6b6b7e">99.9%</text>
+            <line x1="588" y1="77" x2="636" y2="115" stroke="#6b6b7e" stroke-width="1.5"/>
+            <line x1="588" y1="151" x2="636" y2="115" stroke="#6b6b7e" stroke-width="1.5"/>
+            <line x1="636" y1="115" x2="704" y2="115" stroke="#6b6b7e" stroke-width="1.5" marker-end="url(#f6-2-arr)"/>
+            <text x="545" y="200" text-anchor="middle" font-size="12" font-weight="700" fill="#0f766e">1 − 0.001 × 0.001 = 99.9999%</text>
+            <text x="545" y="220" text-anchor="middle" font-size="11" fill="#6b6b7e">可用性上升（前提：兩者的故障互相獨立）</text>
+          </g>
+        </svg>
+        <div class="diagram-caption">圖 6.2 — 串聯與並聯：串聯時每多一個元件，整體可用性就下降；並聯時只要任一台可用即可服務</div>
+      </div>
+
+      <p>套用到 example-app 階段 2 的架構，簡化為「load balancer → web 層 → 資料庫」三段串聯，並假設每台機器的 availability 皆為 99.9%：</p>
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-block-lang">text</span>
+          <button class="code-copy-btn" type="button">複製</button>
+        </div>
+<pre><code><span class="tk-cm"># 假設：每台機器 99.9%；web 層 2 台並聯，load balancer 與資料庫各 1 台</span>
+web 層       = 1 − (1 − 0.999) × (1 − 0.999) = 0.999999
+整體（串聯） = 0.999 × 0.999999 × 0.999 ≈ <span class="tk-num">99.8%</span>
+<span class="tk-cm"># load balancer 與資料庫也改為 2 台並聯之後</span>
+整體（串聯） = 0.999999 × 0.999999 × 0.999999 ≈ <span class="tk-num">99.9997%</span></code></pre>
+      </div>
+      <p>只有一台的 load balancer 與資料庫，把整體拉低到約 99.8%，相當於每月約 88 分鐘的停機額度；兩者都改為兩台並聯之後，整體提升到約 99.9997%，每月的停機額度不到 10 秒。即使 web 層再增加機器，只要 load balancer 與資料庫仍只有一台，整體就無法超過約 99.8%。</p>
+
+      <div class="callout callout-tip">
+        <div class="callout-icon">i</div>
+        <div class="callout-body">
+          <strong>串聯降低可用性，並聯提高可用性</strong>
+          Request 經過的每一個元件，都會讓整體 availability 乘上一個小於 1 的數字；為元件增加並聯的備援，則讓「全部同時故障」的機率相乘而大幅縮小。這是消除 single point of failure 的數學依據，也是判斷「是否值得多放一台」的方法。
+        </div>
+      </div>
+    </section>
+
+    <section id="multi-az">
+      <span class="section-eyebrow">05 — Multi-AZ</span>
+      <h2>跨 availability zone 部署</h2>
+      <p>並聯公式有一個隱含的前提：兩台機器的故障互相獨立。若兩台 server 放在同一個資料中心，一次停電或網路中斷就可能同時影響兩台，並聯帶來的效果也隨之消失。</p>
+      <p>雲端供應商以 availability zone（AZ）處理這個問題：一個 region 由多個彼此獨立運作的資料中心組成，各 AZ 之間以低延遲的網路相連。primer 在階段 2 的做法如下：</p>
+      <ul>
+        <li>多台 web server 分散在多個 AZ。</li>
+        <li>資料庫以 primary 與 standby 的 fail-over 模式分屬不同的 AZ，提高 redundancy（primer 原文稱 master-slave failover）。</li>
+        <li>使用 managed load balancer 時，服務本身即為高可用；自行架設時，把多台 load balancer 以 active-active 或 active-passive 分散在多個 AZ。</li>
+      </ul>
+
+      <div class="diagram">
+        <svg viewBox="0 0 720 300" xmlns="http://www.w3.org/2000/svg" aria-label="跨 availability zone 部署：managed load balancer 跨兩個 AZ 分配流量，兩個 AZ 各有 web server；資料庫 primary 位於 AZ A，並持續複寫到位於 AZ B 的 standby">
+          <defs>
+            <marker id="f6-3-arrP" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto">
+              <path d="M0,0 L10,5 L0,10 Z" fill="#7c3aed"/>
+            </marker>
+            <marker id="f6-3-arrT" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto">
+              <path d="M0,0 L10,5 L0,10 Z" fill="#0f766e"/>
+            </marker>
+            <marker id="f6-3-arrG" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto">
+              <path d="M0,0 L10,5 L0,10 Z" fill="#6b6b7e"/>
+            </marker>
+          </defs>
+          <g font-family="JetBrains Mono, monospace" font-size="12">
+            <text x="360" y="22" text-anchor="middle" font-family="Syne, sans-serif" font-size="15" font-weight="700" fill="#0a0a0f">跨 availability zone 部署</text>
+            <rect x="10" y="36" width="700" height="256" rx="14" fill="none" stroke="#a8a8b8" stroke-width="1.5" stroke-dasharray="5 4"/>
+            <text x="26" y="56" font-size="11" fill="#6b6b7e">Region</text>
+            <rect x="200" y="62" width="320" height="40" rx="10" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.5"/>
+            <text x="360" y="87" text-anchor="middle" font-size="12" font-weight="700" fill="#4c1d95">Load Balancer（managed，跨 AZ）</text>
+            <!-- AZ A -->
+            <rect x="30" y="120" width="310" height="160" rx="12" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.5"/>
+            <text x="46" y="140" font-size="11" fill="#6b6b7e">Availability Zone A</text>
+            <rect x="60" y="154" width="140" height="46" rx="8" fill="#fafaf8" stroke="#7c3aed" stroke-width="1.5"/>
+            <text x="130" y="174" text-anchor="middle" font-size="11.5" font-weight="700" fill="#0a0a0f">Web Server</text>
+            <text x="130" y="191" text-anchor="middle" font-size="10" fill="#6b6b7e">+ App Server</text>
+            <rect x="180" y="214" width="140" height="52" rx="8" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.5"/>
+            <text x="250" y="236" text-anchor="middle" font-size="11.5" font-weight="700" fill="#4c1d95">DB Primary</text>
+            <text x="250" y="254" text-anchor="middle" font-size="10.5" fill="#6b6b7e">處理讀寫</text>
+            <!-- AZ B -->
+            <rect x="380" y="120" width="310" height="160" rx="12" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.5"/>
+            <text x="396" y="140" font-size="11" fill="#6b6b7e">Availability Zone B</text>
+            <rect x="410" y="154" width="140" height="46" rx="8" fill="#fafaf8" stroke="#7c3aed" stroke-width="1.5"/>
+            <text x="480" y="174" text-anchor="middle" font-size="11.5" font-weight="700" fill="#0a0a0f">Web Server</text>
+            <text x="480" y="191" text-anchor="middle" font-size="10" fill="#6b6b7e">+ App Server</text>
+            <rect x="530" y="214" width="140" height="52" rx="8" fill="#fafaf8" stroke="#0f766e" stroke-width="1.5"/>
+            <text x="600" y="236" text-anchor="middle" font-size="11.5" font-weight="700" fill="#0a0a0f">DB Standby</text>
+            <text x="600" y="254" text-anchor="middle" font-size="10.5" fill="#6b6b7e">接收複寫，可接手</text>
+            <!-- 流量 -->
+            <line x1="300" y1="102" x2="150" y2="152" stroke="#7c3aed" stroke-width="1.8" marker-end="url(#f6-3-arrP)"/>
+            <line x1="420" y1="102" x2="470" y2="152" stroke="#7c3aed" stroke-width="1.8" marker-end="url(#f6-3-arrP)"/>
+            <!-- 寫入一律送往 primary -->
+            <line x1="160" y1="200" x2="200" y2="212" stroke="#6b6b7e" stroke-width="1.5" marker-end="url(#f6-3-arrG)"/>
+            <line x1="440" y1="200" x2="322" y2="232" stroke="#6b6b7e" stroke-width="1.5" marker-end="url(#f6-3-arrG)"/>
+            <!-- replication -->
+            <line x1="320" y1="252" x2="528" y2="252" stroke="#0f766e" stroke-width="1.5" stroke-dasharray="5 3" marker-end="url(#f6-3-arrT)"/>
+            <text x="440" y="246" text-anchor="middle" font-size="11" fill="#0f766e">replication</text>
+          </g>
+        </svg>
+        <div class="diagram-caption">圖 6.3 — 跨 availability zone 部署：web server 分散於兩個 AZ，資料庫的 primary 與 standby 分屬不同 AZ</div>
+      </div>
+
+      <p>example-app 的部署配置如下；即使其中一個 AZ 整個停擺，另一個 AZ 仍可承接服務：</p>
+      <table>
+        <thead>
+          <tr><th>元件</th><th>AZ A</th><th>AZ B</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>Load balancer</td><td colspan="2">managed load balancer，跨 AZ 運作</td></tr>
+          <tr><td>Web server、application server</td><td>總數的一半</td><td>總數的一半</td></tr>
+          <tr><td>Session store</td><td>primary</td><td>standby</td></tr>
+          <tr><td>資料庫</td><td>primary（處理讀寫）</td><td>standby（接收複寫，primary 故障時接手）</td></tr>
+        </tbody>
+      </table>
+      <p>此配置也有成本：任一個 AZ 停擺時，另一個 AZ 需要承擔全部流量，因此平時每個 AZ 的機器只能使用約一半的處理能力，其餘保留給故障時接手。跨 AZ 的 replication 也會產生網路傳輸的費用與延遲。availability 越高，需要預留的冗餘資源越多，這是設定可用性目標時必須一併考量的取捨。</p>
+      <p>不過，資料庫的 standby 平時只接收複寫、不處理任何 request；而使用者成長到約 100 萬人之後，資料庫的讀取量將達到每秒約 4,000 次。<a class="inline-link" href="system_design_07_replication.html">Lesson 07</a> 讓 replica 也分擔讀取，並說明資料複寫的方式與它帶來的一致性問題。</p>
+    </section>
+
+    <nav class="lesson-nav" aria-label="上一課/下一課">
+      <a class="lesson-nav-card lesson-nav-prev" href="system_design_05_load_balancer.html">
+        <div class="lesson-nav-eyebrow">← 上一課</div>
+        <div class="lesson-nav-title">Lesson 05 · Load Balancer</div>
+      </a>
+      <a class="lesson-nav-card lesson-nav-next" href="system_design_07_replication.html">
+        <div class="lesson-nav-eyebrow">下一課 →</div>
+        <div class="lesson-nav-title">Lesson 07 · Replication 與一致性</div>
+      </a>
+    </nav>
+
+  </article>
+
+  <aside class="lesson-aside">
+    <div class="aside-card">
+      <div class="aside-title">17 堂課程系列 <span class="progress-pill">6 / 17</span></div>
+      <ul class="course-nav">
+        <li><a class="course-nav-item" href="system_design_01_overview.html"><span class="course-nav-num">01</span><span>全景與學習路徑</span></a></li>
+        <li><a class="course-nav-item" href="system_design_02_metrics.html"><span class="course-nav-num">02</span><span>衡量系統與瓶頸</span></a></li>
+        <li><a class="course-nav-item" href="system_design_03_single_server.html"><span class="course-nav-num">03</span><span>單機起步：DNS</span></a></li>
+        <li><a class="course-nav-item" href="system_design_04_first_split.html"><span class="course-nav-num">04</span><span>第一次拆分</span></a></li>
+        <li><a class="course-nav-item" href="system_design_05_load_balancer.html"><span class="course-nav-num">05</span><span>Load Balancer</span></a></li>
+        <li><a class="course-nav-item current" href="system_design_06_availability.html"><span class="course-nav-num">06</span><span>Fail-over 與可用性</span></a></li>
+        <li><a class="course-nav-item" href="system_design_07_replication.html"><span class="course-nav-num">07</span><span>Replication 與一致性</span></a></li>
+        <li><a class="course-nav-item" href="system_design_08_cache.html"><span class="course-nav-num">08</span><span>Cache</span></a></li>
+        <li><a class="course-nav-item" href="system_design_09_autoscaling_observability.html"><span class="course-nav-num">09</span><span>Autoscaling 與 Observability</span></a></li>
+        <li><a class="course-nav-item" href="system_design_10_sharding.html"><span class="course-nav-num">10</span><span>Sharding 與 Federation</span></a></li>
+        <li><a class="course-nav-item" href="system_design_11_nosql.html"><span class="course-nav-num">11</span><span>NoSQL 與選型</span></a></li>
+        <li><a class="course-nav-item" href="system_design_12_async.html"><span class="course-nav-num">12</span><span>非同步與流量控制</span></a></li>
+        <li><a class="course-nav-item" href="system_design_13_services_communication.html"><span class="course-nav-num">13</span><span>服務拆分與通訊</span></a></li>
+        <li><a class="course-nav-item" href="system_design_14_design_method.html"><span class="course-nav-num">14</span><span>四步驟與容量估算</span></a></li>
+        <li><a class="course-nav-item" href="system_design_15_case_pastebin.html"><span class="course-nav-num">15</span><span>案例：Pastebin</span></a></li>
+        <li><a class="course-nav-item" href="system_design_16_case_twitter.html"><span class="course-nav-num">16</span><span>案例：Twitter</span></a></li>
+        <li><a class="course-nav-item" href="system_design_17_case_web_crawler.html"><span class="course-nav-num">17</span><span>案例：Web Crawler</span></a></li>
+      </ul>
+    </div>
+  </aside>
+</main>
+
+<footer class="lesson-footer">
+  Jason 的系統設計課程系列 · Lesson 06<br>
+  內容改編自 <a class="inline-link" href="https://github.com/donnemartin/system-design-primer" target="_blank" rel="noopener">The System Design Primer</a>（Donne Martin，<a class="inline-link" href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>），已依本系列主線重新編排並改寫
+</footer>
+
+<script src="../_shared.js"></script>
+</body>
+</html>

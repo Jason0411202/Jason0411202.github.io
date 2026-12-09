@@ -1,0 +1,672 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Lesson 17｜案例三：Web Crawler 與延伸練習 — 系統設計課程</title>
+<meta name="description" content="以四步驟演練 web crawler：PB 級儲存與每秒 4 萬次搜尋的用量估算、queue 驅動的抓取迴圈、網址與內容去重、重新抓取的時機、搜尋流程，以及 DNS cache、connection pooling 與 sharding 等擴展做法；最後整理延伸練習與後續閱讀方向。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;500;600;700;800&family=Noto+Sans+TC:wght@300;400;500;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../_shared.css">
+</head>
+<body>
+<div class="reading-progress"></div>
+
+<header class="lesson-hero">
+  <div class="hero-inner">
+    <a class="hero-back" href="../../index.html">← 回到文章入口</a>
+    <div class="hero-eyebrow">Lesson 17 · 實戰篇</div>
+    <h1 class="hero-title">案例三：<span>Web Crawler 與延伸練習</span></h1>
+    <p class="hero-desc">第三個案例：設計一個 web crawler，持續抓取網頁並建立搜尋所需的索引。與前兩題不同，本題的主體是背景處理，而非使用者的 request。<strong>本堂聚焦抓取迴圈的設計、重複內容的偵測，以及大規模抓取時的網路瓶頸；最後一節整理延伸練習。</strong></p>
+    <div class="hero-badges">
+      <span class="hero-badge"><span class="dot"></span>第 17 / 17 堂</span>
+      <span class="hero-badge"><span class="dot"></span>約 17 分鐘</span>
+      <span class="hero-badge"><span class="dot"></span>進階</span>
+    </div>
+  </div>
+</header>
+
+<nav class="sticky-nav">
+  <div class="sticky-nav-inner">
+    <span class="toc-label">章節</span>
+    <ul class="toc-list">
+      <li><a class="toc-link" href="#requirements">Step 1</a></li>
+      <li><a class="toc-link" href="#high-level">Step 2</a></li>
+      <li><a class="toc-link" href="#crawl-loop">Step 3：抓取迴圈</a></li>
+      <li><a class="toc-link" href="#dedupe-refresh">Step 3：去重與更新</a></li>
+      <li><a class="toc-link" href="#search-scale">Step 3 與 Step 4</a></li>
+      <li><a class="toc-link" href="#practice">延伸練習</a></li>
+    </ul>
+  </div>
+</nav>
+
+<main class="lesson-main">
+  <article class="lesson-article">
+
+    <div class="diagram">
+      <svg viewBox="0 0 720 250" xmlns="http://www.w3.org/2000/svg" aria-label="演進全景圖：服務演進六個階段與 17 堂兩週學習路徑，紫色標示本堂位置">
+        <defs>
+          <marker id="pano17-arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+            <path d="M0,0 L10,5 L0,10 Z" fill="#a8a8b8"/>
+          </marker>
+        </defs>
+        <g font-family="JetBrains Mono, monospace">
+          <text x="360" y="24" text-anchor="middle" font-family="Syne, sans-serif" font-size="17" font-weight="700" fill="#0a0a0f">演進全景圖</text>
+          <text x="360" y="44" text-anchor="middle" font-size="11" fill="#6b6b7e">上排：服務演進的六個階段　下排：17 堂兩週學習路徑（紫色 = 本堂）</text>
+          <!-- 上排：六個演進階段 -->
+          <rect x="8" y="60" width="100" height="86" rx="10" fill="#ede9fe" stroke="#7c3aed" stroke-width="2"/>
+          <text x="58" y="80" text-anchor="middle" font-size="11" fill="#7c3aed">階段 0</text>
+          <text x="58" y="102" text-anchor="middle" font-size="14" font-weight="700" fill="#4c1d95">單機起步</text>
+          <text x="58" y="121" text-anchor="middle" font-size="10.5" fill="#6b6b7e">Single box</text>
+          <text x="58" y="137" text-anchor="middle" font-size="10.5" font-weight="700" fill="#7c3aed">L03</text>
+          <line x1="111" y1="103" x2="124" y2="103" stroke="#a8a8b8" stroke-width="1.5" marker-end="url(#pano17-arr)"/>
+          <rect x="127" y="60" width="100" height="86" rx="10" fill="#ede9fe" stroke="#7c3aed" stroke-width="2"/>
+          <text x="177" y="80" text-anchor="middle" font-size="11" fill="#7c3aed">階段 1</text>
+          <text x="177" y="102" text-anchor="middle" font-size="14" font-weight="700" fill="#4c1d95">第一次拆分</text>
+          <text x="177" y="121" text-anchor="middle" font-size="10.5" fill="#6b6b7e">Users+</text>
+          <text x="177" y="137" text-anchor="middle" font-size="10.5" font-weight="700" fill="#7c3aed">L04</text>
+          <line x1="230" y1="103" x2="243" y2="103" stroke="#a8a8b8" stroke-width="1.5" marker-end="url(#pano17-arr)"/>
+          <rect x="246" y="60" width="100" height="86" rx="10" fill="#ede9fe" stroke="#7c3aed" stroke-width="2"/>
+          <text x="296" y="80" text-anchor="middle" font-size="11" fill="#7c3aed">階段 2</text>
+          <text x="296" y="102" text-anchor="middle" font-size="14" font-weight="700" fill="#4c1d95">水平擴展</text>
+          <text x="296" y="121" text-anchor="middle" font-size="10.5" fill="#6b6b7e">Users++</text>
+          <text x="296" y="137" text-anchor="middle" font-size="10.5" font-weight="700" fill="#7c3aed">L05–L06</text>
+          <line x1="349" y1="103" x2="362" y2="103" stroke="#a8a8b8" stroke-width="1.5" marker-end="url(#pano17-arr)"/>
+          <rect x="365" y="60" width="100" height="86" rx="10" fill="#ede9fe" stroke="#7c3aed" stroke-width="2"/>
+          <text x="415" y="80" text-anchor="middle" font-size="11" fill="#7c3aed">階段 3</text>
+          <text x="415" y="102" text-anchor="middle" font-size="14" font-weight="700" fill="#4c1d95">讀取擴展</text>
+          <text x="415" y="121" text-anchor="middle" font-size="10.5" fill="#6b6b7e">Users+++</text>
+          <text x="415" y="137" text-anchor="middle" font-size="10.5" font-weight="700" fill="#7c3aed">L07–L08</text>
+          <line x1="468" y1="103" x2="481" y2="103" stroke="#a8a8b8" stroke-width="1.5" marker-end="url(#pano17-arr)"/>
+          <rect x="484" y="60" width="100" height="86" rx="10" fill="#ede9fe" stroke="#7c3aed" stroke-width="2"/>
+          <text x="534" y="80" text-anchor="middle" font-size="11" fill="#7c3aed">階段 4</text>
+          <text x="534" y="102" text-anchor="middle" font-size="14" font-weight="700" fill="#4c1d95">自動擴展</text>
+          <text x="534" y="121" text-anchor="middle" font-size="10.5" fill="#6b6b7e">Users++++</text>
+          <text x="534" y="137" text-anchor="middle" font-size="10.5" font-weight="700" fill="#7c3aed">L09</text>
+          <line x1="587" y1="103" x2="600" y2="103" stroke="#a8a8b8" stroke-width="1.5" marker-end="url(#pano17-arr)"/>
+          <rect x="603" y="60" width="100" height="86" rx="10" fill="#ede9fe" stroke="#7c3aed" stroke-width="2"/>
+          <text x="653" y="80" text-anchor="middle" font-size="11" fill="#7c3aed">階段 5</text>
+          <text x="653" y="102" text-anchor="middle" font-size="14" font-weight="700" fill="#4c1d95">深度拆分</text>
+          <text x="653" y="121" text-anchor="middle" font-size="10.5" fill="#6b6b7e">Users+++++</text>
+          <text x="653" y="137" text-anchor="middle" font-size="10.5" font-weight="700" fill="#7c3aed">L10–L13</text>
+          <!-- 下排：17 堂學習路徑 -->
+          <text x="235.5" y="167" text-anchor="middle" font-size="10.5" fill="#6b6b7e">第一週（Day 1–7）</text>
+          <text x="588.25" y="167" text-anchor="middle" font-size="10.5" fill="#6b6b7e">第二週（Day 8–14）</text>
+          <line x1="463.75" y1="156" x2="463.75" y2="208" stroke="#d4d3cc" stroke-width="1" stroke-dasharray="3 3"/>
+          <rect x="10" y="176" width="36" height="28" rx="6" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+          <text x="28" y="194.5" text-anchor="middle" font-size="11" font-weight="500" fill="#6b6b7e">01</text>
+          <rect x="51.5" y="176" width="36" height="28" rx="6" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+          <text x="69.5" y="194.5" text-anchor="middle" font-size="11" font-weight="500" fill="#6b6b7e">02</text>
+          <rect x="93" y="176" width="36" height="28" rx="6" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+          <text x="111" y="194.5" text-anchor="middle" font-size="11" font-weight="500" fill="#6b6b7e">03</text>
+          <rect x="134.5" y="176" width="36" height="28" rx="6" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+          <text x="152.5" y="194.5" text-anchor="middle" font-size="11" font-weight="500" fill="#6b6b7e">04</text>
+          <rect x="176" y="176" width="36" height="28" rx="6" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+          <text x="194" y="194.5" text-anchor="middle" font-size="11" font-weight="500" fill="#6b6b7e">05</text>
+          <rect x="217.5" y="176" width="36" height="28" rx="6" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+          <text x="235.5" y="194.5" text-anchor="middle" font-size="11" font-weight="500" fill="#6b6b7e">06</text>
+          <rect x="259" y="176" width="36" height="28" rx="6" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+          <text x="277" y="194.5" text-anchor="middle" font-size="11" font-weight="500" fill="#6b6b7e">07</text>
+          <rect x="300.5" y="176" width="36" height="28" rx="6" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+          <text x="318.5" y="194.5" text-anchor="middle" font-size="11" font-weight="500" fill="#6b6b7e">08</text>
+          <rect x="342" y="176" width="36" height="28" rx="6" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+          <text x="360" y="194.5" text-anchor="middle" font-size="11" font-weight="500" fill="#6b6b7e">09</text>
+          <rect x="383.5" y="176" width="36" height="28" rx="6" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+          <text x="401.5" y="194.5" text-anchor="middle" font-size="11" font-weight="500" fill="#6b6b7e">10</text>
+          <rect x="425" y="176" width="36" height="28" rx="6" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+          <text x="443" y="194.5" text-anchor="middle" font-size="11" font-weight="500" fill="#6b6b7e">11</text>
+          <rect x="466.5" y="176" width="36" height="28" rx="6" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+          <text x="484.5" y="194.5" text-anchor="middle" font-size="11" font-weight="500" fill="#6b6b7e">12</text>
+          <rect x="508" y="176" width="36" height="28" rx="6" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+          <text x="526" y="194.5" text-anchor="middle" font-size="11" font-weight="500" fill="#6b6b7e">13</text>
+          <rect x="549.5" y="176" width="36" height="28" rx="6" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+          <text x="567.5" y="194.5" text-anchor="middle" font-size="11" font-weight="500" fill="#6b6b7e">14</text>
+          <rect x="591" y="176" width="36" height="28" rx="6" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+          <text x="609" y="194.5" text-anchor="middle" font-size="11" font-weight="500" fill="#6b6b7e">15</text>
+          <rect x="632.5" y="176" width="36" height="28" rx="6" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+          <text x="650.5" y="194.5" text-anchor="middle" font-size="11" font-weight="500" fill="#6b6b7e">16</text>
+          <rect x="674" y="176" width="36" height="28" rx="6" fill="#7c3aed" stroke="#7c3aed" stroke-width="1.2"/>
+          <text x="692" y="194.5" text-anchor="middle" font-size="11" font-weight="700" fill="#ffffff">17</text>
+          <path d="M10,212 L10,217 L87.5,217 L87.5,212" fill="none" stroke="#a8a8b8" stroke-width="1"/>
+          <text x="48.75" y="233" text-anchor="middle" font-size="11" fill="#6b6b7e">基礎</text>
+          <path d="M93,212 L93,217 L544,217 L544,212" fill="none" stroke="#a8a8b8" stroke-width="1"/>
+          <text x="318.5" y="233" text-anchor="middle" font-size="11" fill="#6b6b7e">演進：階段 0–5</text>
+          <path d="M549.5,212 L549.5,217 L585.5,217 L585.5,212" fill="none" stroke="#a8a8b8" stroke-width="1"/>
+          <text x="567.5" y="233" text-anchor="middle" font-size="11" fill="#6b6b7e">方法</text>
+          <path d="M591,212 L591,217 L710,217 L710,212" fill="none" stroke="#a8a8b8" stroke-width="1"/>
+          <text x="650.5" y="233" text-anchor="middle" font-size="11" fill="#6b6b7e">實戰</text>
+        </g>
+      </svg>
+      <div class="diagram-caption">圖 17.0 — 演進全景圖：本堂以案例整合運用階段 0–5 的元件</div>
+    </div>
+    <p><strong>本堂定位</strong>：Web crawler 是以背景處理為主的系統，重點在 queue 驅動的處理迴圈、重複內容的偵測，以及大規模抓取時的網路瓶頸。</p>
+
+    <section id="requirements">
+      <span class="section-eyebrow">01 — Step 1</span>
+      <h2>Step 1：use case、限制與用量估算</h2>
+      <p>Web crawler 持續抓取一批網址，為搜尋準備兩種資料：其一是 <strong>reverse index</strong>（反向索引），記錄每個字詞出現在哪些頁面；其二是每個頁面的<strong>標題與摘要</strong>。使用者搜尋時，系統以 reverse index 找出相關頁面，再附上標題與摘要回傳。</p>
+
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-block-lang">text</span>
+          <button class="code-copy-btn" type="button">複製</button>
+        </div>
+<pre><code><span class="tk-cm"># reverse index：字詞 → 含有該字詞的頁面</span>
+<span class="tk-st">"cache"</span>  → [page A, page C]
+<span class="tk-st">"queue"</span>  → [page B, page C]
+<span class="tk-st">"shard"</span>  → [page C]</code></pre>
+      </div>
+
+      <h3>納入與排除的 use case</h3>
+      <table>
+        <thead>
+          <tr><th>範圍</th><th>Use case</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>納入</td><td>服務抓取一批網址：產生 reverse index，並為每個頁面產生標題與摘要（靜態內容，不隨搜尋字詞改變）</td></tr>
+          <tr><td>納入</td><td>使用者輸入搜尋字詞，看到相關頁面的標題與摘要（此 use case 只需勾勒 high-level 的元件與互動）</td></tr>
+          <tr><td>納入</td><td>服務具備高可用性</td></tr>
+          <tr><td>排除</td><td>搜尋的統計分析</td></tr>
+          <tr><td>排除</td><td>個人化搜尋結果</td></tr>
+          <tr><td>排除</td><td>Page rank</td></tr>
+        </tbody>
+      </table>
+
+      <h3>限制與假設</h3>
+      <ul>
+        <li>流量分佈不均：少數搜尋被大量重複執行，部分搜尋只會執行一次</li>
+        <li>只支援匿名使用者</li>
+        <li>產生搜尋結果必須快速</li>
+        <li>Crawler 不能陷入無窮迴圈：網頁之間的連結若形成 cycle，就可能發生</li>
+        <li>10 億個待抓取的連結；網頁需定期重新抓取以保持資料新鮮，平均每週一次、熱門網站更頻繁，每月約抓取 40 億次</li>
+        <li>每個網頁平均儲存 500 KB；為簡化計算，頁面的變更視同新頁面</li>
+        <li>每月 1,000 億次搜尋</li>
+      </ul>
+      <p>本題刻意不使用 Solr、Nutch 等既有系統，練習以基本元件組出完整設計。</p>
+
+      <h3>用量估算</h3>
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-block-lang">text</span>
+          <button class="code-copy-btn" type="button">複製</button>
+        </div>
+<pre><code><span class="tk-cm"># 儲存：每頁 500 KB × 每月抓取 40 億次</span>
+每月新增 ≈ <span class="tk-num">2</span> PB；<span class="tk-num">3</span> 年約 <span class="tk-num">72</span> PB
+<span class="tk-cm"># 依「每月 10 億次 ≈ 每秒 400 次」換算</span>
+抓取（寫入）  每月 <span class="tk-num">40</span> 億次      ≈ 每秒 <span class="tk-num">1,600</span> 次
+搜尋          每月 <span class="tk-num">1,000</span> 億次   ≈ 每秒 <span class="tk-num">4</span> 萬次</code></pre>
+      </div>
+
+      <p>儲存量以 PB 計，遠超過單台機器的容量。抓取與搜尋的負載特性也完全不同：抓取在背景持續進行，搜尋則直接面對使用者、要求低 latency。設計因此分成兩條路徑分別處理。</p>
+    </section>
+
+    <section id="high-level">
+      <span class="section-eyebrow">02 — Step 2</span>
+      <h2>Step 2：high-level design</h2>
+      <p>依 Step 1 的觀察，系統分成兩條路徑，兩者在 Reverse Index Service 與 Document Service 交會：</p>
+      <ul>
+        <li><strong>背景抓取</strong>：Crawler Service 從 <code>links_to_crawl</code> 取出網址、抓取網頁，並把建立索引與產生標題摘要的工作送進 queue，交由 Reverse Index Service 與 Document Service 處理（Lesson 12 的 queue 與 worker）。</li>
+        <li><strong>使用者搜尋</strong>：web server（reverse proxy）接收 request，交給 Query API，再向兩個服務查詢結果。</li>
+      </ul>
+
+      <div class="diagram">
+        <svg viewBox="0 0 720 310" xmlns="http://www.w3.org/2000/svg" aria-label="Web crawler 的 high-level design：上方的背景抓取路徑由 Crawler Service 從 links_to_crawl 取出網址、向 Internet 抓取網頁、登記到 crawled_links，並把 job 送進 queue；下方的使用者搜尋路徑由 client 經 web server 到 Query API；兩條路徑共用 Reverse Index Service 與 Document Service">
+          <defs>
+            <marker id="f17-1-arrp" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+              <path d="M0,0 L10,5 L0,10 Z" fill="#7c3aed"/>
+            </marker>
+            <marker id="f17-1-arrt" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+              <path d="M0,0 L10,5 L0,10 Z" fill="#0f766e"/>
+            </marker>
+            <marker id="f17-1-arrg" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+              <path d="M0,0 L10,5 L0,10 Z" fill="#6b6b7e"/>
+            </marker>
+          </defs>
+          <g font-family="JetBrains Mono, monospace" font-size="12">
+            <!-- 背景抓取 -->
+            <rect x="8" y="8" width="704" height="132" rx="12" fill="none" stroke="#d4d3cc" stroke-width="1" stroke-dasharray="4 3"/>
+            <text x="20" y="28" font-size="11" font-weight="700" fill="#7c3aed">背景抓取（持續執行）</text>
+            <rect x="196" y="16" width="112" height="30" rx="8" fill="#fafaf8" stroke="#a8a8b8" stroke-width="1.2" stroke-dasharray="4 3"/>
+            <text x="252" y="36" text-anchor="middle" font-size="11" fill="#6b6b7e">Internet（網頁）</text>
+            <rect x="20" y="64" width="130" height="40" rx="8" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.5"/>
+            <text x="85" y="82" text-anchor="middle" font-weight="700" fill="#0a0a0f">links_to_crawl</text>
+            <text x="85" y="97" text-anchor="middle" font-size="10.5" fill="#6b6b7e">待抓取，依優先序</text>
+            <rect x="20" y="110" width="130" height="26" rx="6" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.5"/>
+            <text x="85" y="127" text-anchor="middle" font-size="11" fill="#0a0a0f">crawled_links</text>
+            <rect x="184" y="64" width="140" height="40" rx="8" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.5"/>
+            <text x="254" y="89" text-anchor="middle" font-weight="700" fill="#4c1d95">Crawler Service</text>
+            <rect x="368" y="64" width="160" height="40" rx="8" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.5"/>
+            <text x="448" y="81" text-anchor="middle" font-weight="700" fill="#0a0a0f">Queue ×2</text>
+            <text x="448" y="97" text-anchor="middle" font-size="10.5" fill="#6b6b7e">index job、document job</text>
+            <line x1="150" y1="84" x2="180" y2="84" stroke="#7c3aed" stroke-width="1.8" marker-end="url(#f17-1-arrp)"/>
+            <line x1="252" y1="62" x2="252" y2="50" stroke="#7c3aed" stroke-width="1.6" marker-end="url(#f17-1-arrp)"/>
+            <line x1="190" y1="104" x2="154" y2="121" stroke="#6b6b7e" stroke-width="1.4" stroke-dasharray="4 3" marker-end="url(#f17-1-arrg)"/>
+            <line x1="324" y1="84" x2="364" y2="84" stroke="#7c3aed" stroke-width="1.8" marker-end="url(#f17-1-arrp)"/>
+            <line x1="420" y1="104" x2="418" y2="156" stroke="#7c3aed" stroke-width="1.6" marker-end="url(#f17-1-arrp)"/>
+            <line x1="500" y1="104" x2="590" y2="156" stroke="#7c3aed" stroke-width="1.6" marker-end="url(#f17-1-arrp)"/>
+            <!-- 兩條路徑共用的服務 -->
+            <rect x="330" y="160" width="176" height="40" rx="8" fill="#fafaf8" stroke="#0a0a0f" stroke-width="1.5"/>
+            <text x="418" y="185" text-anchor="middle" font-weight="700" fill="#0a0a0f">Reverse Index Service</text>
+            <rect x="530" y="160" width="176" height="40" rx="8" fill="#fafaf8" stroke="#0a0a0f" stroke-width="1.5"/>
+            <text x="618" y="185" text-anchor="middle" font-weight="700" fill="#0a0a0f">Document Service</text>
+            <!-- 使用者搜尋 -->
+            <rect x="8" y="218" width="704" height="84" rx="12" fill="none" stroke="#d4d3cc" stroke-width="1" stroke-dasharray="4 3"/>
+            <text x="20" y="238" font-size="11" font-weight="700" fill="#0f766e">使用者搜尋</text>
+            <rect x="20" y="250" width="80" height="40" rx="8" fill="#0a0a0f"/>
+            <text x="60" y="275" text-anchor="middle" font-weight="700" fill="#fafaf8">Client</text>
+            <rect x="124" y="244" width="108" height="50" rx="8" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.5"/>
+            <text x="178" y="266" text-anchor="middle" font-weight="700" fill="#0a0a0f">Web Server</text>
+            <text x="178" y="283" text-anchor="middle" font-size="10.5" fill="#6b6b7e">reverse proxy</text>
+            <rect x="262" y="250" width="118" height="40" rx="8" fill="#fafaf8" stroke="#0f766e" stroke-width="1.5"/>
+            <text x="321" y="275" text-anchor="middle" font-weight="700" fill="#0f766e">Query API</text>
+            <line x1="100" y1="270" x2="120" y2="270" stroke="#6b6b7e" stroke-width="1.8" marker-end="url(#f17-1-arrg)"/>
+            <line x1="232" y1="270" x2="258" y2="270" stroke="#0f766e" stroke-width="1.8" marker-end="url(#f17-1-arrt)"/>
+            <line x1="352" y1="250" x2="404" y2="204" stroke="#0f766e" stroke-width="1.6" marker-end="url(#f17-1-arrt)"/>
+            <line x1="380" y1="262" x2="586" y2="204" stroke="#0f766e" stroke-width="1.6" marker-end="url(#f17-1-arrt)"/>
+          </g>
+        </svg>
+        <div class="diagram-caption">圖 17.1 — Web crawler 的 high-level design：背景抓取與使用者搜尋共用兩個服務</div>
+      </div>
+
+      <p>待抓取與已抓取的兩份網址清單（<code>links_to_crawl</code>、<code>crawled_links</code>）存放在 key-value 型的 NoSQL database（Lesson 11）。<code>links_to_crawl</code> 需要依優先序排序，可使用 Redis 的 sorted set 維護排名。SQL 與 NoSQL 的取捨同樣依 Lesson 11 的原則討論。</p>
+    </section>
+
+    <section id="crawl-loop">
+      <span class="section-eyebrow">03 — Step 3：抓取迴圈</span>
+      <h2>Crawler 的處理迴圈</h2>
+      <p>抓取的起點是一份初始的 <code>links_to_crawl</code>，依網站的整體熱門程度排序；若無法取得這樣的清單，可先放入連往大量外部內容的熱門網站作為起點，例如 Yahoo、DMOZ。<code>crawled_links</code> 則記錄已處理的網址及其 page signature——依網頁內容產生的特徵值，用來判斷內容是否重複。</p>
+      <p>Crawler Service 以迴圈逐一處理網址：</p>
+
+      <div class="timeline">
+        <div class="timeline-step">
+          <div class="timeline-num">1</div>
+          <div class="timeline-content">
+            <div class="timeline-title">取出優先序最高的網址</div>
+            <div class="timeline-desc">從 <code>links_to_crawl</code> 取出排名最高的網址。</div>
+          </div>
+        </div>
+        <div class="timeline-step">
+          <div class="timeline-num">2</div>
+          <div class="timeline-content">
+            <div class="timeline-title">檢查是否抓過相似頁面</div>
+            <div class="timeline-desc">到 <code>crawled_links</code> 查詢是否已有 page signature 相似的 entry。</div>
+          </div>
+        </div>
+        <div class="timeline-step">
+          <div class="timeline-num">3</div>
+          <div class="timeline-content">
+            <div class="timeline-title">相似：降低優先序並跳過</div>
+            <div class="timeline-desc">降低該網址在 <code>links_to_crawl</code> 中的優先序，繼續處理下一個。這一步避免 crawler 在 cycle 中反覆抓取同樣的內容。</div>
+          </div>
+        </div>
+        <div class="timeline-step">
+          <div class="timeline-num">4</div>
+          <div class="timeline-content">
+            <div class="timeline-title">不相似：抓取網頁</div>
+            <div class="timeline-desc">抓取網頁內容，並將頁面中的子連結加入 <code>links_to_crawl</code>。</div>
+          </div>
+        </div>
+        <div class="timeline-step">
+          <div class="timeline-num">5</div>
+          <div class="timeline-content">
+            <div class="timeline-title">送出兩個背景 job</div>
+            <div class="timeline-desc">在 Reverse Index Service 的 queue 加入建立 reverse index 的 job，在 Document Service 的 queue 加入產生靜態標題與摘要的 job。</div>
+          </div>
+        </div>
+        <div class="timeline-step">
+          <div class="timeline-num">6</div>
+          <div class="timeline-content">
+            <div class="timeline-title">產生 signature 並更新兩份清單</div>
+            <div class="timeline-desc">產生 page signature，將該網址從 <code>links_to_crawl</code> 移除，並連同 signature 寫入 <code>crawled_links</code>。</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="diagram">
+        <svg viewBox="0 0 720 212" xmlns="http://www.w3.org/2000/svg" aria-label="Crawler 的處理迴圈：取出優先序最高的網址後判斷是否抓過相似頁面；是則降低優先序並跳過，否則抓取網頁、送出兩個 job、產生 signature 並更新兩份清單，再回到起點處理下一個網址">
+          <defs>
+            <marker id="f17-2-arrp" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+              <path d="M0,0 L10,5 L0,10 Z" fill="#7c3aed"/>
+            </marker>
+            <marker id="f17-2-arrr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+              <path d="M0,0 L10,5 L0,10 Z" fill="#ff3d1f"/>
+            </marker>
+          </defs>
+          <g font-family="JetBrains Mono, monospace" font-size="12">
+            <!-- 取出 -->
+            <rect x="12" y="86" width="150" height="48" rx="10" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.5"/>
+            <text x="87" y="106" text-anchor="middle" font-weight="700" fill="#0a0a0f">取出最高優先序的網址</text>
+            <text x="87" y="124" text-anchor="middle" font-size="10.5" fill="#6b6b7e">links_to_crawl</text>
+            <line x1="162" y1="110" x2="180" y2="110" stroke="#7c3aed" stroke-width="1.6" marker-end="url(#f17-2-arrp)"/>
+            <!-- 判斷 -->
+            <polygon points="250,70 316,110 250,150 184,110" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.5"/>
+            <text x="250" y="106" text-anchor="middle" font-size="11" font-weight="700" fill="#4c1d95">已抓過</text>
+            <text x="250" y="122" text-anchor="middle" font-size="11" font-weight="700" fill="#4c1d95">相似頁面？</text>
+            <!-- 是：降低優先序後跳過 -->
+            <rect x="200" y="8" width="100" height="34" rx="8" fill="#fafaf8" stroke="#ff3d1f" stroke-width="1.5"/>
+            <text x="250" y="30" text-anchor="middle" font-size="11.5" font-weight="700" fill="#ff3d1f">降低優先序</text>
+            <line x1="250" y1="70" x2="250" y2="46" stroke="#ff3d1f" stroke-width="1.6" marker-end="url(#f17-2-arrr)"/>
+            <text x="258" y="62" font-size="11" fill="#ff3d1f">是</text>
+            <path d="M200,25 L87,25 L87,82" fill="none" stroke="#ff3d1f" stroke-width="1.6" marker-end="url(#f17-2-arrr)"/>
+            <text x="143" y="19" text-anchor="middle" font-size="10.5" fill="#ff3d1f">跳過，處理下一個</text>
+            <!-- 否：抓取 → 送出 job → 更新 -->
+            <line x1="316" y1="110" x2="336" y2="110" stroke="#7c3aed" stroke-width="1.6" marker-end="url(#f17-2-arrp)"/>
+            <text x="324" y="102" text-anchor="middle" font-size="11" fill="#7c3aed">否</text>
+            <rect x="340" y="86" width="104" height="48" rx="10" fill="#fafaf8" stroke="#7c3aed" stroke-width="1.5"/>
+            <text x="392" y="106" text-anchor="middle" font-weight="700" fill="#0a0a0f">抓取網頁</text>
+            <text x="392" y="124" text-anchor="middle" font-size="10.5" fill="#6b6b7e">加入子連結</text>
+            <line x1="444" y1="110" x2="462" y2="110" stroke="#7c3aed" stroke-width="1.6" marker-end="url(#f17-2-arrp)"/>
+            <rect x="466" y="86" width="112" height="48" rx="10" fill="#fafaf8" stroke="#7c3aed" stroke-width="1.5"/>
+            <text x="522" y="106" text-anchor="middle" font-weight="700" fill="#0a0a0f">送出 2 個 job</text>
+            <text x="522" y="124" text-anchor="middle" font-size="10.5" fill="#6b6b7e">index、document</text>
+            <line x1="578" y1="110" x2="596" y2="110" stroke="#7c3aed" stroke-width="1.6" marker-end="url(#f17-2-arrp)"/>
+            <rect x="600" y="86" width="108" height="48" rx="10" fill="#fafaf8" stroke="#7c3aed" stroke-width="1.5"/>
+            <text x="654" y="106" text-anchor="middle" font-weight="700" fill="#0a0a0f">產生 signature</text>
+            <text x="654" y="124" text-anchor="middle" font-size="10.5" fill="#6b6b7e">更新兩份清單</text>
+            <!-- 回到起點 -->
+            <path d="M654,134 L654,196 L87,196 L87,138" fill="none" stroke="#7c3aed" stroke-width="1.6" marker-end="url(#f17-2-arrp)"/>
+            <text x="370" y="189" text-anchor="middle" font-size="11" fill="#7c3aed">處理下一個網址</text>
+          </g>
+        </svg>
+        <div class="diagram-caption">圖 17.2 — Crawler 的處理迴圈（紅色為跳過重複內容的分支）</div>
+      </div>
+
+      <p>對應的主迴圈虛擬碼如下（節錄自 primer，註解改為中文）：</p>
+
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-block-lang">python</span>
+          <button class="code-copy-btn" type="button">複製</button>
+        </div>
+<pre><code><span class="tk-kw">while</span> <span class="tk-kw">True</span>:
+    page = data_store.<span class="tk-fn">extract_max_priority_page</span>()     <span class="tk-cm"># 取出優先序最高的網址</span>
+    <span class="tk-kw">if</span> page <span class="tk-kw">is</span> <span class="tk-kw">None</span>:
+        <span class="tk-kw">break</span>
+    <span class="tk-kw">if</span> data_store.<span class="tk-fn">crawled_similar</span>(page.signature):    <span class="tk-cm"># 已抓過相似頁面</span>
+        data_store.<span class="tk-fn">reduce_priority_link_to_crawl</span>(page.url)
+    <span class="tk-kw">else</span>:
+        <span class="tk-fn">crawl_page</span>(page)   <span class="tk-cm"># 加入子連結、產生 signature、更新兩份清單</span></code></pre>
+      </div>
+
+      <p>Crawler 本身只負責抓取與登記，建立索引這類耗時的工作交給 queue 後方的服務處理，兩者可以依各自的負載分別擴展。</p>
+    </section>
+
+    <section id="dedupe-refresh">
+      <span class="section-eyebrow">04 — Step 3：去重與更新</span>
+      <h2>重複內容與重新抓取</h2>
+      <p>網頁之間的連結構成一張 graph。graph 中只要存在 cycle，例如頁面 A 連到 B、B 又連回 A，crawler 就可能陷入無窮迴圈。防範分為兩個層次：重複的網址，以及重複的內容。</p>
+
+      <h3>去除重複的網址</h3>
+      <p>清單規模小時，以 <code>sort | uniq</code> 這類指令排序後去重即可。面對 10 億個網址，則以 MapReduce 分散處理：map 階段以網址為 key 輸出 <code>(url, 1)</code>，reduce 階段依網址彙總，每個網址只留下一筆。</p>
+
+      <h3>偵測重複的內容</h3>
+      <p>不同的網址可能提供相同或相近的內容，只比對網址無法發現。做法是依網頁內容產生 page signature，再比較兩份 signature 的相似度。常見的演算法有兩種：</p>
+      <ul>
+        <li><strong>Jaccard index</strong>：將兩份內容視為兩個集合，以交集大小除以聯集大小，值越接近 1 越相似。</li>
+        <li><strong>Cosine similarity</strong>：將兩份內容表示成向量，以兩向量夾角的餘弦值衡量相似度，值越接近 1 越相似。</li>
+      </ul>
+
+      <h3>決定何時重新抓取</h3>
+      <p>網頁會持續更新，抓取結果需要定期刷新：</p>
+      <ul>
+        <li>每筆抓取結果帶有 <code>timestamp</code> 欄位，記錄最後一次抓取的時間。</li>
+        <li>預設每隔一段時間（例如一週）重新抓取所有頁面；更新頻繁或較熱門的網站縮短間隔。</li>
+        <li>可透過資料探勘估算某個頁面平均多久更新一次，據此決定重新抓取的頻率。</li>
+        <li>可支援 <code>robots.txt</code>，讓網站管理者控制被抓取的頻率。</li>
+      </ul>
+
+      <table>
+        <thead>
+          <tr><th>問題</th><th>做法</th><th>規模考量</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>網址重複</td><td>排序後去重</td><td>小清單用 <code>sort | uniq</code>；10 億筆用 MapReduce</td></tr>
+          <tr><td>內容重複</td><td>page signature + 相似度比較</td><td>Jaccard index、cosine similarity</td></tr>
+          <tr><td>資料過時</td><td>依 <code>timestamp</code> 定期重新抓取</td><td>預設每週一次；熱門或常更新的網站縮短間隔；遵循 <code>robots.txt</code></td></tr>
+        </tbody>
+      </table>
+
+      <div class="callout callout-warn">
+        <div class="callout-icon">!</div>
+        <div class="callout-body">
+          <strong>只比對網址，無法擋住所有迴圈</strong>
+          同一份內容可能出現在多個網址之下，例如只差在 query string 的網址。若只依網址判斷是否抓過，crawler 仍會在這些網址之間反覆抓取同樣的內容。以 page signature 比對相似度並降低優先序，才是避免迴圈的關鍵。
+        </div>
+      </div>
+    </section>
+
+    <section id="search-scale">
+      <span class="section-eyebrow">05 — Step 3 與 Step 4</span>
+      <h2>搜尋流程與擴展</h2>
+
+      <h3>搜尋流程</h3>
+      <p>搜尋路徑與 Lesson 16 的搜尋相似：</p>
+      <div class="timeline">
+        <div class="timeline-step">
+          <div class="timeline-num">1</div>
+          <div class="timeline-content">
+            <div class="timeline-title">Client 送出搜尋 request</div>
+            <div class="timeline-desc">Request 經 web server（reverse proxy）轉送給 Query API。</div>
+          </div>
+        </div>
+        <div class="timeline-step">
+          <div class="timeline-num">2</div>
+          <div class="timeline-content">
+            <div class="timeline-title">解析 query</div>
+            <div class="timeline-desc">移除 markup、切成詞、修正錯字、統一大小寫，並轉為布林運算。</div>
+          </div>
+        </div>
+        <div class="timeline-step">
+          <div class="timeline-num">3</div>
+          <div class="timeline-content">
+            <div class="timeline-title">找出相符的頁面</div>
+            <div class="timeline-desc">Reverse Index Service 找出符合 query 的頁面，排序後回傳排名最高的結果。</div>
+          </div>
+        </div>
+        <div class="timeline-step">
+          <div class="timeline-num">4</div>
+          <div class="timeline-content">
+            <div class="timeline-title">補上標題與摘要</div>
+            <div class="timeline-desc">Document Service 回傳這些頁面的標題與摘要。</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-block-lang">http</span>
+          <button class="code-copy-btn" type="button">複製</button>
+        </div>
+<pre><code><span class="tk-kw">GET</span> https://search.example.com/api/v1/search?query=hello+world
+<span class="tk-cm"># response：每筆含 title、snippet、link</span>
+[ { <span class="tk-st">"title"</span>: <span class="tk-st">"foo's title"</span>, <span class="tk-st">"snippet"</span>: <span class="tk-st">"foo's snippet"</span>, <span class="tk-st">"link"</span>: <span class="tk-st">"https://foo.example.com"</span> },
+  { <span class="tk-st">"title"</span>: <span class="tk-st">"bar's title"</span>, <span class="tk-st">"snippet"</span>: <span class="tk-st">"bar's snippet"</span>, <span class="tk-st">"link"</span>: <span class="tk-st">"https://bar.example.com"</span> } ]</code></pre>
+      </div>
+      <p>對外提供 REST API，服務之間的呼叫則可使用 RPC（Lesson 13）。</p>
+
+      <h3>Step 4：擴展</h3>
+      <p>Step 4 同樣從 high-level design 逐輪處理瓶頸，加入 DNS、load balancer、多台 web server 與 API server、memory cache、NoSQL 等元件（Lesson 03–11）。本題的重點落在搜尋端與抓取端兩處：</p>
+
+      <div class="diagram">
+        <svg viewBox="0 0 720 270" xmlns="http://www.w3.org/2000/svg" aria-label="Web crawler 的擴展重點：搜尋端由 Query API 先查 memory cache，cache miss 時再查詢經過 sharding 的 Reverse Index Service 與 Document Service；抓取端的 Crawler Service 搭配自有 DNS cache 與 connection pool，並需要足夠的頻寬向 Internet 抓取網頁">
+          <defs>
+            <marker id="f17-3-arrt" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+              <path d="M0,0 L10,5 L0,10 Z" fill="#0f766e"/>
+            </marker>
+            <marker id="f17-3-arrp" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+              <path d="M0,0 L10,5 L0,10 Z" fill="#7c3aed"/>
+            </marker>
+          </defs>
+          <g font-family="JetBrains Mono, monospace" font-size="12">
+            <!-- 搜尋端 -->
+            <rect x="8" y="8" width="392" height="252" rx="12" fill="none" stroke="#d4d3cc" stroke-width="1" stroke-dasharray="4 3"/>
+            <text x="20" y="28" font-size="11" font-weight="700" fill="#0f766e">搜尋端：memory cache 與 sharding</text>
+            <rect x="24" y="40" width="130" height="36" rx="8" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.5"/>
+            <text x="89" y="63" text-anchor="middle" font-weight="700" fill="#0a0a0f">Load Balancer</text>
+            <rect x="24" y="98" width="130" height="40" rx="8" fill="#fafaf8" stroke="#0f766e" stroke-width="1.5"/>
+            <text x="89" y="123" text-anchor="middle" font-weight="700" fill="#0f766e">Query API ×N</text>
+            <rect x="226" y="98" width="158" height="40" rx="8" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.5"/>
+            <text x="305" y="115" text-anchor="middle" font-weight="700" fill="#4c1d95">Memory Cache</text>
+            <text x="305" y="131" text-anchor="middle" font-size="10.5" fill="#6b6b7e">熱門 query 的結果</text>
+            <rect x="24" y="196" width="170" height="52" rx="8" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.5"/>
+            <text x="109" y="218" text-anchor="middle" font-size="11.5" font-weight="700" fill="#0a0a0f">Reverse Index Service</text>
+            <text x="109" y="236" text-anchor="middle" font-size="10.5" fill="#6b6b7e">sharding × n</text>
+            <rect x="214" y="196" width="170" height="52" rx="8" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.5"/>
+            <text x="299" y="218" text-anchor="middle" font-size="11.5" font-weight="700" fill="#0a0a0f">Document Service</text>
+            <text x="299" y="236" text-anchor="middle" font-size="10.5" fill="#6b6b7e">sharding × n</text>
+            <line x1="89" y1="76" x2="89" y2="94" stroke="#0f766e" stroke-width="1.6" marker-end="url(#f17-3-arrt)"/>
+            <line x1="154" y1="118" x2="222" y2="118" stroke="#0f766e" stroke-width="1.6" marker-end="url(#f17-3-arrt)"/>
+            <text x="188" y="110" text-anchor="middle" font-size="10.5" fill="#0f766e">① 先查</text>
+            <line x1="70" y1="138" x2="100" y2="192" stroke="#0f766e" stroke-width="1.6" marker-end="url(#f17-3-arrt)"/>
+            <line x1="130" y1="138" x2="280" y2="192" stroke="#0f766e" stroke-width="1.6" marker-end="url(#f17-3-arrt)"/>
+            <text x="165" y="188" text-anchor="middle" font-size="10.5" fill="#0f766e">② cache miss 時</text>
+            <!-- 抓取端 -->
+            <rect x="416" y="8" width="296" height="252" rx="12" fill="none" stroke="#d4d3cc" stroke-width="1" stroke-dasharray="4 3"/>
+            <text x="428" y="28" font-size="11" font-weight="700" fill="#7c3aed">抓取端：網路瓶頸</text>
+            <rect x="470" y="52" width="190" height="48" rx="8" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.5"/>
+            <text x="565" y="81" text-anchor="middle" font-weight="700" fill="#4c1d95">Crawler Service ×N</text>
+            <rect x="430" y="130" width="130" height="40" rx="8" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.5"/>
+            <text x="495" y="147" text-anchor="middle" font-size="11.5" font-weight="700" fill="#0a0a0f">自有 DNS cache</text>
+            <text x="495" y="163" text-anchor="middle" font-size="10.5" fill="#6b6b7e">定期更新</text>
+            <rect x="576" y="130" width="128" height="40" rx="8" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.5"/>
+            <text x="640" y="147" text-anchor="middle" font-size="11.5" font-weight="700" fill="#0a0a0f">connection pool</text>
+            <text x="640" y="163" text-anchor="middle" font-size="10.5" fill="#6b6b7e">可評估改用 UDP</text>
+            <rect x="470" y="206" width="190" height="42" rx="8" fill="#fafaf8" stroke="#a8a8b8" stroke-width="1.2" stroke-dasharray="4 3"/>
+            <text x="565" y="224" text-anchor="middle" font-weight="700" fill="#0a0a0f">Internet</text>
+            <text x="565" y="240" text-anchor="middle" font-size="10.5" fill="#6b6b7e">頻寬需足以支撐 throughput</text>
+            <line x1="495" y1="100" x2="495" y2="128" stroke="#6b6b7e" stroke-width="1.4" stroke-dasharray="3 3"/>
+            <line x1="640" y1="100" x2="640" y2="128" stroke="#6b6b7e" stroke-width="1.4" stroke-dasharray="3 3"/>
+            <line x1="568" y1="100" x2="568" y2="202" stroke="#7c3aed" stroke-width="1.8" marker-end="url(#f17-3-arrp)"/>
+            <text x="574" y="192" font-size="10.5" fill="#7c3aed">抓取網頁</text>
+          </g>
+        </svg>
+        <div class="diagram-caption">圖 17.3 — 擴展重點：搜尋端靠 cache 與 sharding，抓取端處理網路瓶頸</div>
+      </div>
+
+      <ul>
+        <li><strong>搜尋端</strong>：熱門 query 的結果放在 memory cache（如 Redis、Memcached），縮短回應時間，並避免 Reverse Index Service 與 Document Service 過載；memory cache 也能吸收分佈不均的流量與尖峰（Lesson 08）。從 memory 循序讀取 1 MB 約需 250 µs，SSD 約為 4 倍，disk 約為 120 倍（Lesson 02）。兩個服務的資料量與 request 量都很大，需要大量運用 sharding 與 federation（Lesson 10）。</li>
+        <li><strong>抓取端</strong>：瓶頸集中在網路，對應做法如下表。</li>
+      </ul>
+
+      <table>
+        <thead>
+          <tr><th>瓶頸</th><th>做法</th><th>對應課次</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>DNS 查詢</td><td>Crawler Service 維護自有的 DNS cache，並定期更新</td><td>Lesson 03</td></tr>
+          <tr><td>Connection 的建立</td><td>同時維持大量 open connection（connection pooling），提升效能並降低 memory 用量；改用 UDP 也可能提升效能</td><td>Lesson 13</td></tr>
+          <tr><td>頻寬</td><td>抓取網頁需要大量頻寬，頻寬必須足以支撐高 throughput</td><td>Lesson 02</td></tr>
+        </tbody>
+      </table>
+
+      <div class="callout callout-tip">
+        <div class="callout-icon">i</div>
+        <div class="callout-body">
+          <strong>Crawler 的瓶頸在網路，而非運算</strong>
+          抓取端的三項優化——DNS cache、connection pooling、頻寬——全部針對網路。背景處理的系統同樣適用 Lesson 02 的循環：先量測找出真正的瓶頸，再決定加入哪個元件。
+        </div>
+      </div>
+    </section>
+
+    <section id="practice">
+      <span class="section-eyebrow">06 — 延伸練習</span>
+      <h2>延伸練習：以四步驟繼續演練</h2>
+      <p>三個案例代表三種典型的設計重心：Pastebin 讀多寫少，重點在讀取路徑；Twitter 讀寫兩端都重，重點在 fan-out 的取捨；web crawler 以背景處理為主，重點在處理迴圈與網路。接下來可用同樣的四步驟，演練 primer 中其餘的題目。</p>
+
+      <h3>primer 另外 4 題附解答的題目</h3>
+      <table>
+        <thead>
+          <tr><th>題目</th><th>練習重點</th><th>主要對應課次</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>Mint.com（個人財務管理）</td><td>以 queue 非同步擷取帳戶交易、分類並計算每月支出，接近或超出預算時發送通知；舊的交易資料移往 data warehouse</td><td>Lesson 08、10、12</td></tr>
+          <tr><td>社群網路的資料結構</td><td>graph 無法放進單台機器時，透過 Lookup Service 找到資料所在的 Person Server，再以 BFS 找出兩人之間的最短路徑</td><td>Lesson 08、10、11</td></tr>
+          <tr><td>搜尋引擎的 key-value store（query cache）</td><td>以 LRU 管理熱門 query 的 cache，並比較 cache 擴展到多台機器時的三種存放方式</td><td>Lesson 08、10</td></tr>
+          <tr><td>Amazon 依類別的銷售排名</td><td>以 MapReduce 彙總每週的銷售 log，結果寫入排名表供讀取，熱門內容交給 memory cache</td><td>Lesson 08、10、15</td></tr>
+        </tbody>
+      </table>
+      <p>題目與解答收錄於 <a class="inline-link" href="https://github.com/donnemartin/system-design-primer#system-design-interview-questions-with-solutions" target="_blank" rel="noopener">primer 的題目清單</a>。建議先依四步驟自行寫出設計，再對照解答。</p>
+
+      <h3>進一步的練習題</h3>
+      <p>primer 另列出一批未附完整解答的題目，以下挑選與本系列元件關聯較高的幾題：</p>
+      <table>
+        <thead>
+          <tr><th>題目</th><th>練習重點</th><th>主要對應課次</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>檔案同步服務（如 Dropbox）</td><td>檔案本體與 metadata 分開存放、變更如何同步到各裝置</td><td>Lesson 04、12</td></tr>
+          <tr><td>聊天服務（如 WhatsApp）</td><td>大量長時間維持的 connection、訊息投遞</td><td>Lesson 12、13</td></tr>
+          <tr><td>圖片分享服務（如 Instagram）</td><td>object storage 與 CDN、追蹤對象的動態列表</td><td>Lesson 04、08、16</td></tr>
+          <tr><td>API rate limiter</td><td>在入口依呼叫者限制 request 速率</td><td>Lesson 12</td></tr>
+          <tr><td>隨機 ID 產生系統</td><td>多台機器同時產生不重複的 ID</td><td>Lesson 10、15</td></tr>
+          <tr><td>類似 Redis 的 key-value store</td><td>資料分佈、replication 與一致性</td><td>Lesson 07、10、11</td></tr>
+        </tbody>
+      </table>
+
+      <h3>延伸閱讀的方向</h3>
+      <p>primer 也整理了<a class="inline-link" href="https://github.com/donnemartin/system-design-primer#real-world-architectures" target="_blank" rel="noopener">真實系統的架構文章</a>（如 MapReduce、Bigtable、Cassandra、DynamoDB、Kafka、Zookeeper）、知名網路服務的架構案例，以及工程部落格清單。閱讀這些文章時，primer 建議不必糾結於細節，而是：</p>
+      <ul>
+        <li>找出不同系統之間共通的原則、技術與模式</li>
+        <li>理解每個元件解決什麼問題，以及適用與不適用的情境</li>
+        <li>整理文章中的經驗與教訓</li>
+      </ul>
+      <p>primer 另有物件導向設計（OOD）的題目，例如 hash map、LRU cache、parking lot，屬於 class 層級的建模，本系列未收錄。</p>
+
+      <div class="callout callout-success">
+        <div class="callout-icon">✓</div>
+        <div class="callout-body">
+          <strong>每題都依四步驟寫下來</strong>
+          演練時建議逐步寫出：Step 1 的 use case、限制與用量估算；Step 2 的 high-level design；Step 3 的核心元件；Step 4 的瓶頸、對應元件與取捨。寫完再對照解答，比較差異出現在哪一步。
+        </div>
+      </div>
+
+      <p>十七堂的元件與方法到此告一段落。面對新的系統時，流程不變：先釐清需求與數字，從最簡單的架構出發，再逐一找出瓶頸，並說明每個取捨。</p>
+    </section>
+
+    <nav class="lesson-nav" aria-label="上一課/下一課">
+      <a class="lesson-nav-card lesson-nav-prev" href="system_design_16_case_twitter.html">
+        <div class="lesson-nav-eyebrow">← 上一課</div>
+        <div class="lesson-nav-title">Lesson 16 · 案例：Twitter</div>
+      </a>
+      <a class="lesson-nav-card lesson-nav-next disabled" aria-disabled="true">
+        <div class="lesson-nav-eyebrow">下一課 →</div>
+        <div class="lesson-nav-title">系列完結 🎉</div>
+      </a>
+    </nav>
+
+  </article>
+
+  <aside class="lesson-aside">
+    <div class="aside-card">
+      <div class="aside-title">17 堂課程系列 <span class="progress-pill">17 / 17</span></div>
+      <ul class="course-nav">
+        <li><a class="course-nav-item" href="system_design_01_overview.html"><span class="course-nav-num">01</span><span>全景與學習路徑</span></a></li>
+        <li><a class="course-nav-item" href="system_design_02_metrics.html"><span class="course-nav-num">02</span><span>衡量系統與瓶頸</span></a></li>
+        <li><a class="course-nav-item" href="system_design_03_single_server.html"><span class="course-nav-num">03</span><span>單機起步：DNS</span></a></li>
+        <li><a class="course-nav-item" href="system_design_04_first_split.html"><span class="course-nav-num">04</span><span>第一次拆分</span></a></li>
+        <li><a class="course-nav-item" href="system_design_05_load_balancer.html"><span class="course-nav-num">05</span><span>Load Balancer</span></a></li>
+        <li><a class="course-nav-item" href="system_design_06_availability.html"><span class="course-nav-num">06</span><span>Fail-over 與可用性</span></a></li>
+        <li><a class="course-nav-item" href="system_design_07_replication.html"><span class="course-nav-num">07</span><span>Replication 與一致性</span></a></li>
+        <li><a class="course-nav-item" href="system_design_08_cache.html"><span class="course-nav-num">08</span><span>Cache</span></a></li>
+        <li><a class="course-nav-item" href="system_design_09_autoscaling_observability.html"><span class="course-nav-num">09</span><span>Autoscaling 與 Observability</span></a></li>
+        <li><a class="course-nav-item" href="system_design_10_sharding.html"><span class="course-nav-num">10</span><span>Sharding 與 Federation</span></a></li>
+        <li><a class="course-nav-item" href="system_design_11_nosql.html"><span class="course-nav-num">11</span><span>NoSQL 與選型</span></a></li>
+        <li><a class="course-nav-item" href="system_design_12_async.html"><span class="course-nav-num">12</span><span>非同步與流量控制</span></a></li>
+        <li><a class="course-nav-item" href="system_design_13_services_communication.html"><span class="course-nav-num">13</span><span>服務拆分與通訊</span></a></li>
+        <li><a class="course-nav-item" href="system_design_14_design_method.html"><span class="course-nav-num">14</span><span>四步驟與容量估算</span></a></li>
+        <li><a class="course-nav-item" href="system_design_15_case_pastebin.html"><span class="course-nav-num">15</span><span>案例：Pastebin</span></a></li>
+        <li><a class="course-nav-item" href="system_design_16_case_twitter.html"><span class="course-nav-num">16</span><span>案例：Twitter</span></a></li>
+        <li><a class="course-nav-item current" href="system_design_17_case_web_crawler.html"><span class="course-nav-num">17</span><span>案例：Web Crawler</span></a></li>
+      </ul>
+    </div>
+  </aside>
+</main>
+
+<footer class="lesson-footer">
+  Jason 的系統設計課程系列 · Lesson 17<br>
+  內容改編自 <a class="inline-link" href="https://github.com/donnemartin/system-design-primer" target="_blank" rel="noopener">The System Design Primer</a>（Donne Martin，<a class="inline-link" href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>），已依本系列主線重新編排並改寫
+</footer>
+
+<script src="../_shared.js"></script>
+</body>
+</html>

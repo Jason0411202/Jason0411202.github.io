@@ -1,0 +1,544 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Lesson 12｜非同步處理與流量控制 — 系統設計課程</title>
+<meta name="description" content="以 message queue 與 task queue 把慢工作移出 request，以 back pressure 與 exponential backoff 應對 queue 過長，並補充 rate limiting 與 idempotency，讓流量突增與 retry 都不壓垮系統、不產生重複資料。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;500;600;700;800&family=Noto+Sans+TC:wght@300;400;500;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../_shared.css">
+</head>
+<body>
+<div class="reading-progress"></div>
+
+<header class="lesson-hero">
+  <div class="hero-inner">
+    <a class="hero-back" href="../../index.html">← 回到文章入口</a>
+    <div class="hero-eyebrow">Lesson 12 · 演進篇 · 階段 5</div>
+    <h1 class="hero-title">非同步處理<span>與流量控制</span></h1>
+    <p class="hero-desc">同步處理讓使用者等待每一個步驟完成；非同步處理把慢工作交給背景的 worker。本堂說明 queue 的運作方式與 back pressure，並補充 rate limiting 與 idempotency 兩項流量控制機制。<strong>Queue 讓系統能吸收尖峰，代價是延遲與重複處理的可能；retry 必須搭配 idempotency 才安全。</strong></p>
+    <div class="hero-badges">
+      <span class="hero-badge"><span class="dot"></span>第 12 / 17 堂</span>
+      <span class="hero-badge"><span class="dot"></span>約 14 分鐘</span>
+      <span class="hero-badge"><span class="dot"></span>中階</span>
+    </div>
+  </div>
+</header>
+
+<nav class="sticky-nav">
+  <div class="sticky-nav-inner">
+    <span class="toc-label">章節</span>
+    <ul class="toc-list">
+      <li><a class="toc-link" href="#why-async">同步處理的問題</a></li>
+      <li><a class="toc-link" href="#queues">Message Queue 與 Task Queue</a></li>
+      <li><a class="toc-link" href="#back-pressure">Back Pressure</a></li>
+      <li><a class="toc-link" href="#rate-limiting">補充：Rate Limiting</a></li>
+      <li><a class="toc-link" href="#idempotency">補充：Idempotency</a></li>
+    </ul>
+  </div>
+</nav>
+
+<main class="lesson-main">
+  <article class="lesson-article">
+
+    <div class="diagram">
+      <svg viewBox="0 0 720 250" xmlns="http://www.w3.org/2000/svg" aria-label="演進全景圖：服務演進六個階段與 17 堂兩週學習路徑，紫色標示本堂位置">
+        <defs>
+          <marker id="pano12-arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+            <path d="M0,0 L10,5 L0,10 Z" fill="#a8a8b8"/>
+          </marker>
+        </defs>
+        <g font-family="JetBrains Mono, monospace">
+          <text x="360" y="24" text-anchor="middle" font-family="Syne, sans-serif" font-size="17" font-weight="700" fill="#0a0a0f">演進全景圖</text>
+          <text x="360" y="44" text-anchor="middle" font-size="11" fill="#6b6b7e">上排：服務演進的六個階段　下排：17 堂兩週學習路徑（紫色 = 本堂）</text>
+          <!-- 上排：六個演進階段 -->
+          <rect x="8" y="60" width="100" height="86" rx="10" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.5"/>
+          <text x="58" y="80" text-anchor="middle" font-size="11" fill="#6b6b7e">階段 0</text>
+          <text x="58" y="102" text-anchor="middle" font-size="14" font-weight="700" fill="#0a0a0f">單機起步</text>
+          <text x="58" y="121" text-anchor="middle" font-size="10.5" fill="#6b6b7e">Single box</text>
+          <text x="58" y="137" text-anchor="middle" font-size="10.5" font-weight="400" fill="#6b6b7e">L03</text>
+          <line x1="111" y1="103" x2="124" y2="103" stroke="#a8a8b8" stroke-width="1.5" marker-end="url(#pano12-arr)"/>
+          <rect x="127" y="60" width="100" height="86" rx="10" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.5"/>
+          <text x="177" y="80" text-anchor="middle" font-size="11" fill="#6b6b7e">階段 1</text>
+          <text x="177" y="102" text-anchor="middle" font-size="14" font-weight="700" fill="#0a0a0f">第一次拆分</text>
+          <text x="177" y="121" text-anchor="middle" font-size="10.5" fill="#6b6b7e">Users+</text>
+          <text x="177" y="137" text-anchor="middle" font-size="10.5" font-weight="400" fill="#6b6b7e">L04</text>
+          <line x1="230" y1="103" x2="243" y2="103" stroke="#a8a8b8" stroke-width="1.5" marker-end="url(#pano12-arr)"/>
+          <rect x="246" y="60" width="100" height="86" rx="10" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.5"/>
+          <text x="296" y="80" text-anchor="middle" font-size="11" fill="#6b6b7e">階段 2</text>
+          <text x="296" y="102" text-anchor="middle" font-size="14" font-weight="700" fill="#0a0a0f">水平擴展</text>
+          <text x="296" y="121" text-anchor="middle" font-size="10.5" fill="#6b6b7e">Users++</text>
+          <text x="296" y="137" text-anchor="middle" font-size="10.5" font-weight="400" fill="#6b6b7e">L05–L06</text>
+          <line x1="349" y1="103" x2="362" y2="103" stroke="#a8a8b8" stroke-width="1.5" marker-end="url(#pano12-arr)"/>
+          <rect x="365" y="60" width="100" height="86" rx="10" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.5"/>
+          <text x="415" y="80" text-anchor="middle" font-size="11" fill="#6b6b7e">階段 3</text>
+          <text x="415" y="102" text-anchor="middle" font-size="14" font-weight="700" fill="#0a0a0f">讀取擴展</text>
+          <text x="415" y="121" text-anchor="middle" font-size="10.5" fill="#6b6b7e">Users+++</text>
+          <text x="415" y="137" text-anchor="middle" font-size="10.5" font-weight="400" fill="#6b6b7e">L07–L08</text>
+          <line x1="468" y1="103" x2="481" y2="103" stroke="#a8a8b8" stroke-width="1.5" marker-end="url(#pano12-arr)"/>
+          <rect x="484" y="60" width="100" height="86" rx="10" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.5"/>
+          <text x="534" y="80" text-anchor="middle" font-size="11" fill="#6b6b7e">階段 4</text>
+          <text x="534" y="102" text-anchor="middle" font-size="14" font-weight="700" fill="#0a0a0f">自動擴展</text>
+          <text x="534" y="121" text-anchor="middle" font-size="10.5" fill="#6b6b7e">Users++++</text>
+          <text x="534" y="137" text-anchor="middle" font-size="10.5" font-weight="400" fill="#6b6b7e">L09</text>
+          <line x1="587" y1="103" x2="600" y2="103" stroke="#a8a8b8" stroke-width="1.5" marker-end="url(#pano12-arr)"/>
+          <rect x="603" y="60" width="100" height="86" rx="10" fill="#ede9fe" stroke="#7c3aed" stroke-width="2"/>
+          <text x="653" y="80" text-anchor="middle" font-size="11" fill="#7c3aed">階段 5</text>
+          <text x="653" y="102" text-anchor="middle" font-size="14" font-weight="700" fill="#4c1d95">深度拆分</text>
+          <text x="653" y="121" text-anchor="middle" font-size="10.5" fill="#6b6b7e">Users+++++</text>
+          <text x="653" y="137" text-anchor="middle" font-size="10.5" font-weight="700" fill="#7c3aed">L10–L13</text>
+          <!-- 下排：17 堂學習路徑 -->
+          <text x="235.5" y="167" text-anchor="middle" font-size="10.5" fill="#6b6b7e">第一週（Day 1–7）</text>
+          <text x="588.25" y="167" text-anchor="middle" font-size="10.5" fill="#6b6b7e">第二週（Day 8–14）</text>
+          <line x1="463.75" y1="156" x2="463.75" y2="208" stroke="#d4d3cc" stroke-width="1" stroke-dasharray="3 3"/>
+          <rect x="10" y="176" width="36" height="28" rx="6" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+          <text x="28" y="194.5" text-anchor="middle" font-size="11" font-weight="500" fill="#6b6b7e">01</text>
+          <rect x="51.5" y="176" width="36" height="28" rx="6" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+          <text x="69.5" y="194.5" text-anchor="middle" font-size="11" font-weight="500" fill="#6b6b7e">02</text>
+          <rect x="93" y="176" width="36" height="28" rx="6" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+          <text x="111" y="194.5" text-anchor="middle" font-size="11" font-weight="500" fill="#6b6b7e">03</text>
+          <rect x="134.5" y="176" width="36" height="28" rx="6" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+          <text x="152.5" y="194.5" text-anchor="middle" font-size="11" font-weight="500" fill="#6b6b7e">04</text>
+          <rect x="176" y="176" width="36" height="28" rx="6" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+          <text x="194" y="194.5" text-anchor="middle" font-size="11" font-weight="500" fill="#6b6b7e">05</text>
+          <rect x="217.5" y="176" width="36" height="28" rx="6" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+          <text x="235.5" y="194.5" text-anchor="middle" font-size="11" font-weight="500" fill="#6b6b7e">06</text>
+          <rect x="259" y="176" width="36" height="28" rx="6" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+          <text x="277" y="194.5" text-anchor="middle" font-size="11" font-weight="500" fill="#6b6b7e">07</text>
+          <rect x="300.5" y="176" width="36" height="28" rx="6" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+          <text x="318.5" y="194.5" text-anchor="middle" font-size="11" font-weight="500" fill="#6b6b7e">08</text>
+          <rect x="342" y="176" width="36" height="28" rx="6" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+          <text x="360" y="194.5" text-anchor="middle" font-size="11" font-weight="500" fill="#6b6b7e">09</text>
+          <rect x="383.5" y="176" width="36" height="28" rx="6" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+          <text x="401.5" y="194.5" text-anchor="middle" font-size="11" font-weight="500" fill="#6b6b7e">10</text>
+          <rect x="425" y="176" width="36" height="28" rx="6" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+          <text x="443" y="194.5" text-anchor="middle" font-size="11" font-weight="500" fill="#6b6b7e">11</text>
+          <rect x="466.5" y="176" width="36" height="28" rx="6" fill="#7c3aed" stroke="#7c3aed" stroke-width="1.2"/>
+          <text x="484.5" y="194.5" text-anchor="middle" font-size="11" font-weight="700" fill="#ffffff">12</text>
+          <rect x="508" y="176" width="36" height="28" rx="6" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+          <text x="526" y="194.5" text-anchor="middle" font-size="11" font-weight="500" fill="#6b6b7e">13</text>
+          <rect x="549.5" y="176" width="36" height="28" rx="6" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+          <text x="567.5" y="194.5" text-anchor="middle" font-size="11" font-weight="500" fill="#6b6b7e">14</text>
+          <rect x="591" y="176" width="36" height="28" rx="6" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+          <text x="609" y="194.5" text-anchor="middle" font-size="11" font-weight="500" fill="#6b6b7e">15</text>
+          <rect x="632.5" y="176" width="36" height="28" rx="6" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+          <text x="650.5" y="194.5" text-anchor="middle" font-size="11" font-weight="500" fill="#6b6b7e">16</text>
+          <rect x="674" y="176" width="36" height="28" rx="6" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+          <text x="692" y="194.5" text-anchor="middle" font-size="11" font-weight="500" fill="#6b6b7e">17</text>
+          <path d="M10,212 L10,217 L87.5,217 L87.5,212" fill="none" stroke="#a8a8b8" stroke-width="1"/>
+          <text x="48.75" y="233" text-anchor="middle" font-size="11" fill="#6b6b7e">基礎</text>
+          <path d="M93,212 L93,217 L544,217 L544,212" fill="none" stroke="#a8a8b8" stroke-width="1"/>
+          <text x="318.5" y="233" text-anchor="middle" font-size="11" fill="#6b6b7e">演進：階段 0–5</text>
+          <path d="M549.5,212 L549.5,217 L585.5,217 L585.5,212" fill="none" stroke="#a8a8b8" stroke-width="1"/>
+          <text x="567.5" y="233" text-anchor="middle" font-size="11" fill="#6b6b7e">方法</text>
+          <path d="M591,212 L591,217 L710,217 L710,212" fill="none" stroke="#a8a8b8" stroke-width="1"/>
+          <text x="650.5" y="233" text-anchor="middle" font-size="11" fill="#6b6b7e">實戰</text>
+        </g>
+      </svg>
+      <div class="diagram-caption">圖 12.0 — 演進全景圖：本堂位於階段 5「深度拆分」（primer：Users+++++）</div>
+    </div>
+    <p><strong>本堂瓶頸</strong>：使用者上傳照片後，server 在同一個 request 內產生縮圖並更新資料庫，回應常需數秒；流量突增時，後端服務也可能被瞬間湧入的 request 壓垮。</p>
+
+    <section id="why-async">
+      <span class="section-eyebrow">01 — 同步處理的問題</span>
+      <h2>把慢的工作移出 request</h2>
+      <p>階段 5 的 example-app 每秒處理數萬次 request，其中「上傳照片」特別耗時。目前的流程是同步的：application server 收到照片後，依序存入 object storage、產生縮圖、更新資料庫，全部完成才回應。使用者必須等待每一個步驟；尖峰時段，大量上傳 request 長時間占住 application server，其他 request 也跟著變慢。</p>
+
+      <p>primer 對非同步處理（asynchronism）的說明很直接：把原本在 request 中 in-line 執行的昂貴操作移出 request，縮短 request 的處理時間。另一種用法是把耗時的工作提前完成，例如定期彙總資料（每小時預先計算熱門貼文排行），使用者查詢時直接讀取結果。</p>
+
+      <p>primer 在演進主線的最後階段以照片服務為例，把上傳與產生縮圖拆開：</p>
+
+      <div class="timeline">
+        <div class="timeline-step">
+          <div class="timeline-num">1</div>
+          <div class="timeline-content">
+            <div class="timeline-title">Client 上傳照片</div>
+            <div class="timeline-desc">Application server 接收照片，原圖存入 object storage。</div>
+          </div>
+        </div>
+        <div class="timeline-step">
+          <div class="timeline-num">2</div>
+          <div class="timeline-content">
+            <div class="timeline-title">Application server 放入 job</div>
+            <div class="timeline-desc">把「產生縮圖」的 job 放進 queue（如 Amazon SQS），隨即回應使用者。</div>
+          </div>
+        </div>
+        <div class="timeline-step">
+          <div class="timeline-num">3</div>
+          <div class="timeline-content">
+            <div class="timeline-title">Worker 取出 job</div>
+            <div class="timeline-desc">在背景執行的 worker service（虛擬機上的程式或 AWS Lambda 這類 serverless function）從 queue 取出 job。</div>
+          </div>
+        </div>
+        <div class="timeline-step">
+          <div class="timeline-num">4</div>
+          <div class="timeline-content">
+            <div class="timeline-title">Worker 完成工作</div>
+            <div class="timeline-desc">產生縮圖、更新資料庫，並把縮圖存入 object storage。</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="diagram">
+        <svg viewBox="0 0 720 280" xmlns="http://www.w3.org/2000/svg" aria-label="同步與非同步處理照片上傳的時序比較：同步時使用者等待上傳、產生縮圖、更新資料庫全部完成，約 2.4 秒；非同步時使用者只等待上傳與放入 queue，約 0.3 秒，縮圖由背景 worker 產生">
+          <defs>
+            <marker id="f12-1-arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+              <path d="M0,0 L10,5 L0,10 Z" fill="#a8a8b8"/>
+            </marker>
+          </defs>
+          <g font-family="JetBrains Mono, monospace" font-size="12">
+            <text x="20" y="86" font-weight="700" fill="#0a0a0f">同步處理</text>
+            <path d="M140,60 L140,56 L644,56 L644,60" fill="none" stroke="#ff3d1f" stroke-width="1"/>
+            <text x="392" y="50" text-anchor="middle" font-size="10.5" fill="#ff3d1f">使用者等待全部步驟完成</text>
+            <rect x="140" y="66" width="80" height="30" rx="6" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+            <text x="180" y="85" text-anchor="middle" font-size="11" fill="#0a0a0f">上傳 0.3 s</text>
+            <rect x="222" y="66" width="330" height="30" rx="6" fill="#fafaf8" stroke="#ff3d1f" stroke-width="1.5"/>
+            <text x="387" y="85" text-anchor="middle" font-size="11" fill="#0a0a0f">產生縮圖 2 s</text>
+            <rect x="554" y="66" width="90" height="30" rx="6" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+            <text x="599" y="85" text-anchor="middle" font-size="11" fill="#0a0a0f">更新 DB 0.1 s</text>
+            <line x1="648" y1="60" x2="648" y2="102" stroke="#0a0a0f" stroke-width="1.5"/>
+            <text x="648" y="118" text-anchor="middle" font-size="11" font-weight="700" fill="#0a0a0f">回應：約 2.4 s</text>
+
+            <text x="20" y="176" font-weight="700" fill="#4c1d95">非同步處理</text>
+            <path d="M140,150 L140,146 L292,146 L292,150" fill="none" stroke="#7c3aed" stroke-width="1"/>
+            <text x="216" y="140" text-anchor="middle" font-size="10.5" fill="#7c3aed">使用者只等待上傳</text>
+            <rect x="140" y="156" width="80" height="30" rx="6" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.2"/>
+            <text x="180" y="175" text-anchor="middle" font-size="11" fill="#4c1d95">上傳 0.3 s</text>
+            <rect x="222" y="156" width="70" height="30" rx="6" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.2"/>
+            <text x="257" y="175" text-anchor="middle" font-size="11" fill="#4c1d95">放入 queue</text>
+            <line x1="296" y1="150" x2="296" y2="192" stroke="#7c3aed" stroke-width="1.5"/>
+            <text x="304" y="176" font-size="11" font-weight="700" fill="#4c1d95">回應：約 0.3 s</text>
+
+            <text x="20" y="257" fill="#6b6b7e">背景 worker</text>
+            <line x1="257" y1="186" x2="294" y2="234" stroke="#a8a8b8" stroke-width="1.3" stroke-dasharray="4 3" marker-end="url(#f12-1-arr)"/>
+            <text x="318" y="222" font-size="10.5" fill="#6b6b7e">worker 取出 job</text>
+            <rect x="298" y="238" width="330" height="30" rx="6" fill="#fafaf8" stroke="#a8a8b8" stroke-width="1.2" stroke-dasharray="4 3"/>
+            <text x="463" y="257" text-anchor="middle" font-size="11" fill="#6b6b7e">產生縮圖 2 s，存入 object storage</text>
+            <rect x="630" y="238" width="70" height="30" rx="6" fill="#fafaf8" stroke="#a8a8b8" stroke-width="1.2" stroke-dasharray="4 3"/>
+            <text x="665" y="257" text-anchor="middle" font-size="11" fill="#6b6b7e">更新 DB</text>
+          </g>
+        </svg>
+        <div class="diagram-caption">圖 12.1 — 同步與非同步處理照片上傳的時序（時間長度為示意）</div>
+      </div>
+
+      <p>使用者等待的時間，從「全部步驟」縮短為「上傳加上放入 queue」；產生縮圖的 2 秒移到背景，不再占用 application server。</p>
+    </section>
+
+    <section id="queues">
+      <span class="section-eyebrow">02 — Message Queue 與 Task Queue</span>
+      <h2>Message queue 與 task queue</h2>
+
+      <h3>Message queue</h3>
+      <p>Message queue 負責接收、保存與投遞 message。當某個操作慢到不適合在 request 內執行時，流程如下：</p>
+      <ul>
+        <li>application 把 job 發佈（publish）到 queue，並告知使用者目前的處理狀態。</li>
+        <li>worker 從 queue 取出 job、完成處理，再回報 job 已完成。</li>
+      </ul>
+      <p>使用者不會被阻塞，job 在背景處理。等待期間，client 可以先做少量處理，讓操作看起來已經完成。primer 的例子是發佈 tweet：tweet 立即出現在自己的 timeline，但送達所有 follower 需要一段時間。example-app 也可以先以使用者端的預覽圖顯示剛上傳的照片，縮圖完成後再替換。</p>
+
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-block-lang">python（示意）</span>
+          <button class="code-copy-btn" type="button">複製</button>
+        </div>
+<pre><code><span class="tk-cm"># Application server：放入 job 後立即回應</span>
+queue.<span class="tk-fn">publish</span>({<span class="tk-st">"job"</span>: <span class="tk-st">"thumbnail"</span>, <span class="tk-st">"photo_id"</span>: <span class="tk-num">42</span>})
+<span class="tk-cm"># Worker：在背景取出 job 並處理</span>
+job = queue.<span class="tk-fn">receive</span>()
+<span class="tk-fn">make_thumbnail</span>(job[<span class="tk-st">"photo_id"</span>])</code></pre>
+      </div>
+
+      <p>primer 比較了三種常見的 broker：</p>
+      <table>
+        <thead>
+          <tr><th>Broker</th><th>特性</th><th>注意事項</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><strong>Redis</strong></td><td>可作為簡單的 message broker</td><td>message 可能遺失</td></tr>
+          <tr><td><strong>RabbitMQ</strong></td><td>廣泛使用</td><td>需配合 AMQP protocol，並自行管理節點</td></tr>
+          <tr><td><strong>Amazon SQS</strong></td><td>託管服務，不必自行維運</td><td>latency 可能較高，且同一個 message 可能被投遞兩次</td></tr>
+        </tbody>
+      </table>
+
+      <h3>Task queue</h3>
+      <p>Task queue 接收 task 與相關資料、執行 task，再回傳結果。它支援排程，也適合在背景執行運算量大的工作。primer 舉的例子是 Celery：支援排程，主要支援 Python。Task queue 通常以 message queue 作為底層的 broker，例如 Celery 搭配 RabbitMQ 或 Redis。</p>
+
+      <table>
+        <thead>
+          <tr><th>面向</th><th>Message queue</th><th>Task queue</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>處理的單位</td><td>message（例如 job 的描述）</td><td>task 與相關資料</td></tr>
+          <tr><td>負責範圍</td><td>接收、保存、投遞；處理邏輯由 worker 程式負責</td><td>接收並執行 task，回傳結果</td></tr>
+          <tr><td>額外能力</td><td>—</td><td>排程、在背景執行運算量大的工作</td></tr>
+          <tr><td>例子</td><td>Redis、RabbitMQ、Amazon SQS</td><td>Celery</td></tr>
+        </tbody>
+      </table>
+    </section>
+
+    <section id="back-pressure">
+      <span class="section-eyebrow">03 — Back Pressure</span>
+      <h2>Back pressure：queue 滿了怎麼辦</h2>
+      <p>Queue 讓系統能吸收短時間的尖峰：request 湧入時，job 先在 queue 中排隊，worker 依自身的速度處理。但若 job 進入的速度長時間高於 worker 處理的速度，queue 會持續變長。primer 指出，queue 一旦大到超出 memory，就會出現 cache miss 與磁碟讀取，處理速度進一步下降。</p>
+      <p>Back pressure（背壓）的做法是<strong>限制 queue 的長度</strong>，讓已在 queue 中的 job 維持高 throughput 與良好的回應時間。queue 滿了之後，新的 request 直接收到 server busy 或 HTTP 503，由 client 稍後再 retry。</p>
+
+      <div class="diagram">
+        <svg viewBox="0 0 720 240" xmlns="http://www.w3.org/2000/svg" aria-label="Back pressure 示意：queue 長度上限為 8 且已滿，application server 對新的 request 回應 HTTP 503，client 以 exponential backoff 稍後 retry">
+          <defs>
+            <marker id="f12-2-arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto">
+              <path d="M0,0 L10,5 L0,10 Z" fill="#a8a8b8"/>
+            </marker>
+            <marker id="f12-2-arrP" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto">
+              <path d="M0,0 L10,5 L0,10 Z" fill="#7c3aed"/>
+            </marker>
+            <marker id="f12-2-arrR" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto">
+              <path d="M0,0 L10,5 L0,10 Z" fill="#ff3d1f"/>
+            </marker>
+          </defs>
+          <g font-family="JetBrains Mono, monospace" font-size="12">
+            <rect x="20" y="66" width="120" height="70" rx="10" fill="#0a0a0f"/>
+            <text x="80" y="96" text-anchor="middle" font-weight="700" fill="#fafaf8">Client</text>
+            <text x="80" y="116" text-anchor="middle" font-size="11" fill="#a8a8b8">送出 request</text>
+            <line x1="140" y1="92" x2="176" y2="92" stroke="#a8a8b8" stroke-width="1.5" marker-end="url(#f12-2-arr)"/>
+
+            <rect x="180" y="66" width="130" height="70" rx="10" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.5"/>
+            <text x="245" y="96" text-anchor="middle" font-weight="700" fill="#0a0a0f">Application</text>
+            <text x="245" y="114" text-anchor="middle" font-weight="700" fill="#0a0a0f">Server</text>
+            <line x1="310" y1="100" x2="344" y2="100" stroke="#7c3aed" stroke-width="1.5" marker-end="url(#f12-2-arrP)"/>
+            <text x="327" y="88" text-anchor="middle" font-size="10.5" fill="#4c1d95">放入</text>
+
+            <text x="447" y="64" text-anchor="middle" font-size="11" fill="#6b6b7e">queue（長度上限 8，已滿）</text>
+            <rect x="348" y="76" width="198" height="48" rx="6" fill="none" stroke="#7c3aed" stroke-width="1.5"/>
+            <rect x="352" y="80" width="20" height="40" rx="3" fill="#ede9fe" stroke="#7c3aed" stroke-width="1"/>
+            <rect x="376" y="80" width="20" height="40" rx="3" fill="#ede9fe" stroke="#7c3aed" stroke-width="1"/>
+            <rect x="400" y="80" width="20" height="40" rx="3" fill="#ede9fe" stroke="#7c3aed" stroke-width="1"/>
+            <rect x="424" y="80" width="20" height="40" rx="3" fill="#ede9fe" stroke="#7c3aed" stroke-width="1"/>
+            <rect x="448" y="80" width="20" height="40" rx="3" fill="#ede9fe" stroke="#7c3aed" stroke-width="1"/>
+            <rect x="472" y="80" width="20" height="40" rx="3" fill="#ede9fe" stroke="#7c3aed" stroke-width="1"/>
+            <rect x="496" y="80" width="20" height="40" rx="3" fill="#ede9fe" stroke="#7c3aed" stroke-width="1"/>
+            <rect x="520" y="80" width="20" height="40" rx="3" fill="#ede9fe" stroke="#7c3aed" stroke-width="1"/>
+
+            <line x1="546" y1="100" x2="586" y2="82" stroke="#a8a8b8" stroke-width="1.5" marker-end="url(#f12-2-arr)"/>
+            <line x1="546" y1="100" x2="586" y2="134" stroke="#a8a8b8" stroke-width="1.5" marker-end="url(#f12-2-arr)"/>
+            <rect x="590" y="62" width="110" height="36" rx="8" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.5"/>
+            <text x="645" y="85" text-anchor="middle" font-weight="700" fill="#0a0a0f">worker</text>
+            <rect x="590" y="118" width="110" height="36" rx="8" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.5"/>
+            <text x="645" y="141" text-anchor="middle" font-weight="700" fill="#0a0a0f">worker</text>
+            <text x="645" y="180" text-anchor="middle" font-size="10.5" fill="#6b6b7e">worker 依自身速度</text>
+            <text x="645" y="196" text-anchor="middle" font-size="10.5" fill="#6b6b7e">處理 queue 中的 job</text>
+
+            <path d="M245,136 L245,176 L80,176 L80,140" fill="none" stroke="#ff3d1f" stroke-width="1.6" marker-end="url(#f12-2-arrR)"/>
+            <text x="162" y="196" text-anchor="middle" font-size="11" font-weight="700" fill="#ff3d1f">queue 已滿：回應 HTTP 503（server busy）</text>
+            <text x="162" y="216" text-anchor="middle" font-size="11" fill="#6b6b7e">client 以 exponential backoff 稍後 retry</text>
+          </g>
+        </svg>
+        <div class="diagram-caption">圖 12.2 — Back pressure：queue 達到長度上限時，新的 request 收到 HTTP 503</div>
+      </div>
+
+      <p>Retry 的時機也需要設計。若所有 client 在收到 503 後立即重送，server 會在同一時間再次收到一波 request。primer 提到可採用 exponential backoff 重試：每次 retry 前的等待時間加倍，把重送的 request 分散到更長的時間範圍。</p>
+
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-block-lang">text</span>
+          <button class="code-copy-btn" type="button">複製</button>
+        </div>
+<pre><code><span class="tk-cm"># exponential backoff：每次 retry 前的等待時間加倍</span>
+retry <span class="tk-num">1</span> → 等待 <span class="tk-num">1</span> s
+retry <span class="tk-num">2</span> → 等待 <span class="tk-num">2</span> s
+retry <span class="tk-num">3</span> → 等待 <span class="tk-num">4</span> s
+retry <span class="tk-num">4</span> → 等待 <span class="tk-num">8</span> s</code></pre>
+      </div>
+
+      <p>非同步處理也有代價。primer 指出，運算成本低的工作與需要即時結果的流程較適合同步處理，因為引入 queue 會增加延遲與系統複雜度。</p>
+
+      <div class="callout callout-warn">
+        <div class="callout-icon">!</div>
+        <div class="callout-body">
+          <strong>不是每個操作都適合放進 queue</strong>
+          以 example-app 為例，「讀取貼文」需要立即顯示結果，「修改暱稱」只是一次輕量的資料庫寫入，兩者都不適合非同步。Queue 適合耗時、可延後完成、且使用者不需要立即看到結果的工作，例如產生縮圖、發送通知、彙總統計。
+        </div>
+      </div>
+    </section>
+
+    <section id="rate-limiting">
+      <span class="section-eyebrow">04 — 補充：Rate Limiting</span>
+      <h2>Rate limiting：在入口限制 request 速率</h2>
+      <p>本節為 primer 未涵蓋的補充內容。primer 只在延伸練習題中列出「Design an API rate limiter」，並未展開說明。</p>
+      <p>Back pressure 依下游的處理能力拒絕 request；rate limiting 則在<strong>入口</strong>依呼叫者的身分限制 request 的速率：同一個 client（以 API key、user 或 IP 識別）在一段時間內最多能送出幾個 request，超過即拒絕。常見的位置是 load balancer、reverse proxy（<a class="inline-link" href="system_design_05_load_balancer.html">Lesson 05</a>）或 API gateway。目的有三：避免單一 client 的程式錯誤或濫用拖垮整個服務、讓多個 client 公平分享容量、保護下游的服務。</p>
+      <p>超過限制的 request 會收到 HTTP 429 Too Many Requests，並可附上 <code>Retry-After</code> header，告知 client 應等待多久再試：</p>
+
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-block-lang">http</span>
+          <button class="code-copy-btn" type="button">複製</button>
+        </div>
+<pre><code>HTTP/1.1 <span class="tk-num">429</span> Too Many Requests
+<span class="tk-fn">Retry-After</span>: <span class="tk-num">30</span></code></pre>
+      </div>
+
+      <p>判斷是否超過限制，有三種常見的演算法：</p>
+      <table>
+        <thead>
+          <tr><th>演算法</th><th>原理</th><th>特性</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><strong>Fixed window</strong></td><td>以固定的時間窗（例如每分鐘）計數，超過上限即拒絕，下一個時間窗重新計數</td><td>實作最簡單；兩個時間窗交界前後的短時間內，可能通過接近兩倍上限的 request</td></tr>
+          <tr><td><strong>Sliding window</strong></td><td>以「最近 60 秒」這類滑動的時間範圍計數</td><td>比 fixed window 平滑；需要保存較多狀態</td></tr>
+          <tr><td><strong>Token bucket</strong></td><td>bucket 以固定速率補充 token，每個 request 消耗一個 token，bucket 有容量上限</td><td>允許短暫的突發（消耗累積的 token），長期的平均速率受限</td></tr>
+        </tbody>
+      </table>
+
+      <p>Rate limiting 與 back pressure 都會要求 client「稍後再試」，但保護的對象不同：</p>
+      <table>
+        <thead>
+          <tr><th>面向</th><th>Rate limiting</th><th>Back pressure</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>保護的位置</td><td>入口</td><td>處理端（queue 與 worker）</td></tr>
+          <tr><td>判斷依據</td><td>呼叫者的配額</td><td>下游的處理能力</td></tr>
+          <tr><td>拒絕時的回應</td><td>HTTP 429</td><td>HTTP 503</td></tr>
+          <tr><td>client 的對策</td><td>依 <code>Retry-After</code> 或 exponential backoff 稍後 retry</td><td>以 exponential backoff 稍後 retry</td></tr>
+        </tbody>
+      </table>
+
+      <div class="callout callout-info">
+        <div class="callout-icon">i</div>
+        <div class="callout-body">
+          <strong>延伸閱讀：以 Redis 實作 sliding window</strong>
+          Rate limiting 的計數通常放在所有 server 共用的 memory cache 中。以 Redis 與 Lua script 實作 sliding window 的方式，詳見 <a class="inline-link" href="../redis/redis_06_patterns_antipatterns.html">Redis 06｜實戰模式與反模式</a>。
+        </div>
+      </div>
+    </section>
+
+    <section id="idempotency">
+      <span class="section-eyebrow">05 — 補充：Idempotency</span>
+      <h2>Idempotency：讓 retry 不重複執行</h2>
+      <p>本節為 primer 未涵蓋的補充內容。primer 只在 HTTP method 的對照表中列出 idempotent 欄位（<a class="inline-link" href="system_design_13_services_communication.html">Lesson 13</a> 詳述），並提到 Amazon SQS 可能把同一個 message 投遞兩次。</p>
+      <p>前兩節的機制都依賴 retry，而 retry 會帶來重複的 request。重複的來源至少有三種：</p>
+      <ul>
+        <li>client 等到 timeout 後 retry，但第一次的 request 實際上已處理成功，只是 response 在網路上遺失。</li>
+        <li>收到 HTTP 429 或 503 後，client 依 backoff 重送。</li>
+        <li>queue 採用「至少投遞一次」（at-least-once）的保證：worker 處理完 job、尚未回報完成就當機時，同一個 job 會被再次投遞。</li>
+      </ul>
+      <p>若操作本身是 <strong>idempotent</strong>（冪等），也就是執行一次與執行多次的效果相同，重複就不會造成問題。HTTP 中，<code>GET</code>、<code>PUT</code>、<code>DELETE</code> 是 idempotent：把貼文 42 的文字設為 hello，執行兩次的結果相同。<code>POST</code> 則不是：送出兩次「建立貼文」會產生兩則貼文。</p>
+
+      <h3>Idempotency key</h3>
+      <p>讓非 idempotent 的操作也能安全 retry，常見做法是 idempotency key：client 為每一次「邏輯上的操作」產生一個唯一的 key（例如 UUID）放在 header 中，retry 時沿用同一個 key。server 記錄已處理的 key 與處理結果；收到重複的 key 時，不再執行操作，直接回傳先前的結果。已處理的 key 通常只保留一段時間（例如 24 小時）。</p>
+
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-block-lang">http</span>
+          <button class="code-copy-btn" type="button">複製</button>
+        </div>
+<pre><code><span class="tk-kw">POST</span> /api/v1/posts HTTP/1.1
+<span class="tk-fn">Content-Type</span>: application/json
+<span class="tk-fn">Idempotency-Key</span>: <span class="tk-st">7c9e6679-7425-40de-944b-e07fc1f90ae7</span>
+
+{ <span class="tk-st">"caption"</span>: <span class="tk-st">"hello"</span>, <span class="tk-st">"photo_id"</span>: <span class="tk-num">42</span> }</code></pre>
+      </div>
+
+      <div class="diagram">
+        <svg viewBox="0 0 720 320" xmlns="http://www.w3.org/2000/svg" aria-label="Idempotency key 的處理流程：第一次 request 建立貼文並記錄 key，response 遺失後 client 以相同的 key retry，server 查到 key 已處理過，直接回傳先前的結果，不重複建立貼文">
+          <defs>
+            <marker id="f12-3-arrP" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto">
+              <path d="M0,0 L10,5 L0,10 Z" fill="#7c3aed"/>
+            </marker>
+            <marker id="f12-3-arrG" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto">
+              <path d="M0,0 L10,5 L0,10 Z" fill="#a8a8b8"/>
+            </marker>
+          </defs>
+          <g font-family="JetBrains Mono, monospace" font-size="12">
+            <rect x="60" y="16" width="100" height="36" rx="8" fill="#0a0a0f"/>
+            <text x="110" y="39" text-anchor="middle" font-weight="700" fill="#fafaf8">Client</text>
+            <rect x="300" y="16" width="120" height="36" rx="8" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.5"/>
+            <text x="360" y="39" text-anchor="middle" font-weight="700" fill="#4c1d95">Server</text>
+            <rect x="540" y="16" width="140" height="36" rx="8" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.5"/>
+            <text x="610" y="39" text-anchor="middle" font-weight="700" fill="#0a0a0f">Key store</text>
+            <line x1="110" y1="52" x2="110" y2="306" stroke="#d4d3cc" stroke-width="1.2" stroke-dasharray="4 4"/>
+            <line x1="360" y1="52" x2="360" y2="306" stroke="#d4d3cc" stroke-width="1.2" stroke-dasharray="4 4"/>
+            <line x1="610" y1="52" x2="610" y2="306" stroke="#d4d3cc" stroke-width="1.2" stroke-dasharray="4 4"/>
+
+            <line x1="110" y1="90" x2="356" y2="90" stroke="#7c3aed" stroke-width="1.5" marker-end="url(#f12-3-arrP)"/>
+            <text x="235" y="82" text-anchor="middle" font-size="11" fill="#4c1d95">POST /posts，Idempotency-Key: K1</text>
+
+            <line x1="360" y1="128" x2="606" y2="128" stroke="#a8a8b8" stroke-width="1.5" marker-end="url(#f12-3-arrG)"/>
+            <text x="485" y="120" text-anchor="middle" font-size="11" fill="#0a0a0f">K1 未處理過：建立貼文並記錄 K1</text>
+
+            <line x1="360" y1="166" x2="198" y2="166" stroke="#ff3d1f" stroke-width="1.5" stroke-dasharray="5 4"/>
+            <text x="188" y="171" text-anchor="middle" font-size="16" font-weight="700" fill="#ff3d1f">✗</text>
+            <text x="270" y="154" text-anchor="middle" font-size="11" fill="#ff3d1f">201 Created（response 遺失）</text>
+
+            <line x1="110" y1="210" x2="356" y2="210" stroke="#7c3aed" stroke-width="1.5" marker-end="url(#f12-3-arrP)"/>
+            <text x="235" y="202" text-anchor="middle" font-size="11" fill="#4c1d95">timeout 後 retry，沿用同一個 K1</text>
+
+            <line x1="360" y1="248" x2="606" y2="248" stroke="#a8a8b8" stroke-width="1.5" marker-end="url(#f12-3-arrG)"/>
+            <text x="485" y="240" text-anchor="middle" font-size="11" fill="#0a0a0f">K1 已處理過：不再建立貼文</text>
+
+            <line x1="360" y1="286" x2="114" y2="286" stroke="#7c3aed" stroke-width="1.5" marker-end="url(#f12-3-arrP)"/>
+            <text x="235" y="278" text-anchor="middle" font-size="11" fill="#4c1d95">回傳先前的結果：201 Created</text>
+          </g>
+        </svg>
+        <div class="diagram-caption">圖 12.3 — Idempotency key：retry 沿用相同的 key，server 回傳先前的結果而不重複建立貼文</div>
+      </div>
+
+      <p>Queue 的 consumer 端也適用同樣的思路：worker 記錄已處理過的 message ID，重複的 message 直接略過；或把操作本身設計成 idempotent，例如「把縮圖狀態設為完成」，而不是「完成數加 1」。</p>
+
+      <div class="callout callout-danger">
+        <div class="callout-icon">!</div>
+        <div class="callout-body">
+          <strong>非 idempotent 的操作直接 retry，可能重複扣款或重複發文</strong>
+          建立訂單、付款、發文這類 <code>POST</code> 操作，在沒有 idempotency key 或去重機制的情況下 retry，會產生無法自動復原的重複資料。設計 retry 之前，應先確認操作是否 idempotent。
+        </div>
+      </div>
+
+      <p>至此，example-app 的慢工作已移到背景，流量也有了控制機制。但所有功能仍集中在同一個 application 中：任一功能修改都需要整體重新部署，各功能也無法依各自的負載擴展。<a class="inline-link" href="system_design_13_services_communication.html">Lesson 13</a> 說明如何把 application 拆成多個服務，以及服務之間如何通訊。</p>
+    </section>
+
+    <nav class="lesson-nav" aria-label="上一課/下一課">
+      <a class="lesson-nav-card lesson-nav-prev" href="system_design_11_nosql.html">
+        <div class="lesson-nav-eyebrow">← 上一課</div>
+        <div class="lesson-nav-title">Lesson 11 · NoSQL 與選型</div>
+      </a>
+      <a class="lesson-nav-card lesson-nav-next" href="system_design_13_services_communication.html">
+        <div class="lesson-nav-eyebrow">下一課 →</div>
+        <div class="lesson-nav-title">Lesson 13 · 服務拆分與通訊</div>
+      </a>
+    </nav>
+
+  </article>
+
+  <aside class="lesson-aside">
+    <div class="aside-card">
+      <div class="aside-title">17 堂課程系列 <span class="progress-pill">12 / 17</span></div>
+      <ul class="course-nav">
+        <li><a class="course-nav-item" href="system_design_01_overview.html"><span class="course-nav-num">01</span><span>全景與學習路徑</span></a></li>
+        <li><a class="course-nav-item" href="system_design_02_metrics.html"><span class="course-nav-num">02</span><span>衡量系統與瓶頸</span></a></li>
+        <li><a class="course-nav-item" href="system_design_03_single_server.html"><span class="course-nav-num">03</span><span>單機起步：DNS</span></a></li>
+        <li><a class="course-nav-item" href="system_design_04_first_split.html"><span class="course-nav-num">04</span><span>第一次拆分</span></a></li>
+        <li><a class="course-nav-item" href="system_design_05_load_balancer.html"><span class="course-nav-num">05</span><span>Load Balancer</span></a></li>
+        <li><a class="course-nav-item" href="system_design_06_availability.html"><span class="course-nav-num">06</span><span>Fail-over 與可用性</span></a></li>
+        <li><a class="course-nav-item" href="system_design_07_replication.html"><span class="course-nav-num">07</span><span>Replication 與一致性</span></a></li>
+        <li><a class="course-nav-item" href="system_design_08_cache.html"><span class="course-nav-num">08</span><span>Cache</span></a></li>
+        <li><a class="course-nav-item" href="system_design_09_autoscaling_observability.html"><span class="course-nav-num">09</span><span>Autoscaling 與 Observability</span></a></li>
+        <li><a class="course-nav-item" href="system_design_10_sharding.html"><span class="course-nav-num">10</span><span>Sharding 與 Federation</span></a></li>
+        <li><a class="course-nav-item" href="system_design_11_nosql.html"><span class="course-nav-num">11</span><span>NoSQL 與選型</span></a></li>
+        <li><a class="course-nav-item current" href="system_design_12_async.html"><span class="course-nav-num">12</span><span>非同步與流量控制</span></a></li>
+        <li><a class="course-nav-item" href="system_design_13_services_communication.html"><span class="course-nav-num">13</span><span>服務拆分與通訊</span></a></li>
+        <li><a class="course-nav-item" href="system_design_14_design_method.html"><span class="course-nav-num">14</span><span>四步驟與容量估算</span></a></li>
+        <li><a class="course-nav-item" href="system_design_15_case_pastebin.html"><span class="course-nav-num">15</span><span>案例：Pastebin</span></a></li>
+        <li><a class="course-nav-item" href="system_design_16_case_twitter.html"><span class="course-nav-num">16</span><span>案例：Twitter</span></a></li>
+        <li><a class="course-nav-item" href="system_design_17_case_web_crawler.html"><span class="course-nav-num">17</span><span>案例：Web Crawler</span></a></li>
+      </ul>
+    </div>
+  </aside>
+</main>
+
+<footer class="lesson-footer">
+  Jason 的系統設計課程系列 · Lesson 12<br>
+  內容改編自 <a class="inline-link" href="https://github.com/donnemartin/system-design-primer" target="_blank" rel="noopener">The System Design Primer</a>（Donne Martin，<a class="inline-link" href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>），已依本系列主線重新編排並改寫
+</footer>
+
+<script src="../_shared.js"></script>
+</body>
+</html>

@@ -1,0 +1,490 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Lesson 08｜Cache：位置與更新策略 — 系統設計課程</title>
+<meta name="description" content="Cache 為何能降低 latency 與資料庫負載：沿 request 路徑的五層 cache、query 與 object 兩種粒度、cache-aside 等四種更新策略，以及 cache invalidation 的代價。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;500;600;700;800&family=Noto+Sans+TC:wght@300;400;500;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../_shared.css">
+</head>
+<body>
+<div class="reading-progress"></div>
+
+<header class="lesson-hero">
+  <div class="hero-inner">
+    <a class="hero-back" href="../../index.html">← 回到文章入口</a>
+    <div class="hero-eyebrow">Lesson 08 · 演進篇 · 階段 3</div>
+    <h1 class="hero-title">Cache：<span>位置與更新策略</span></h1>
+    <p class="hero-desc">同一份熱門資料被反覆讀取時，把結果暫存在更快、更靠近 request 的位置，即可省下重複的查詢。本堂說明 cache 能放在哪幾層、該 cache 什麼，以及資料更新時 cache 如何跟著更新。<strong>Cache 換來速度，代價是 cache 與資料庫之間的一致性需要額外維護。</strong></p>
+    <div class="hero-badges">
+      <span class="hero-badge"><span class="dot"></span>第 8 / 17 堂</span>
+      <span class="hero-badge"><span class="dot"></span>約 14 分鐘</span>
+      <span class="hero-badge"><span class="dot"></span>中階</span>
+    </div>
+  </div>
+</header>
+
+<nav class="sticky-nav">
+  <div class="sticky-nav-inner">
+    <span class="toc-label">章節</span>
+    <ul class="toc-list">
+      <li><a class="toc-link" href="#why-cache">為什麼需要 cache</a></li>
+      <li><a class="toc-link" href="#cache-layers">Cache 的位置</a></li>
+      <li><a class="toc-link" href="#what-to-cache">Cache 什麼</a></li>
+      <li><a class="toc-link" href="#update-strategies">更新策略</a></li>
+      <li><a class="toc-link" href="#cache-cost">Cache 的代價</a></li>
+    </ul>
+  </div>
+</nav>
+
+<main class="lesson-main">
+  <article class="lesson-article">
+
+    <div class="diagram">
+      <svg viewBox="0 0 720 250" xmlns="http://www.w3.org/2000/svg" aria-label="演進全景圖：服務演進六個階段與 17 堂兩週學習路徑，紫色標示本堂位置">
+        <defs>
+          <marker id="pano08-arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+            <path d="M0,0 L10,5 L0,10 Z" fill="#a8a8b8"/>
+          </marker>
+        </defs>
+        <g font-family="JetBrains Mono, monospace">
+          <text x="360" y="24" text-anchor="middle" font-family="Syne, sans-serif" font-size="17" font-weight="700" fill="#0a0a0f">演進全景圖</text>
+          <text x="360" y="44" text-anchor="middle" font-size="11" fill="#6b6b7e">上排：服務演進的六個階段　下排：17 堂兩週學習路徑（紫色 = 本堂）</text>
+          <!-- 上排：六個演進階段 -->
+          <rect x="8" y="60" width="100" height="86" rx="10" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.5"/>
+          <text x="58" y="80" text-anchor="middle" font-size="11" fill="#6b6b7e">階段 0</text>
+          <text x="58" y="102" text-anchor="middle" font-size="14" font-weight="700" fill="#0a0a0f">單機起步</text>
+          <text x="58" y="121" text-anchor="middle" font-size="10.5" fill="#6b6b7e">Single box</text>
+          <text x="58" y="137" text-anchor="middle" font-size="10.5" font-weight="400" fill="#6b6b7e">L03</text>
+          <line x1="111" y1="103" x2="124" y2="103" stroke="#a8a8b8" stroke-width="1.5" marker-end="url(#pano08-arr)"/>
+          <rect x="127" y="60" width="100" height="86" rx="10" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.5"/>
+          <text x="177" y="80" text-anchor="middle" font-size="11" fill="#6b6b7e">階段 1</text>
+          <text x="177" y="102" text-anchor="middle" font-size="14" font-weight="700" fill="#0a0a0f">第一次拆分</text>
+          <text x="177" y="121" text-anchor="middle" font-size="10.5" fill="#6b6b7e">Users+</text>
+          <text x="177" y="137" text-anchor="middle" font-size="10.5" font-weight="400" fill="#6b6b7e">L04</text>
+          <line x1="230" y1="103" x2="243" y2="103" stroke="#a8a8b8" stroke-width="1.5" marker-end="url(#pano08-arr)"/>
+          <rect x="246" y="60" width="100" height="86" rx="10" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.5"/>
+          <text x="296" y="80" text-anchor="middle" font-size="11" fill="#6b6b7e">階段 2</text>
+          <text x="296" y="102" text-anchor="middle" font-size="14" font-weight="700" fill="#0a0a0f">水平擴展</text>
+          <text x="296" y="121" text-anchor="middle" font-size="10.5" fill="#6b6b7e">Users++</text>
+          <text x="296" y="137" text-anchor="middle" font-size="10.5" font-weight="400" fill="#6b6b7e">L05–L06</text>
+          <line x1="349" y1="103" x2="362" y2="103" stroke="#a8a8b8" stroke-width="1.5" marker-end="url(#pano08-arr)"/>
+          <rect x="365" y="60" width="100" height="86" rx="10" fill="#ede9fe" stroke="#7c3aed" stroke-width="2"/>
+          <text x="415" y="80" text-anchor="middle" font-size="11" fill="#7c3aed">階段 3</text>
+          <text x="415" y="102" text-anchor="middle" font-size="14" font-weight="700" fill="#4c1d95">讀取擴展</text>
+          <text x="415" y="121" text-anchor="middle" font-size="10.5" fill="#6b6b7e">Users+++</text>
+          <text x="415" y="137" text-anchor="middle" font-size="10.5" font-weight="700" fill="#7c3aed">L07–L08</text>
+          <line x1="468" y1="103" x2="481" y2="103" stroke="#a8a8b8" stroke-width="1.5" marker-end="url(#pano08-arr)"/>
+          <rect x="484" y="60" width="100" height="86" rx="10" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.5"/>
+          <text x="534" y="80" text-anchor="middle" font-size="11" fill="#6b6b7e">階段 4</text>
+          <text x="534" y="102" text-anchor="middle" font-size="14" font-weight="700" fill="#0a0a0f">自動擴展</text>
+          <text x="534" y="121" text-anchor="middle" font-size="10.5" fill="#6b6b7e">Users++++</text>
+          <text x="534" y="137" text-anchor="middle" font-size="10.5" font-weight="400" fill="#6b6b7e">L09</text>
+          <line x1="587" y1="103" x2="600" y2="103" stroke="#a8a8b8" stroke-width="1.5" marker-end="url(#pano08-arr)"/>
+          <rect x="603" y="60" width="100" height="86" rx="10" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.5"/>
+          <text x="653" y="80" text-anchor="middle" font-size="11" fill="#6b6b7e">階段 5</text>
+          <text x="653" y="102" text-anchor="middle" font-size="14" font-weight="700" fill="#0a0a0f">深度拆分</text>
+          <text x="653" y="121" text-anchor="middle" font-size="10.5" fill="#6b6b7e">Users+++++</text>
+          <text x="653" y="137" text-anchor="middle" font-size="10.5" font-weight="400" fill="#6b6b7e">L10–L13</text>
+          <!-- 下排：17 堂學習路徑 -->
+          <text x="235.5" y="167" text-anchor="middle" font-size="10.5" fill="#6b6b7e">第一週（Day 1–7）</text>
+          <text x="588.25" y="167" text-anchor="middle" font-size="10.5" fill="#6b6b7e">第二週（Day 8–14）</text>
+          <line x1="463.75" y1="156" x2="463.75" y2="208" stroke="#d4d3cc" stroke-width="1" stroke-dasharray="3 3"/>
+          <rect x="10" y="176" width="36" height="28" rx="6" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+          <text x="28" y="194.5" text-anchor="middle" font-size="11" font-weight="500" fill="#6b6b7e">01</text>
+          <rect x="51.5" y="176" width="36" height="28" rx="6" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+          <text x="69.5" y="194.5" text-anchor="middle" font-size="11" font-weight="500" fill="#6b6b7e">02</text>
+          <rect x="93" y="176" width="36" height="28" rx="6" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+          <text x="111" y="194.5" text-anchor="middle" font-size="11" font-weight="500" fill="#6b6b7e">03</text>
+          <rect x="134.5" y="176" width="36" height="28" rx="6" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+          <text x="152.5" y="194.5" text-anchor="middle" font-size="11" font-weight="500" fill="#6b6b7e">04</text>
+          <rect x="176" y="176" width="36" height="28" rx="6" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+          <text x="194" y="194.5" text-anchor="middle" font-size="11" font-weight="500" fill="#6b6b7e">05</text>
+          <rect x="217.5" y="176" width="36" height="28" rx="6" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+          <text x="235.5" y="194.5" text-anchor="middle" font-size="11" font-weight="500" fill="#6b6b7e">06</text>
+          <rect x="259" y="176" width="36" height="28" rx="6" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+          <text x="277" y="194.5" text-anchor="middle" font-size="11" font-weight="500" fill="#6b6b7e">07</text>
+          <rect x="300.5" y="176" width="36" height="28" rx="6" fill="#7c3aed" stroke="#7c3aed" stroke-width="1.2"/>
+          <text x="318.5" y="194.5" text-anchor="middle" font-size="11" font-weight="700" fill="#ffffff">08</text>
+          <rect x="342" y="176" width="36" height="28" rx="6" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+          <text x="360" y="194.5" text-anchor="middle" font-size="11" font-weight="500" fill="#6b6b7e">09</text>
+          <rect x="383.5" y="176" width="36" height="28" rx="6" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+          <text x="401.5" y="194.5" text-anchor="middle" font-size="11" font-weight="500" fill="#6b6b7e">10</text>
+          <rect x="425" y="176" width="36" height="28" rx="6" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+          <text x="443" y="194.5" text-anchor="middle" font-size="11" font-weight="500" fill="#6b6b7e">11</text>
+          <rect x="466.5" y="176" width="36" height="28" rx="6" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+          <text x="484.5" y="194.5" text-anchor="middle" font-size="11" font-weight="500" fill="#6b6b7e">12</text>
+          <rect x="508" y="176" width="36" height="28" rx="6" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+          <text x="526" y="194.5" text-anchor="middle" font-size="11" font-weight="500" fill="#6b6b7e">13</text>
+          <rect x="549.5" y="176" width="36" height="28" rx="6" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+          <text x="567.5" y="194.5" text-anchor="middle" font-size="11" font-weight="500" fill="#6b6b7e">14</text>
+          <rect x="591" y="176" width="36" height="28" rx="6" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+          <text x="609" y="194.5" text-anchor="middle" font-size="11" font-weight="500" fill="#6b6b7e">15</text>
+          <rect x="632.5" y="176" width="36" height="28" rx="6" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+          <text x="650.5" y="194.5" text-anchor="middle" font-size="11" font-weight="500" fill="#6b6b7e">16</text>
+          <rect x="674" y="176" width="36" height="28" rx="6" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+          <text x="692" y="194.5" text-anchor="middle" font-size="11" font-weight="500" fill="#6b6b7e">17</text>
+          <path d="M10,212 L10,217 L87.5,217 L87.5,212" fill="none" stroke="#a8a8b8" stroke-width="1"/>
+          <text x="48.75" y="233" text-anchor="middle" font-size="11" fill="#6b6b7e">基礎</text>
+          <path d="M93,212 L93,217 L544,217 L544,212" fill="none" stroke="#a8a8b8" stroke-width="1"/>
+          <text x="318.5" y="233" text-anchor="middle" font-size="11" fill="#6b6b7e">演進：階段 0–5</text>
+          <path d="M549.5,212 L549.5,217 L585.5,217 L585.5,212" fill="none" stroke="#a8a8b8" stroke-width="1"/>
+          <text x="567.5" y="233" text-anchor="middle" font-size="11" fill="#6b6b7e">方法</text>
+          <path d="M591,212 L591,217 L710,217 L710,212" fill="none" stroke="#a8a8b8" stroke-width="1"/>
+          <text x="650.5" y="233" text-anchor="middle" font-size="11" fill="#6b6b7e">實戰</text>
+        </g>
+      </svg>
+      <div class="diagram-caption">圖 8.0 — 演進全景圖：本堂位於階段 3「讀取擴展」（primer：Users+++）</div>
+    </div>
+    <p><strong>本堂瓶頸</strong>：加入 read replica 後，熱門貼文仍被反覆查詢；同一份資料每次都從資料庫讀取，latency 與資源成本居高不下。</p>
+
+    <section id="why-cache">
+      <span class="section-eyebrow">01 — 為什麼需要 cache</span>
+      <h2>Cache 為什麼有效</h2>
+      <p>Lesson 07 的 replica 分擔了讀取量，卻沒有減少讀取的次數：一則熱門貼文被讀取一萬次，資料庫就執行一萬次相同的查詢。<strong>Cache</strong> 的做法是把先前的結果暫存起來——request 進來時，先檢查同樣的請求是否已有結果；有就直接回傳，省下實際的執行。</p>
+      <p>Cache 帶來兩項效果：縮短回應時間，並減輕 server 與資料庫的負載。後者對熱門資料特別重要。資料庫在讀寫平均分散時表現最好，熱門項目卻讓存取集中在少數資料上，形成瓶頸。例如一則熱門貼文在一小時內被讀取 36 萬次，相當於每秒 100 次讀取集中在同一筆資料；在資料庫前加一層 cache，可以吸收這類不平均的負載與流量尖峰。</p>
+      <p>Cache 通常放在 memory 中。依 Lesson 02 的 latency numbers，從 memory 循序讀取 1 MB 約 250 µs，SSD 約慢 4 倍，傳統磁碟約慢 120 倍。</p>
+
+      <h3>Hit ratio 決定效果</h3>
+      <p>Request 要的資料已在 cache 中，稱為 <strong>cache hit</strong>；不在 cache 中，稱為 <strong>cache miss</strong>，必須回到資料庫讀取。Hit 占全部讀取的比例稱為 <strong>hit ratio</strong>。以階段 3 的假設流量示意：</p>
+
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-block-lang">text</span>
+          <button class="code-copy-btn" type="button">複製</button>
+        </div>
+<pre><code><span class="tk-cm"># 示意計算：hit ratio 90%，cache 1 ms，資料庫 20 ms</span>
+平均 latency ≈ 0.9 × 1 ms + 0.1 × 20 ms = <span class="tk-num">2.9 ms</span>
+資料庫讀取量 ≈ 4,000 rps × (1 − 0.9)   = <span class="tk-num">400 rps</span></code></pre>
+      </div>
+
+      <p>Hit ratio 為 90% 時，平均 latency 降到原本的約七分之一，到達資料庫的讀取也只剩一成。</p>
+    </section>
+
+    <section id="cache-layers">
+      <span class="section-eyebrow">02 — Cache 的位置</span>
+      <h2>Cache 可以放在哪幾層</h2>
+      <p>一個 request 從 client 到資料庫，沿途每一層都可以放 cache。越靠近 client 的 cache，命中時省下的下游工作越多：在 CDN 命中的 request，不會到達 web server、application server 與資料庫。</p>
+
+      <div class="diagram">
+        <svg viewBox="0 0 720 240" xmlns="http://www.w3.org/2000/svg" aria-label="Cache 沿 request 路徑的五個位置：1 client、2 CDN、3 web server、4 資料庫內建的 cache、5 application 旁的 memory cache">
+          <defs>
+            <marker id="f8-1-arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto">
+              <path d="M0,0 L10,5 L0,10 Z" fill="#a8a8b8"/>
+            </marker>
+            <marker id="f8-1-arrP" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto">
+              <path d="M0,0 L10,5 L0,10 Z" fill="#7c3aed"/>
+            </marker>
+          </defs>
+          <g font-family="JetBrains Mono, monospace" font-size="12">
+            <text x="360" y="28" text-anchor="middle" fill="#6b6b7e">越靠近 client 的 cache，命中時省下的下游工作越多</text>
+            <!-- request 路徑上的元件 -->
+            <rect x="10" y="62" width="110" height="60" rx="10" fill="#0a0a0f" stroke="#0a0a0f"/>
+            <text x="65" y="88" text-anchor="middle" font-weight="700" fill="#fafaf8" font-size="13">Client</text>
+            <text x="65" y="108" text-anchor="middle" fill="#a8a8b8" font-size="11">瀏覽器／OS</text>
+            <rect x="155" y="62" width="110" height="60" rx="10" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.5"/>
+            <text x="210" y="88" text-anchor="middle" font-weight="700" fill="#0a0a0f" font-size="13">CDN</text>
+            <text x="210" y="108" text-anchor="middle" fill="#6b6b7e" font-size="11">邊緣節點</text>
+            <rect x="300" y="62" width="110" height="60" rx="10" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.5"/>
+            <text x="355" y="88" text-anchor="middle" font-weight="700" fill="#0a0a0f" font-size="13">Web Server</text>
+            <text x="355" y="108" text-anchor="middle" fill="#6b6b7e" font-size="11">reverse proxy</text>
+            <rect x="445" y="62" width="120" height="60" rx="10" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.5"/>
+            <text x="505" y="88" text-anchor="middle" font-weight="700" fill="#0a0a0f" font-size="13">App Server</text>
+            <text x="505" y="108" text-anchor="middle" fill="#6b6b7e" font-size="11">application</text>
+            <rect x="600" y="62" width="110" height="60" rx="10" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.5"/>
+            <text x="655" y="88" text-anchor="middle" font-weight="700" fill="#0a0a0f" font-size="13">Database</text>
+            <text x="655" y="108" text-anchor="middle" fill="#6b6b7e" font-size="11">內建 cache</text>
+            <!-- memory cache -->
+            <rect x="440" y="168" width="130" height="56" rx="10" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.8"/>
+            <text x="505" y="192" text-anchor="middle" font-weight="700" fill="#4c1d95" font-size="13">Memory Cache</text>
+            <text x="505" y="212" text-anchor="middle" fill="#6b6b7e" font-size="11">Redis／Memcached</text>
+            <!-- request 方向 -->
+            <line x1="120" y1="92" x2="153" y2="92" stroke="#a8a8b8" stroke-width="1.5" marker-end="url(#f8-1-arr)"/>
+            <line x1="265" y1="92" x2="298" y2="92" stroke="#a8a8b8" stroke-width="1.5" marker-end="url(#f8-1-arr)"/>
+            <line x1="410" y1="92" x2="443" y2="92" stroke="#a8a8b8" stroke-width="1.5" marker-end="url(#f8-1-arr)"/>
+            <line x1="565" y1="92" x2="598" y2="92" stroke="#a8a8b8" stroke-width="1.5" marker-end="url(#f8-1-arr)"/>
+            <line x1="495" y1="122" x2="495" y2="166" stroke="#7c3aed" stroke-width="1.5" marker-end="url(#f8-1-arrP)"/>
+            <line x1="515" y1="166" x2="515" y2="124" stroke="#7c3aed" stroke-width="1.5" marker-end="url(#f8-1-arrP)"/>
+            <text x="525" y="150" fill="#7c3aed" font-size="11">get／set</text>
+            <!-- cache 位置編號 -->
+            <circle cx="24" cy="62" r="10" fill="#7c3aed"/>
+            <text x="24" y="66" text-anchor="middle" fill="#ffffff" font-size="11" font-weight="700">1</text>
+            <circle cx="169" cy="62" r="10" fill="#7c3aed"/>
+            <text x="169" y="66" text-anchor="middle" fill="#ffffff" font-size="11" font-weight="700">2</text>
+            <circle cx="314" cy="62" r="10" fill="#7c3aed"/>
+            <text x="314" y="66" text-anchor="middle" fill="#ffffff" font-size="11" font-weight="700">3</text>
+            <circle cx="614" cy="62" r="10" fill="#7c3aed"/>
+            <text x="614" y="66" text-anchor="middle" fill="#ffffff" font-size="11" font-weight="700">4</text>
+            <circle cx="454" cy="168" r="10" fill="#7c3aed"/>
+            <text x="454" y="172" text-anchor="middle" fill="#ffffff" font-size="11" font-weight="700">5</text>
+            <circle cx="24" cy="196" r="7" fill="#7c3aed"/>
+            <text x="38" y="200" fill="#6b6b7e" font-size="11">1–5 為可放置 cache 的位置</text>
+          </g>
+        </svg>
+        <div class="diagram-caption">圖 8.1 — 沿 request 路徑可放置 cache 的五個位置</div>
+      </div>
+
+      <table>
+        <thead>
+          <tr><th>層</th><th>位置與例子</th><th>適合 cache 的內容</th><th>相關課次</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>1. Client caching</td><td>瀏覽器、作業系統</td><td>靜態檔案、近期取得的 response</td><td>—</td></tr>
+          <tr><td>2. CDN caching</td><td>CDN 的邊緣節點；CDN 本身即是一種 cache</td><td>照片、JS、CSS 等靜態內容</td><td>Lesson 04</td></tr>
+          <tr><td>3. Web server caching</td><td>Reverse proxy、Varnish 等 cache</td><td>靜態與部分動態內容；命中時不必轉給 application server</td><td>Lesson 05</td></tr>
+          <tr><td>4. Database caching</td><td>資料庫的內建 cache</td><td>預設設定針對一般用途最佳化，可依實際讀取模式調整</td><td>—</td></tr>
+          <tr><td>5. Application caching</td><td>位於 application 與資料庫之間的 memory cache</td><td>熱門物件、session 等</td><td>本堂</td></tr>
+        </tbody>
+      </table>
+
+      <h3>Application caching：本堂的主角</h3>
+      <p>第 5 層是位於 application 與資料庫之間的 memory cache，常見的有 Memcached 與 Redis，也可使用託管服務（AWS ElastiCache、Azure Cache for Redis、Google Cloud Memorystore）。兩者本質上都是存放在 RAM 的 key-value store，速度遠快於資料存放在磁碟上的資料庫。</p>
+      <p>RAM 的容量比磁碟有限，需要演算法決定淘汰哪些資料，例如 <strong>LRU（least recently used）</strong>：淘汰最久未被存取的「冷」資料，把「熱」資料留在 memory 中。Redis 另外提供 persistence 選項，以及 sorted set、list 等內建資料結構。</p>
+
+      <div class="callout callout-warn">
+        <div class="callout-icon">!</div>
+        <div class="callout-body">
+          <strong>避免把 cache 存成 server 本機的檔案</strong>
+          以檔案形式 cache 在單台 server 的磁碟上，資料只存在那一台機器：新增的 server 沒有這些 cache，複製 server 與 autoscaling 都會變得困難。這與 Lesson 05 要求 web server 保持 stateless 是同一個道理。
+        </div>
+      </div>
+    </section>
+
+    <section id="what-to-cache">
+      <span class="section-eyebrow">03 — Cache 什麼</span>
+      <h2>Query 層級 vs object 層級</h2>
+      <p>決定 cache 放在哪一層之後，下一個問題是 cache 的粒度。可 cache 的層級有四種：單列資料（row）、查詢結果（query）、組裝完成的物件（object）、完整渲染的 HTML 頁面；歸納起來分為兩大類——<strong>以 query 為單位</strong>與<strong>以 object 為單位</strong>。兩者的差別在於 key 的定義方式：</p>
+
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-block-lang">text</span>
+          <button class="code-copy-btn" type="button">複製</button>
+        </div>
+<pre><code><span class="tk-cm"># Query 層級：以 query 的 hash 作為 key</span>
+key = hash(<span class="tk-st">"SELECT ... FROM posts WHERE user_id = 7 ..."</span>)
+<span class="tk-cm"># Object 層級：以物件的識別作為 key</span>
+key = <span class="tk-st">"post:42"</span>   <span class="tk-op">→</span>   { caption, author, like_count, ... }</code></pre>
+      </div>
+
+      <div class="compare-grid">
+        <div class="compare-card compare-bad">
+          <div class="compare-label"><span class="compare-icon">✗</span>Query 層級：失效困難</div>
+          <div class="compare-body">
+            以 query 的 hash 為 key、查詢結果為 value。複雜查詢的結果難以刪除；任何一格資料變動，所有可能包含它的查詢結果都要刪除。
+          </div>
+        </div>
+        <div class="compare-card compare-good">
+          <div class="compare-label"><span class="compare-icon">✓</span>Object 層級：失效單純</div>
+          <div class="compare-body">
+            把資料組裝成 application 中的物件後再 cache。底層資料變動時，只需刪除對應的 object；worker 也能以最新的 cached object 進行非同步處理。
+          </div>
+        </div>
+      </div>
+
+      <p>以 example-app 為例：作者修改了貼文 42 的 caption。Query 層級必須找出所有可能包含貼文 42 的查詢結果——單篇貼文、作者的貼文列表、各使用者的首頁動態——逐一刪除，實務上很難列舉完整；object 層級的 entry 與資料一一對應，只需刪除 <code>post:42</code>。</p>
+
+      <h3>建議 cache 的資料</h3>
+      <table>
+        <thead>
+          <tr><th>primer 建議</th><th>example-app 中的對應</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>User sessions</td><td>登入狀態。Session 移出 web server 後，web server 不再保存使用者狀態，成為 stateless，為 Lesson 09 的 autoscaling 鋪路。</td></tr>
+          <tr><td>Fully rendered web pages</td><td>熱門貼文的完整頁面</td></tr>
+          <tr><td>Activity streams</td><td>首頁動態：追蹤對象的最新貼文列表</td></tr>
+          <tr><td>User graph data</td><td>追蹤關係：誰追蹤了誰</td></tr>
+        </tbody>
+      </table>
+    </section>
+
+    <section id="update-strategies">
+      <span class="section-eyebrow">04 — 更新策略</span>
+      <h2>四種 cache 更新策略</h2>
+      <p>Cache 的容量有限，資料也會持續變動，因此需要決定「資料何時、由誰寫進 cache」。以下四種策略各有適用情境。</p>
+
+      <h3>Cache-aside：讀取時才載入</h3>
+      <p>由 application 負責讀寫資料庫，cache 不直接與資料庫互動。讀取時，application 先查 cache；miss 時從資料庫載入，寫回 cache 後回傳。只有實際被讀取的資料會進入 cache，因此又稱 <strong>lazy loading</strong>。Memcached 通常以這種方式使用。</p>
+
+      <div class="diagram">
+        <svg viewBox="0 0 720 250" xmlns="http://www.w3.org/2000/svg" aria-label="Cache-aside 讀取流程：application 先向 cache 查詢，miss 時讀取資料庫，再把結果寫回 cache 並回傳給 client">
+          <defs>
+            <marker id="f8-2-arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto">
+              <path d="M0,0 L10,5 L0,10 Z" fill="#7c3aed"/>
+            </marker>
+            <marker id="f8-2-arrT" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto">
+              <path d="M0,0 L10,5 L0,10 Z" fill="#0f766e"/>
+            </marker>
+            <marker id="f8-2-arrG" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto">
+              <path d="M0,0 L10,5 L0,10 Z" fill="#a8a8b8"/>
+            </marker>
+          </defs>
+          <g font-family="JetBrains Mono, monospace" font-size="12">
+            <rect x="20" y="95" width="120" height="60" rx="10" fill="#0a0a0f" stroke="#0a0a0f"/>
+            <text x="80" y="130" text-anchor="middle" font-weight="700" fill="#fafaf8" font-size="13">Client</text>
+            <rect x="250" y="95" width="160" height="60" rx="10" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.5"/>
+            <text x="330" y="121" text-anchor="middle" font-weight="700" fill="#0a0a0f" font-size="13">App Server</text>
+            <text x="330" y="141" text-anchor="middle" fill="#6b6b7e" font-size="11">負責讀寫 cache</text>
+            <rect x="540" y="30" width="160" height="60" rx="10" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.8"/>
+            <text x="620" y="56" text-anchor="middle" font-weight="700" fill="#4c1d95" font-size="13">Memory Cache</text>
+            <text x="620" y="76" text-anchor="middle" fill="#6b6b7e" font-size="11">key → value</text>
+            <rect x="540" y="165" width="160" height="60" rx="10" fill="#fafaf8" stroke="#0f766e" stroke-width="1.5"/>
+            <text x="620" y="191" text-anchor="middle" font-weight="700" fill="#0a0a0f" font-size="13">Database</text>
+            <text x="620" y="211" text-anchor="middle" fill="#6b6b7e" font-size="11">source of truth</text>
+            <!-- request／response -->
+            <line x1="140" y1="112" x2="248" y2="112" stroke="#a8a8b8" stroke-width="1.5" marker-end="url(#f8-2-arrG)"/>
+            <text x="194" y="104" text-anchor="middle" fill="#6b6b7e" font-size="11">GET /users/7</text>
+            <line x1="250" y1="140" x2="142" y2="140" stroke="#7c3aed" stroke-width="1.5" marker-end="url(#f8-2-arr)"/>
+            <text x="194" y="158" text-anchor="middle" fill="#7c3aed" font-size="11">④ 回傳</text>
+            <!-- ① 查 cache：miss -->
+            <line x1="410" y1="102" x2="538" y2="54" stroke="#7c3aed" stroke-width="1.5" marker-end="url(#f8-2-arr)"/>
+            <text x="452" y="66" text-anchor="middle" fill="#7c3aed" font-size="11">① get：miss</text>
+            <!-- ③ 寫回 cache -->
+            <line x1="410" y1="122" x2="538" y2="74" stroke="#7c3aed" stroke-width="1.5" stroke-dasharray="5 4" marker-end="url(#f8-2-arr)"/>
+            <text x="500" y="114" text-anchor="middle" fill="#7c3aed" font-size="11">③ set(key, value)</text>
+            <!-- ② 讀資料庫 -->
+            <line x1="410" y1="142" x2="538" y2="192" stroke="#0f766e" stroke-width="1.5" marker-end="url(#f8-2-arrT)"/>
+            <text x="452" y="186" text-anchor="middle" fill="#0f766e" font-size="11">② 讀取資料庫</text>
+            <text x="360" y="244" text-anchor="middle" fill="#6b6b7e" font-size="11.5">下一次讀取同一個 key 即為 cache hit，不再查詢資料庫</text>
+          </g>
+        </svg>
+        <div class="diagram-caption">圖 8.2 — Cache-aside 的讀取流程（cache miss 時）</div>
+      </div>
+
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-block-lang">python — cache-aside 虛擬碼</span>
+          <button class="code-copy-btn" type="button">複製</button>
+        </div>
+<pre><code><span class="tk-kw">def</span> <span class="tk-fn">get_user</span>(user_id):
+    key = <span class="tk-st">"user.{0}"</span>.format(user_id)
+    user = cache.get(key)                    <span class="tk-cm"># ① 先查 cache</span>
+    <span class="tk-kw">if</span> user <span class="tk-kw">is None</span>:                         <span class="tk-cm"># cache miss</span>
+        user = db.query(<span class="tk-st">"SELECT * FROM users WHERE user_id = {0}"</span>, user_id)  <span class="tk-cm"># ② 讀取資料庫</span>
+        <span class="tk-kw">if</span> user <span class="tk-kw">is not None</span>:
+            cache.set(key, json.dumps(user))     <span class="tk-cm"># ③ 寫回 cache</span>
+    <span class="tk-kw">return</span> user                              <span class="tk-cm"># ④ 回傳</span></code></pre>
+      </div>
+
+      <p>代價有三項：每次 miss 需要三趟往返（查 cache、讀資料庫、寫回 cache），延遲明顯；資料庫中的資料被更新後，cache 中的版本會過時，需以 TTL（time-to-live）讓 entry 到期失效，或搭配 write-through；cache 節點故障時，替換上來的新節點是空的，latency 會暫時上升。</p>
+
+      <h3>Write-through：寫入時同步更新</h3>
+      <p>Application 把 cache 當成主要的讀寫對象，由 cache 負責讀寫資料庫：application 寫入 cache，cache 同步寫入資料庫後才回傳。整體寫入較慢，但剛寫入的資料讀取很快，且 cache 中的資料不會過時；使用者對寫入延遲的容忍度，通常也高於讀取延遲。</p>
+      <p>代價是：因故障或擴展而新增的 cache 節點，要等資料在資料庫中被更新後才會有 entry（可搭配 cache-aside 緩解）；寫入的資料也可能多數從未被讀取，浪費 cache 空間（可用 TTL 降低影響）。</p>
+
+      <h3>Write-behind（write-back）：寫入後非同步落地</h3>
+      <p>Application 寫入 cache 後即回傳，cache 再以非同步的方式寫入資料庫，因此寫入效能較佳。實作比 cache-aside 與 write-through 複雜。</p>
+
+      <h3>Refresh-ahead：到期前預先刷新</h3>
+      <p>設定 cache 在近期被存取的 entry 到期之前，自動從資料庫重新載入。若 cache 能準確預測哪些資料即將被讀取，可避免到期後才在 miss 時重新載入的延遲；預測不準時，效能反而比不使用 refresh-ahead 更差。</p>
+
+      <table>
+        <thead>
+          <tr><th>策略</th><th>運作方式</th><th>資料可能過時</th><th>主要風險</th><th>適用情境</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>Cache-aside</td><td>先查 cache；miss 時由 application 讀取資料庫並寫回 cache</td><td>會，以 TTL 緩解</td><td>每次 miss 需三趟往返；替換節點後 cache 從空開始</td><td>一般讀取情境，只 cache 實際被讀取的資料</td></tr>
+          <tr><td>Write-through</td><td>寫入 cache，由 cache 同步寫入資料庫</td><td>不會</td><td>寫入較慢；寫入的資料未必被讀取</td><td>剛寫入的資料很快會被讀取</td></tr>
+          <tr><td>Write-behind</td><td>寫入 cache，之後非同步寫入資料庫</td><td>cache 不會；資料庫暫時落後</td><td>cache 故障時遺失尚未寫入的資料；實作複雜</td><td>寫入效能優先</td></tr>
+          <tr><td>Refresh-ahead</td><td>在 entry 到期前，自動刷新近期被存取的 entry</td><td>降低</td><td>預測不準時，效能反而下降</td><td>熱門資料可預測</td></tr>
+        </tbody>
+      </table>
+
+      <h3>在 example-app 中如何選擇</h3>
+      <p>四種策略可以組合使用，選擇的依據是「讀寫比例」與「資料過時的容忍度」：</p>
+      <ul>
+        <li><strong>貼文、使用者資料</strong>：讀多寫少，以 cache-aside 為預設，搭配 TTL 限制資料過時的時間。</li>
+        <li><strong>使用者剛發佈的貼文</strong>：寫入後立刻會被讀取，可在 cache-aside 之外加上 write-through，讓新資料一寫入就出現在 cache 中。</li>
+        <li><strong>首頁熱門貼文列表</strong>：存取模式可預測，適合 refresh-ahead：在 entry 到期前先行刷新，讀取時不必等待重新載入。</li>
+        <li><strong>按讚計數</strong>：寫入頻繁、偶爾遺失可以重算，才考慮 write-behind；涉及帳號與權限的資料不使用 write-behind。</li>
+      </ul>
+
+      <div class="callout callout-warn">
+        <div class="callout-icon">!</div>
+        <div class="callout-body">
+          <strong>Write-behind 的寫入在落地前只存在 cache</strong>
+          Write-behind 回應寫入成功時，資料可能尚未寫入資料庫；cache 在此時故障，這些寫入就會遺失。採用前需確認業務能否承受這段時間內的資料遺失。
+        </div>
+      </div>
+    </section>
+
+    <section id="cache-cost">
+      <span class="section-eyebrow">05 — Cache 的代價</span>
+      <h2>Cache invalidation 與複雜度</h2>
+      <p>Cache 是資料的另一份副本，與 Lesson 07 的 replica 一樣，存在與 source of truth（資料庫）不一致的時間差。資料庫的資料變動時，讓 cache 中對應的 entry 失效或更新，稱為 <strong>cache invalidation</strong>；何時更新 cache 的判斷，是使用 cache 時最主要的複雜度來源。</p>
+
+      <h3>情境：修改 caption 後仍看到舊內容</h3>
+      <p>作者把貼文 42 的 caption 改為新內容，資料庫寫入成功；cache 中的 <code>post:42</code> 仍是舊版本。在這個 entry 失效之前，所有讀者看到的都是舊 caption。常見的處理方式有三種，可以並用：</p>
+
+      <table>
+        <thead>
+          <tr><th>方式</th><th>做法</th><th>代價</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>設定 TTL</td><td>Entry 存活一段時間後自動失效，下次讀取時重新載入</td><td>TTL 之內仍可能讀到舊值；TTL 過短則 hit ratio 下降</td></tr>
+          <tr><td>資料變動時刪除 entry</td><td>寫入資料庫後，刪除對應的 object（object 層級的優勢）</td><td>每一條寫入路徑都要處理對應的 entry</td></tr>
+          <tr><td>改用 write-through</td><td>寫入時同步更新 cache 與資料庫</td><td>寫入 latency 增加</td></tr>
+        </tbody>
+      </table>
+
+      <p>除了一致性，導入 memory cache 也需要修改 application，接入 Redis 或 Memcached。以 Redis 作為 cache 的常見模式與故障情境（cache penetration、breakdown、avalanche），見 <a class="inline-link" href="../redis/redis_06_patterns_antipatterns.html">Redis 06｜實戰模式與反模式</a>。</p>
+
+      <div class="callout callout-tip">
+        <div class="callout-icon">i</div>
+        <div class="callout-body">
+          <strong>先調整資料庫自帶的 cache，不足再加 memory cache</strong>
+          資料庫的預設 cache 設定針對一般用途最佳化，依實際的讀取模式調整，往往就能緩解瓶頸，且不必修改 application。量測確認不足之後，再引入 Redis 或 Memcached，並承擔 cache invalidation 帶來的複雜度。
+        </div>
+      </div>
+
+      <p>讀取的瓶頸至此由 replica 與 cache 兩層處理。下一個問題來自流量在時間上的分佈：上班時段的尖峰約為離峰的 5 倍，固定的機器數量難以同時應付兩者。Lesson 09 以 autoscaling 處理這個問題，並說明如何持續看見系統的瓶頸。</p>
+    </section>
+
+    <nav class="lesson-nav" aria-label="上一課/下一課">
+      <a class="lesson-nav-card lesson-nav-prev" href="system_design_07_replication.html">
+        <div class="lesson-nav-eyebrow">← 上一課</div>
+        <div class="lesson-nav-title">Lesson 07 · Replication 與一致性</div>
+      </a>
+      <a class="lesson-nav-card lesson-nav-next" href="system_design_09_autoscaling_observability.html">
+        <div class="lesson-nav-eyebrow">下一課 →</div>
+        <div class="lesson-nav-title">Lesson 09 · Autoscaling 與 Observability</div>
+      </a>
+    </nav>
+
+  </article>
+
+  <aside class="lesson-aside">
+    <div class="aside-card">
+      <div class="aside-title">17 堂課程系列 <span class="progress-pill">8 / 17</span></div>
+      <ul class="course-nav">
+        <li><a class="course-nav-item" href="system_design_01_overview.html"><span class="course-nav-num">01</span><span>全景與學習路徑</span></a></li>
+        <li><a class="course-nav-item" href="system_design_02_metrics.html"><span class="course-nav-num">02</span><span>衡量系統與瓶頸</span></a></li>
+        <li><a class="course-nav-item" href="system_design_03_single_server.html"><span class="course-nav-num">03</span><span>單機起步：DNS</span></a></li>
+        <li><a class="course-nav-item" href="system_design_04_first_split.html"><span class="course-nav-num">04</span><span>第一次拆分</span></a></li>
+        <li><a class="course-nav-item" href="system_design_05_load_balancer.html"><span class="course-nav-num">05</span><span>Load Balancer</span></a></li>
+        <li><a class="course-nav-item" href="system_design_06_availability.html"><span class="course-nav-num">06</span><span>Fail-over 與可用性</span></a></li>
+        <li><a class="course-nav-item" href="system_design_07_replication.html"><span class="course-nav-num">07</span><span>Replication 與一致性</span></a></li>
+        <li><a class="course-nav-item current" href="system_design_08_cache.html"><span class="course-nav-num">08</span><span>Cache</span></a></li>
+        <li><a class="course-nav-item" href="system_design_09_autoscaling_observability.html"><span class="course-nav-num">09</span><span>Autoscaling 與 Observability</span></a></li>
+        <li><a class="course-nav-item" href="system_design_10_sharding.html"><span class="course-nav-num">10</span><span>Sharding 與 Federation</span></a></li>
+        <li><a class="course-nav-item" href="system_design_11_nosql.html"><span class="course-nav-num">11</span><span>NoSQL 與選型</span></a></li>
+        <li><a class="course-nav-item" href="system_design_12_async.html"><span class="course-nav-num">12</span><span>非同步與流量控制</span></a></li>
+        <li><a class="course-nav-item" href="system_design_13_services_communication.html"><span class="course-nav-num">13</span><span>服務拆分與通訊</span></a></li>
+        <li><a class="course-nav-item" href="system_design_14_design_method.html"><span class="course-nav-num">14</span><span>四步驟與容量估算</span></a></li>
+        <li><a class="course-nav-item" href="system_design_15_case_pastebin.html"><span class="course-nav-num">15</span><span>案例：Pastebin</span></a></li>
+        <li><a class="course-nav-item" href="system_design_16_case_twitter.html"><span class="course-nav-num">16</span><span>案例：Twitter</span></a></li>
+        <li><a class="course-nav-item" href="system_design_17_case_web_crawler.html"><span class="course-nav-num">17</span><span>案例：Web Crawler</span></a></li>
+      </ul>
+    </div>
+  </aside>
+</main>
+
+<footer class="lesson-footer">
+  Jason 的系統設計課程系列 · Lesson 08<br>
+  內容改編自 <a class="inline-link" href="https://github.com/donnemartin/system-design-primer" target="_blank" rel="noopener">The System Design Primer</a>（Donne Martin，<a class="inline-link" href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>），已依本系列主線重新編排並改寫
+</footer>
+
+<script src="../_shared.js"></script>
+</body>
+</html>

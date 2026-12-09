@@ -1,0 +1,487 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Lesson 03｜單機起步：DNS 與垂直擴展 — 系統設計課程</title>
+<meta name="description" content="以 example-app 的單機架構說明 request 如何抵達 server：DNS 的階層、cache 與 TTL、record 類型與 routing 方法；vertical scaling 的做法與極限；以及單機階段只開必要 port 的安全基線。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;500;600;700;800&family=Noto+Sans+TC:wght@300;400;500;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../_shared.css">
+</head>
+<body>
+<div class="reading-progress"></div>
+
+<header class="lesson-hero">
+  <div class="hero-inner">
+    <a class="hero-back" href="../../index.html">← 回到文章入口</a>
+    <div class="hero-eyebrow">Lesson 03 · 演進篇 · 階段 0</div>
+    <h1 class="hero-title">單機起步：<span>DNS 與垂直擴展</span></h1>
+    <p class="hero-desc">example-app 從一台 server 起步。本堂說明使用者如何透過網域名稱找到這台 server、單機階段的安全基線，以及資源吃緊時最直接的擴展方式。<strong>vertical scaling 簡單有效，但成本、規格上限與單點故障，決定了它只是起點。</strong></p>
+    <div class="hero-badges">
+      <span class="hero-badge"><span class="dot"></span>第 3 / 17 堂</span>
+      <span class="hero-badge"><span class="dot"></span>約 12 分鐘</span>
+      <span class="hero-badge"><span class="dot"></span>初階</span>
+    </div>
+  </div>
+</header>
+
+<nav class="sticky-nav">
+  <div class="sticky-nav-inner">
+    <span class="toc-label">章節</span>
+    <ul class="toc-list">
+      <li><a class="toc-link" href="#single-box">單機架構</a></li>
+      <li><a class="toc-link" href="#dns">DNS</a></li>
+      <li><a class="toc-link" href="#vertical-scaling">垂直擴展</a></li>
+      <li><a class="toc-link" href="#security-baseline">安全基線</a></li>
+    </ul>
+  </div>
+</nav>
+
+<main class="lesson-main">
+  <article class="lesson-article">
+
+    <div class="diagram">
+      <svg viewBox="0 0 720 250" xmlns="http://www.w3.org/2000/svg" aria-label="演進全景圖：服務演進六個階段與 17 堂兩週學習路徑，紫色標示本堂位置">
+        <defs>
+          <marker id="pano03-arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+            <path d="M0,0 L10,5 L0,10 Z" fill="#a8a8b8"/>
+          </marker>
+        </defs>
+        <g font-family="JetBrains Mono, monospace">
+          <text x="360" y="24" text-anchor="middle" font-family="Syne, sans-serif" font-size="17" font-weight="700" fill="#0a0a0f">演進全景圖</text>
+          <text x="360" y="44" text-anchor="middle" font-size="11" fill="#6b6b7e">上排：服務演進的六個階段　下排：17 堂兩週學習路徑（紫色 = 本堂）</text>
+          <!-- 上排：六個演進階段 -->
+          <rect x="8" y="60" width="100" height="86" rx="10" fill="#ede9fe" stroke="#7c3aed" stroke-width="2"/>
+          <text x="58" y="80" text-anchor="middle" font-size="11" fill="#7c3aed">階段 0</text>
+          <text x="58" y="102" text-anchor="middle" font-size="14" font-weight="700" fill="#4c1d95">單機起步</text>
+          <text x="58" y="121" text-anchor="middle" font-size="10.5" fill="#6b6b7e">Single box</text>
+          <text x="58" y="137" text-anchor="middle" font-size="10.5" font-weight="700" fill="#7c3aed">L03</text>
+          <line x1="111" y1="103" x2="124" y2="103" stroke="#a8a8b8" stroke-width="1.5" marker-end="url(#pano03-arr)"/>
+          <rect x="127" y="60" width="100" height="86" rx="10" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.5"/>
+          <text x="177" y="80" text-anchor="middle" font-size="11" fill="#6b6b7e">階段 1</text>
+          <text x="177" y="102" text-anchor="middle" font-size="14" font-weight="700" fill="#0a0a0f">第一次拆分</text>
+          <text x="177" y="121" text-anchor="middle" font-size="10.5" fill="#6b6b7e">Users+</text>
+          <text x="177" y="137" text-anchor="middle" font-size="10.5" font-weight="400" fill="#6b6b7e">L04</text>
+          <line x1="230" y1="103" x2="243" y2="103" stroke="#a8a8b8" stroke-width="1.5" marker-end="url(#pano03-arr)"/>
+          <rect x="246" y="60" width="100" height="86" rx="10" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.5"/>
+          <text x="296" y="80" text-anchor="middle" font-size="11" fill="#6b6b7e">階段 2</text>
+          <text x="296" y="102" text-anchor="middle" font-size="14" font-weight="700" fill="#0a0a0f">水平擴展</text>
+          <text x="296" y="121" text-anchor="middle" font-size="10.5" fill="#6b6b7e">Users++</text>
+          <text x="296" y="137" text-anchor="middle" font-size="10.5" font-weight="400" fill="#6b6b7e">L05–L06</text>
+          <line x1="349" y1="103" x2="362" y2="103" stroke="#a8a8b8" stroke-width="1.5" marker-end="url(#pano03-arr)"/>
+          <rect x="365" y="60" width="100" height="86" rx="10" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.5"/>
+          <text x="415" y="80" text-anchor="middle" font-size="11" fill="#6b6b7e">階段 3</text>
+          <text x="415" y="102" text-anchor="middle" font-size="14" font-weight="700" fill="#0a0a0f">讀取擴展</text>
+          <text x="415" y="121" text-anchor="middle" font-size="10.5" fill="#6b6b7e">Users+++</text>
+          <text x="415" y="137" text-anchor="middle" font-size="10.5" font-weight="400" fill="#6b6b7e">L07–L08</text>
+          <line x1="468" y1="103" x2="481" y2="103" stroke="#a8a8b8" stroke-width="1.5" marker-end="url(#pano03-arr)"/>
+          <rect x="484" y="60" width="100" height="86" rx="10" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.5"/>
+          <text x="534" y="80" text-anchor="middle" font-size="11" fill="#6b6b7e">階段 4</text>
+          <text x="534" y="102" text-anchor="middle" font-size="14" font-weight="700" fill="#0a0a0f">自動擴展</text>
+          <text x="534" y="121" text-anchor="middle" font-size="10.5" fill="#6b6b7e">Users++++</text>
+          <text x="534" y="137" text-anchor="middle" font-size="10.5" font-weight="400" fill="#6b6b7e">L09</text>
+          <line x1="587" y1="103" x2="600" y2="103" stroke="#a8a8b8" stroke-width="1.5" marker-end="url(#pano03-arr)"/>
+          <rect x="603" y="60" width="100" height="86" rx="10" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.5"/>
+          <text x="653" y="80" text-anchor="middle" font-size="11" fill="#6b6b7e">階段 5</text>
+          <text x="653" y="102" text-anchor="middle" font-size="14" font-weight="700" fill="#0a0a0f">深度拆分</text>
+          <text x="653" y="121" text-anchor="middle" font-size="10.5" fill="#6b6b7e">Users+++++</text>
+          <text x="653" y="137" text-anchor="middle" font-size="10.5" font-weight="400" fill="#6b6b7e">L10–L13</text>
+          <!-- 下排：17 堂學習路徑 -->
+          <text x="235.5" y="167" text-anchor="middle" font-size="10.5" fill="#6b6b7e">第一週（Day 1–7）</text>
+          <text x="588.25" y="167" text-anchor="middle" font-size="10.5" fill="#6b6b7e">第二週（Day 8–14）</text>
+          <line x1="463.75" y1="156" x2="463.75" y2="208" stroke="#d4d3cc" stroke-width="1" stroke-dasharray="3 3"/>
+          <rect x="10" y="176" width="36" height="28" rx="6" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+          <text x="28" y="194.5" text-anchor="middle" font-size="11" font-weight="500" fill="#6b6b7e">01</text>
+          <rect x="51.5" y="176" width="36" height="28" rx="6" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+          <text x="69.5" y="194.5" text-anchor="middle" font-size="11" font-weight="500" fill="#6b6b7e">02</text>
+          <rect x="93" y="176" width="36" height="28" rx="6" fill="#7c3aed" stroke="#7c3aed" stroke-width="1.2"/>
+          <text x="111" y="194.5" text-anchor="middle" font-size="11" font-weight="700" fill="#ffffff">03</text>
+          <rect x="134.5" y="176" width="36" height="28" rx="6" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+          <text x="152.5" y="194.5" text-anchor="middle" font-size="11" font-weight="500" fill="#6b6b7e">04</text>
+          <rect x="176" y="176" width="36" height="28" rx="6" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+          <text x="194" y="194.5" text-anchor="middle" font-size="11" font-weight="500" fill="#6b6b7e">05</text>
+          <rect x="217.5" y="176" width="36" height="28" rx="6" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+          <text x="235.5" y="194.5" text-anchor="middle" font-size="11" font-weight="500" fill="#6b6b7e">06</text>
+          <rect x="259" y="176" width="36" height="28" rx="6" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+          <text x="277" y="194.5" text-anchor="middle" font-size="11" font-weight="500" fill="#6b6b7e">07</text>
+          <rect x="300.5" y="176" width="36" height="28" rx="6" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+          <text x="318.5" y="194.5" text-anchor="middle" font-size="11" font-weight="500" fill="#6b6b7e">08</text>
+          <rect x="342" y="176" width="36" height="28" rx="6" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+          <text x="360" y="194.5" text-anchor="middle" font-size="11" font-weight="500" fill="#6b6b7e">09</text>
+          <rect x="383.5" y="176" width="36" height="28" rx="6" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+          <text x="401.5" y="194.5" text-anchor="middle" font-size="11" font-weight="500" fill="#6b6b7e">10</text>
+          <rect x="425" y="176" width="36" height="28" rx="6" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+          <text x="443" y="194.5" text-anchor="middle" font-size="11" font-weight="500" fill="#6b6b7e">11</text>
+          <rect x="466.5" y="176" width="36" height="28" rx="6" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+          <text x="484.5" y="194.5" text-anchor="middle" font-size="11" font-weight="500" fill="#6b6b7e">12</text>
+          <rect x="508" y="176" width="36" height="28" rx="6" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+          <text x="526" y="194.5" text-anchor="middle" font-size="11" font-weight="500" fill="#6b6b7e">13</text>
+          <rect x="549.5" y="176" width="36" height="28" rx="6" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+          <text x="567.5" y="194.5" text-anchor="middle" font-size="11" font-weight="500" fill="#6b6b7e">14</text>
+          <rect x="591" y="176" width="36" height="28" rx="6" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+          <text x="609" y="194.5" text-anchor="middle" font-size="11" font-weight="500" fill="#6b6b7e">15</text>
+          <rect x="632.5" y="176" width="36" height="28" rx="6" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+          <text x="650.5" y="194.5" text-anchor="middle" font-size="11" font-weight="500" fill="#6b6b7e">16</text>
+          <rect x="674" y="176" width="36" height="28" rx="6" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+          <text x="692" y="194.5" text-anchor="middle" font-size="11" font-weight="500" fill="#6b6b7e">17</text>
+          <path d="M10,212 L10,217 L87.5,217 L87.5,212" fill="none" stroke="#a8a8b8" stroke-width="1"/>
+          <text x="48.75" y="233" text-anchor="middle" font-size="11" fill="#6b6b7e">基礎</text>
+          <path d="M93,212 L93,217 L544,217 L544,212" fill="none" stroke="#a8a8b8" stroke-width="1"/>
+          <text x="318.5" y="233" text-anchor="middle" font-size="11" fill="#6b6b7e">演進：階段 0–5</text>
+          <path d="M549.5,212 L549.5,217 L585.5,217 L585.5,212" fill="none" stroke="#a8a8b8" stroke-width="1"/>
+          <text x="567.5" y="233" text-anchor="middle" font-size="11" fill="#6b6b7e">方法</text>
+          <path d="M591,212 L591,217 L710,217 L710,212" fill="none" stroke="#a8a8b8" stroke-width="1"/>
+          <text x="650.5" y="233" text-anchor="middle" font-size="11" fill="#6b6b7e">實戰</text>
+        </g>
+      </svg>
+      <div class="diagram-caption">圖 3.0 — 演進全景圖：本堂位於階段 0「單機起步」（primer：Single box）</div>
+    </div>
+    <p><strong>本堂瓶頸</strong>：example-app 剛上線，只有一台 server。使用者需要透過網域名稱找到這台 server；使用者增加到約 1,000 人後，這台 server 的 CPU 與 memory 逐漸吃緊。</p>
+
+    <section id="single-box">
+      <span class="section-eyebrow">01 — 單機架構</span>
+      <h2>一台 server 承載全部</h2>
+      <p>服務剛上線、使用者不多時，最簡單的架構即可滿足需求。primer 的演進案例從單機起步：web server 與 MySQL 資料庫安裝在同一台機器上，使用者資料也存在這台機器的磁碟。資料庫先選用 MySQL 這類關聯式資料庫，何時改用 NoSQL 在 Lesson 11 說明。</p>
+      <p>這台機器配有一個 <strong>public static IP</strong>（例如 AWS 的 Elastic IP、Azure 的 static public IP）：重新開機後位址不變；日後若需要更換機器，只要把網域改指向新機器的 IP 即可。</p>
+
+      <div class="diagram">
+        <svg viewBox="0 0 720 230" xmlns="http://www.w3.org/2000/svg" aria-label="單機架構：使用者的瀏覽器先向 DNS 查詢 www.example.com 的 IP，再對唯一一台 server 發出 HTTPS request；server 上同時執行 web server 與 MySQL，資料存在同一顆磁碟">
+          <defs>
+            <marker id="f3-1-arrG" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+              <path d="M0,0 L10,5 L0,10 Z" fill="#a8a8b8"/>
+            </marker>
+            <marker id="f3-1-arrP" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+              <path d="M0,0 L10,5 L0,10 Z" fill="#7c3aed"/>
+            </marker>
+          </defs>
+          <g font-family="JetBrains Mono, monospace" font-size="12">
+            <!-- User -->
+            <rect x="20" y="100" width="110" height="56" rx="8" fill="#0a0a0f"/>
+            <text x="75" y="124" text-anchor="middle" font-size="13" font-weight="700" fill="#fafaf8">User</text>
+            <text x="75" y="142" text-anchor="middle" font-size="10" fill="#a8a8b8">瀏覽器</text>
+            <!-- DNS -->
+            <rect x="200" y="18" width="230" height="48" rx="8" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.5"/>
+            <text x="315" y="38" text-anchor="middle" font-weight="700" fill="#0a0a0f">DNS</text>
+            <text x="315" y="56" text-anchor="middle" font-size="10" fill="#6b6b7e">www.example.com → 203.0.113.10</text>
+            <polyline points="75,100 75,42 198,42" fill="none" stroke="#a8a8b8" stroke-width="1.5" marker-start="url(#f3-1-arrG)" marker-end="url(#f3-1-arrG)"/>
+            <text x="84" y="34" font-size="10" fill="#6b6b7e">① 查詢並取得 IP</text>
+            <!-- 單台 server -->
+            <rect x="470" y="84" width="230" height="130" rx="12" fill="#ede9fe" stroke="#7c3aed" stroke-width="2"/>
+            <text x="585" y="106" text-anchor="middle" font-size="13" font-weight="700" fill="#4c1d95">單台 server</text>
+            <text x="585" y="123" text-anchor="middle" font-size="10" fill="#6b6b7e">public static IP：203.0.113.10</text>
+            <rect x="488" y="134" width="94" height="34" rx="6" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+            <text x="535" y="155" text-anchor="middle" font-size="11" font-weight="700" fill="#0a0a0f">Web Server</text>
+            <rect x="588" y="134" width="94" height="34" rx="6" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+            <text x="635" y="155" text-anchor="middle" font-size="11" font-weight="700" fill="#0a0a0f">MySQL</text>
+            <rect x="488" y="174" width="194" height="30" rx="6" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+            <text x="585" y="193" text-anchor="middle" font-size="10.5" fill="#0a0a0f">磁碟：資料庫檔案與上傳的照片</text>
+            <!-- request / response -->
+            <line x1="130" y1="118" x2="468" y2="118" stroke="#7c3aed" stroke-width="1.6" marker-end="url(#f3-1-arrP)"/>
+            <text x="299" y="110" text-anchor="middle" font-size="10" fill="#7c3aed">② HTTPS request 送往 203.0.113.10</text>
+            <line x1="470" y1="142" x2="132" y2="142" stroke="#a8a8b8" stroke-width="1.6" marker-end="url(#f3-1-arrG)"/>
+            <text x="299" y="158" text-anchor="middle" font-size="10" fill="#6b6b7e">③ response</text>
+          </g>
+        </svg>
+        <div class="diagram-caption">圖 3.1 — 單機架構：瀏覽器先向 DNS 取得 IP，再對唯一的一台 server 發出 request</div>
+      </div>
+
+      <p>一個 request 在單機架構中的路徑：</p>
+      <div class="timeline">
+        <div class="timeline-step">
+          <div class="timeline-num">1</div>
+          <div class="timeline-content">
+            <div class="timeline-title">查詢 DNS</div>
+            <div class="timeline-desc">瀏覽器以 <code>www.example.com</code> 查詢 DNS，取得 server 的 public IP <code>203.0.113.10</code>。</div>
+          </div>
+        </div>
+        <div class="timeline-step">
+          <div class="timeline-num">2</div>
+          <div class="timeline-content">
+            <div class="timeline-title">送出 request</div>
+            <div class="timeline-desc">瀏覽器對該 IP 發出 HTTPS request。</div>
+          </div>
+        </div>
+        <div class="timeline-step">
+          <div class="timeline-num">3</div>
+          <div class="timeline-content">
+            <div class="timeline-title">同機處理</div>
+            <div class="timeline-desc">web server 處理 request，向同一台機器上的 MySQL 讀寫資料。</div>
+          </div>
+        </div>
+        <div class="timeline-step">
+          <div class="timeline-num">4</div>
+          <div class="timeline-content">
+            <div class="timeline-title">回傳 response</div>
+            <div class="timeline-desc">web server 把結果回傳給瀏覽器。</div>
+          </div>
+        </div>
+      </div>
+      <p>單機架構的優點是簡單：部署、除錯與備份都只需面對一台機器。代價是所有元件共用同一份 CPU、memory 與磁碟，而且沒有任何備援。</p>
+    </section>
+
+    <section id="dns">
+      <span class="section-eyebrow">02 — DNS</span>
+      <h2>DNS：把網域名稱轉成 IP</h2>
+      <p>使用者記得的是 <code>www.example.com</code>，網路傳輸需要的卻是 IP。DNS（Domain Name System）負責把網域名稱轉成 IP。它不是單一一台 server，而是一個階層式的系統：</p>
+      <ul>
+        <li><strong>階層</strong>：最上層由少數 authoritative server 負責；查詢時應聯絡哪一台 DNS server，由 router 或 ISP 提供。</li>
+        <li><strong>cache</strong>：下層的 DNS server 會 cache 查詢結果，瀏覽器與作業系統也會 cache，保留時間由 TTL（time to live）決定。</li>
+        <li><strong>可能過時</strong>：cache 保留期間，DNS 記錄的變更不會立即生效；變更逐層傳播所需的時間稱為傳播延遲（propagation delay）。</li>
+      </ul>
+
+      <div class="diagram">
+        <svg viewBox="0 0 720 200" xmlns="http://www.w3.org/2000/svg" aria-label="DNS 查詢路徑：瀏覽器與作業系統的 cache、ISP 或 router 指定的下層 DNS server、上層的 authoritative server；cache 未命中才往上一層查詢，結果沿原路回傳">
+          <defs>
+            <marker id="f3-2-arrP" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+              <path d="M0,0 L10,5 L0,10 Z" fill="#7c3aed"/>
+            </marker>
+            <marker id="f3-2-arrG" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+              <path d="M0,0 L10,5 L0,10 Z" fill="#a8a8b8"/>
+            </marker>
+          </defs>
+          <g font-family="JetBrains Mono, monospace" font-size="12">
+            <rect x="20" y="50" width="190" height="72" rx="10" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.5"/>
+            <text x="115" y="80" text-anchor="middle" font-weight="700" fill="#0a0a0f">瀏覽器／作業系統</text>
+            <text x="115" y="100" text-anchor="middle" font-size="10.5" fill="#6b6b7e">cache，依 TTL 保留</text>
+            <rect x="265" y="50" width="190" height="72" rx="10" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.5"/>
+            <text x="360" y="74" text-anchor="middle" font-weight="700" fill="#0a0a0f">下層 DNS server</text>
+            <text x="360" y="93" text-anchor="middle" font-size="10.5" fill="#6b6b7e">由 ISP 或 router 指定</text>
+            <text x="360" y="110" text-anchor="middle" font-size="10.5" fill="#6b6b7e">cache 查詢結果</text>
+            <rect x="510" y="50" width="190" height="72" rx="10" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.5"/>
+            <text x="605" y="80" text-anchor="middle" font-weight="700" fill="#4c1d95">Authoritative server</text>
+            <text x="605" y="100" text-anchor="middle" font-size="10.5" fill="#6b6b7e">位於階層上層，保存網域記錄</text>
+            <!-- 查詢：cache 未命中才往上 -->
+            <line x1="210" y1="70" x2="263" y2="70" stroke="#7c3aed" stroke-width="1.5" marker-end="url(#f3-2-arrP)"/>
+            <text x="237" y="62" text-anchor="middle" font-size="10" fill="#7c3aed">未命中</text>
+            <line x1="455" y1="70" x2="508" y2="70" stroke="#7c3aed" stroke-width="1.5" marker-end="url(#f3-2-arrP)"/>
+            <text x="482" y="62" text-anchor="middle" font-size="10" fill="#7c3aed">未命中</text>
+            <!-- 回傳 -->
+            <line x1="510" y1="104" x2="457" y2="104" stroke="#a8a8b8" stroke-width="1.5" marker-end="url(#f3-2-arrG)"/>
+            <text x="483" y="120" text-anchor="middle" font-size="10" fill="#6b6b7e">回傳 IP</text>
+            <line x1="265" y1="104" x2="212" y2="104" stroke="#a8a8b8" stroke-width="1.5" marker-end="url(#f3-2-arrG)"/>
+            <text x="238" y="120" text-anchor="middle" font-size="10" fill="#6b6b7e">回傳 IP</text>
+            <!-- 說明 -->
+            <text x="360" y="160" text-anchor="middle" font-size="11" fill="#6b6b7e">任一層 cache 命中即直接回傳，不再往上一層查詢</text>
+            <text x="360" y="180" text-anchor="middle" font-size="11" fill="#6b6b7e">TTL 期間內，記錄的變更不會被已 cache 的一方看見</text>
+          </g>
+        </svg>
+        <div class="diagram-caption">圖 3.2 — DNS 查詢路徑：cache 未命中才往上一層查詢，結果沿原路回傳並被各層 cache</div>
+      </div>
+
+      <h3>常見的 record 類型</h3>
+      <table>
+        <thead>
+          <tr><th>Record</th><th>作用</th><th>example.com 的例子</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><code>NS</code>（name server）</td><td>指定負責此網域或子網域的 DNS server</td><td><code>example.com</code> → <code>ns1.example.net</code></td></tr>
+          <tr><td><code>MX</code>（mail exchange）</td><td>指定接收郵件的 mail server</td><td><code>example.com</code> → <code>mail.example.com</code></td></tr>
+          <tr><td><code>A</code>（address）</td><td>把名稱指向 IP</td><td><code>example.com</code> → <code>203.0.113.10</code></td></tr>
+          <tr><td><code>CNAME</code>（canonical）</td><td>把名稱指向另一個名稱，或指向一筆 <code>A</code> record</td><td><code>www.example.com</code> → <code>example.com</code></td></tr>
+        </tbody>
+      </table>
+
+      <p>這些 record 在 DNS 設定中的實際樣貌如下。每筆 record 依序為名稱、TTL（秒）、類別、類型與值：</p>
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-block-lang">dns zone</span>
+          <button class="code-copy-btn" type="button">複製</button>
+        </div>
+<pre><code><span class="tk-cm">; example.com 的部分 record，TTL 3600 秒 = cache 1 小時</span>
+example.com.      <span class="tk-num">3600</span>  IN  <span class="tk-kw">NS</span>     ns1.example.net.
+example.com.      <span class="tk-num">3600</span>  IN  <span class="tk-kw">A</span>      203.0.113.10
+www.example.com.  <span class="tk-num">3600</span>  IN  <span class="tk-kw">CNAME</span>  example.com.
+example.com.      <span class="tk-num">3600</span>  IN  <span class="tk-kw">MX</span>     <span class="tk-num">10</span> mail.example.com.</code></pre>
+      </div>
+
+      <h3>DNS 層級的 routing</h3>
+      <p>Cloudflare、AWS Route 53 等 managed DNS 服務，除了回傳固定的 IP，還能依規則決定回傳哪一個 IP。這是流量分配的第一道關口，比 Lesson 05 的 load balancer 更靠近使用者：</p>
+      <table>
+        <thead>
+          <tr><th>方法</th><th>做法</th><th>用途</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>Weighted round robin</td><td>依權重把查詢輪流解析到不同 IP</td><td>避開維護中的 server、在規模不同的叢集之間分配流量、A/B testing</td></tr>
+          <tr><td>Latency-based</td><td>解析到對使用者 latency 最低的位置</td><td>降低跨區域的網路延遲</td></tr>
+          <tr><td>Geolocation-based</td><td>依使用者的地理位置解析</td><td>讓使用者連到所在地區的 server</td></tr>
+        </tbody>
+      </table>
+
+      <p>以 weighted round robin 為例：在 managed DNS 中為同一個名稱建立兩筆記錄並設定權重，約 90% 的查詢會解析到現行版本，10% 解析到新版本，即可進行 A/B testing；要讓某台 server 進入維護時，把它的權重調為 0 即可。</p>
+      <table>
+        <thead>
+          <tr><th>名稱</th><th>值</th><th>權重</th><th>用途</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><code>www.example.com</code></td><td><code>203.0.113.10</code></td><td>90</td><td>現行版本</td></tr>
+          <tr><td><code>www.example.com</code></td><td><code>203.0.113.20</code></td><td>10</td><td>新版本（A/B testing）</td></tr>
+        </tbody>
+      </table>
+      <p>權重調整後，同樣要等 cache 依 TTL 過期才會完全生效；需要頻繁調整權重的記錄，TTL 通常設得較短。</p>
+
+      <details class="collapse">
+        <summary>DNS 的缺點 <span class="collapse-tag">細節</span></summary>
+        <div class="collapse-body">
+          <ul>
+            <li>查詢 DNS 會增加些微延遲，前述的 cache 可以緩解。</li>
+            <li>DNS server 的管理相當複雜，通常由政府、ISP 與大型企業營運。</li>
+            <li>DNS 服務可能遭受 DDoS 攻擊。2016 年 10 月 DNS 服務商 Dyn 遭到攻擊，不知道 IP 的使用者因此無法連上 Twitter 等網站。</li>
+          </ul>
+        </div>
+      </details>
+
+      <div class="callout callout-warn">
+        <div class="callout-icon">!</div>
+        <div class="callout-body">
+          <strong>DNS 的變更不會立即生效</strong>
+          新的 IP 需等各層 cache 依 TTL 過期後才會被查到；在此之前，部分使用者仍會連往舊的 IP。預計更換 IP 時，可先調低 TTL，縮短新舊記錄並存的時間。
+        </div>
+      </div>
+    </section>
+
+    <section id="vertical-scaling">
+      <span class="section-eyebrow">03 — 垂直擴展</span>
+      <h2>Vertical scaling 與它的極限</h2>
+      <p>使用者增加到約 1,000 人後，監控顯示 CPU 與 memory 使用率持續升高。最直接的做法是 <strong>vertical scaling（垂直擴展）</strong>：把機器換成規格更大的機器——更多 CPU core、更多 memory、更快的磁碟。程式與架構都不需要修改，這是它最大的優點。</p>
+      <p>primer 對單機階段的建議是：需要時改用更大的機器，並持續觀察 metrics，判斷何時應該擴充（即 Lesson 02 的基本監控）。以下是一個依監控數字決定升級的情境：</p>
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-block-lang">text</span>
+          <button class="code-copy-btn" type="button">複製</button>
+        </div>
+<pre><code><span class="tk-cm"># 假設情境：example-app 的單台 server（尖峰時段）</span>
+約 300 人  ：CPU <span class="tk-num">30%</span>、memory <span class="tk-num">40%</span>
+約 1,000 人：CPU <span class="tk-num">85%</span>、memory <span class="tk-num">80%</span>，尖峰時 response 明顯變慢
+升級規格   ：4 vCPU / 16 GB → 8 vCPU / 32 GB
+升級之後   ：CPU <span class="tk-num">45%</span>、memory <span class="tk-num">40%</span>；web server 與 MySQL 仍共用這台機器</code></pre>
+      </div>
+      <p>這個做法在初期有效，但會遇到三個限制：</p>
+      <table>
+        <thead>
+          <tr><th>限制</th><th>說明</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>成本陡增</td><td>規格越高，價格上升得越快，單台機器的規格也終有上限；primer 指出 vertical scaling 的成本終將過高</td></tr>
+          <tr><td>沒有備援</td><td>仍然只有一台機器，沒有 redundancy 與 fail-over；硬體故障即停機，更換規格本身通常也需要停機</td></tr>
+          <tr><td>無法各自擴展</td><td>web server 與資料庫共用同一台機器，無法依各自的需求分別擴充</td></tr>
+        </tbody>
+      </table>
+
+      <p>vertical scaling 的替代方案是 horizontal scaling（水平擴展）：不換更大的機器，而是增加機器的數量。兩者的差異如下，horizontal scaling 的細節在 Lesson 05 說明：</p>
+      <table>
+        <thead>
+          <tr><th></th><th>Vertical scaling</th><th>Horizontal scaling</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>做法</td><td>換成規格更大的機器</td><td>增加機器的數量</td></tr>
+          <tr><td>程式與架構</td><td>不需修改</td><td>需要 load balancer，server 必須是 stateless</td></tr>
+          <tr><td>上限</td><td>受單台機器的最大規格限制</td><td>可持續增加機器</td></tr>
+          <tr><td>備援</td><td>無</td><td>多台機器可互為備援</td></tr>
+          <tr><td>本系列</td><td>本堂</td><td>Lesson 05</td></tr>
+        </tbody>
+      </table>
+
+      <div class="callout callout-warn">
+        <div class="callout-icon">!</div>
+        <div class="callout-body">
+          <strong>單機沒有 redundancy，硬體故障即停機</strong>
+          單機架構中，任何一個硬體元件故障，整個 example-app 都會中斷。vertical scaling 只能提高這台機器的處理能力，無法消除這項風險；消除單點故障的做法在 Lesson 06 說明。
+        </div>
+      </div>
+    </section>
+
+    <section id="security-baseline">
+      <span class="section-eyebrow">04 — 安全基線</span>
+      <h2>安全基線：只開必要的 port</h2>
+      <p>server 取得 public IP 之後，就暴露在網際網路上。primer 在單機階段的第一項安全措施，是只開放必要的 port：</p>
+      <table>
+        <thead>
+          <tr><th>Port</th><th>用途</th><th>允許來源</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><code>80</code></td><td>HTTP</td><td>所有來源</td></tr>
+          <tr><td><code>443</code></td><td>HTTPS</td><td>所有來源</td></tr>
+          <tr><td><code>22</code></td><td>SSH（遠端管理）</td><td>僅限白名單中的 IP</td></tr>
+          <tr><td>其他 port</td><td>—</td><td>一律關閉</td></tr>
+        </tbody>
+      </table>
+      <p>此外，primer 建議禁止 web server 主動對外建立連線：server 只回應進來的 request，不主動連往外部，可降低 server 遭入侵後被用來向外傳送資料的風險。</p>
+
+      <h3>四項適用於所有階段的原則</h3>
+      <p>primer 的 Security 一節指出，除非職務特別要求，掌握以下四項基本原則即可：</p>
+      <ol>
+        <li><strong>加密</strong>：資料在傳輸中與儲存時都要加密（encrypt in transit and at rest）。</li>
+        <li><strong>清理輸入</strong>：清理所有使用者輸入，以及任何暴露給使用者的參數，防止 XSS 與 SQL injection。</li>
+        <li><strong>參數化查詢</strong>：以 parameterized query 組合 SQL，防止 SQL injection。</li>
+        <li><strong>最小權限</strong>：遵循 least privilege 原則，每個元件與帳號只擁有完成工作所需的最少權限。</li>
+      </ol>
+      <p>以第三項為例，兩種寫法的差異如下：</p>
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-block-lang">python</span>
+          <button class="code-copy-btn" type="button">複製</button>
+        </div>
+<pre><code><span class="tk-cm"># 錯誤：把使用者輸入直接拼接進 SQL 字串</span>
+cursor.<span class="tk-fn">execute</span>(<span class="tk-st">"SELECT * FROM users WHERE email = '"</span> + email + <span class="tk-st">"'"</span>)
+<span class="tk-cm"># 正確：以參數傳入，由資料庫 driver 負責跳脫</span>
+cursor.<span class="tk-fn">execute</span>(<span class="tk-st">"SELECT * FROM users WHERE email = %s"</span>, (email,))</code></pre>
+      </div>
+
+      <div class="callout callout-danger">
+        <div class="callout-icon">!</div>
+        <div class="callout-body">
+          <strong>不可把使用者輸入直接拼接進 SQL</strong>
+          拼接字串讓攻擊者能改寫查詢的語意，進而讀取或刪除整個資料表。一律使用參數化查詢；此原則在後續所有階段都適用。
+        </div>
+      </div>
+      <p>下一堂處理單機的下一個瓶頸：使用者增加到約 1 萬人後，web server 與資料庫在同一台機器上互搶資源，上傳的照片也逐漸占滿磁碟與頻寬。</p>
+    </section>
+
+    <nav class="lesson-nav" aria-label="上一課/下一課">
+      <a class="lesson-nav-card lesson-nav-prev" href="system_design_02_metrics.html">
+        <div class="lesson-nav-eyebrow">← 上一課</div>
+        <div class="lesson-nav-title">Lesson 02 · 衡量系統與瓶頸</div>
+      </a>
+      <a class="lesson-nav-card lesson-nav-next" href="system_design_04_first_split.html">
+        <div class="lesson-nav-eyebrow">下一課 →</div>
+        <div class="lesson-nav-title">Lesson 04 · 第一次拆分</div>
+      </a>
+    </nav>
+
+  </article>
+
+  <aside class="lesson-aside">
+    <div class="aside-card">
+      <div class="aside-title">17 堂課程系列 <span class="progress-pill">3 / 17</span></div>
+      <ul class="course-nav">
+        <li><a class="course-nav-item" href="system_design_01_overview.html"><span class="course-nav-num">01</span><span>全景與學習路徑</span></a></li>
+        <li><a class="course-nav-item" href="system_design_02_metrics.html"><span class="course-nav-num">02</span><span>衡量系統與瓶頸</span></a></li>
+        <li><a class="course-nav-item current" href="system_design_03_single_server.html"><span class="course-nav-num">03</span><span>單機起步：DNS</span></a></li>
+        <li><a class="course-nav-item" href="system_design_04_first_split.html"><span class="course-nav-num">04</span><span>第一次拆分</span></a></li>
+        <li><a class="course-nav-item" href="system_design_05_load_balancer.html"><span class="course-nav-num">05</span><span>Load Balancer</span></a></li>
+        <li><a class="course-nav-item" href="system_design_06_availability.html"><span class="course-nav-num">06</span><span>Fail-over 與可用性</span></a></li>
+        <li><a class="course-nav-item" href="system_design_07_replication.html"><span class="course-nav-num">07</span><span>Replication 與一致性</span></a></li>
+        <li><a class="course-nav-item" href="system_design_08_cache.html"><span class="course-nav-num">08</span><span>Cache</span></a></li>
+        <li><a class="course-nav-item" href="system_design_09_autoscaling_observability.html"><span class="course-nav-num">09</span><span>Autoscaling 與 Observability</span></a></li>
+        <li><a class="course-nav-item" href="system_design_10_sharding.html"><span class="course-nav-num">10</span><span>Sharding 與 Federation</span></a></li>
+        <li><a class="course-nav-item" href="system_design_11_nosql.html"><span class="course-nav-num">11</span><span>NoSQL 與選型</span></a></li>
+        <li><a class="course-nav-item" href="system_design_12_async.html"><span class="course-nav-num">12</span><span>非同步與流量控制</span></a></li>
+        <li><a class="course-nav-item" href="system_design_13_services_communication.html"><span class="course-nav-num">13</span><span>服務拆分與通訊</span></a></li>
+        <li><a class="course-nav-item" href="system_design_14_design_method.html"><span class="course-nav-num">14</span><span>四步驟與容量估算</span></a></li>
+        <li><a class="course-nav-item" href="system_design_15_case_pastebin.html"><span class="course-nav-num">15</span><span>案例：Pastebin</span></a></li>
+        <li><a class="course-nav-item" href="system_design_16_case_twitter.html"><span class="course-nav-num">16</span><span>案例：Twitter</span></a></li>
+        <li><a class="course-nav-item" href="system_design_17_case_web_crawler.html"><span class="course-nav-num">17</span><span>案例：Web Crawler</span></a></li>
+      </ul>
+    </div>
+  </aside>
+</main>
+
+<footer class="lesson-footer">
+  Jason 的系統設計課程系列 · Lesson 03<br>
+  內容改編自 <a class="inline-link" href="https://github.com/donnemartin/system-design-primer" target="_blank" rel="noopener">The System Design Primer</a>（Donne Martin，<a class="inline-link" href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>），已依本系列主線重新編排並改寫
+</footer>
+
+<script src="../_shared.js"></script>
+</body>
+</html>

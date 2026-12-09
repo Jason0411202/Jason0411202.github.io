@@ -1,0 +1,598 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Lesson 05｜水平擴展：Load Balancer 與 Reverse Proxy — 系統設計課程</title>
+<meta name="description" content="階段 2（Users++）：水平擴展與 stateless 的前提、load balancer 的職責與分配演算法、Layer 4 與 Layer 7 的差異、reverse proxy 的功能，以及 web 層與 application 層的分離。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;500;600;700;800&family=Noto+Sans+TC:wght@300;400;500;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../_shared.css">
+</head>
+<body>
+<div class="reading-progress"></div>
+
+<header class="lesson-hero">
+  <div class="hero-inner">
+    <a class="hero-back" href="../../index.html">← 回到文章入口</a>
+    <div class="hero-eyebrow">Lesson 05 · 演進篇 · 階段 2</div>
+    <h1 class="hero-title">水平擴展：<span>Load Balancer 與 Reverse Proxy</span></h1>
+    <p class="hero-desc">以多台 server 分擔流量，並在前方加上 load balancer 分配 request；接著說明 reverse proxy 的角色，以及 web 層與 application 層的分離。<strong>水平擴展的前提是 server 必須 stateless，這是本堂最核心的觀念。</strong></p>
+    <div class="hero-badges">
+      <span class="hero-badge"><span class="dot"></span>第 5 / 17 堂</span>
+      <span class="hero-badge"><span class="dot"></span>約 16 分鐘</span>
+      <span class="hero-badge"><span class="dot"></span>中階</span>
+    </div>
+  </div>
+</header>
+
+<nav class="sticky-nav">
+  <div class="sticky-nav-inner">
+    <span class="toc-label">章節</span>
+    <ul class="toc-list">
+      <li><a class="toc-link" href="#horizontal">Horizontal Scaling</a></li>
+      <li><a class="toc-link" href="#load-balancer">Load Balancer</a></li>
+      <li><a class="toc-link" href="#l4-l7">Layer 4 vs Layer 7</a></li>
+      <li><a class="toc-link" href="#reverse-proxy">Reverse Proxy</a></li>
+      <li><a class="toc-link" href="#web-app-tier">Web 層與 Application 層</a></li>
+    </ul>
+  </div>
+</nav>
+
+<main class="lesson-main">
+  <article class="lesson-article">
+
+    <div class="diagram">
+      <svg viewBox="0 0 720 250" xmlns="http://www.w3.org/2000/svg" aria-label="演進全景圖：服務演進六個階段與 17 堂兩週學習路徑，紫色標示本堂位置">
+        <defs>
+          <marker id="pano05-arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+            <path d="M0,0 L10,5 L0,10 Z" fill="#a8a8b8"/>
+          </marker>
+        </defs>
+        <g font-family="JetBrains Mono, monospace">
+          <text x="360" y="24" text-anchor="middle" font-family="Syne, sans-serif" font-size="17" font-weight="700" fill="#0a0a0f">演進全景圖</text>
+          <text x="360" y="44" text-anchor="middle" font-size="11" fill="#6b6b7e">上排：服務演進的六個階段　下排：17 堂兩週學習路徑（紫色 = 本堂）</text>
+          <!-- 上排：六個演進階段 -->
+          <rect x="8" y="60" width="100" height="86" rx="10" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.5"/>
+          <text x="58" y="80" text-anchor="middle" font-size="11" fill="#6b6b7e">階段 0</text>
+          <text x="58" y="102" text-anchor="middle" font-size="14" font-weight="700" fill="#0a0a0f">單機起步</text>
+          <text x="58" y="121" text-anchor="middle" font-size="10.5" fill="#6b6b7e">Single box</text>
+          <text x="58" y="137" text-anchor="middle" font-size="10.5" font-weight="400" fill="#6b6b7e">L03</text>
+          <line x1="111" y1="103" x2="124" y2="103" stroke="#a8a8b8" stroke-width="1.5" marker-end="url(#pano05-arr)"/>
+          <rect x="127" y="60" width="100" height="86" rx="10" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.5"/>
+          <text x="177" y="80" text-anchor="middle" font-size="11" fill="#6b6b7e">階段 1</text>
+          <text x="177" y="102" text-anchor="middle" font-size="14" font-weight="700" fill="#0a0a0f">第一次拆分</text>
+          <text x="177" y="121" text-anchor="middle" font-size="10.5" fill="#6b6b7e">Users+</text>
+          <text x="177" y="137" text-anchor="middle" font-size="10.5" font-weight="400" fill="#6b6b7e">L04</text>
+          <line x1="230" y1="103" x2="243" y2="103" stroke="#a8a8b8" stroke-width="1.5" marker-end="url(#pano05-arr)"/>
+          <rect x="246" y="60" width="100" height="86" rx="10" fill="#ede9fe" stroke="#7c3aed" stroke-width="2"/>
+          <text x="296" y="80" text-anchor="middle" font-size="11" fill="#7c3aed">階段 2</text>
+          <text x="296" y="102" text-anchor="middle" font-size="14" font-weight="700" fill="#4c1d95">水平擴展</text>
+          <text x="296" y="121" text-anchor="middle" font-size="10.5" fill="#6b6b7e">Users++</text>
+          <text x="296" y="137" text-anchor="middle" font-size="10.5" font-weight="700" fill="#7c3aed">L05–L06</text>
+          <line x1="349" y1="103" x2="362" y2="103" stroke="#a8a8b8" stroke-width="1.5" marker-end="url(#pano05-arr)"/>
+          <rect x="365" y="60" width="100" height="86" rx="10" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.5"/>
+          <text x="415" y="80" text-anchor="middle" font-size="11" fill="#6b6b7e">階段 3</text>
+          <text x="415" y="102" text-anchor="middle" font-size="14" font-weight="700" fill="#0a0a0f">讀取擴展</text>
+          <text x="415" y="121" text-anchor="middle" font-size="10.5" fill="#6b6b7e">Users+++</text>
+          <text x="415" y="137" text-anchor="middle" font-size="10.5" font-weight="400" fill="#6b6b7e">L07–L08</text>
+          <line x1="468" y1="103" x2="481" y2="103" stroke="#a8a8b8" stroke-width="1.5" marker-end="url(#pano05-arr)"/>
+          <rect x="484" y="60" width="100" height="86" rx="10" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.5"/>
+          <text x="534" y="80" text-anchor="middle" font-size="11" fill="#6b6b7e">階段 4</text>
+          <text x="534" y="102" text-anchor="middle" font-size="14" font-weight="700" fill="#0a0a0f">自動擴展</text>
+          <text x="534" y="121" text-anchor="middle" font-size="10.5" fill="#6b6b7e">Users++++</text>
+          <text x="534" y="137" text-anchor="middle" font-size="10.5" font-weight="400" fill="#6b6b7e">L09</text>
+          <line x1="587" y1="103" x2="600" y2="103" stroke="#a8a8b8" stroke-width="1.5" marker-end="url(#pano05-arr)"/>
+          <rect x="603" y="60" width="100" height="86" rx="10" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.5"/>
+          <text x="653" y="80" text-anchor="middle" font-size="11" fill="#6b6b7e">階段 5</text>
+          <text x="653" y="102" text-anchor="middle" font-size="14" font-weight="700" fill="#0a0a0f">深度拆分</text>
+          <text x="653" y="121" text-anchor="middle" font-size="10.5" fill="#6b6b7e">Users+++++</text>
+          <text x="653" y="137" text-anchor="middle" font-size="10.5" font-weight="400" fill="#6b6b7e">L10–L13</text>
+          <!-- 下排：17 堂學習路徑 -->
+          <text x="235.5" y="167" text-anchor="middle" font-size="10.5" fill="#6b6b7e">第一週（Day 1–7）</text>
+          <text x="588.25" y="167" text-anchor="middle" font-size="10.5" fill="#6b6b7e">第二週（Day 8–14）</text>
+          <line x1="463.75" y1="156" x2="463.75" y2="208" stroke="#d4d3cc" stroke-width="1" stroke-dasharray="3 3"/>
+          <rect x="10" y="176" width="36" height="28" rx="6" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+          <text x="28" y="194.5" text-anchor="middle" font-size="11" font-weight="500" fill="#6b6b7e">01</text>
+          <rect x="51.5" y="176" width="36" height="28" rx="6" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+          <text x="69.5" y="194.5" text-anchor="middle" font-size="11" font-weight="500" fill="#6b6b7e">02</text>
+          <rect x="93" y="176" width="36" height="28" rx="6" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+          <text x="111" y="194.5" text-anchor="middle" font-size="11" font-weight="500" fill="#6b6b7e">03</text>
+          <rect x="134.5" y="176" width="36" height="28" rx="6" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+          <text x="152.5" y="194.5" text-anchor="middle" font-size="11" font-weight="500" fill="#6b6b7e">04</text>
+          <rect x="176" y="176" width="36" height="28" rx="6" fill="#7c3aed" stroke="#7c3aed" stroke-width="1.2"/>
+          <text x="194" y="194.5" text-anchor="middle" font-size="11" font-weight="700" fill="#ffffff">05</text>
+          <rect x="217.5" y="176" width="36" height="28" rx="6" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+          <text x="235.5" y="194.5" text-anchor="middle" font-size="11" font-weight="500" fill="#6b6b7e">06</text>
+          <rect x="259" y="176" width="36" height="28" rx="6" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+          <text x="277" y="194.5" text-anchor="middle" font-size="11" font-weight="500" fill="#6b6b7e">07</text>
+          <rect x="300.5" y="176" width="36" height="28" rx="6" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+          <text x="318.5" y="194.5" text-anchor="middle" font-size="11" font-weight="500" fill="#6b6b7e">08</text>
+          <rect x="342" y="176" width="36" height="28" rx="6" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+          <text x="360" y="194.5" text-anchor="middle" font-size="11" font-weight="500" fill="#6b6b7e">09</text>
+          <rect x="383.5" y="176" width="36" height="28" rx="6" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+          <text x="401.5" y="194.5" text-anchor="middle" font-size="11" font-weight="500" fill="#6b6b7e">10</text>
+          <rect x="425" y="176" width="36" height="28" rx="6" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+          <text x="443" y="194.5" text-anchor="middle" font-size="11" font-weight="500" fill="#6b6b7e">11</text>
+          <rect x="466.5" y="176" width="36" height="28" rx="6" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+          <text x="484.5" y="194.5" text-anchor="middle" font-size="11" font-weight="500" fill="#6b6b7e">12</text>
+          <rect x="508" y="176" width="36" height="28" rx="6" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+          <text x="526" y="194.5" text-anchor="middle" font-size="11" font-weight="500" fill="#6b6b7e">13</text>
+          <rect x="549.5" y="176" width="36" height="28" rx="6" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+          <text x="567.5" y="194.5" text-anchor="middle" font-size="11" font-weight="500" fill="#6b6b7e">14</text>
+          <rect x="591" y="176" width="36" height="28" rx="6" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+          <text x="609" y="194.5" text-anchor="middle" font-size="11" font-weight="500" fill="#6b6b7e">15</text>
+          <rect x="632.5" y="176" width="36" height="28" rx="6" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+          <text x="650.5" y="194.5" text-anchor="middle" font-size="11" font-weight="500" fill="#6b6b7e">16</text>
+          <rect x="674" y="176" width="36" height="28" rx="6" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+          <text x="692" y="194.5" text-anchor="middle" font-size="11" font-weight="500" fill="#6b6b7e">17</text>
+          <path d="M10,212 L10,217 L87.5,217 L87.5,212" fill="none" stroke="#a8a8b8" stroke-width="1"/>
+          <text x="48.75" y="233" text-anchor="middle" font-size="11" fill="#6b6b7e">基礎</text>
+          <path d="M93,212 L93,217 L544,217 L544,212" fill="none" stroke="#a8a8b8" stroke-width="1"/>
+          <text x="318.5" y="233" text-anchor="middle" font-size="11" fill="#6b6b7e">演進：階段 0–5</text>
+          <path d="M549.5,212 L549.5,217 L585.5,217 L585.5,212" fill="none" stroke="#a8a8b8" stroke-width="1"/>
+          <text x="567.5" y="233" text-anchor="middle" font-size="11" fill="#6b6b7e">方法</text>
+          <path d="M591,212 L591,217 L710,217 L710,212" fill="none" stroke="#a8a8b8" stroke-width="1"/>
+          <text x="650.5" y="233" text-anchor="middle" font-size="11" fill="#6b6b7e">實戰</text>
+        </g>
+      </svg>
+      <div class="diagram-caption">圖 5.0 — 演進全景圖：本堂位於階段 2「水平擴展」（primer：Users++）</div>
+    </div>
+    <p><strong>本堂瓶頸</strong>：使用者成長到約 10 萬人，尖峰約 1,500 rps，單台 web server 在尖峰時段滿載，回應變慢甚至 timeout；繼續 vertical scaling 已不划算。</p>
+
+    <section id="horizontal">
+      <span class="section-eyebrow">01 — Horizontal Scaling</span>
+      <h2>水平擴展的前提：stateless</h2>
+      <p><a class="inline-link" href="system_design_03_single_server.html">Lesson 03</a> 的 vertical scaling 是把單台機器換成更大的機器（scale up）；horizontal scaling（水平擴展）則是增加機器的數量（scale out），由多台 server 共同分擔流量。primer 指出，以多台一般規格的機器（commodity machine）水平擴展，比在昂貴的硬體上升級單一 server 更具成本效益，也帶來更高的 availability：其中一台故障時，其餘機器仍能繼續服務。兩種擴展方式的對照如下：</p>
+      <table>
+        <thead>
+          <tr><th>項目</th><th>Vertical scaling（scale up）</th><th>Horizontal scaling（scale out）</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>做法</td><td>換成規格更高的機器</td><td>增加相同規格的機器數量</td></tr>
+          <tr><td>成本</td><td>高規格硬體的價格增長快</td><td>使用一般規格的機器，成本效益較佳</td></tr>
+          <tr><td>上限</td><td>受單台硬體的最高規格限制</td><td>可持續增加機器</td></tr>
+          <tr><td>故障的影響</td><td>單台故障即停止服務</td><td>其中一台故障，其餘機器繼續服務</td></tr>
+          <tr><td>代價</td><td>架構不變，較單純</td><td>需要 load balancer、server 必須 stateless、下游的 connection 增加</td></tr>
+        </tbody>
+      </table>
+      <p>水平擴展的代價是複雜度：每台 server 都是彼此的複製品（clone），同一位使用者的 request 可能被送到任何一台。這帶來一個關鍵前提——<strong>server 必須 stateless</strong>，不保存任何與使用者相關的資料，例如 session 或大頭貼。</p>
+
+      <h3>違反前提時會發生什麼</h3>
+      <p>假設 example-app 把登入的 session 存在各台 server 的 memory 中：</p>
+      <div class="timeline">
+        <div class="timeline-step">
+          <div class="timeline-num">1</div>
+          <div class="timeline-content">
+            <div class="timeline-title">使用者登入</div>
+            <div class="timeline-desc">Request 被分配到 server A，A 在自己的 memory 中建立這位使用者的 session。</div>
+          </div>
+        </div>
+        <div class="timeline-step">
+          <div class="timeline-num">2</div>
+          <div class="timeline-content">
+            <div class="timeline-title">下一個 request 被分配到 server B</div>
+            <div class="timeline-desc">B 的 memory 中沒有這筆 session。</div>
+          </div>
+        </div>
+        <div class="timeline-step">
+          <div class="timeline-num">3</div>
+          <div class="timeline-content">
+            <div class="timeline-title">使用者被要求重新登入</div>
+            <div class="timeline-desc">B 把這個 request 視為未登入。存放在單台 server 磁碟上的檔案也有相同問題——<a class="inline-link" href="system_design_04_first_split.html">Lesson 04</a> 將照片移到 object storage，已預先排除了這一項。</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="diagram">
+        <svg viewBox="0 0 720 300" xmlns="http://www.w3.org/2000/svg" aria-label="Stateful 與 stateless 的比較：session 存在 server A 的 memory 時，被分配到 server B 的 request 找不到 session；session 集中存放於 session store 時，任一台 server 都能讀到">
+          <defs>
+            <marker id="f5-1-arrG" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto">
+              <path d="M0,0 L10,5 L0,10 Z" fill="#6b6b7e"/>
+            </marker>
+            <marker id="f5-1-arrR" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto">
+              <path d="M0,0 L10,5 L0,10 Z" fill="#ff3d1f"/>
+            </marker>
+            <marker id="f5-1-arrT" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto">
+              <path d="M0,0 L10,5 L0,10 Z" fill="#0f766e"/>
+            </marker>
+          </defs>
+          <g font-family="JetBrains Mono, monospace" font-size="12">
+            <!-- 左：stateful -->
+            <text x="175" y="28" text-anchor="middle" font-size="14" font-weight="700" fill="#ff3d1f">Stateful</text>
+            <text x="175" y="48" text-anchor="middle" font-size="11" fill="#6b6b7e">session 存在各台 server 的 memory</text>
+            <rect x="115" y="62" width="120" height="36" rx="8" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.5"/>
+            <text x="175" y="85" text-anchor="middle" font-size="12" font-weight="700" fill="#0a0a0f">Load Balancer</text>
+            <rect x="30" y="150" width="130" height="74" rx="10" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.5"/>
+            <text x="95" y="176" text-anchor="middle" font-size="12" font-weight="700" fill="#0a0a0f">Server A</text>
+            <text x="95" y="198" text-anchor="middle" font-size="11" fill="#7c3aed">session：u42</text>
+            <rect x="190" y="150" width="130" height="74" rx="10" fill="#fafaf8" stroke="#ff3d1f" stroke-width="1.5"/>
+            <text x="255" y="176" text-anchor="middle" font-size="12" font-weight="700" fill="#0a0a0f">Server B</text>
+            <text x="255" y="198" text-anchor="middle" font-size="11" fill="#6b6b7e">（無此 session）</text>
+            <line x1="150" y1="98" x2="108" y2="148" stroke="#6b6b7e" stroke-width="1.5" marker-end="url(#f5-1-arrG)"/>
+            <text x="88" y="126" text-anchor="middle" font-size="11" fill="#6b6b7e">request 1</text>
+            <line x1="200" y1="98" x2="242" y2="148" stroke="#ff3d1f" stroke-width="1.5" marker-end="url(#f5-1-arrR)"/>
+            <text x="268" y="126" text-anchor="middle" font-size="11" fill="#ff3d1f">request 2</text>
+            <text x="255" y="246" text-anchor="middle" font-size="11" fill="#ff3d1f">✗ 找不到 session，需重新登入</text>
+            <!-- 分隔線 -->
+            <line x1="360" y1="14" x2="360" y2="286" stroke="#d4d3cc" stroke-width="1" stroke-dasharray="3 3"/>
+            <!-- 右：stateless -->
+            <text x="545" y="28" text-anchor="middle" font-size="14" font-weight="700" fill="#0f766e">Stateless</text>
+            <text x="545" y="48" text-anchor="middle" font-size="11" fill="#6b6b7e">session 集中存放於 session store</text>
+            <rect x="485" y="62" width="120" height="36" rx="8" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.5"/>
+            <text x="545" y="85" text-anchor="middle" font-size="12" font-weight="700" fill="#0a0a0f">Load Balancer</text>
+            <rect x="400" y="130" width="130" height="50" rx="10" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.5"/>
+            <text x="465" y="160" text-anchor="middle" font-size="12" font-weight="700" fill="#0a0a0f">Server A</text>
+            <rect x="560" y="130" width="130" height="50" rx="10" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.5"/>
+            <text x="625" y="160" text-anchor="middle" font-size="12" font-weight="700" fill="#0a0a0f">Server B</text>
+            <line x1="520" y1="98" x2="478" y2="128" stroke="#6b6b7e" stroke-width="1.5" marker-end="url(#f5-1-arrG)"/>
+            <line x1="570" y1="98" x2="612" y2="128" stroke="#6b6b7e" stroke-width="1.5" marker-end="url(#f5-1-arrG)"/>
+            <rect x="455" y="216" width="180" height="48" rx="10" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.5"/>
+            <text x="545" y="237" text-anchor="middle" font-size="12" font-weight="700" fill="#4c1d95">Session Store</text>
+            <text x="545" y="254" text-anchor="middle" font-size="10.5" fill="#6b6b7e">Redis／Memcached／DB</text>
+            <line x1="465" y1="180" x2="510" y2="214" stroke="#0f766e" stroke-width="1.5" marker-end="url(#f5-1-arrT)"/>
+            <line x1="625" y1="180" x2="580" y2="214" stroke="#0f766e" stroke-width="1.5" marker-end="url(#f5-1-arrT)"/>
+            <text x="545" y="288" text-anchor="middle" font-size="11" fill="#0f766e">✓ 任一台 server 都讀得到 session</text>
+          </g>
+        </svg>
+        <div class="diagram-caption">圖 5.1 — Stateful 與 stateless：session 只存在單台 server 時，request 被分配到其他台即找不到 session；集中存放後，任一台都能處理</div>
+      </div>
+
+      <p>解法是把 session 存放在集中式的 data store：資料庫（SQL 或 NoSQL），或集中式的 cache（Redis、Memcached）。每台 server 都讀寫同一份 session，request 送到任何一台都能正確處理。</p>
+      <p>水平擴展還有一項容易忽略的影響：下游的 cache 與資料庫需要承受更多同時存在的 connection。例如每台 web server 維持 20 條資料庫 connection，web server 從 2 台增加到 10 台時，資料庫需承受的 connection 由 40 條增加到 200 條。</p>
+
+      <div class="callout callout-tip">
+        <div class="callout-icon">i</div>
+        <div class="callout-body">
+          <strong>Stateless 是水平擴展的前提</strong>
+          Server 不保存使用者資料，任何 request 才能交給任何一台 server 處理，增減 server 也不影響使用者。<a class="inline-link" href="system_design_09_autoscaling_observability.html">Lesson 09</a> 的 autoscaling 同樣建立在這個前提上。
+        </div>
+      </div>
+    </section>
+
+    <section id="load-balancer">
+      <span class="section-eyebrow">02 — Load Balancer</span>
+      <h2>Load balancer 的工作</h2>
+      <p>多台 server 需要一個統一的入口來分配 request，這就是 load balancer 的工作：把 client 的 request 分配給後端的運算資源（application server、資料庫等），再把後端的 response 回傳給對應的 client。Load balancer 能夠：</p>
+      <ul>
+        <li><strong>避免 request 被送到不健康的 server</strong>：透過健康檢查（health check）排除故障的機器。</li>
+        <li><strong>避免單一資源過載</strong>：依演算法把 request 分散到各台 server。</li>
+        <li><strong>協助消除 single point of failure</strong>：任一台 server 故障，其餘機器繼續服務。</li>
+      </ul>
+      <p>Load balancer 可以用硬體實作（價格昂貴），也可以用 HAProxy 等軟體實作；雲端則有 managed load balancer（AWS Elastic Load Balancing、Azure Load Balancer、Google Cloud Load Balancing）。除了分配流量，load balancer 還提供兩項常用功能：</p>
+      <ul>
+        <li><strong>SSL termination</strong>：由 load balancer 解密進來的 request、加密送出的 response，後端 server 不必執行這些耗費運算的操作，也不必在每台 server 安裝 X.509 certificate。</li>
+        <li><strong>Session persistence</strong>：若 application 未集中管理 session，load balancer 可以發出 cookie，把同一個 client 的 request 固定導向同一台 server。此做法讓尚未改為 stateless 的 application 也能運作，但該台 server 故障時，其上的 session 仍會消失。</li>
+      </ul>
+
+      <div class="diagram">
+        <svg viewBox="0 0 720 286" xmlns="http://www.w3.org/2000/svg" aria-label="Load balancer 位於 client 與 web server 之間：以 HTTPS 接收 request，執行 SSL termination 與 health check，將已解密的 request 分配給健康的 web server；health check 失敗的 server 不再分配">
+          <defs>
+            <marker id="f5-2-arrP" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto">
+              <path d="M0,0 L10,5 L0,10 Z" fill="#7c3aed"/>
+            </marker>
+            <marker id="f5-2-arrG" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto">
+              <path d="M0,0 L10,5 L0,10 Z" fill="#6b6b7e"/>
+            </marker>
+          </defs>
+          <g font-family="JetBrains Mono, monospace" font-size="12">
+            <text x="360" y="24" text-anchor="middle" font-family="Syne, sans-serif" font-size="15" font-weight="700" fill="#0a0a0f">Load balancer 的位置與職責</text>
+            <!-- Client -->
+            <rect x="16" y="112" width="110" height="60" rx="10" fill="#0a0a0f"/>
+            <text x="71" y="138" text-anchor="middle" font-size="13" font-weight="700" fill="#fafaf8">Client</text>
+            <text x="71" y="157" text-anchor="middle" font-size="11" fill="#a8a8b8">瀏覽器／App</text>
+            <!-- Load Balancer -->
+            <rect x="232" y="92" width="170" height="100" rx="12" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.5"/>
+            <text x="317" y="118" text-anchor="middle" font-size="13" font-weight="700" fill="#4c1d95">Load Balancer</text>
+            <text x="317" y="140" text-anchor="middle" font-size="11" fill="#6b6b7e">SSL termination</text>
+            <text x="317" y="158" text-anchor="middle" font-size="11" fill="#6b6b7e">health check</text>
+            <text x="317" y="176" text-anchor="middle" font-size="11" fill="#6b6b7e">分配演算法</text>
+            <line x1="126" y1="142" x2="230" y2="142" stroke="#7c3aed" stroke-width="1.8" marker-end="url(#f5-2-arrP)"/>
+            <text x="178" y="133" text-anchor="middle" font-size="11" fill="#7c3aed">HTTPS 443</text>
+            <!-- Web servers -->
+            <rect x="520" y="60" width="180" height="48" rx="8" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.5"/>
+            <text x="610" y="81" text-anchor="middle" font-size="12" font-weight="700" fill="#0a0a0f">Web Server 1</text>
+            <text x="610" y="98" text-anchor="middle" font-size="10.5" fill="#6b6b7e">10.0.1.11</text>
+            <rect x="520" y="122" width="180" height="48" rx="8" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.5"/>
+            <text x="610" y="143" text-anchor="middle" font-size="12" font-weight="700" fill="#0a0a0f">Web Server 2</text>
+            <text x="610" y="160" text-anchor="middle" font-size="10.5" fill="#6b6b7e">10.0.1.12</text>
+            <rect x="520" y="184" width="180" height="48" rx="8" fill="#fafaf8" stroke="#ff3d1f" stroke-width="1.5" stroke-dasharray="4 3"/>
+            <text x="610" y="205" text-anchor="middle" font-size="12" font-weight="700" fill="#ff3d1f">Web Server 3</text>
+            <text x="610" y="222" text-anchor="middle" font-size="10.5" fill="#ff3d1f">health check 失敗</text>
+            <line x1="402" y1="122" x2="518" y2="86" stroke="#6b6b7e" stroke-width="1.5" marker-end="url(#f5-2-arrG)"/>
+            <line x1="402" y1="142" x2="518" y2="146" stroke="#6b6b7e" stroke-width="1.5" marker-end="url(#f5-2-arrG)"/>
+            <line x1="402" y1="164" x2="518" y2="206" stroke="#ff3d1f" stroke-width="1.5" stroke-dasharray="4 3"/>
+            <text x="462" y="193" text-anchor="middle" font-size="14" font-weight="700" fill="#ff3d1f">✗</text>
+            <text x="460" y="70" text-anchor="middle" font-size="11" fill="#6b6b7e">HTTP（已解密）</text>
+            <text x="360" y="256" text-anchor="middle" font-size="11" fill="#6b6b7e">SSL 在 load balancer 解密，後端 server 不必各自安裝 certificate</text>
+            <text x="360" y="274" text-anchor="middle" font-size="11" fill="#6b6b7e">health check 失敗的 server 不再分配到 request</text>
+          </g>
+        </svg>
+        <div class="diagram-caption">圖 5.2 — Load balancer 位於 client 與 web server 之間：終止 SSL、執行健康檢查，並依演算法分配 request</div>
+      </div>
+
+      <h3>健康檢查</h3>
+      <p>Load balancer 判斷 server 是否健康的常見做法，是定期向每台 server 的特定 HTTP endpoint 發送 request（primer 在 service discovery 一節也提到，健康檢查常以 HTTP endpoint 進行）。連續失敗達一定次數即暫停分配，恢復正常後再重新加入：</p>
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-block-lang">text</span>
+          <button class="code-copy-btn" type="button">複製</button>
+        </div>
+<pre><code><span class="tk-cm"># 健康檢查設定示意（數值依服務特性調整）</span>
+path:      <span class="tk-st">/health</span>   <span class="tk-cm"># 檢查用的 HTTP endpoint</span>
+interval:  <span class="tk-num">10s</span>       <span class="tk-cm"># 每 10 秒檢查一次</span>
+unhealthy: <span class="tk-num">3</span>         <span class="tk-cm"># 連續失敗 3 次 → 暫停分配</span>
+healthy:   <span class="tk-num">2</span>         <span class="tk-cm"># 連續成功 2 次 → 恢復分配</span></code></pre>
+      </div>
+      <p>以上述設定為例，一台 server 故障後，最多約 30 秒就會被排除；在這段期間分配到該台的 request 仍可能失敗。</p>
+
+      <h3>分配演算法</h3>
+      <p>Load balancer 依不同的依據決定 request 該送往哪一台：</p>
+      <table>
+        <thead>
+          <tr><th>演算法</th><th>分配方式</th><th>適用情境</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>Random</td><td>隨機挑選一台</td><td>各台規格相同、request 的成本相近</td></tr>
+          <tr><td>Least loaded</td><td>挑選目前負載最低的一台</td><td>request 的處理時間差異大</td></tr>
+          <tr><td>Session／cookies</td><td>依 cookie 固定導向同一台</td><td>application 尚未改為 stateless</td></tr>
+          <tr><td>Round robin</td><td>依序輪流分配</td><td>各台規格相同</td></tr>
+          <tr><td>Weighted round robin</td><td>依權重比例輪流分配</td><td>新舊機器的規格不同</td></tr>
+          <tr><td>Layer 4</td><td>依 IP 與 port 決定</td><td>只需轉送封包、追求較低的處理成本（下一節）</td></tr>
+          <tr><td>Layer 7</td><td>依 header、message、cookie 等內容決定</td><td>需要依 request 內容分流（下一節）</td></tr>
+        </tbody>
+      </table>
+      <p>以 weighted round robin 為例：server A 的規格是 server B 的兩倍，權重分別設為 2 與 1，每 3 個 request 中，A 處理 2 個、B 處理 1 個。</p>
+
+      <div class="callout callout-warn">
+        <div class="callout-icon">!</div>
+        <div class="callout-body">
+          <strong>Load balancer 本身也可能成為瓶頸或單點故障</strong>
+          Load balancer 的資源不足或設定不當時，會成為效能瓶頸；只有一台 load balancer 時，它就是新的 single point of failure。設定多台 load balancer（active-passive 或 active-active）可以解決，但會再增加複雜度——<a class="inline-link" href="system_design_06_availability.html">Lesson 06</a> 說明做法。
+        </div>
+      </div>
+    </section>
+
+    <section id="l4-l7">
+      <span class="section-eyebrow">03 — Layer 4 vs Layer 7</span>
+      <h2>Layer 4 與 Layer 7</h2>
+      <p>分配演算法中的最後兩項，差別在於 load balancer 讀取 request 的哪一層資訊：</p>
+      <ul>
+        <li><strong>Layer 4 load balancing</strong>：只看 transport layer 的資訊，一般是 header 中的 source IP、destination IP 與 port，不讀取封包的內容。Load balancer 以 Network Address Translation（NAT）在 client 與上游 server 之間轉送封包。</li>
+        <li><strong>Layer 7 load balancing</strong>：看 application layer 的內容，包括 header、message 與 cookie。Load balancer 會終止網路流量、讀取 message、做出分配決策，再對選定的 server 開啟新的 connection。</li>
+      </ul>
+      <table>
+        <thead>
+          <tr><th>項目</th><th>Layer 4</th><th>Layer 7</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>判斷依據</td><td>IP 與 port</td><td>header、message、cookie</td></tr>
+          <tr><td>是否讀取內容</td><td>否</td><td>是</td></tr>
+          <tr><td>Connection</td><td>以 NAT 轉送封包</td><td>終止 client 的 connection，另對 server 開啟 connection</td></tr>
+          <tr><td>可以做到的分流</td><td>依位址與 port</td><td>依 URL path、cookie 等內容</td></tr>
+          <tr><td>資源消耗</td><td>較少</td><td>較多，但在現代硬體上差距可能很小</td></tr>
+        </tbody>
+      </table>
+      <p>Layer 7 能依內容分流，例如把影片流量導向存放影片的 server，把帳務流量導向強化安全的 server：</p>
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-block-lang">text</span>
+          <button class="code-copy-btn" type="button">複製</button>
+        </div>
+<pre><code><span class="tk-cm"># Layer 7 路由規則示意：依 URL path 分流</span>
+<span class="tk-st">/videos/*</span>    →  影片 server 群
+<span class="tk-st">/billing/*</span>   →  強化安全的帳務 server 群
+<span class="tk-st">/*</span>           →  一般 web server 群</code></pre>
+      </div>
+      <p>Layer 4 以犧牲彈性為代價，換取較少的處理時間與運算資源；不過 primer 也指出，在現代的 commodity hardware 上，兩者的效能差距可能很小。需要依內容分流時選 Layer 7，只需單純轉送時 Layer 4 即可滿足。</p>
+    </section>
+
+    <section id="reverse-proxy">
+      <span class="section-eyebrow">04 — Reverse Proxy</span>
+      <h2>Reverse proxy：對外的統一入口</h2>
+      <p>Reverse proxy 是一台集中後端服務、對外提供統一介面的 web server。Client 的 request 先抵達 reverse proxy，再被轉送到能處理它的 server；server 的 response 也經由 reverse proxy 回傳給 client。primer 列出的好處如下：</p>
+      <table>
+        <thead>
+          <tr><th>好處</th><th>說明</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>提高安全性</td><td>隱藏後端 server 的資訊、封鎖特定 IP、限制每個 client 的 connection 數</td></tr>
+          <tr><td>擴展的彈性</td><td>client 只看到 reverse proxy 的 IP，後端可以自由增減 server 或調整設定</td></tr>
+          <tr><td>SSL termination</td><td>解密 request、加密 response，後端不必處理加解密，也不必各自安裝 certificate</td></tr>
+          <tr><td>Compression</td><td>壓縮 server 的 response，減少傳輸量</td></tr>
+          <tr><td>Caching</td><td>已 cache 的 request 直接回應，不必轉送到後端</td></tr>
+          <tr><td>靜態內容</td><td>直接回應 HTML／CSS／JS、照片、影片等檔案</td></tr>
+        </tbody>
+      </table>
+      <p>以「擴展的彈性」為例，假設前方只有一台 reverse proxy：client 只知道 reverse proxy 的 IP（<code>203.0.113.10</code>）。後端的 application server 從 2 台增加到 5 台，或其中一台更換機器時，DNS 紀錄與 client 都不必變更，調整只發生在 reverse proxy 的設定中。</p>
+
+      <h3>Load balancer 與 reverse proxy 的差異</h3>
+      <p>兩者都位於 client 與 server 之間，功能也有重疊（例如 SSL termination），但出發點不同：</p>
+      <ul>
+        <li><strong>Load balancer</strong>：在有多台 server 時才發揮作用，通常把流量分配給一組功能相同的 server。</li>
+        <li><strong>Reverse proxy</strong>：即使後端只有一台 web server 或 application server 也有價值，可以取得上表的各項好處。</li>
+        <li><strong>實務上常由同一套軟體擔任</strong>：NGINX 與 HAProxy 都同時支援 Layer 7 reverse proxy 與 load balancing。</li>
+      </ul>
+      <p>Reverse proxy 的代價與 load balancer 相同：增加複雜度；只有一台時即為 single point of failure，設定多台做 fail-over 則進一步增加複雜度。</p>
+    </section>
+
+    <section id="web-app-tier">
+      <span class="section-eyebrow">05 — Web 層與 Application 層</span>
+      <h2>分離 web 層與 application 層</h2>
+      <p>在 example-app 目前的架構中，每台 web server 同時負責兩類工作：處理 HTTP 本身（SSL、壓縮、靜態內容），以及執行商業邏輯（查詢資料庫、組裝 response）。primer 在此階段建議將兩者分開：</p>
+      <ul>
+        <li><strong>Web 層</strong>：web server 以 reverse proxy 的形式運作，負責 SSL termination、compression、靜態內容與轉送 request。</li>
+        <li><strong>Application 層</strong>（primer 亦稱 platform layer）：application server 負責商業邏輯。</li>
+      </ul>
+      <p>分開之後，兩層可以各自設定與擴展：新增一支 API 只需增加 application server，不一定要增加 web server。Application server 也可以依用途分組，例如一組處理 Read API、另一組處理 Write API。以 example-app 階段 2 的假設估算：</p>
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-block-lang">text</span>
+          <button class="code-copy-btn" type="button">複製</button>
+        </div>
+<pre><code><span class="tk-cm"># 假設：尖峰 1,500 rps、讀寫比 100:1、每台 application server 約可處理 300 rps</span>
+讀取 ≈ 1,500 × 100 / 101 ≈ <span class="tk-num">1,485</span> rps  →  Read API server 約 <span class="tk-num">5</span> 台
+寫入 ≈ 1,500 ×   1 / 101 ≈    <span class="tk-num">15</span> rps  →  Write API server <span class="tk-num">1</span> 台</code></pre>
+      </div>
+      <p>讀取與寫入的負載相差約 100 倍；分組之後，兩組 server 可以依各自的負載增減，不必綁在一起擴展。</p>
+
+      <div class="diagram">
+        <svg viewBox="0 0 720 300" xmlns="http://www.w3.org/2000/svg" aria-label="階段 2 的架構：client 經 load balancer 進入兩台 web server，web 層再把 request 轉送到 Read API 與 Write API 兩組 application server；application server 讀寫 session store 與資料庫；靜態內容經 CDN 從 object storage 取得；load balancer 與資料庫仍只有一台">
+          <defs>
+            <marker id="f5-3-arrP" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto">
+              <path d="M0,0 L10,5 L0,10 Z" fill="#7c3aed"/>
+            </marker>
+            <marker id="f5-3-arrT" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto">
+              <path d="M0,0 L10,5 L0,10 Z" fill="#0f766e"/>
+            </marker>
+            <marker id="f5-3-arrG" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto">
+              <path d="M0,0 L10,5 L0,10 Z" fill="#6b6b7e"/>
+            </marker>
+          </defs>
+          <g font-family="JetBrains Mono, monospace" font-size="12">
+            <text x="360" y="22" text-anchor="middle" font-family="Syne, sans-serif" font-size="15" font-weight="700" fill="#0a0a0f">階段 2 的架構</text>
+            <!-- 靜態內容路徑 -->
+            <rect x="130" y="40" width="100" height="40" rx="8" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.5"/>
+            <text x="180" y="65" text-anchor="middle" font-size="12" font-weight="700" fill="#0a0a0f">CDN</text>
+            <rect x="585" y="40" width="125" height="40" rx="8" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.5"/>
+            <text x="647.5" y="65" text-anchor="middle" font-size="11.5" font-weight="700" fill="#0a0a0f">Object Storage</text>
+            <path d="M40,150 V60 H128" fill="none" stroke="#6b6b7e" stroke-width="1.5" marker-end="url(#f5-3-arrG)"/>
+            <text x="84" y="53" text-anchor="middle" font-size="11" fill="#6b6b7e">靜態內容</text>
+            <line x1="230" y1="60" x2="583" y2="60" stroke="#a8a8b8" stroke-width="1.5" stroke-dasharray="4 3" marker-end="url(#f5-3-arrG)"/>
+            <text x="406" y="53" text-anchor="middle" font-size="11" fill="#6b6b7e">回源取檔</text>
+            <!-- Client 與 Load Balancer -->
+            <rect x="10" y="150" width="90" height="56" rx="10" fill="#0a0a0f"/>
+            <text x="55" y="174" text-anchor="middle" font-size="12" font-weight="700" fill="#fafaf8">Client</text>
+            <text x="55" y="192" text-anchor="middle" font-size="10.5" fill="#a8a8b8">瀏覽器</text>
+            <rect x="128" y="150" width="104" height="56" rx="10" fill="#ede9fe" stroke="#ff3d1f" stroke-width="1.8"/>
+            <text x="180" y="174" text-anchor="middle" font-size="11.5" font-weight="700" fill="#4c1d95">Load Balancer</text>
+            <text x="180" y="192" text-anchor="middle" font-size="11" fill="#ff3d1f">×1</text>
+            <line x1="100" y1="178" x2="126" y2="178" stroke="#7c3aed" stroke-width="1.8" marker-end="url(#f5-3-arrP)"/>
+            <!-- Web 層 -->
+            <rect x="262" y="112" width="120" height="46" rx="8" fill="#fafaf8" stroke="#7c3aed" stroke-width="1.5"/>
+            <text x="322" y="132" text-anchor="middle" font-size="11.5" font-weight="700" fill="#0a0a0f">Web Server</text>
+            <text x="322" y="148" text-anchor="middle" font-size="10" fill="#6b6b7e">reverse proxy</text>
+            <rect x="262" y="198" width="120" height="46" rx="8" fill="#fafaf8" stroke="#7c3aed" stroke-width="1.5"/>
+            <text x="322" y="218" text-anchor="middle" font-size="11.5" font-weight="700" fill="#0a0a0f">Web Server</text>
+            <text x="322" y="234" text-anchor="middle" font-size="10" fill="#6b6b7e">reverse proxy</text>
+            <line x1="232" y1="168" x2="260" y2="140" stroke="#7c3aed" stroke-width="1.8" marker-end="url(#f5-3-arrP)"/>
+            <line x1="232" y1="188" x2="260" y2="216" stroke="#7c3aed" stroke-width="1.8" marker-end="url(#f5-3-arrP)"/>
+            <!-- Web 層 → Application 層 -->
+            <line x1="382" y1="135" x2="400" y2="135" stroke="#0f766e" stroke-width="1.5"/>
+            <line x1="382" y1="221" x2="400" y2="221" stroke="#0f766e" stroke-width="1.5"/>
+            <line x1="400" y1="125" x2="400" y2="231" stroke="#0f766e" stroke-width="1.5"/>
+            <line x1="400" y1="125" x2="418" y2="125" stroke="#0f766e" stroke-width="1.5" marker-end="url(#f5-3-arrT)"/>
+            <line x1="400" y1="231" x2="418" y2="231" stroke="#0f766e" stroke-width="1.5" marker-end="url(#f5-3-arrT)"/>
+            <!-- Application 層 -->
+            <rect x="420" y="100" width="130" height="50" rx="8" fill="#fafaf8" stroke="#0f766e" stroke-width="1.5"/>
+            <text x="485" y="121" text-anchor="middle" font-size="11.5" font-weight="700" fill="#0a0a0f">Read API</text>
+            <text x="485" y="139" text-anchor="middle" font-size="10" fill="#6b6b7e">application ×5</text>
+            <rect x="420" y="206" width="130" height="50" rx="8" fill="#fafaf8" stroke="#0f766e" stroke-width="1.5"/>
+            <text x="485" y="227" text-anchor="middle" font-size="11.5" font-weight="700" fill="#0a0a0f">Write API</text>
+            <text x="485" y="245" text-anchor="middle" font-size="10" fill="#6b6b7e">application ×1</text>
+            <!-- 資料 -->
+            <rect x="585" y="100" width="125" height="44" rx="8" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.5"/>
+            <text x="647.5" y="120" text-anchor="middle" font-size="11" font-weight="700" fill="#0a0a0f">Session Store</text>
+            <text x="647.5" y="136" text-anchor="middle" font-size="10" fill="#6b6b7e">memory cache</text>
+            <rect x="585" y="176" width="125" height="56" rx="8" fill="#fafaf8" stroke="#ff3d1f" stroke-width="1.8"/>
+            <text x="647.5" y="200" text-anchor="middle" font-size="11.5" font-weight="700" fill="#0a0a0f">Database</text>
+            <text x="647.5" y="218" text-anchor="middle" font-size="11" fill="#ff3d1f">×1</text>
+            <line x1="550" y1="118" x2="583" y2="120" stroke="#6b6b7e" stroke-width="1.5" marker-end="url(#f5-3-arrG)"/>
+            <line x1="550" y1="140" x2="583" y2="192" stroke="#6b6b7e" stroke-width="1.5" marker-end="url(#f5-3-arrG)"/>
+            <line x1="550" y1="228" x2="583" y2="214" stroke="#6b6b7e" stroke-width="1.5" marker-end="url(#f5-3-arrG)"/>
+            <!-- 圖例 -->
+            <text x="10" y="290" font-size="10.5" fill="#ff3d1f">橘框 = 仍只有一台的元件（Lesson 06 處理）</text>
+            <text x="710" y="290" text-anchor="end" font-size="10" fill="#6b6b7e">web 與 application 之間的 internal LB 圖中省略</text>
+          </g>
+        </svg>
+        <div class="diagram-caption">圖 5.3 — 階段 2 的架構：load balancer 把 request 分配給多台 web server，web 層再轉送到依讀寫分組的 application server</div>
+      </div>
+
+      <p>Web 層與 application 層之間通常也有一組 internal load balancer，負責把 request 分配給各台 application server（圖中省略）。一個讀取貼文的 request 在階段 2 的架構中依序經過：</p>
+      <div class="timeline">
+        <div class="timeline-step">
+          <div class="timeline-num">1</div>
+          <div class="timeline-content">
+            <div class="timeline-title">DNS 解析</div>
+            <div class="timeline-desc">瀏覽器查詢 <code>www.example.com</code>，取得 load balancer 的 IP（Lesson 03）。</div>
+          </div>
+        </div>
+        <div class="timeline-step">
+          <div class="timeline-num">2</div>
+          <div class="timeline-content">
+            <div class="timeline-title">Load balancer</div>
+            <div class="timeline-desc">終止 SSL，依演算法把 request 分配給其中一台健康的 web server。</div>
+          </div>
+        </div>
+        <div class="timeline-step">
+          <div class="timeline-num">3</div>
+          <div class="timeline-content">
+            <div class="timeline-title">Web server（reverse proxy）</div>
+            <div class="timeline-desc">處理壓縮等前置工作，把 API request 經 internal load balancer 轉送到 Read API server。</div>
+          </div>
+        </div>
+        <div class="timeline-step">
+          <div class="timeline-num">4</div>
+          <div class="timeline-content">
+            <div class="timeline-title">Read API server</div>
+            <div class="timeline-desc">向 session store 確認登入狀態，再向資料庫查詢貼文。</div>
+          </div>
+        </div>
+        <div class="timeline-step">
+          <div class="timeline-num">5</div>
+          <div class="timeline-content">
+            <div class="timeline-title">回傳 response</div>
+            <div class="timeline-desc">依原路徑回到瀏覽器；照片則由瀏覽器依 <code>photo_url</code> 另行向 CDN 取得（Lesson 04）。</div>
+          </div>
+        </div>
+      </div>
+      <p>階段 2 的架構至此成形，但 load balancer 與資料庫仍各只有一台：任一台故障，整個 example-app 即中斷。<a class="inline-link" href="system_design_06_availability.html">Lesson 06</a> 處理這些 single point of failure。</p>
+    </section>
+
+    <nav class="lesson-nav" aria-label="上一課/下一課">
+      <a class="lesson-nav-card lesson-nav-prev" href="system_design_04_first_split.html">
+        <div class="lesson-nav-eyebrow">← 上一課</div>
+        <div class="lesson-nav-title">Lesson 04 · 第一次拆分</div>
+      </a>
+      <a class="lesson-nav-card lesson-nav-next" href="system_design_06_availability.html">
+        <div class="lesson-nav-eyebrow">下一課 →</div>
+        <div class="lesson-nav-title">Lesson 06 · Fail-over 與可用性</div>
+      </a>
+    </nav>
+
+  </article>
+
+  <aside class="lesson-aside">
+    <div class="aside-card">
+      <div class="aside-title">17 堂課程系列 <span class="progress-pill">5 / 17</span></div>
+      <ul class="course-nav">
+        <li><a class="course-nav-item" href="system_design_01_overview.html"><span class="course-nav-num">01</span><span>全景與學習路徑</span></a></li>
+        <li><a class="course-nav-item" href="system_design_02_metrics.html"><span class="course-nav-num">02</span><span>衡量系統與瓶頸</span></a></li>
+        <li><a class="course-nav-item" href="system_design_03_single_server.html"><span class="course-nav-num">03</span><span>單機起步：DNS</span></a></li>
+        <li><a class="course-nav-item" href="system_design_04_first_split.html"><span class="course-nav-num">04</span><span>第一次拆分</span></a></li>
+        <li><a class="course-nav-item current" href="system_design_05_load_balancer.html"><span class="course-nav-num">05</span><span>Load Balancer</span></a></li>
+        <li><a class="course-nav-item" href="system_design_06_availability.html"><span class="course-nav-num">06</span><span>Fail-over 與可用性</span></a></li>
+        <li><a class="course-nav-item" href="system_design_07_replication.html"><span class="course-nav-num">07</span><span>Replication 與一致性</span></a></li>
+        <li><a class="course-nav-item" href="system_design_08_cache.html"><span class="course-nav-num">08</span><span>Cache</span></a></li>
+        <li><a class="course-nav-item" href="system_design_09_autoscaling_observability.html"><span class="course-nav-num">09</span><span>Autoscaling 與 Observability</span></a></li>
+        <li><a class="course-nav-item" href="system_design_10_sharding.html"><span class="course-nav-num">10</span><span>Sharding 與 Federation</span></a></li>
+        <li><a class="course-nav-item" href="system_design_11_nosql.html"><span class="course-nav-num">11</span><span>NoSQL 與選型</span></a></li>
+        <li><a class="course-nav-item" href="system_design_12_async.html"><span class="course-nav-num">12</span><span>非同步與流量控制</span></a></li>
+        <li><a class="course-nav-item" href="system_design_13_services_communication.html"><span class="course-nav-num">13</span><span>服務拆分與通訊</span></a></li>
+        <li><a class="course-nav-item" href="system_design_14_design_method.html"><span class="course-nav-num">14</span><span>四步驟與容量估算</span></a></li>
+        <li><a class="course-nav-item" href="system_design_15_case_pastebin.html"><span class="course-nav-num">15</span><span>案例：Pastebin</span></a></li>
+        <li><a class="course-nav-item" href="system_design_16_case_twitter.html"><span class="course-nav-num">16</span><span>案例：Twitter</span></a></li>
+        <li><a class="course-nav-item" href="system_design_17_case_web_crawler.html"><span class="course-nav-num">17</span><span>案例：Web Crawler</span></a></li>
+      </ul>
+    </div>
+  </aside>
+</main>
+
+<footer class="lesson-footer">
+  Jason 的系統設計課程系列 · Lesson 05<br>
+  內容改編自 <a class="inline-link" href="https://github.com/donnemartin/system-design-primer" target="_blank" rel="noopener">The System Design Primer</a>（Donne Martin，<a class="inline-link" href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>），已依本系列主線重新編排並改寫
+</footer>
+
+<script src="../_shared.js"></script>
+</body>
+</html>

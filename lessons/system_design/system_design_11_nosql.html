@@ -1,0 +1,493 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Lesson 11｜NoSQL 與資料庫選型 — 系統設計課程</title>
+<meta name="description" content="ACID 與 BASE 的差異、key-value、document、wide column、graph 四種 NoSQL 的資料模型與用途，以及 SQL 與 NoSQL 的選型依據，最後把 example-app 的各類資料對應到合適的儲存方式。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;500;600;700;800&family=Noto+Sans+TC:wght@300;400;500;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../_shared.css">
+</head>
+<body>
+<div class="reading-progress"></div>
+
+<header class="lesson-hero">
+  <div class="hero-inner">
+    <a class="hero-back" href="../../index.html">← 回到文章入口</a>
+    <div class="hero-eyebrow">Lesson 11 · 演進篇 · 階段 5</div>
+    <h1 class="hero-title">NoSQL<span> 與資料庫選型</span></h1>
+    <p class="hero-desc">NoSQL 不是單一種資料庫，而是四種資料模型的統稱。本堂比較 ACID 與 BASE、四種 NoSQL 的特性，並整理 SQL 與 NoSQL 的選型依據。<strong>選型的出發點是資料的形狀與存取方式，而非資料庫的新舊或流行程度。</strong></p>
+    <div class="hero-badges">
+      <span class="hero-badge"><span class="dot"></span>第 11 / 17 堂</span>
+      <span class="hero-badge"><span class="dot"></span>約 13 分鐘</span>
+      <span class="hero-badge"><span class="dot"></span>中階</span>
+    </div>
+  </div>
+</header>
+
+<nav class="sticky-nav">
+  <div class="sticky-nav-inner">
+    <span class="toc-label">章節</span>
+    <ul class="toc-list">
+      <li><a class="toc-link" href="#acid-base">ACID 與 BASE</a></li>
+      <li><a class="toc-link" href="#nosql-types">四種 NoSQL</a></li>
+      <li><a class="toc-link" href="#sql-or-nosql">選型</a></li>
+      <li><a class="toc-link" href="#apply">套用到 example-app</a></li>
+    </ul>
+  </div>
+</nav>
+
+<main class="lesson-main">
+  <article class="lesson-article">
+
+    <div class="diagram">
+      <svg viewBox="0 0 720 250" xmlns="http://www.w3.org/2000/svg" aria-label="演進全景圖：服務演進六個階段與 17 堂兩週學習路徑，紫色標示本堂位置">
+        <defs>
+          <marker id="pano11-arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+            <path d="M0,0 L10,5 L0,10 Z" fill="#a8a8b8"/>
+          </marker>
+        </defs>
+        <g font-family="JetBrains Mono, monospace">
+          <text x="360" y="24" text-anchor="middle" font-family="Syne, sans-serif" font-size="17" font-weight="700" fill="#0a0a0f">演進全景圖</text>
+          <text x="360" y="44" text-anchor="middle" font-size="11" fill="#6b6b7e">上排：服務演進的六個階段　下排：17 堂兩週學習路徑（紫色 = 本堂）</text>
+          <!-- 上排：六個演進階段 -->
+          <rect x="8" y="60" width="100" height="86" rx="10" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.5"/>
+          <text x="58" y="80" text-anchor="middle" font-size="11" fill="#6b6b7e">階段 0</text>
+          <text x="58" y="102" text-anchor="middle" font-size="14" font-weight="700" fill="#0a0a0f">單機起步</text>
+          <text x="58" y="121" text-anchor="middle" font-size="10.5" fill="#6b6b7e">Single box</text>
+          <text x="58" y="137" text-anchor="middle" font-size="10.5" font-weight="400" fill="#6b6b7e">L03</text>
+          <line x1="111" y1="103" x2="124" y2="103" stroke="#a8a8b8" stroke-width="1.5" marker-end="url(#pano11-arr)"/>
+          <rect x="127" y="60" width="100" height="86" rx="10" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.5"/>
+          <text x="177" y="80" text-anchor="middle" font-size="11" fill="#6b6b7e">階段 1</text>
+          <text x="177" y="102" text-anchor="middle" font-size="14" font-weight="700" fill="#0a0a0f">第一次拆分</text>
+          <text x="177" y="121" text-anchor="middle" font-size="10.5" fill="#6b6b7e">Users+</text>
+          <text x="177" y="137" text-anchor="middle" font-size="10.5" font-weight="400" fill="#6b6b7e">L04</text>
+          <line x1="230" y1="103" x2="243" y2="103" stroke="#a8a8b8" stroke-width="1.5" marker-end="url(#pano11-arr)"/>
+          <rect x="246" y="60" width="100" height="86" rx="10" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.5"/>
+          <text x="296" y="80" text-anchor="middle" font-size="11" fill="#6b6b7e">階段 2</text>
+          <text x="296" y="102" text-anchor="middle" font-size="14" font-weight="700" fill="#0a0a0f">水平擴展</text>
+          <text x="296" y="121" text-anchor="middle" font-size="10.5" fill="#6b6b7e">Users++</text>
+          <text x="296" y="137" text-anchor="middle" font-size="10.5" font-weight="400" fill="#6b6b7e">L05–L06</text>
+          <line x1="349" y1="103" x2="362" y2="103" stroke="#a8a8b8" stroke-width="1.5" marker-end="url(#pano11-arr)"/>
+          <rect x="365" y="60" width="100" height="86" rx="10" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.5"/>
+          <text x="415" y="80" text-anchor="middle" font-size="11" fill="#6b6b7e">階段 3</text>
+          <text x="415" y="102" text-anchor="middle" font-size="14" font-weight="700" fill="#0a0a0f">讀取擴展</text>
+          <text x="415" y="121" text-anchor="middle" font-size="10.5" fill="#6b6b7e">Users+++</text>
+          <text x="415" y="137" text-anchor="middle" font-size="10.5" font-weight="400" fill="#6b6b7e">L07–L08</text>
+          <line x1="468" y1="103" x2="481" y2="103" stroke="#a8a8b8" stroke-width="1.5" marker-end="url(#pano11-arr)"/>
+          <rect x="484" y="60" width="100" height="86" rx="10" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.5"/>
+          <text x="534" y="80" text-anchor="middle" font-size="11" fill="#6b6b7e">階段 4</text>
+          <text x="534" y="102" text-anchor="middle" font-size="14" font-weight="700" fill="#0a0a0f">自動擴展</text>
+          <text x="534" y="121" text-anchor="middle" font-size="10.5" fill="#6b6b7e">Users++++</text>
+          <text x="534" y="137" text-anchor="middle" font-size="10.5" font-weight="400" fill="#6b6b7e">L09</text>
+          <line x1="587" y1="103" x2="600" y2="103" stroke="#a8a8b8" stroke-width="1.5" marker-end="url(#pano11-arr)"/>
+          <rect x="603" y="60" width="100" height="86" rx="10" fill="#ede9fe" stroke="#7c3aed" stroke-width="2"/>
+          <text x="653" y="80" text-anchor="middle" font-size="11" fill="#7c3aed">階段 5</text>
+          <text x="653" y="102" text-anchor="middle" font-size="14" font-weight="700" fill="#4c1d95">深度拆分</text>
+          <text x="653" y="121" text-anchor="middle" font-size="10.5" fill="#6b6b7e">Users+++++</text>
+          <text x="653" y="137" text-anchor="middle" font-size="10.5" font-weight="700" fill="#7c3aed">L10–L13</text>
+          <!-- 下排：17 堂學習路徑 -->
+          <text x="235.5" y="167" text-anchor="middle" font-size="10.5" fill="#6b6b7e">第一週（Day 1–7）</text>
+          <text x="588.25" y="167" text-anchor="middle" font-size="10.5" fill="#6b6b7e">第二週（Day 8–14）</text>
+          <line x1="463.75" y1="156" x2="463.75" y2="208" stroke="#d4d3cc" stroke-width="1" stroke-dasharray="3 3"/>
+          <rect x="10" y="176" width="36" height="28" rx="6" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+          <text x="28" y="194.5" text-anchor="middle" font-size="11" font-weight="500" fill="#6b6b7e">01</text>
+          <rect x="51.5" y="176" width="36" height="28" rx="6" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+          <text x="69.5" y="194.5" text-anchor="middle" font-size="11" font-weight="500" fill="#6b6b7e">02</text>
+          <rect x="93" y="176" width="36" height="28" rx="6" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+          <text x="111" y="194.5" text-anchor="middle" font-size="11" font-weight="500" fill="#6b6b7e">03</text>
+          <rect x="134.5" y="176" width="36" height="28" rx="6" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+          <text x="152.5" y="194.5" text-anchor="middle" font-size="11" font-weight="500" fill="#6b6b7e">04</text>
+          <rect x="176" y="176" width="36" height="28" rx="6" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+          <text x="194" y="194.5" text-anchor="middle" font-size="11" font-weight="500" fill="#6b6b7e">05</text>
+          <rect x="217.5" y="176" width="36" height="28" rx="6" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+          <text x="235.5" y="194.5" text-anchor="middle" font-size="11" font-weight="500" fill="#6b6b7e">06</text>
+          <rect x="259" y="176" width="36" height="28" rx="6" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+          <text x="277" y="194.5" text-anchor="middle" font-size="11" font-weight="500" fill="#6b6b7e">07</text>
+          <rect x="300.5" y="176" width="36" height="28" rx="6" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+          <text x="318.5" y="194.5" text-anchor="middle" font-size="11" font-weight="500" fill="#6b6b7e">08</text>
+          <rect x="342" y="176" width="36" height="28" rx="6" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+          <text x="360" y="194.5" text-anchor="middle" font-size="11" font-weight="500" fill="#6b6b7e">09</text>
+          <rect x="383.5" y="176" width="36" height="28" rx="6" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+          <text x="401.5" y="194.5" text-anchor="middle" font-size="11" font-weight="500" fill="#6b6b7e">10</text>
+          <rect x="425" y="176" width="36" height="28" rx="6" fill="#7c3aed" stroke="#7c3aed" stroke-width="1.2"/>
+          <text x="443" y="194.5" text-anchor="middle" font-size="11" font-weight="700" fill="#ffffff">11</text>
+          <rect x="466.5" y="176" width="36" height="28" rx="6" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+          <text x="484.5" y="194.5" text-anchor="middle" font-size="11" font-weight="500" fill="#6b6b7e">12</text>
+          <rect x="508" y="176" width="36" height="28" rx="6" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+          <text x="526" y="194.5" text-anchor="middle" font-size="11" font-weight="500" fill="#6b6b7e">13</text>
+          <rect x="549.5" y="176" width="36" height="28" rx="6" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+          <text x="567.5" y="194.5" text-anchor="middle" font-size="11" font-weight="500" fill="#6b6b7e">14</text>
+          <rect x="591" y="176" width="36" height="28" rx="6" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+          <text x="609" y="194.5" text-anchor="middle" font-size="11" font-weight="500" fill="#6b6b7e">15</text>
+          <rect x="632.5" y="176" width="36" height="28" rx="6" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+          <text x="650.5" y="194.5" text-anchor="middle" font-size="11" font-weight="500" fill="#6b6b7e">16</text>
+          <rect x="674" y="176" width="36" height="28" rx="6" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.2"/>
+          <text x="692" y="194.5" text-anchor="middle" font-size="11" font-weight="500" fill="#6b6b7e">17</text>
+          <path d="M10,212 L10,217 L87.5,217 L87.5,212" fill="none" stroke="#a8a8b8" stroke-width="1"/>
+          <text x="48.75" y="233" text-anchor="middle" font-size="11" fill="#6b6b7e">基礎</text>
+          <path d="M93,212 L93,217 L544,217 L544,212" fill="none" stroke="#a8a8b8" stroke-width="1"/>
+          <text x="318.5" y="233" text-anchor="middle" font-size="11" fill="#6b6b7e">演進：階段 0–5</text>
+          <path d="M549.5,212 L549.5,217 L585.5,217 L585.5,212" fill="none" stroke="#a8a8b8" stroke-width="1"/>
+          <text x="567.5" y="233" text-anchor="middle" font-size="11" fill="#6b6b7e">方法</text>
+          <path d="M591,212 L591,217 L710,217 L710,212" fill="none" stroke="#a8a8b8" stroke-width="1"/>
+          <text x="650.5" y="233" text-anchor="middle" font-size="11" fill="#6b6b7e">實戰</text>
+        </g>
+      </svg>
+      <div class="diagram-caption">圖 11.0 — 演進全景圖：本堂位於階段 5「深度拆分」（primer：Users+++++）</div>
+    </div>
+    <p><strong>本堂瓶頸</strong>：部分資料（session、按讚數、點擊紀錄）讀寫量極高、結構簡單，不需要 join 與 transaction；以關聯式資料庫承載這類資料，成本與 latency 都偏高。</p>
+
+    <section id="acid-base">
+      <span class="section-eyebrow">01 — ACID 與 BASE</span>
+      <h2>ACID 與 BASE</h2>
+      <p><a class="inline-link" href="system_design_10_sharding.html">Lesson 10</a> 以 federation、sharding 等模式擴展 SQL 資料庫。primer 在演進主線的最後一個階段另外提出一個方向：把<strong>合適的資料</strong>移到 NoSQL 資料庫（如 Amazon DynamoDB），以應付極高的讀寫量。要判斷哪些資料「合適」，需要先理解關聯式資料庫與 NoSQL 各自保證什麼。</p>
+
+      <h3>關聯式資料庫：ACID</h3>
+      <p>關聯式資料庫以 table 組織資料，並以 transaction 保證 ACID 四項性質：</p>
+
+      <table>
+        <thead>
+          <tr><th>性質</th><th>定義</th><th>example-app 的例子</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><strong>Atomicity</strong></td><td>transaction 內的操作全部完成，或全部不做</td><td>發文時「寫入貼文」與「作者的貼文數加 1」必須同時成功</td></tr>
+          <tr><td><strong>Consistency</strong></td><td>transaction 讓資料庫從一個有效狀態進入另一個有效狀態</td><td>違反 constraint 的寫入（例如作者不存在）會被拒絕</td></tr>
+          <tr><td><strong>Isolation</strong></td><td>多個 transaction 並行執行的結果，與依序執行相同</td><td>兩位使用者同時按讚，計數不會互相覆蓋</td></tr>
+          <tr><td><strong>Durability</strong></td><td>transaction 一旦 commit，結果即永久保存</td><td>commit 之後即使資料庫當機，貼文也不會消失</td></tr>
+        </tbody>
+      </table>
+
+      <h3>NoSQL：BASE</h3>
+      <p>NoSQL 是 key-value store、document store、wide column store 與 graph database 的統稱。資料多為反正規化，join 通常在 application 程式中完成；多數 NoSQL 不支援完整的 ACID transaction，傾向採用 eventual consistency。描述 NoSQL 的特性時常用 BASE；對照 <a class="inline-link" href="system_design_07_replication.html">Lesson 07</a> 的 CAP theorem，BASE 選擇 availability 優先於 consistency：</p>
+      <ul>
+        <li><strong>Basically available</strong>：系統保證可用。</li>
+        <li><strong>Soft state</strong>：即使沒有新的輸入，系統的狀態也可能隨時間改變（例如副本仍在同步）。</li>
+        <li><strong>Eventual consistency</strong>：在一段時間內沒有新的輸入時，系統最終會達到一致。</li>
+      </ul>
+
+      <table>
+        <thead>
+          <tr><th>面向</th><th>ACID（關聯式資料庫）</th><th>BASE（多數 NoSQL）</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>優先保證</td><td>資料正確與一致</td><td>可用性</td></tr>
+          <tr><td>Transaction</td><td>完整支援</td><td>多數不支援完整的 ACID transaction</td></tr>
+          <tr><td>一致性</td><td>strong consistency</td><td>eventual consistency</td></tr>
+          <tr><td>Join</td><td>由資料庫執行</td><td>資料反正規化，join 由 application 執行</td></tr>
+        </tbody>
+      </table>
+
+      <div class="callout callout-warn">
+        <div class="callout-icon">!</div>
+        <div class="callout-body">
+          <strong>ACID 的 C 與 CAP 的 C 不是同一件事</strong>
+          ACID 的 consistency 指 transaction 不會讓資料違反 constraint 等規則；CAP 的 consistency（Lesson 07）指每次讀取都能取得最新的寫入。兩者名稱相同、意義不同，討論時應說明指的是哪一個。
+        </div>
+      </div>
+    </section>
+
+    <section id="nosql-types">
+      <span class="section-eyebrow">02 — 四種 NoSQL</span>
+      <h2>Key-value、document、wide column、graph</h2>
+      <p>四種 NoSQL 的差異在於資料模型：資料以什麼形狀儲存，決定了能以什麼方式查詢。primer 以「抽象模型」概括每一種：</p>
+
+      <table>
+        <thead>
+          <tr><th>類型</th><th>抽象模型</th><th>特性</th><th>典型用途</th><th>產品例</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><strong>Key-value</strong></td><td>hash table</td><td>讀寫通常為 O(1)；操作種類有限</td><td>cache、session、計數器等快速變動的簡單資料</td><td>Redis、Memcached</td></tr>
+          <tr><td><strong>Document</strong></td><td>以 document 為 value 的 key-value</td><td>可依 document 中的欄位查詢；欄位可各不相同</td><td>偶爾變動、結構彈性的資料</td><td>MongoDB、CouchDB、DynamoDB</td></tr>
+          <tr><td><strong>Wide column</strong></td><td>巢狀 map</td><td>依 row key 存取；key 依字典序排列；高可用、高擴展</td><td>超大的資料集</td><td>Bigtable、HBase、Cassandra</td></tr>
+          <tr><td><strong>Graph</strong></td><td>graph</td><td>node 為紀錄、arc 為關係</td><td>多對多的複雜關係，如社群網路</td><td>Neo4j、FlockDB</td></tr>
+        </tbody>
+      </table>
+
+      <div class="diagram">
+        <svg viewBox="0 0 720 300" xmlns="http://www.w3.org/2000/svg" aria-label="四種 NoSQL 的資料模型：key-value 以 key 對應 value；document 以 JSON 文件為 value 且欄位可不同；wide column 以 row key 加上多個帶 timestamp 的 column；graph 以 node 與關係表示資料">
+          <defs>
+            <marker id="f11-1-arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+              <path d="M0,0 L10,5 L0,10 Z" fill="#a8a8b8"/>
+            </marker>
+            <marker id="f11-1-arrP" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+              <path d="M0,0 L10,5 L0,10 Z" fill="#7c3aed"/>
+            </marker>
+          </defs>
+          <g font-family="JetBrains Mono, monospace" font-size="12">
+            <!-- Key-value -->
+            <rect x="8" y="14" width="170" height="272" rx="10" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.5"/>
+            <text x="93" y="40" text-anchor="middle" font-size="13" font-weight="700" fill="#0a0a0f">Key-value</text>
+            <text x="93" y="58" text-anchor="middle" font-size="10.5" fill="#6b6b7e">抽象：hash table</text>
+            <line x1="20" y1="70" x2="166" y2="70" stroke="#d4d3cc" stroke-width="1"/>
+            <rect x="18" y="86" width="84" height="26" rx="5" fill="#ede9fe" stroke="#7c3aed" stroke-width="1"/>
+            <text x="60" y="103" text-anchor="middle" font-size="10" fill="#4c1d95">user:1001</text>
+            <line x1="104" y1="99" x2="117" y2="99" stroke="#a8a8b8" stroke-width="1.2" marker-end="url(#f11-1-arr)"/>
+            <rect x="120" y="86" width="50" height="26" rx="5" fill="#ffffff" stroke="#d4d3cc" stroke-width="1"/>
+            <text x="145" y="103" text-anchor="middle" font-size="10" fill="#0a0a0f">Alice</text>
+            <rect x="18" y="122" width="84" height="26" rx="5" fill="#ede9fe" stroke="#7c3aed" stroke-width="1"/>
+            <text x="60" y="139" text-anchor="middle" font-size="10" fill="#4c1d95">likes:42</text>
+            <line x1="104" y1="135" x2="117" y2="135" stroke="#a8a8b8" stroke-width="1.2" marker-end="url(#f11-1-arr)"/>
+            <rect x="120" y="122" width="50" height="26" rx="5" fill="#ffffff" stroke="#d4d3cc" stroke-width="1"/>
+            <text x="145" y="139" text-anchor="middle" font-size="10" fill="#0a0a0f">128</text>
+            <rect x="18" y="158" width="84" height="26" rx="5" fill="#ede9fe" stroke="#7c3aed" stroke-width="1"/>
+            <text x="60" y="175" text-anchor="middle" font-size="10" fill="#4c1d95">session:8f2a</text>
+            <line x1="104" y1="171" x2="117" y2="171" stroke="#a8a8b8" stroke-width="1.2" marker-end="url(#f11-1-arr)"/>
+            <rect x="120" y="158" width="50" height="26" rx="5" fill="#ffffff" stroke="#d4d3cc" stroke-width="1"/>
+            <text x="145" y="175" text-anchor="middle" font-size="10" fill="#0a0a0f">{…}</text>
+            <rect x="18" y="194" width="84" height="26" rx="5" fill="#ede9fe" stroke="#7c3aed" stroke-width="1"/>
+            <text x="60" y="211" text-anchor="middle" font-size="10" fill="#4c1d95">rank:2026</text>
+            <line x1="104" y1="207" x2="117" y2="207" stroke="#a8a8b8" stroke-width="1.2" marker-end="url(#f11-1-arr)"/>
+            <rect x="120" y="194" width="50" height="26" rx="5" fill="#ffffff" stroke="#d4d3cc" stroke-width="1"/>
+            <text x="145" y="211" text-anchor="middle" font-size="10" fill="#0a0a0f">[…]</text>
+            <text x="93" y="258" text-anchor="middle" font-size="10.5" fill="#6b6b7e">以 key 直接存取</text>
+            <text x="93" y="276" text-anchor="middle" font-size="10.5" fill="#6b6b7e">讀寫通常為 O(1)</text>
+
+            <!-- Document -->
+            <rect x="186" y="14" width="170" height="272" rx="10" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.5"/>
+            <text x="271" y="40" text-anchor="middle" font-size="13" font-weight="700" fill="#0a0a0f">Document</text>
+            <text x="271" y="58" text-anchor="middle" font-size="10.5" fill="#6b6b7e">抽象：文件為 value</text>
+            <line x1="198" y1="70" x2="344" y2="70" stroke="#d4d3cc" stroke-width="1"/>
+            <rect x="196" y="82" width="150" height="108" rx="8" fill="#ffffff" stroke="#7c3aed" stroke-width="1"/>
+            <text x="206" y="100" font-size="10" fill="#4c1d95">{</text>
+            <text x="206" y="116" font-size="10" fill="#0a0a0f">  "post_id": 42,</text>
+            <text x="206" y="132" font-size="10" fill="#0a0a0f">  "author": "Alice",</text>
+            <text x="206" y="148" font-size="10" fill="#0a0a0f">  "tags": ["cat",</text>
+            <text x="206" y="164" font-size="10" fill="#0a0a0f">           "sea"]</text>
+            <text x="206" y="180" font-size="10" fill="#4c1d95">}</text>
+            <rect x="196" y="198" width="150" height="44" rx="8" fill="#ffffff" stroke="#7c3aed" stroke-width="1"/>
+            <text x="206" y="216" font-size="10" fill="#0a0a0f">{ "post_id": 43,</text>
+            <text x="206" y="232" font-size="10" fill="#0a0a0f">  "city": "Taipei" }</text>
+            <text x="271" y="258" text-anchor="middle" font-size="10.5" fill="#6b6b7e">欄位可各不相同</text>
+            <text x="271" y="276" text-anchor="middle" font-size="10.5" fill="#6b6b7e">可依欄位內容查詢</text>
+
+            <!-- Wide column -->
+            <rect x="364" y="14" width="170" height="272" rx="10" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.5"/>
+            <text x="449" y="40" text-anchor="middle" font-size="13" font-weight="700" fill="#0a0a0f">Wide column</text>
+            <text x="449" y="58" text-anchor="middle" font-size="10.5" fill="#6b6b7e">抽象：巢狀 map</text>
+            <line x1="376" y1="70" x2="522" y2="70" stroke="#d4d3cc" stroke-width="1"/>
+            <rect x="374" y="80" width="150" height="24" rx="5" fill="#ede9fe" stroke="#7c3aed" stroke-width="1"/>
+            <text x="449" y="96" text-anchor="middle" font-size="10" fill="#4c1d95">row key: user:1001</text>
+            <rect x="374" y="108" width="48" height="46" rx="5" fill="#ffffff" stroke="#d4d3cc" stroke-width="1"/>
+            <text x="398" y="122" text-anchor="middle" font-size="9.5" fill="#6b6b7e">name</text>
+            <text x="398" y="137" text-anchor="middle" font-size="10" fill="#0a0a0f">Alice</text>
+            <text x="398" y="150" text-anchor="middle" font-size="9" fill="#a8a8b8">@t3</text>
+            <rect x="425" y="108" width="48" height="46" rx="5" fill="#ffffff" stroke="#d4d3cc" stroke-width="1"/>
+            <text x="449" y="122" text-anchor="middle" font-size="9.5" fill="#6b6b7e">city</text>
+            <text x="449" y="137" text-anchor="middle" font-size="10" fill="#0a0a0f">Taipei</text>
+            <text x="449" y="150" text-anchor="middle" font-size="9" fill="#a8a8b8">@t1</text>
+            <rect x="476" y="108" width="48" height="46" rx="5" fill="#ffffff" stroke="#d4d3cc" stroke-width="1"/>
+            <text x="500" y="122" text-anchor="middle" font-size="9.5" fill="#6b6b7e">plan</text>
+            <text x="500" y="137" text-anchor="middle" font-size="10" fill="#0a0a0f">pro</text>
+            <text x="500" y="150" text-anchor="middle" font-size="9" fill="#a8a8b8">@t2</text>
+            <rect x="374" y="166" width="150" height="24" rx="5" fill="#ede9fe" stroke="#7c3aed" stroke-width="1"/>
+            <text x="449" y="182" text-anchor="middle" font-size="10" fill="#4c1d95">row key: user:1002</text>
+            <rect x="374" y="194" width="48" height="46" rx="5" fill="#ffffff" stroke="#d4d3cc" stroke-width="1"/>
+            <text x="398" y="208" text-anchor="middle" font-size="9.5" fill="#6b6b7e">name</text>
+            <text x="398" y="223" text-anchor="middle" font-size="10" fill="#0a0a0f">Bob</text>
+            <text x="398" y="236" text-anchor="middle" font-size="9" fill="#a8a8b8">@t5</text>
+            <text x="449" y="258" text-anchor="middle" font-size="10.5" fill="#6b6b7e">依 row key 取一段範圍</text>
+            <text x="449" y="276" text-anchor="middle" font-size="10.5" fill="#6b6b7e">每個值帶 timestamp</text>
+
+            <!-- Graph -->
+            <rect x="542" y="14" width="170" height="272" rx="10" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.5"/>
+            <text x="627" y="40" text-anchor="middle" font-size="13" font-weight="700" fill="#0a0a0f">Graph</text>
+            <text x="627" y="58" text-anchor="middle" font-size="10.5" fill="#6b6b7e">抽象：graph</text>
+            <line x1="554" y1="70" x2="700" y2="70" stroke="#d4d3cc" stroke-width="1"/>
+            <line x1="607" y1="118" x2="645" y2="118" stroke="#7c3aed" stroke-width="1.4" marker-end="url(#f11-1-arrP)"/>
+            <text x="627" y="108" text-anchor="middle" font-size="9.5" fill="#4c1d95">follows</text>
+            <line x1="595.4" y1="137.4" x2="615.6" y2="174.9" stroke="#7c3aed" stroke-width="1.4" marker-end="url(#f11-1-arrP)"/>
+            <line x1="659.4" y1="137.3" x2="638.6" y2="175" stroke="#7c3aed" stroke-width="1.4" marker-end="url(#f11-1-arrP)"/>
+            <circle cx="585" cy="118" r="22" fill="#7c3aed"/>
+            <text x="585" y="122" text-anchor="middle" font-size="10" font-weight="700" fill="#ffffff">Alice</text>
+            <circle cx="670" cy="118" r="22" fill="#7c3aed"/>
+            <text x="670" y="122" text-anchor="middle" font-size="10" font-weight="700" fill="#ffffff">Bob</text>
+            <circle cx="627" cy="196" r="22" fill="#7c3aed"/>
+            <text x="627" y="200" text-anchor="middle" font-size="10" font-weight="700" fill="#ffffff">Carol</text>
+            <text x="627" y="258" text-anchor="middle" font-size="10.5" fill="#6b6b7e">node = 一筆紀錄</text>
+            <text x="627" y="276" text-anchor="middle" font-size="10.5" fill="#6b6b7e">arc = 兩者的關係</text>
+          </g>
+        </svg>
+        <div class="diagram-caption">圖 11.1 — 四種 NoSQL 的資料模型</div>
+      </div>
+
+      <h3>Key-value store</h3>
+      <p>抽象模型是 hash table。讀寫通常為 O(1)，常以 memory 或 SSD 承載；部分實作依字典序維護 key，能有效率地取出一段範圍內的 key，也可以為 value 附帶 metadata。Key-value store 效能高，常用於簡單的資料模型或快速變動的資料，例如 in-memory cache layer。代價是提供的操作有限，需要額外操作時，複雜度會轉移到 application 層。Key-value store 也是 document store 與部分 graph database 的基礎。Redis 的資料結構與用法，詳見 <a class="inline-link" href="../redis/redis_01_intro.html">Redis 01｜Redis 是資料結構服務</a>。</p>
+
+      <h3>Document store</h3>
+      <p>抽象模型是「以 document 為 value 的 key-value store」。一份 document（JSON、XML、binary 等格式）存放單一物件的全部資訊，資料庫提供 API 或 query language，可依 document 的內部結構查詢。依實作不同，document 以 collection、tag、metadata 或目錄組織；同一組 document 的欄位可以完全不同：</p>
+
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-block-lang">documents</span>
+          <button class="code-copy-btn" type="button">複製</button>
+        </div>
+<pre><code><span class="tk-cm">// posts collection：同一組 document 的欄位可以不同</span>
+{ <span class="tk-st">"post_id"</span>: <span class="tk-num">42</span>, <span class="tk-st">"author"</span>: <span class="tk-st">"Alice"</span>, <span class="tk-st">"tags"</span>: [<span class="tk-st">"cat"</span>, <span class="tk-st">"sea"</span>] }
+{ <span class="tk-st">"post_id"</span>: <span class="tk-num">43</span>, <span class="tk-st">"author"</span>: <span class="tk-st">"Bob"</span>, <span class="tk-st">"city"</span>: <span class="tk-st">"Taipei"</span> }</code></pre>
+      </div>
+
+      <p>MongoDB、CouchDB 提供類似 SQL 的語言執行複雜查詢；DynamoDB 同時支援 key-value 與 document。許多 key-value store 也能處理 value 的 metadata，兩者的界線並不明確。Document store 彈性高，適合偶爾變動的資料。</p>
+
+      <h3>Wide column store</h3>
+      <p>抽象模型是巢狀 map：<code>ColumnFamily&lt;RowKey, Columns&lt;ColKey, Value, Timestamp&gt;&gt;</code>。基本單位是 column（name／value pair）；column 可歸為 column family（類似 SQL 的 table），super column family 再將 column family 分組。每個 column 都能透過 row key 獨立存取，相同 row key 的 columns 構成一個 row；每個 value 帶有 timestamp，用於版本控制與衝突處理。</p>
+      <p>Google 的 Bigtable 是第一個 wide column store，影響了 Hadoop 生態系常用的 HBase，以及源自 Facebook 的 Cassandra。這類資料庫依字典序維護 key，能有效率地取出指定範圍的 key；具備高可用與高擴展性，常用於超大的資料集。Cassandra 的定位與使用時機，詳見 <a class="inline-link" href="../cassandra/cassandra_01_intro.html">Cassandra 01｜Cassandra 是什麼、何時用</a>。</p>
+
+      <h3>Graph database</h3>
+      <p>抽象模型是 graph：每個 node 是一筆紀錄，每條 arc 是兩個 node 之間的關係。Graph database 針對大量 foreign key 或多對多關係最佳化，在社群網路這類關係複雜的資料模型上效能出色。primer 也提醒：graph database 相對較新、尚未普及，開發工具與資源較少，且許多產品只能透過 REST API 存取。代表產品有 Neo4j、FlockDB。</p>
+    </section>
+
+    <section id="sql-or-nosql">
+      <span class="section-eyebrow">03 — 選型</span>
+      <h2>SQL 還是 NoSQL</h2>
+      <p>primer 分別整理了選擇 SQL 與選擇 NoSQL 的理由。兩份清單可以依同一組面向對照閱讀，「—」代表該面向不是此方的選擇理由：</p>
+
+      <table>
+        <thead>
+          <tr><th>面向</th><th>傾向 SQL</th><th>傾向 NoSQL</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>資料結構</td><td>結構化資料</td><td>半結構化資料</td></tr>
+          <tr><td>Schema</td><td>嚴格的 schema</td><td>動態或彈性的 schema</td></tr>
+          <tr><td>資料關係</td><td>關聯式資料，需要複雜的 join</td><td>非關聯式資料，不需要複雜的 join</td></tr>
+          <tr><td>Transaction</td><td>需要 transaction</td><td>—</td></tr>
+          <tr><td>資料量</td><td>—</td><td>需要儲存數 TB 甚至 PB</td></tr>
+          <tr><td>工作負載</td><td>以 index 查詢快速</td><td>資料密集，需要極高的 IOPS throughput</td></tr>
+          <tr><td>擴展</td><td>擴展模式明確（Lesson 07、10）</td><td>—</td></tr>
+          <tr><td>生態</td><td>較成熟：開發者、社群、程式碼、工具</td><td>—</td></tr>
+        </tbody>
+      </table>
+
+      <p>primer 也列出特別適合 NoSQL 的資料類型：</p>
+      <ul>
+        <li>快速湧入的 clickstream 與 log 資料</li>
+        <li>排行榜或計分資料</li>
+        <li>暫存資料，例如購物車</li>
+        <li>存取極頻繁的熱門（hot）table</li>
+        <li>metadata 與 lookup table</li>
+      </ul>
+      <p>這些資料的共同點是：結構簡單、多以單一 key 存取、不需要跨 table 的 join 與 transaction，而讀寫量或資料量很大。反過來說，需要 transaction、constraint 與複雜查詢的資料，仍是關聯式資料庫的強項。</p>
+    </section>
+
+    <section id="apply">
+      <span class="section-eyebrow">04 — 套用到 example-app</span>
+      <h2>example-app 的資料放在哪裡</h2>
+      <p>primer 在演進主線的起點就寫下原則：「Start with SQL, consider NoSQL」。需求中存在關聯式資料，因此從單機上的 MySQL 開始；直到階段 5，才把合適的資料移往 NoSQL。依前一節的選型依據，example-app 的資料可以這樣分配：</p>
+
+      <table>
+        <thead>
+          <tr><th>資料</th><th>特性</th><th>存放選擇</th><th>對應的選型理由</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>帳號、個人資料</td><td>結構化；註冊時帳號必須唯一，需要 constraint 與 transaction</td><td>SQL（users DB）</td><td>結構化資料、transaction</td></tr>
+          <tr><td>貼文 metadata</td><td>結構化；依作者與時間查詢</td><td>SQL（posts DB，依 user_id sharding）</td><td>關聯式資料、以 index 查詢快</td></tr>
+          <tr><td>follower 關係</td><td>多對多；查詢某人的 follower 清單</td><td>SQL 關聯表；多層關係查詢頻繁時評估 graph database</td><td>關聯式資料；graph 擅長多對多</td></tr>
+          <tr><td>session</td><td>依 session ID 存取；生命週期短；讀寫頻繁</td><td>key-value（memory cache）</td><td>暫存資料、熱門資料</td></tr>
+          <tr><td>按讚數</td><td>單一數值；變動頻繁；不需要 join</td><td>key-value（計數器）</td><td>快速變動的簡單資料、計分資料</td></tr>
+          <tr><td>點擊紀錄</td><td>大量持續寫入；依使用者與時間範圍查詢；累積量以 TB 計</td><td>wide column</td><td>clickstream 與 log、資料量大</td></tr>
+          <tr><td>照片</td><td>大型二進位檔案</td><td>object storage（Lesson 04）</td><td>避免在資料庫存放大型 BLOB（Lesson 10）</td></tr>
+        </tbody>
+      </table>
+
+      <div class="diagram">
+        <svg viewBox="0 0 720 280" xmlns="http://www.w3.org/2000/svg" aria-label="example-app 的資料分佈：application server 依資料特性分別存取 SQL、key-value、wide column 與 object storage 四種儲存">
+          <defs>
+            <marker id="f11-2-arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto">
+              <path d="M0,0 L10,5 L0,10 Z" fill="#7c3aed"/>
+            </marker>
+          </defs>
+          <g font-family="JetBrains Mono, monospace" font-size="12">
+            <rect x="24" y="105" width="180" height="70" rx="10" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.5"/>
+            <text x="114" y="135" text-anchor="middle" font-weight="700" fill="#4c1d95">Application Server</text>
+            <text x="114" y="156" text-anchor="middle" font-size="11" fill="#6b6b7e">依資料特性選擇儲存</text>
+
+            <line x1="204" y1="140" x2="396" y2="45" stroke="#7c3aed" stroke-width="1.5" marker-end="url(#f11-2-arr)"/>
+            <line x1="204" y1="140" x2="396" y2="110" stroke="#7c3aed" stroke-width="1.5" marker-end="url(#f11-2-arr)"/>
+            <line x1="204" y1="140" x2="396" y2="175" stroke="#7c3aed" stroke-width="1.5" marker-end="url(#f11-2-arr)"/>
+            <line x1="204" y1="140" x2="396" y2="240" stroke="#7c3aed" stroke-width="1.5" marker-end="url(#f11-2-arr)"/>
+
+            <rect x="400" y="20" width="296" height="50" rx="10" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.5"/>
+            <text x="416" y="41" font-weight="700" fill="#0a0a0f">SQL（users／posts DB）</text>
+            <text x="684" y="41" text-anchor="end" font-size="10" fill="#6b6b7e">Lesson 10</text>
+            <text x="416" y="60" font-size="11" fill="#6b6b7e">帳號、個人資料、貼文 metadata、follower</text>
+
+            <rect x="400" y="85" width="296" height="50" rx="10" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.5"/>
+            <text x="416" y="106" font-weight="700" fill="#0a0a0f">Key-value（memory cache）</text>
+            <text x="684" y="106" text-anchor="end" font-size="10" fill="#6b6b7e">Lesson 08</text>
+            <text x="416" y="125" font-size="11" fill="#6b6b7e">session、按讚數</text>
+
+            <rect x="400" y="150" width="296" height="50" rx="10" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.5"/>
+            <text x="416" y="171" font-weight="700" fill="#4c1d95">Wide column</text>
+            <text x="684" y="171" text-anchor="end" font-size="10" fill="#7c3aed">本堂</text>
+            <text x="416" y="190" font-size="11" fill="#6b6b7e">點擊紀錄（clickstream）</text>
+
+            <rect x="400" y="215" width="296" height="50" rx="10" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1.5"/>
+            <text x="416" y="236" font-weight="700" fill="#0a0a0f">Object storage</text>
+            <text x="684" y="236" text-anchor="end" font-size="10" fill="#6b6b7e">Lesson 04</text>
+            <text x="416" y="255" font-size="11" fill="#6b6b7e">照片</text>
+          </g>
+        </svg>
+        <div class="diagram-caption">圖 11.2 — example-app 依資料特性選用不同的儲存方式</div>
+      </div>
+
+      <p>同一個系統依資料特性選用多種儲存方式，是大規模服務的常態。代價是需要維運的資料庫種類增加，資料也分散在多處，跨儲存的資料一致性需要額外處理。</p>
+
+      <div class="callout callout-tip">
+        <div class="callout-icon">i</div>
+        <div class="callout-body">
+          <strong>預設從 SQL 開始，有明確理由再引入 NoSQL</strong>
+          關聯式資料庫的擴展模式成熟，工具與社群也最完整。引入 NoSQL 的理由應該具體，例如「按讚數變動頻繁且不需要 transaction」「點擊紀錄持續快速寫入、累積量以 TB 計」，而不是「NoSQL 比較快」。
+        </div>
+      </div>
+
+      <p>資料的去處確定之後，下一個瓶頸出現在 request 本身：上傳照片時，server 在同一個 request 內產生縮圖、更新資料庫，使用者必須等待數秒。<a class="inline-link" href="system_design_12_async.html">Lesson 12</a> 說明如何把這類慢工作移出 request。</p>
+    </section>
+
+    <nav class="lesson-nav" aria-label="上一課/下一課">
+      <a class="lesson-nav-card lesson-nav-prev" href="system_design_10_sharding.html">
+        <div class="lesson-nav-eyebrow">← 上一課</div>
+        <div class="lesson-nav-title">Lesson 10 · Sharding 與 Federation</div>
+      </a>
+      <a class="lesson-nav-card lesson-nav-next" href="system_design_12_async.html">
+        <div class="lesson-nav-eyebrow">下一課 →</div>
+        <div class="lesson-nav-title">Lesson 12 · 非同步與流量控制</div>
+      </a>
+    </nav>
+
+  </article>
+
+  <aside class="lesson-aside">
+    <div class="aside-card">
+      <div class="aside-title">17 堂課程系列 <span class="progress-pill">11 / 17</span></div>
+      <ul class="course-nav">
+        <li><a class="course-nav-item" href="system_design_01_overview.html"><span class="course-nav-num">01</span><span>全景與學習路徑</span></a></li>
+        <li><a class="course-nav-item" href="system_design_02_metrics.html"><span class="course-nav-num">02</span><span>衡量系統與瓶頸</span></a></li>
+        <li><a class="course-nav-item" href="system_design_03_single_server.html"><span class="course-nav-num">03</span><span>單機起步：DNS</span></a></li>
+        <li><a class="course-nav-item" href="system_design_04_first_split.html"><span class="course-nav-num">04</span><span>第一次拆分</span></a></li>
+        <li><a class="course-nav-item" href="system_design_05_load_balancer.html"><span class="course-nav-num">05</span><span>Load Balancer</span></a></li>
+        <li><a class="course-nav-item" href="system_design_06_availability.html"><span class="course-nav-num">06</span><span>Fail-over 與可用性</span></a></li>
+        <li><a class="course-nav-item" href="system_design_07_replication.html"><span class="course-nav-num">07</span><span>Replication 與一致性</span></a></li>
+        <li><a class="course-nav-item" href="system_design_08_cache.html"><span class="course-nav-num">08</span><span>Cache</span></a></li>
+        <li><a class="course-nav-item" href="system_design_09_autoscaling_observability.html"><span class="course-nav-num">09</span><span>Autoscaling 與 Observability</span></a></li>
+        <li><a class="course-nav-item" href="system_design_10_sharding.html"><span class="course-nav-num">10</span><span>Sharding 與 Federation</span></a></li>
+        <li><a class="course-nav-item current" href="system_design_11_nosql.html"><span class="course-nav-num">11</span><span>NoSQL 與選型</span></a></li>
+        <li><a class="course-nav-item" href="system_design_12_async.html"><span class="course-nav-num">12</span><span>非同步與流量控制</span></a></li>
+        <li><a class="course-nav-item" href="system_design_13_services_communication.html"><span class="course-nav-num">13</span><span>服務拆分與通訊</span></a></li>
+        <li><a class="course-nav-item" href="system_design_14_design_method.html"><span class="course-nav-num">14</span><span>四步驟與容量估算</span></a></li>
+        <li><a class="course-nav-item" href="system_design_15_case_pastebin.html"><span class="course-nav-num">15</span><span>案例：Pastebin</span></a></li>
+        <li><a class="course-nav-item" href="system_design_16_case_twitter.html"><span class="course-nav-num">16</span><span>案例：Twitter</span></a></li>
+        <li><a class="course-nav-item" href="system_design_17_case_web_crawler.html"><span class="course-nav-num">17</span><span>案例：Web Crawler</span></a></li>
+      </ul>
+    </div>
+  </aside>
+</main>
+
+<footer class="lesson-footer">
+  Jason 的系統設計課程系列 · Lesson 11<br>
+  內容改編自 <a class="inline-link" href="https://github.com/donnemartin/system-design-primer" target="_blank" rel="noopener">The System Design Primer</a>（Donne Martin，<a class="inline-link" href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>），已依本系列主線重新編排並改寫
+</footer>
+
+<script src="../_shared.js"></script>
+</body>
+</html>
