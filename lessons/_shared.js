@@ -1,10 +1,15 @@
 /* ============================================================
  * Open Source Contribution Course Series — Shared JS
  * 純原生 JS，無依賴
- * 提供：reading progress / TOC scrollspy / code copy
+ * 提供：reading progress / TOC scrollspy / code copy / 複習面板
+ * 複習面板（review/js/panel.js）在頁面有 .lesson-article > section[id] 時才動態載入，
+ * 載入失敗（例如以 file:// 開啟）時靜默略過，不影響文章閱讀。
  * ============================================================ */
 (function () {
   'use strict';
+
+  // 動態 import 的相對路徑要以本檔網址為基準，必須在腳本執行當下記下。
+  const scriptSrc = document.currentScript && document.currentScript.src;
 
   const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -104,6 +109,16 @@
     });
   }
 
+  /* ─────────── 複習面板 ─────────── */
+  function initReviewPanel() {
+    if (!scriptSrc || !document.querySelector('.lesson-article > section[id]')) return;
+    try {
+      import(new URL('../review/js/panel.js', scriptSrc).href)
+        .then((mod) => mod.start())
+        .catch(() => {});
+    } catch (_) {}
+  }
+
   /* ─────────── Boot ─────────── */
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', boot);
@@ -114,5 +129,6 @@
     initReadingProgress();
     initTocScrollspy();
     initCodeCopy();
+    initReviewPanel();
   }
 })();

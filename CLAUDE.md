@@ -121,3 +121,15 @@
 - index.html 用獨立的 sidebar card + 獨立 JS 陣列註冊新系列
 
 詳見既有結構：`lessons/opensource/`、`lessons/devops/`、`lessons/grpc/`、`lessons/redis/`、`lessons/cassandra/`。
+
+---
+
+## 5. 複習系統
+
+網站內建間隔重複複習：文章頁右下角的面板、`review/` 的複習中心、首頁的今日複習區塊。評分紀錄存在讀者瀏覽器的 localStorage，靠**小節的 id** 對應原文，因此修改課程時要注意：
+
+- **已上線的 `<section id="…">` 不要改名**，CSES 題目的 `id="p<題號>"` 也是。檔名的編號可以改，其餘部分不行（`system_design_02_metrics.html` 的 `metrics` 是 id 的一部分）。改名後既有紀錄會對不上原文。
+- 新增、刪除小節，或修改標題、首頁的課程清單後，執行 `npm run review:build` 更新 `review/catalog.json` 並一起提交。輸出若列出「消失」的單位，先確認是否真的要移除。
+- 沒有可回想內容的小節（課程地圖、來源標示、設定快照、系列總結）加進 `review/js/units.js` 的 `SKIPPED`。
+- 自我檢測問題放在 `review/questions/<系列 id>.json`，每節 2–3 題開放式問題，答案必須出自該節原文，問題要能脫離前後文單獨閱讀。參考 `system-design.json`；新增檔案後也要執行 `npm run review:build`。
+- 修改 `review/js/` 後執行 `npm test`。

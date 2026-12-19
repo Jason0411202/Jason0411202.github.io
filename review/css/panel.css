@@ -1,0 +1,213 @@
+/* ============================================================
+ * 複習系統 — 文章頁浮動面板
+ * 啟動按鈕（.rv-pn-launcher）與面板（.rv-pn）。只用 rv-pn 開頭的 class，不碰文章的既有元素。
+ * 評分列、按鈕、分數標籤等共用元件來自 review.css。
+ * ============================================================ */
+
+.rv-pn-launcher,
+.rv-pn,
+.rv-pn * { box-sizing: border-box; }
+
+.rv-pn-launcher[hidden],
+.rv-pn[hidden],
+.rv-pn [hidden] { display: none !important; }
+
+/* ─────────── 啟動按鈕 ─────────── */
+.rv-pn-launcher {
+  position: fixed;
+  right: 20px;
+  bottom: 24px;
+  z-index: 300;
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--ink);
+  color: var(--white);
+  box-shadow: var(--shadow-lg);
+  cursor: pointer;
+  transition: background 0.15s, transform 0.15s;
+}
+.rv-pn-launcher:hover { background: var(--ink3); }
+.rv-pn-launcher:active { transform: scale(0.96); }
+.rv-pn-launcher:focus-visible { outline: 2px solid var(--ecc); outline-offset: 3px; }
+.rv-pn-launcher-icon { display: grid; place-items: center; }
+.rv-pn-launcher .rv-icon { width: 22px; height: 22px; }
+.rv-pn-dot {
+  position: absolute;
+  top: 1px;
+  right: 1px;
+  width: 12px;
+  height: 12px;
+  border: 2px solid var(--white);
+  border-radius: 50%;
+  background: var(--rv-s4);
+}
+.rv-pn-dot[data-state="due"] { background: var(--rv-due); }
+
+/* ─────────── 面板 ─────────── */
+.rv-pn {
+  position: fixed;
+  right: 20px;
+  bottom: 84px;
+  z-index: 300;
+  display: flex;
+  flex-direction: column;
+  width: 336px;
+  max-height: min(640px, calc(100vh - 110px));
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: var(--white);
+  color: var(--ink);
+  box-shadow: var(--shadow-lg);
+  font-family: var(--sans);
+  font-size: 13px;
+  line-height: 1.6;
+  overflow: hidden;
+}
+@supports (height: 100dvh) {
+  .rv-pn { max-height: min(640px, calc(100dvh - 110px)); }
+}
+
+.rv-pn-head {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 6px 6px 16px;
+  border-bottom: 1px solid var(--border);
+  cursor: grab;
+  user-select: none;
+  touch-action: none;
+}
+.rv-pn-head.rv-pn-dragging { cursor: grabbing; }
+.rv-pn-brand { font-size: 14px; font-weight: 700; }
+.rv-pn-count { margin-left: auto; font-size: 12px; color: var(--muted); white-space: nowrap; }
+
+.rv-pn-body {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scroll-behavior: auto;
+}
+
+/* 目前單位 */
+.rv-pn-cur { flex: none; padding: 12px 16px 14px; border-bottom: 1px solid var(--border); }
+.rv-pn-pos { font-size: 12px; color: var(--muted); }
+.rv-pn-name {
+  display: -webkit-box;
+  margin-top: 2px;
+  overflow: hidden;
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+.rv-pn-info { margin: 2px 0 12px; font-size: 12px; color: var(--muted); }
+.rv-pn-info.rv-due { color: var(--rv-due); font-weight: 500; }
+.rv-pn-rate .rv-scores { gap: 5px; }
+.rv-pn-rate .rv-score { padding-left: 0; padding-right: 0; }
+.rv-pn-rate .rv-submit {
+  min-height: 38px;
+  padding: 4px 10px;
+  white-space: normal;
+  text-align: center;
+}
+.rv-pn-hint { margin-top: 8px; font-size: 12px; line-height: 1.6; color: var(--muted); }
+.rv-pn-skip {
+  margin-top: 8px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--paper2);
+  color: var(--ink3);
+  font-size: 13px;
+}
+.rv-pn-msg { margin-top: 8px; font-size: 12px; font-weight: 500; color: var(--rv-due); }
+
+/* 送出後的結果 */
+.rv-pn-done { padding: 12px; border: 1px solid var(--border); border-radius: 12px; background: var(--paper); }
+.rv-pn-done-title { display: flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 700; }
+.rv-pn-done-title .rv-icon { width: 16px; height: 16px; color: var(--rv-s4); }
+.rv-pn-done-next { margin-top: 2px; font-size: 13px; color: var(--ink3); }
+.rv-pn-done .rv-note { margin-top: 6px; }
+.rv-pn-done .rv-btn-row { margin-top: 12px; }
+
+/* 清單 */
+.rv-pn-listwrap { display: flex; flex: 1 1 auto; flex-direction: column; min-height: 0; padding: 10px 8px 4px; }
+.rv-pn-listtitle { flex: none; padding: 0 8px 4px; font-size: 12px; font-weight: 500; color: var(--muted); }
+.rv-pn-list {
+  flex: 1 1 auto;
+  min-height: 96px;
+  list-style: none;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scroll-behavior: auto;
+}
+.rv-pn-row {
+  display: grid;
+  grid-template-columns: 2.2em minmax(0, 1fr) 46px;
+  align-items: center;
+  column-gap: 6px;
+  width: 100%;
+  min-height: 34px;
+  padding: 4px 8px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--ink);
+  font-family: var(--sans);
+  font-size: 13px;
+  line-height: 1.5;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.15s;
+}
+.rv-pn-row:hover { background: var(--paper2); }
+.rv-pn-row[aria-current="true"] { background: var(--ecc-light); }
+.rv-pn-row:focus-visible { outline: 2px solid var(--ecc); outline-offset: -2px; }
+.rv-pn-num { font-family: var(--mono); font-size: 12px; color: var(--muted); }
+.rv-pn-ttl { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rv-pn-row[aria-current="true"] .rv-pn-ttl { font-weight: 700; }
+.rv-pn-st { display: flex; align-items: center; min-width: 0; }
+
+/* 頁尾 */
+.rv-pn-foot {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 16px 12px;
+  border-top: 1px solid var(--border);
+}
+.rv-pn-link { font-size: 12.5px; font-weight: 500; color: var(--ink); white-space: nowrap; }
+.rv-pn-link:hover { color: var(--ecc); text-decoration: underline; text-underline-offset: 3px; }
+.rv-pn-link:focus-visible { outline: 2px solid var(--ecc); outline-offset: 2px; border-radius: 4px; }
+
+/* ─────────── 窄螢幕：左右各留 8 px，不可拖曳 ─────────── */
+@media (max-width: 720px) {
+  .rv-pn {
+    left: 8px;
+    right: 8px;
+    bottom: 80px;
+    width: auto;
+    max-height: 60vh;
+  }
+  .rv-pn-head { cursor: default; touch-action: auto; }
+}
+
+@media print {
+  .rv-pn-launcher,
+  .rv-pn { display: none !important; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rv-pn-launcher { transition: none; }
+}
