@@ -5,21 +5,16 @@ import {
   MAX_INTERVAL_DAYS,
   addDays,
   countReviewedToday,
-  countTodayQueue,
   countTrailingGoodStreak,
   dailyRatings,
   getAheadQueue,
   getDueIds,
-  getMistakeQueue,
-  getTodayQueue,
   intervalFor,
   isDue,
   isMistake,
   nextReviewDate,
   nextUpcoming,
-  normalizeCap,
   previewIntervals,
-  remainingCap,
   shuffle
 } from '../../review/js/scheduler.js';
 
@@ -124,11 +119,11 @@ test('isDue: scheduled today or earlier, or a mistake', () => {
 test('regression: a record reviewed today is no longer due (mistakes included)', () => {
   const mistake = { next_review: '2026-04-27', is_mistake: true, ratings: [{ date: TODAY, score: 1 }] };
   assert.equal(isDue(mistake, TODAY), false);
-  assert.deepEqual(getTodayQueue({ a: mistake }, 20, TODAY), []);
+  assert.deepEqual(getDueIds({ a: mistake }, TODAY), []);
   assert.equal(isDue(mistake, '2026-04-27'), true);
 });
 
-test('getTodayQueue: due records and mistakes, without duplicates', () => {
+test('getDueIds: due records and mistakes, without duplicates', () => {
   const records = {
     a: { next_review: TODAY },
     b: { next_review: '2026-04-25' },
@@ -136,30 +131,22 @@ test('getTodayQueue: due records and mistakes, without duplicates', () => {
     d: { next_review: '2026-05-01', is_mistake: true },
     e: { next_review: TODAY, is_mistake: true }
   };
-  const queue = getTodayQueue(records, 20, TODAY);
-  assert.deepEqual([...queue].sort(), ['a', 'b', 'd', 'e']);
-  assert.deepEqual(getTodayQueue({}, 20, TODAY), []);
+  assert.deepEqual([...getDueIds(records, TODAY)].sort(), ['a', 'b', 'd', 'e']);
+  assert.deepEqual(getDueIds({}, TODAY), []);
 });
 
-test('regression: the cap keeps the most urgent records (mistakes, then most overdue)', () => {
+test('getDueIds: mistakes first, then the most overdue, ties by id', () => {
   const records = {};
   for (let i = 0; i < 30; i++) records[`p${String(i).padStart(2, '0')}`] = { next_review: addDays(TODAY, -i) };
   records.mistake = { next_review: addDays(TODAY, 5), is_mistake: true };
+  records.same = { next_review: addDays(TODAY, -29) };
   const due = getDueIds(records, TODAY);
+  assert.equal(due.length, 32);
   assert.equal(due[0], 'mistake');
-  assert.deepEqual(due.slice(1, 4), ['p29', 'p28', 'p27']);
-  for (let seed = 0; seed < 5; seed++) {
-    let s = seed;
-    const random = () => ((s = (s * 9301 + 49297) % 233280) / 233280);
-    const queue = getTodayQueue(records, 10, TODAY, random);
-    assert.equal(queue.length, 10);
-    assert.deepEqual([...queue].sort(), [...due.slice(0, 10)].sort());
-  }
-  assert.equal(countTodayQueue(records, 10, TODAY), 10);
-  assert.equal(countTodayQueue(records, 100, TODAY), 31);
+  assert.deepEqual(due.slice(1, 5), ['p29', 'same', 'p28', 'p27']);
 });
 
-test('the cap is per day: reviews done today use it up, first-time marks do not', () => {
+test('countReviewedToday: reviews done today count, first-time marks do not', () => {
   const records = {};
   for (let i = 0; i < 25; i++) records[`due${i}`] = { next_review: addDays(TODAY, -1), ratings: [{ date: '2026-04-01', score: 3 }] };
   for (let i = 0; i < 4; i++) {
@@ -167,36 +154,8 @@ test('the cap is per day: reviews done today use it up, first-time marks do not'
   }
   for (let i = 0; i < 3; i++) records[`new${i}`] = { next_review: addDays(TODAY, 4), ratings: [{ date: TODAY, score: 3 }] };
   assert.equal(countReviewedToday(records, TODAY), 4);
-  assert.equal(remainingCap(records, 10, TODAY), 6);
-  assert.equal(countTodayQueue(records, 10, TODAY), 6);
-  assert.equal(getTodayQueue(records, 10, TODAY).length, 6);
-  assert.equal(countTodayQueue(records, 4, TODAY), 0);
-  assert.equal(countTodayQueue(records, 4, addDays(TODAY, 1)), 4);
-});
-
-test('normalizeCap', () => {
-  assert.equal(normalizeCap(5), 5);
-  assert.equal(normalizeCap('12'), 12);
-  assert.equal(normalizeCap(0), 20);
-  assert.equal(normalizeCap(-3), 20);
-  assert.equal(normalizeCap('abc'), 20);
-  assert.equal(normalizeCap(10_000), 200);
-});
-
-test('normalizeCap: fallback replaces the default', () => {
-  assert.equal(normalizeCap(undefined, 5), 5);
-  assert.equal(normalizeCap('x', null), null);
-  assert.equal(normalizeCap(8, 5), 8);
-  assert.equal(normalizeCap(9999, 5), 200);
-});
-
-test('getMistakeQueue: every mistake, reviewed today or not', () => {
-  const records = {
-    a: { is_mistake: true, ratings: [{ date: TODAY, score: 1 }] },
-    b: { is_mistake: true },
-    c: { is_mistake: false, next_review: TODAY }
-  };
-  assert.deepEqual([...getMistakeQueue(records)].sort(), ['a', 'b']);
+  assert.equal(countReviewedToday(records, addDays(TODAY, 1)), 0);
+  assert.equal(getDueIds(records, TODAY).length, 25, 'records handled today are no longer due');
 });
 
 test('getAheadQueue: upcoming, not-yet-due records, soonest first', () => {

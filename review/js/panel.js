@@ -1,14 +1,14 @@
 /* ============================================================
  * 複習系統 — 文章頁浮動面板
- * 右下角啟動按鈕與面板：目前小節（或題目）、評分、本堂清單。
+ * 右下角的圓球與面板：目前小節（或題目）、評分、本堂清單。
  * 由 lessons/_shared.js 動態載入；沒有單位或設定關閉時不掛載任何東西。
- * 樣式在 review/css/panel.css，class 一律以 rv-pn 開頭。
+ * 圓球的樣式在 review/css/review.css（首頁共用），面板在 review/css/panel.css，面板的 class 以 rv-pn 開頭。
  * ============================================================ */
 import { ICONS, escapeHtml, loadStyle } from './ui.js';
 import { RatingControl, doneInfo, progressInfo, scoreChip } from './rating.js';
 import { autoScore, stageOf } from './score.js';
 import {
-  capFor, getRecord, getRecords, getSettings, getUi, onStoreChange, restoreRecord, submitRating, updateUi
+  getRecord, getRecords, getSettings, getUi, onStoreChange, restoreRecord, submitRating, updateUi
 } from './store.js';
 import { isDue, todayDateString } from './scheduler.js';
 import { isUnit, kindOf, splitEyebrow, unitId, unitTitle } from './units.js';
@@ -16,8 +16,8 @@ import { loadCatalog, pageUrl } from './catalog.js';
 import { seriesSummary } from './queue.js';
 
 const REFERENCE_LINE = 0.4;      // 參考線：視窗高度的 40%
-const SETTLE_QUIET_MS = 200;     // 捲動事件停止這麼久，視為捲動結束
-const DRIFT_PX = 40;             // 捲動結束後再移動超過這個距離，解除鎖定
+const STILL_FRAMES = 30;         // 跳轉後連續這麼多格沒有移動，視為捲動已經結束
+const DRIFT_PX = 40;             // 抵達目標後再移動超過這個距離，解除鎖定
 const MARGIN = 8;
 const MOBILE_QUERY = '(max-width: 720px)';
 const HINT_TEXT = '讀完後依掌握程度選分，系統會安排下次複習的日期。紀錄只存在這個瀏覽器。';
@@ -48,7 +48,7 @@ function collectEntries() {
     const eyebrow = el.querySelector('.section-eyebrow')?.textContent ?? '';
     const heading = el.querySelector('h2')?.textContent ?? '';
     const entry = { key: entries.length, el, domId: el.id, title: unitTitle(heading, eyebrow), unit: null };
-    if (el.id && isUnit(location.pathname, el.id, [...el.classList])) {
+    if (isUnit(location.pathname, { id: el.id, classes: [...el.classList], noReview: el.hasAttribute('data-no-review') })) {
       const id = unitId(location.pathname, el.id);
       if (id) {
         entry.unit = { id, anchor: el.id, title: entry.title, label: splitEyebrow(eyebrow).label, kind: kindOf(id) };
@@ -97,16 +97,16 @@ function mount(entries, units) {
     busy: false,          // 自己寫入儲存時，略過 onStoreChange 的重畫
     pos: readPosition(),
     rowByKey: new Map(),
-    lock: { key: null, settled: null, timer: 0 },
+    lock: null,          // 跳轉後鎖定的小節：{ entry, arrivedAt }，arrivedAt 是抵達目標時的位置
     frame: 0
   };
 
   /* ─────────── 結構 ─────────── */
   const launcher = document.createElement('button');
   launcher.type = 'button';
-  launcher.className = 'rv-pn-launcher';
+  launcher.className = 'rv-ball';
   launcher.setAttribute('aria-controls', 'rv-pn-panel');
-  launcher.innerHTML = '<span class="rv-pn-launcher-icon"></span><i class="rv-pn-dot" hidden></i>';
+  launcher.innerHTML = '<span class="rv-ball-icon"></span><i class="rv-ball-dot" hidden></i>';
 
   const panel = document.createElement('section');
   panel.className = 'rv-pn';
@@ -219,14 +219,14 @@ function mount(entries, units) {
   }
 
   function renderLauncher(records = getRecords()) {
-    const icon = launcher.querySelector('.rv-pn-launcher-icon');
+    const icon = launcher.querySelector('.rv-ball-icon');
     icon.innerHTML = state.open ? ICONS.close : ICONS.review;
     launcher.setAttribute('aria-expanded', String(state.open));
     const label = state.open ? '收起複習面板' : '開啟複習面板';
     launcher.setAttribute('aria-label', label);
     launcher.title = `${label}（R）`;
 
-    const dot = launcher.querySelector('.rv-pn-dot');
+    const dot = launcher.querySelector('.rv-ball-dot');
     const unit = state.current?.unit;
     const record = unit ? records[unit.id] : null;
     if (!record) {
@@ -323,16 +323,15 @@ function mount(entries, units) {
   }
 
   function renderFooter() {
-    const settings = getSettings();
     const series = state.series;
     if (!series) {
       ui.session.textContent = '今日複習 →';
       ui.session.href = pageUrl('session');
       return;
     }
-    const { queued } = seriesSummary(series, getRecords(), capFor(series, settings));
+    const { due } = seriesSummary(series, getRecords());
     const unitName = series.kind === 'problem' ? '題' : '節';
-    ui.session.textContent = queued > 0 ? `今日複習 ${queued} ${unitName} →` : '今日複習 →';
+    ui.session.textContent = due > 0 ? `今日複習 ${due} ${unitName} →` : '今日複習 →';
     ui.session.href = pageUrl('session', { series: series.id });
   }
 
@@ -375,8 +374,7 @@ function mount(entries, units) {
 
   function refresh() {
     state.frame = 0;
-    const locked = state.lock.key == null ? null : entries.find((entry) => entry.key === state.lock.key);
-    setCurrent(locked ?? detect());
+    setCurrent(state.lock?.entry ?? detect());
   }
 
   function schedule() {
@@ -399,49 +397,54 @@ function mount(entries, units) {
     scheduleLayout();
   }
 
-  function setLock(key, wait = 500) {
-    const lock = state.lock;
-    clearTimeout(lock.timer);
-    lock.key = key;
-    lock.settled = null;
-    lock.timer = setTimeout(() => {
-      lock.settled = window.scrollY;
-      lock.timer = 0;
-    }, wait);
+  /** 把小節捲到頂端時的 scrollY，和瀏覽器處理錨點的結果相同；靠近頁尾的小節捲不到頂端，以最大捲動距離為準。 */
+  function topOf(entry) {
+    const margin = parseFloat(getComputedStyle(entry.el).scrollMarginTop) || 0;
+    const limit = document.documentElement.scrollHeight - window.innerHeight;
+    return clamp(entry.el.getBoundingClientRect().top + window.scrollY - margin, 0, limit);
+  }
+
+  const arrived = (entry) => Math.abs(topOf(entry) - window.scrollY) < 2;
+
+  /** 跳轉期間鎖定目前小節，捲動途中經過的小節才不會讓面板跳動。 */
+  function setLock(entry) {
+    const lock = { entry, arrivedAt: null };
+    state.lock = lock;
+    let last = window.scrollY;
+    let still = 0;
+    // 捲動何時開始、每格間隔多久，都取決於電腦的負載，所以以畫格計數，不以時間判斷。
+    // 頁面載入完成之前，瀏覽器可能還沒開始捲到網址的錨點，不列入計數。
+    const watch = () => {
+      if (state.lock !== lock) return;
+      const y = window.scrollY;
+      if (arrived(entry)) {
+        lock.arrivedAt = y;
+        return;
+      }
+      still = y === last && document.readyState === 'complete' ? still + 1 : 0;
+      last = y;
+      if (still < STILL_FRAMES) requestAnimationFrame(watch);
+      else unlock();   // 捲動被打斷而停在別處：以畫面上的位置為準
+    };
+    watch();
   }
 
   function unlock() {
-    const lock = state.lock;
-    if (lock.key == null) return;
-    clearTimeout(lock.timer);
-    lock.key = null;
-    lock.settled = null;
-    lock.timer = 0;
+    if (!state.lock) return;
+    state.lock = null;
     schedule();
   }
 
   function onScroll() {
     const lock = state.lock;
-    if (lock.key != null) {
-      if (lock.settled == null) {
-        // 還在捲動：等事件停止後才記下停止的位置。
-        clearTimeout(lock.timer);
-        lock.timer = setTimeout(() => {
-          lock.settled = window.scrollY;
-          lock.timer = 0;
-        }, SETTLE_QUIET_MS);
-      } else if (Math.abs(window.scrollY - lock.settled) > DRIFT_PX) {
-        unlock();
-      }
-    }
+    if (lock && lock.arrivedAt != null && Math.abs(window.scrollY - lock.arrivedAt) > DRIFT_PX) unlock();
     schedule();
   }
 
   function jump(entry, { focus = false } = {}) {
-    setLock(entry.key);
+    setLock(entry);
     if (focus) focusSection(entry.el);
-    const margin = parseFloat(getComputedStyle(entry.el).scrollMarginTop) || 0;
-    const top = Math.max(0, entry.el.getBoundingClientRect().top + window.scrollY - margin);
+    const top = topOf(entry);
     try {
       window.scrollTo({ top, behavior: reduceMotion.matches ? 'instant' : 'smooth' });
     } catch {
@@ -664,7 +667,9 @@ function mount(entries, units) {
     const link = event.target.closest?.('a[href^="#"]');
     if (!link || panel.contains(link)) return;
     const entry = entries.find((item) => item.domId && item.domId === safeDecode(link.getAttribute('href').slice(1)));
-    if (entry) setLock(entry.key);
+    if (!entry) return;
+    setLock(entry);
+    refresh();
   });
 
   window.addEventListener('scroll', onScroll, { passive: true });
@@ -736,7 +741,7 @@ function mount(entries, units) {
 
   /* ─────────── 初始狀態 ─────────── */
   const hashEntry = entries.find((entry) => entry.domId && entry.domId === safeDecode(location.hash.slice(1)));
-  if (hashEntry) setLock(hashEntry.key, 1200);
+  if (hashEntry) setLock(hashEntry);
   refresh();
   renderAll({ reset: true });
   setOpen(getUi().panel_open === true, { persist: false });

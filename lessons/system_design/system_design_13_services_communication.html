@@ -254,6 +254,11 @@
           由鬆耦合服務組成的架構，在架構設計、維運與開發流程上都需要不同於單體的做法；服務數量增加後，部署與維運也更加複雜。原本一次函式呼叫即可完成的操作，拆分後變成跨網路的 request，必須處理 timeout、retry 與部分服務故障，Lesson 09 的 traces 也在此時變得不可或缺。拆分的時機應由實際的擴展或分工需求決定。
         </div>
       </div>
+
+      <template data-recall>
+        <li>兩個單體服務：甲的流量成長十倍，但各功能同步成長，團隊仍是 5 人；乙的流量沒變，團隊從 5 人增加到 50 人。哪一個更有理由拆成 microservices，為什麼？</li>
+        <li>單體中的一次函式呼叫，拆成兩個服務後變成跨網路的 request。這時多了哪些必須處理的狀況，為什麼在單體中不會遇到？</li>
+      </template>
     </section>
 
     <section id="service-discovery">
@@ -359,6 +364,11 @@ media-service    10.0.3.21:8080   passing</code></pre>
       </div>
 
       <p>Consul 與 Etcd 另外內建 key-value store，可存放設定值與服務之間共用的資料。在 Kubernetes 上，Service 以固定的 DNS 名稱對應一組 Pod，提供同類的機制（操作方式見 <a class="inline-link" href="../devops/02_kubernetes_practical.html">DevOps 實務 Lesson 02</a>）。</p>
+
+      <template data-recall>
+        <li>在 autoscaling 的環境中，把其他服務的 IP 寫死在設定檔為什麼行不通？改用 service discovery 後，位址清單靠什麼保持最新？</li>
+        <li>service discovery 的 registry 短暫故障時，服務之間的呼叫為什麼不一定會立刻中斷？故障持續下去又會出什麼問題？</li>
+      </template>
     </section>
 
     <section id="http">
@@ -407,6 +417,11 @@ media-service    10.0.3.21:8080   passing</code></pre>
           <code>GET</code>、<code>PUT</code>、<code>DELETE</code> 重送不會改變結果，timeout 後可以直接 retry；<code>POST</code> 與 <code>PATCH</code> 重送可能重複執行，需搭配 <a class="inline-link" href="system_design_12_async.html">Lesson 12</a> 的 idempotency key 才能安全 retry。
         </div>
       </div>
+
+      <template data-recall>
+        <li>以 PUT 取代貼文、以 DELETE 刪除貼文、以 POST 建立貼文，三個 request 都 timeout。哪些可以直接重送，為什麼？</li>
+        <li>把刪除貼文設計成 GET /deletePost?id=42，測試時功能正常。這違反了 GET 的什麼約定，上線後可能出什麼問題？</li>
+      </template>
     </section>
 
     <section id="tcp-udp">
@@ -511,6 +526,12 @@ media-service    10.0.3.21:8080   passing</code></pre>
           為了提高 throughput，web server 常同時保持大量 TCP connection，代價是 memory 用量升高；web server 的每個 thread 各自與 memcached 這類 cache server 維持 connection，成本相當可觀。primer 建議採用 connection pooling（預先建立一組 connection 並重複使用），並在適用的場景改用 UDP。
         </div>
       </div>
+
+      <template data-recall>
+        <li>多人連線遊戲中，玩家的即時位置與聊天訊息各適合用 TCP 還是 UDP 傳送？判斷的依據是什麼？</li>
+        <li>為了降低 latency，把傳輸從 TCP 改為 UDP。原本由 TCP 負責的哪些工作，現在必須由 application 自行處理或直接放棄？</li>
+        <li>查詢 cache 時，每次新建 TCP connection 與每個 thread 長期持有一條，各有什麼代價？connection pooling 如何兼顧兩者？</li>
+      </template>
     </section>
 
     <section id="rpc-rest">
@@ -626,6 +647,12 @@ media-service    10.0.3.21:8080   passing</code></pre>
       </div>
 
       <p>至此，example-app 從單機成長到千萬使用者所需的元件已全部登場。下一堂整理一套四步驟的設計討論流程，說明如何依具體需求挑選並組合這些元件。</p>
+
+      <template data-recall>
+        <li>文章頁要顯示留言與每位留言者的名稱，但留言的 REST API 只回傳 author_id。這個頁面在行動網路上為什麼特別慢？改用專門的 RPC 為什麼能改善？</li>
+        <li>把讀取貼文的 API 從 REST 改成 RPC 之後，前方的 cache server 幾乎不再命中。最可能的原因是什麼？</li>
+        <li>RPC 讓呼叫方與服務的實作緊密耦合。為什麼後端服務之間能接受這個缺點，對外公開的 API 卻通常改用 REST？</li>
+      </template>
     </section>
 
     <nav class="lesson-nav" aria-label="上一課/下一課">

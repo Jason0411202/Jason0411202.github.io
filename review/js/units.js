@@ -2,22 +2,6 @@
 // 建目錄腳本（scripts/build-review-catalog.mjs）與瀏覽器端共用同一份，避免兩邊判定不一致。
 // 純函式，Node 與瀏覽器皆可直接 import。
 
-// 不列入複習的小節：課程地圖、來源標示、設定快照、系列總結。
-export const SKIPPED = new Set([
-  'gitlab/overview_mapping#roadmap',
-  'gitlab/cicd_practice#wrap',
-  'grpc/connection_lifecycle#wrap',
-  'mkdocs/intro#roadmap',
-  'mkdocs/structure_nav#snapshot',
-  'mkdocs/dark_mode#wrap-up',
-  'mkdocs/markdown_extensions#wrap-up',
-  'mkdocs/code_blocks#recap',
-  'mkdocs/gitlab_cicd#wrap-up',
-  'mkdocs/operations#wrapup',
-  'system_design/overview#plan',
-  'system_design/overview#source'
-]);
-
 // GitHub Pages 也接受省略 .html 的網址。
 const LESSON_PATH = /(?:^|\/)lessons\/([a-z0-9_]+)\/([^/.]+)(?:\.html)?$/i;
 
@@ -59,14 +43,16 @@ export function unitId(path, anchor) {
   return `${parsed.folder}/${parsed.slug}#${anchor}`;
 }
 
-export function isUnit(path, anchor, classNames = []) {
-  if (!anchor || anchor === 'references') return false;
-  const classes = Array.isArray(classNames) ? classNames : [];
-  if (classes.includes('references')) return false;
+/**
+ * 小節是否納入複習。CSES 只有題目；其他系列除了參考資料，以及標上 data-no-review 的小節
+ * （課程地圖、來源標示、設定快照、系列總結等沒有可回想內容的小節），全部納入。
+ * @param {{id: string, classes?: string[], noReview?: boolean}} section
+ */
+export function isUnit(path, { id, classes = [], noReview = false }) {
+  if (!id || noReview || id === 'references' || classes.includes('references')) return false;
   const parsed = parseLessonPath(path);
   if (!parsed) return false;
-  if (parsed.folder === 'cses') return classes.includes('cses-problem');
-  return !SKIPPED.has(unitId(path, anchor));
+  return parsed.folder !== 'cses' || classes.includes('cses-problem');
 }
 
 const DASH = /\s*[—–]\s*/;

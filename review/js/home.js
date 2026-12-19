@@ -1,5 +1,6 @@
-// 首頁的複習整合：最上方的「今日複習」區塊，以及系列卡片上的進度。
+// 首頁的複習整合：最上方的「今日複習」區塊、系列卡片上的進度，以及右下角圓球上的到期標示。
 // 沒有任何紀錄時什麼都不畫，也不抓 review/catalog.json；有紀錄後才載入目錄並顯示。
+// 圓球本身是 index.html 的靜態連結，沒有紀錄或沒有 JavaScript 時仍可使用，這裡只補上到期數。
 // 系列卡片由 index.html 的 renderSeriesPicker 整批重畫，重畫後以 series-picker:rendered 事件同步補回進度。
 
 import { loadCatalog, pageUrl } from './catalog.js';
@@ -7,13 +8,14 @@ import { formatMonthDay, msUntilNextLocalMidnight, todayDateString } from './dat
 import { seriesSummary } from './queue.js';
 import { levelBar } from './rating.js';
 import { computeStreak, levelCounts } from './stats.js';
-import { capFor, getRecords, getSettings, onStoreChange } from './store.js';
+import { getRecords, onStoreChange } from './store.js';
 import { escapeHtml } from './ui.js';
 
 const todayBox = document.getElementById('review-today');
 const picker = document.getElementById('series-picker');
+const ball = document.getElementById('review-ball');
 
-// 目前要顯示的內容：{ today: string, progress: Map<category, string> }；沒有紀錄時為 null
+// 目前要顯示的內容：{ today: string, due: number, progress: Map<category, string> }；沒有紀錄時為 null
 let view = null;
 let lastToday = null;
 let token = 0;
@@ -28,17 +30,17 @@ const SEP = '<span class="rv-meta rv-sep"> · </span>';
 
 function buildView(catalog, records) {
   const today = todayDateString();
-  const settings = getSettings();
   const rows = catalog.series.map((series) => ({
     series,
-    summary: seriesSummary(series, records, capFor(series, settings), today)
+    summary: seriesSummary(series, records, today)
   }));
 
   const progress = new Map();
   for (const { series, summary } of rows) {
     if (summary.marked > 0) progress.set(series.category, progressHtml(series, summary, records));
   }
-  return { today: todayHtml(rows, computeStreak(records, today), today), progress };
+  const due = rows.reduce((sum, row) => sum + row.summary.due, 0);
+  return { today: todayHtml(rows, computeStreak(records, today)), due, progress };
 }
 
 /** 各系列 next 中最早的日期，與當天到期的合計數量。 */
@@ -60,7 +62,7 @@ function nextOverall(rows) {
 
 /* ─────────── 今日複習 ─────────── */
 
-function todayHtml(rows, streak, today) {
+function todayHtml(rows, streak) {
   const overview = pageUrl('overview');
   const link = `<a class="rv-today-link" href="${escapeHtml(overview)}">總覽 →</a>`;
   const dueRows = rows.filter((row) => row.summary.due > 0);
@@ -92,29 +94,13 @@ function todayHtml(rows, streak, today) {
 }
 
 function tileHtml({ series, summary }) {
-  const unit = unitWord(series);
-  const { due, queued } = summary;
-  let count;
-  let note = '';
-  let button;
-  if (queued > 0) {
-    count = `<strong>${queued}</strong> ${unit}`;
-    if (due > queued) note = `另有 ${due - queued} ${unit}超過今日上限`;
-    button = { label: '開始', href: pageUrl('session', { series: series.id }) };
-  } else {
-    // 到期項目都超過今日上限：額度已用完，可選擇繼續
-    count = '今日額度已完成';
-    note = `尚有 ${due} ${unit}到期`;
-    button = { label: '繼續', href: pageUrl('session', { mode: 'extra', series: series.id }) };
-  }
   return `
       <div class="rv-tile" style="--rv-accent: ${escapeHtml(series.accent || 'var(--ink)')};">
         <div class="rv-tile-info">
           <span class="rv-tile-name">${escapeHtml(series.name)}</span>
-          <span class="rv-tile-count">${count}</span>
-          ${note ? `<span class="rv-tile-note">${escapeHtml(note)}</span>` : ''}
+          <span class="rv-tile-count"><strong>${summary.due}</strong> ${unitWord(series)}</span>
         </div>
-        <a class="rv-btn rv-btn-primary rv-btn-sm" href="${escapeHtml(button.href)}">${button.label}</a>
+        <a class="rv-btn rv-btn-primary rv-btn-sm" href="${escapeHtml(pageUrl('session', { series: series.id }))}">開始</a>
       </div>`;
 }
 
@@ -157,9 +143,19 @@ function applyToday() {
   todayBox.hidden = false;
 }
 
+function applyBall() {
+  if (!ball) return;
+  const due = view?.due ?? 0;
+  const label = due > 0 ? `複習中心，今天 ${due} 項到期` : '複習中心';
+  ball.querySelector('.rv-ball-dot').hidden = due === 0;
+  ball.setAttribute('aria-label', label);
+  ball.title = label;
+}
+
 function render() {
   applyToday();
   applyProgress();
+  applyBall();
 }
 
 /* ─────────── 更新 ─────────── */
@@ -201,7 +197,7 @@ function armMidnight() {
 if (todayBox || picker) {
   document.addEventListener('series-picker:rendered', applyProgress);
   onStoreChange((name) => {
-    if (name === 'records' || name === 'settings') refresh();
+    if (name === 'records') refresh();
   });
   window.addEventListener('pageshow', (event) => {
     if (event.persisted) refresh();

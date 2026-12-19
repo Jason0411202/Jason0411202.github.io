@@ -228,6 +228,11 @@ GET  /users/7/posts  <span class="tk-op">→</span> replica（讀取）</code></
       </table>
 
       <p>Primary 下線時，系統可以先以唯讀模式繼續運作，直到某台 replica 被提升（promote）為新的 primary，或另行建立新的 primary。這段提升流程需要額外的邏輯，即 Lesson 06 所述的 fail-over。</p>
+
+      <template data-recall>
+        <li>資料庫已設定好三台 read replica，複寫也正常，但 application 完全沒有修改。讀取會如何分配，還缺少什麼？</li>
+        <li>primary 故障後，使用者仍能瀏覽貼文，發文卻一律失敗。為什麼會這樣，要恢復發文必須完成什麼？</li>
+      </template>
     </section>
 
     <section id="multi-primary">
@@ -286,6 +291,12 @@ GET  /users/7/posts  <span class="tk-op">→</span> replica（讀取）</code></
           <tr><td>主要代價</td><td>提升 replica 需要額外邏輯</td><td>需決定寫入對象；一致性較鬆散或寫入 latency 增加；需要處理衝突</td></tr>
         </tbody>
       </table>
+
+      <template data-recall>
+        <li>兩台 primary 都能接受寫入，整體的寫入能力為什麼不會因此加倍？採用 multi-primary 真正換來的是什麼？</li>
+        <li>兩個 request 幾乎同時修改同一筆資料。為什麼單一 primary 不會留下互相矛盾的版本，multi-primary 卻可能會？</li>
+        <li>兩台互相同步的 primary 從同一個機房改放到不同大洲。寫入等待對方同步與不等待時，各會出現什麼問題？</li>
+      </template>
     </section>
 
     <section id="replication-cost">
@@ -354,6 +365,12 @@ GET  /users/7/posts  <span class="tk-op">→</span> replica（讀取）</code></
           每台 replica 都要套用全部寫入，增加 replica 不會降低任何一台的寫入負擔，反而加重 primary 的複寫工作與 replication lag。寫入量成為瓶頸時需要其他做法，於 Lesson 10 說明。
         </div>
       </div>
+
+      <template data-recall>
+        <li>使用者發文成功後立刻重新整理，卻看不到自己的貼文，稍後又出現了。這段時間系統裡發生了什麼事？</li>
+        <li>讀取量沒有變，但寫入量增加一倍。為什麼每台 replica 能承擔的讀取量反而下降？</li>
+        <li>讀取已全部由 replica 分擔，primary 的寫入卻到達上限。有人提議再加兩台 replica，這會讓情況變好還是變差，為什麼？</li>
+      </template>
     </section>
 
     <section id="cap">
@@ -425,6 +442,12 @@ GET  /users/7/posts  <span class="tk-op">→</span> replica（讀取）</code></
           部分資料庫允許每個 request 自行指定一致性等級。例如 Cassandra 的 consistency level 決定一次讀寫要等待多少台 replica 回應，可在 consistency 與 availability 之間逐 request 調整，細節見 <a class="inline-link" href="../cassandra/cassandra_02_architecture.html">Cassandra 02｜環狀架構與一致性</a>。
         </div>
       </div>
+
+      <template data-recall>
+        <li>CAP 常被說成「三項保證任選兩項」。實務上為什麼沒有「放棄 partition tolerance」這個選項？</li>
+        <li>replica 與 primary 斷線，而 primary 仍持續接受寫入。此時讀取 replica，為什麼無法同時保證「一定有回應」與「一定是最新值」？</li>
+        <li>網路分區期間，按讚數可以照常回傳，密碼驗證卻寧可失敗。依據是什麼？若兩者採用相同的策略，會出現什麼問題？</li>
+      </template>
     </section>
 
     <section id="consistency-patterns">
@@ -470,6 +493,12 @@ GET  /users/7/posts  <span class="tk-op">→</span> replica（讀取）</code></
       </div>
 
       <p>Replica 分擔了讀取量，但同一則熱門貼文仍在每個 request 中重新查詢資料庫。Lesson 08 以 cache 處理這類重複讀取。</p>
+
+      <template data-recall>
+        <li>weak 與 eventual consistency 都可能讀不到剛寫入的資料。兩者決定性的差別是什麼，各適合什麼樣的情境？</li>
+        <li>要保證寫入成功之後，從任何一台 replica 都讀得到新值，複寫方式應如何改變？代價落在哪一種操作上？</li>
+        <li>使用者發文後看不到自己的貼文，有人提議把所有讀取都改由 primary 回應。這樣有什麼問題，較好的做法是什麼？</li>
+      </template>
     </section>
 
     <nav class="lesson-nav" aria-label="上一課/下一課">

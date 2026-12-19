@@ -163,6 +163,11 @@
         <li><strong>Fail-over</strong>：準備另一台機器，原本的機器故障時接手服務——本堂的主題。</li>
         <li><strong>Replication</strong>：把資料持續複寫到其他機器，讓接手的機器擁有相同的資料——資料庫的 replication 在 <a class="inline-link" href="system_design_07_replication.html">Lesson 07</a> 詳述。</li>
       </ul>
+
+      <template data-recall>
+        <li>web server 已有五台，任一台故障都不影響服務。還有哪些元件一旦故障會讓整個服務停擺，應如何有系統地找出來？</li>
+        <li>web server 多放一台就能互相接手，資料庫多放一台卻還需要 replication。為什麼有這個差別？</li>
+      </template>
     </section>
 
     <section id="failover">
@@ -282,6 +287,12 @@
           Fail-over 需要額外的硬體，也增加複雜度。此外，active 若在新寫入的資料複寫到 passive 之前故障，這些資料就會遺失：接手後的 passive 只擁有最後一次複寫完成時的資料。
         </div>
       </div>
+
+      <template data-recall>
+        <li>active-passive 架構中，active 突然當機。到服務恢復為止依序發生哪些事，停機時間的長短取決於什麼？</li>
+        <li>從 active-passive 改為 active-active 後，原本待命的機器仍收不到任何流量。最可能遺漏了什麼，為什麼過去不需要？</li>
+        <li>資料庫的 fail-over 幾秒內就完成，最後幾筆寫入卻遺失了。為什麼接手再快也無法避免這種情況，遺失多少取決於什麼？</li>
+      </template>
     </section>
 
     <section id="nines">
@@ -311,6 +322,11 @@
 99.999% → 43,834 × 0.001% ≈ <span class="tk-num">0.44</span> 分鐘（約 26 秒）</code></pre>
       </div>
       <p>這些數字直接影響架構的選擇。以 99.9% 為目標時，每月只有約 44 分鐘的停機額度，一次需要停機 1 小時的維護就會超出；以 99.99% 為目標時，每月只剩約 4 分鐘，以人工方式偵測並處理故障很難在時限內完成，必須仰賴自動化的 fail-over。</p>
+
+      <template data-recall>
+        <li>availability 目標是 99.9%，計畫性停機也計入。團隊打算每月停機 1 小時進行維護，這個計畫有什麼問題，如何用數字說明？</li>
+        <li>availability 目標從 99.9% 提高到 99.99%。為什麼故障處理的方式必須改變，不能只要求值班人員反應更快？</li>
+      </template>
     </section>
 
     <section id="sequence-parallel">
@@ -387,6 +403,12 @@ web 層       = 1 − (1 − 0.999) × (1 − 0.999) = 0.999999
           Request 經過的每一個元件，都會讓整體 availability 乘上一個小於 1 的數字；為元件增加並聯的備援，則讓「全部同時故障」的機率相乘而大幅縮小。這是消除 single point of failure 的數學依據，也是判斷「是否值得多放一台」的方法。
         </div>
       </div>
+
+      <template data-recall>
+        <li>request 路徑上有一台 load balancer、兩台互為備援的 web server 與一台資料庫，availability 各為 99.9%。整體約為多少，被什麼拉低？</li>
+        <li>多放一台備援，為什麼能讓 99.9% 變成 99.9999%？這個計算成立的前提是什麼？</li>
+        <li>預算只夠增加一台機器來提高 availability 時，如何判斷加在哪一層最有效？</li>
+      </template>
     </section>
 
     <section id="multi-az">
@@ -465,6 +487,11 @@ web 層       = 1 − (1 − 0.999) × (1 − 0.999) = 0.999999
       </table>
       <p>此配置也有成本：任一個 AZ 停擺時，另一個 AZ 需要承擔全部流量，因此平時每個 AZ 的機器只能使用約一半的處理能力，其餘保留給故障時接手。跨 AZ 的 replication 也會產生網路傳輸的費用與延遲。availability 越高，需要預留的冗餘資源越多，這是設定可用性目標時必須一併考量的取捨。</p>
       <p>不過，資料庫的 standby 平時只接收複寫、不處理任何 request；而使用者成長到約 100 萬人之後，資料庫的讀取量將達到每秒約 4,000 次。<a class="inline-link" href="system_design_07_replication.html">Lesson 07</a> 讓 replica 也分擔讀取，並說明資料複寫的方式與它帶來的一致性問題。</p>
+
+      <template data-recall>
+        <li>web server 已分散到兩個 availability zone，資料庫卻只部署在其中一個。這樣有什麼弱點，要補上又得付出什麼代價？</li>
+        <li>流量平均分散在兩個 availability zone，尖峰時各用到七成的處理能力。此時其中一個 AZ 停擺會發生什麼事，應預留多少餘裕？</li>
+      </template>
     </section>
 
     <nav class="lesson-nav" aria-label="上一課/下一課">

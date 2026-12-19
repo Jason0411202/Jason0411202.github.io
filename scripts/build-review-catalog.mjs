@@ -1,16 +1,16 @@
-// 產生 review/catalog.json：複習系統可複習的課程、小節與題目清單。
-// 課程清單唯一來源是 index.html 的 posts 與 seriesMeta，各課程 HTML 的小節依 review/js/units.js 的規則篩選。
-// 用法：node scripts/build-review-catalog.mjs [--check]
-//   無參數：寫入 review/catalog.json；--check：不寫檔，目錄過期時回傳 1。
+// 從文章產生 review/catalog.json：複習系統可複習的課程、小節與題目清單。
+// 課程清單取自 index.html 的 posts 與 seriesMeta，小節取自各課程 HTML，篩選規則在 review/js/units.js。
+//
+// 這個檔案是產生物，不放進 repo：部署時由 GitHub Actions 產生（.github/workflows/deploy.yml），
+// 本機預覽時由 scripts/dev-server.mjs 即時產生，因此不會和文章內容脫節。
 
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import vm from 'node:vm';
-import { SKIPPED, isUnit, kindOf, splitEyebrow, unitId, unitTitle } from '../review/js/units.js';
+import { isUnit, kindOf, splitEyebrow, unitId, unitTitle } from '../review/js/units.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const MAX_LISTED = 40;
 const UNIT_ID_FORMAT = /^[a-z0-9_]+\/[A-Za-z0-9_.#-]+$/;
 
 // ---------- index.html ----------
@@ -121,7 +121,7 @@ export function extractSections(html) {
       open = {
         node,
         innerStart: tagPattern.lastIndex,
-        info: { id: attributes.id ?? '', classes }
+        info: { id: attributes.id ?? '', classes, noReview: 'data-no-review' in attributes }
       };
     }
   }
@@ -135,26 +135,13 @@ function firstMatch(html, pattern) {
 
 export function parseLessonHtml(html, lessonPath) {
   const { hasArticle, sections } = extractSections(html);
-  const units = [];
-  const skipped = [];
-  for (const section of sections) {
+  const units = sections.filter((section) => isUnit(lessonPath, section)).map((section) => {
     const eyebrow = firstMatch(section.html, /<span[^>]*class="[^"]*\bsection-eyebrow\b[^"]*"[^>]*>([\s\S]*?)<\/span>/i);
     const heading = firstMatch(section.html, /<h2\b[^>]*>([\s\S]*?)<\/h2>/i);
-    if (!isUnit(lessonPath, section.id, section.classes)) {
-      const id = unitId(lessonPath, section.id);
-      if (id && SKIPPED.has(id)) skipped.push(id);
-      continue;
-    }
     const { label, tags } = splitEyebrow(eyebrow);
-    units.push({
-      id: unitId(lessonPath, section.id),
-      anchor: section.id,
-      title: unitTitle(heading, eyebrow),
-      label,
-      tags
-    });
-  }
-  return { hasArticle, units, skipped };
+    return { id: unitId(lessonPath, section.id), anchor: section.id, title: unitTitle(heading, eyebrow), label, tags };
+  });
+  return { hasArticle, units };
 }
 
 // ---------- 目錄 ----------
@@ -169,7 +156,6 @@ export function buildCatalog(root = ROOT) {
   const seriesList = [];
   const byCategory = new Map();
   const seen = new Map();
-  const foundSkipped = new Set();
   const notices = [];
 
   for (const post of posts) {
@@ -183,7 +169,6 @@ export function buildCatalog(root = ROOT) {
     const file = path.join(root, ...post.href.split('/'));
     if (!existsSync(file)) throw new Error(`index.html 列出的課程檔案不存在：${post.href}`);
     const parsed = parseLessonHtml(readFileSync(file, 'utf8'), post.href);
-    for (const id of parsed.skipped) foundSkipped.add(id);
     if (!parsed.hasArticle || parsed.units.length === 0) {
       notices.push(`略過沒有複習單位的課程：${post.href}`);
       continue;
@@ -200,7 +185,6 @@ export function buildCatalog(root = ROOT) {
         accent: meta.accent,
         kind: 'section',
         folders: [],
-        questions: existsSync(path.join(root, 'review', 'questions', `${id}.json`)) ? `questions/${id}.json` : null,
         lessons: []
       };
       byCategory.set(category, series);
@@ -227,117 +211,50 @@ export function buildCatalog(root = ROOT) {
     series.lessons.push({ n: number[1].padStart(2, '0'), title: post.title, path: post.href, units });
   }
 
-  for (const id of SKIPPED) {
-    if (!foundSkipped.has(id)) notices.push(`SKIPPED 的項目在課程中找不到（可能已改名）：${id}`);
-  }
   return { catalog: { series: seriesList }, notices };
 }
 
 // ---------- 輸出 ----------
 
-const isInline = (value) => Array.isArray(value)
-  ? value.every((item) => item === null || typeof item !== 'object')
-  : value && typeof value === 'object' && 'anchor' in value;
-
-function serialize(value, indent = '') {
-  if (value === null || typeof value !== 'object') return JSON.stringify(value);
-  if (isInline(value)) {
-    if (Array.isArray(value)) return `[${value.map((item) => JSON.stringify(item)).join(', ')}]`;
-    return `{ ${Object.entries(value).map(([key, item]) => `${JSON.stringify(key)}: ${JSON.stringify(item)}`).join(', ')} }`;
-  }
-  const inner = `${indent}  `;
-  if (Array.isArray(value)) {
-    if (value.length === 0) return '[]';
-    return `[\n${value.map((item) => inner + serialize(item, inner)).join(',\n')}\n${indent}]`;
-  }
-  const entries = Object.entries(value);
-  if (entries.length === 0) return '{}';
-  return `{\n${entries.map(([key, item]) => `${inner}${JSON.stringify(key)}: ${serialize(item, inner)}`).join(',\n')}\n${indent}}`;
-}
-
-export function serializeCatalog(catalog) {
-  return `${serialize(catalog)}\n`;
-}
-
 export function unitIdsOf(catalog) {
-  const ids = [];
-  for (const series of catalog.series ?? []) {
-    for (const lesson of series.lessons) {
-      for (const unit of lesson.units) ids.push(unitId(lesson.path, unit.anchor));
-    }
-  }
-  return ids;
+  return (catalog.series ?? []).flatMap((series) =>
+    series.lessons.flatMap((lesson) => lesson.units.map((unit) => unitId(lesson.path, unit.anchor))));
 }
 
-export function diffIds(previous, next) {
-  const before = new Set(previous);
-  const after = new Set(next);
-  return {
-    added: next.filter((id) => !before.has(id)),
-    removed: previous.filter((id) => !after.has(id))
-  };
-}
-
-function readExisting(file) {
-  if (!existsSync(file)) return { text: null, catalog: null };
-  // git 的 autocrlf 會在 Windows 把換行改成 CRLF，比對前先還原。
-  const text = readFileSync(file, 'utf8').replace(/\r\n/g, '\n');
+function readIds(file) {
   try {
-    return { text, catalog: JSON.parse(text) };
+    return unitIdsOf(JSON.parse(readFileSync(file, 'utf8')));
   } catch {
-    return { text, catalog: null };
+    return [];
   }
 }
 
-export function main(argv = process.argv.slice(2), root = ROOT) {
-  const check = argv.includes('--check');
+/** 寫出目錄。原本的檔案（部署時先下載線上的版本）只用來找出消失的小節。 */
+export function main(root = ROOT) {
   const target = path.join(root, 'review', 'catalog.json');
   let built;
   try {
     built = buildCatalog(root);
   } catch (error) {
     console.error(`錯誤：${error.message}`);
-    return 2;
+    return 1;
   }
   const { catalog, notices } = built;
   for (const notice of notices) console.log(`提示：${notice}`);
 
-  const output = serializeCatalog(catalog);
-  const existing = readExisting(target);
-  const nextIds = unitIdsOf(catalog);
-  const { added, removed } = diffIds(existing.catalog ? unitIdsOf(existing.catalog) : [], nextIds);
-  const upToDate = existing.text === output;
-
-  if (!existing.catalog) console.log('找不到可比較的既有目錄，視為首次產生。');
-  else if (added.length) console.log(`新增 ${added.length} 個單位：\n  ${added.slice(0, MAX_LISTED).join('\n  ')}${added.length > MAX_LISTED ? `\n  …另有 ${added.length - MAX_LISTED} 個` : ''}`);
+  const ids = new Set(unitIdsOf(catalog));
+  const removed = readIds(target).filter((id) => !ids.has(id));
   if (removed.length) {
-    console.log(`消失 ${removed.length} 個單位：\n  ${removed.join('\n  ')}`);
-    console.log('警告：有單位從目錄消失，既有的複習紀錄會對不上原文。');
+    // ::warning:: 會讓 GitHub Actions 把這行標示在執行結果的摘要上
+    const prefix = process.env.GITHUB_ACTIONS ? '::warning::' : '警告：';
+    console.log(`${prefix}有 ${removed.length} 個小節消失或改名，讀者既有的複習紀錄會對不上原文：${removed.join('、')}`);
   }
-
-  let total = 0;
   for (const series of catalog.series) {
     const count = series.lessons.reduce((sum, lesson) => sum + lesson.units.length, 0);
-    total += count;
     console.log(`${series.id.padEnd(16)} ${String(series.lessons.length).padStart(3)} 堂  ${String(count).padStart(4)} 個單位`);
   }
-  console.log(`總計 ${catalog.series.reduce((sum, series) => sum + series.lessons.length, 0)} 堂，${total} 個單位`);
-
-  if (check) {
-    if (upToDate) {
-      console.log('review/catalog.json 已是最新。');
-      return 0;
-    }
-    if (!added.length && !removed.length) console.log('單位 id 沒有變動，但標題、標籤或系列設定與目前的課程內容不同。');
-    console.error('review/catalog.json 已過期，請執行 npm run review:build 後一併提交。');
-    return 1;
-  }
-  if (upToDate) {
-    console.log('review/catalog.json 沒有變動。');
-  } else {
-    writeFileSync(target, output, 'utf8');
-    console.log('已寫入 review/catalog.json。');
-  }
+  console.log(`總計 ${ids.size} 個單位`);
+  writeFileSync(target, JSON.stringify(catalog), 'utf8');
   return 0;
 }
 

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
-  SKIPPED, isUnit, kindOf, parseLessonPath, splitEyebrow, unitId, unitTitle
+  isUnit, kindOf, parseLessonPath, splitEyebrow, unitId, unitTitle
 } from '../../review/js/units.js';
 
 test('parseLessonPath：相對、絕對、完整網址與非課程路徑', () => {
@@ -79,37 +79,25 @@ test('kindOf：cses/ 開頭是 problem', () => {
   assert.equal(kindOf('system_design/metrics#x'), 'section');
 });
 
-test('SKIPPED 共 12 個', () => {
-  assert.equal(SKIPPED.size, 12);
-});
-
-test('isUnit：排除 references、空 anchor、SKIPPED', () => {
+test('isUnit：排除 references、沒有 id，以及標上 data-no-review 的小節', () => {
   const path = 'lessons/mkdocs/mkdocs_01_intro.html';
-  assert.equal(isUnit(path, 'docs-as-code', []), true);
-  assert.equal(isUnit(path, 'docs-as-code', ['section']), true);
-  assert.equal(isUnit(path, '', []), false);
-  assert.equal(isUnit(path, undefined, []), false);
-  assert.equal(isUnit(path, 'references', []), false);
-  assert.equal(isUnit(path, 'something', ['references']), false);
-  assert.equal(isUnit(path, 'roadmap', []), false);
-  assert.equal(isUnit('lessons/system_design/system_design_01_overview.html', 'source', []), false);
-  assert.equal(isUnit('lessons/system_design/system_design_01_overview.html', 'what', []), true);
-  // SKIPPED 以 slug 比對，不同系列的同名 anchor 不受影響
-  assert.equal(isUnit('lessons/gitlab/gitlab_01_overview_mapping.html', 'roadmap', []), false);
-  assert.equal(isUnit('lessons/opensource/01_git_daily.html', 'roadmap', []), true);
+  assert.equal(isUnit(path, { id: 'docs-as-code' }), true);
+  assert.equal(isUnit(path, { id: 'docs-as-code', classes: ['section'], noReview: false }), true);
+  assert.equal(isUnit(path, { id: '' }), false);
+  assert.equal(isUnit(path, { id: 'references' }), false);
+  assert.equal(isUnit(path, { id: 'something', classes: ['references'] }), false);
+  assert.equal(isUnit(path, { id: 'roadmap', noReview: true }), false);
 });
 
 test('isUnit：CSES 只有 cses-problem 才是單位', () => {
   const path = 'lessons/cses/cses_01_introductory.html';
-  assert.equal(isUnit(path, 'p1068', ['cses-problem']), true);
-  assert.equal(isUnit(path, 'techniques', ['cses-techniques']), false);
-  assert.equal(isUnit(path, 'templates', ['cses-templates']), false);
-  assert.equal(isUnit(path, 'p1068', []), false);
-  assert.equal(isUnit(path, 'p1068', ['cses-problem', 'references']), false);
+  assert.equal(isUnit(path, { id: 'p1068', classes: ['cses-problem'] }), true);
+  assert.equal(isUnit(path, { id: 'techniques', classes: ['cses-techniques'] }), false);
+  assert.equal(isUnit(path, { id: 'p1068' }), false);
 });
 
 test('isUnit：非課程路徑不是單位', () => {
-  assert.equal(isUnit('index.html', 'x', []), false);
+  assert.equal(isUnit('index.html', { id: 'x' }), false);
 });
 
 test('splitEyebrow：概念小節', () => {

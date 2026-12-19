@@ -1,0 +1,43 @@
+# 推送到 main 後部署網站。
+#
+# review/catalog.json（複習中心的小節清單）在這裡從文章 HTML 產生，不放進 repo，
+# 所以改了文章標題或新增小節，複習中心會跟著更新，不需要另外維護。
+# 測試或產生目錄失敗時不會部署，網站維持前一版。
+name: 部署網站
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - name: 測試
+        run: npm test
+      - name: 取得線上的目錄，用來找出消失或改名的小節
+        run: curl -fsS --retry 2 -o review/catalog.json https://jason0411202.github.io/review/catalog.json || true
+      - name: 從文章產生複習目錄
+        run: npm run review:build
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: .
+      - id: deployment
+        uses: actions/deploy-pages@v5

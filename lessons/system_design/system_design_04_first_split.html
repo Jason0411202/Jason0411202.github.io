@@ -162,6 +162,11 @@
         <li><strong>安全範圍擴大</strong>：每個新元件都需要額外的安全措施（下一節的 private subnet）。</li>
         <li><strong>雲端費用可能增加</strong>：但應與自行管理同等系統所需的人力與硬體成本一併比較。</li>
       </ul>
+
+      <template data-recall>
+        <li>瀏覽量持平，但貼文與照片不斷累積。web server、資料庫與照片同在一台機器時，三者各自的資源需求會如何變化，為什麼？</li>
+        <li>圖文分享服務全部跑在一台機器上，磁碟空間即將用滿。有人提議先把資料庫拆到獨立機器，這對瓶頸有多少幫助，為什麼？該先移走的是什麼？</li>
+      </template>
     </section>
 
     <section id="separate-db">
@@ -274,6 +279,12 @@ DB_HOST=<span class="tk-st">10.0.2.20</span></code></pre>
           資料庫一旦擁有可從網際網路直接連入的位址，任何掃描到該 port 的來源都能嘗試登入或利用漏洞，而外洩的資料無法收回。資料庫應一律放在 private subnet，只接受 web server 等特定來源的 connection。
         </div>
       </div>
+
+      <template data-recall>
+        <li>資料庫拆出去後，兩台機器沿用相同規格。結果一台 CPU 滿載、memory 閒置，另一台剛好相反。哪一台較可能是資料庫，規格應如何調整？</li>
+        <li>只看帳單，自行租 VM 架設資料庫比 managed database 便宜。這個比較漏算了什麼，又有什麼需求值得自行架設？</li>
+        <li>資料庫已設定強密碼，有人因此認為直接對網際網路開放也無妨。風險在哪裡，應改採什麼樣的網路配置？</li>
+      </template>
     </section>
 
     <section id="object-storage">
@@ -362,6 +373,11 @@ DB_HOST=<span class="tk-st">10.0.2.20</span></code></pre>
           primer 在 SQL tuning 的建議中也提到：避免在資料庫中存放大型 BLOB，改為儲存取得該 object 的位置（SQL tuning 見 <a class="inline-link" href="system_design_10_sharding.html">Lesson 10</a>）。檔案交給 object storage、資料庫只存 URL，兩者即可各自擴展。
         </div>
       </div>
+
+      <template data-recall>
+        <li>照片已移到 object storage，但每次瀏覽仍由 web server 取回照片再轉送給瀏覽器。這樣失去了什麼好處，流程應如何修改？</li>
+        <li>照片解析度提高，每張檔案變成原本的三倍大。照片存在 object storage 時，資料庫會受到多少影響？若當初直接存進資料庫又會如何？</li>
+      </template>
     </section>
 
     <section id="cdn">
@@ -464,6 +480,12 @@ https://cdn.example.com/p/42.jpg</code></pre>
       </div>
 
       <p>拆分完成後，web server 仍只有一台。使用者成長到約 10 萬人、尖峰約 1,500 rps 時，這台 web server 將成為下一個瓶頸——<a class="inline-link" href="system_design_05_load_balancer.html">Lesson 05</a> 以 horizontal scaling 與 load balancer 處理。</p>
+
+      <template data-recall>
+        <li>使用者全部集中在 object storage 所在的地區。此時加上 CDN 還剩下什麼好處，導入前應比較哪些成本？</li>
+        <li>採用 pull CDN 後，熱門照片載入很快，冷門照片卻幾乎沒有改善。原因是什麼？改用 push CDN 又要付出什麼代價？</li>
+        <li>採用 pull CDN 的服務更新了一張照片，網址不變，使用者卻有一段時間仍看到舊圖。這段時間由哪一項設定決定，調短它要付出什麼代價？</li>
+      </template>
     </section>
 
     <nav class="lesson-nav" aria-label="上一課/下一課">

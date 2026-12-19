@@ -182,6 +182,12 @@
           四種模式都會提高 application 的複雜度。primer 在演進主線中多次強調：依 benchmark／load test 與 profiling 的結果，可能只需要其中一兩種。先確認瓶頸落在寫入量、資料量還是昂貴的 join，再選擇對應的模式。
         </div>
       </div>
+
+      <template data-recall>
+        <li>每秒 400 次寫入平均分散在所有資料上。四台資料庫配置成一台 primary 加三台 replica，或把資料平均切成四份，每台各要執行多少次寫入，為什麼？</li>
+        <li>資料庫成為瓶頸，有人提議直接做 sharding。什麼樣的瓶頸更適合用 federation 處理，什麼樣的更適合用 denormalization，為什麼？</li>
+        <li>資料庫的讀寫流量還撐得住，但資料每月增加約 1 TB。若不把資料庫切分成多台，也不持續加大磁碟，還有什麼做法，適用的前提是什麼？</li>
+      </template>
     </section>
 
     <section id="federation">
@@ -251,6 +257,12 @@
       </ul>
 
       <p>第一點正是 example-app 的處境：寫入量最大的貼文與按讚，各自集中在 posts 與 likes 兩個資料庫。Federation 只能把不同功能分開，無法把<strong>同一種功能</strong>的寫入再拆小；拆分同一張 table 的方法是下一節的 sharding。</p>
+
+      <template data-recall>
+        <li>依功能拆成帳號、貼文、按讚三個資料庫後，按讚的寫入仍超出一台 primary 的負荷。為什麼繼續採用 federation 幫不上忙，下一步應如何處理？</li>
+        <li>貼文與使用者拆到不同資料庫後，「列出貼文並附上作者名稱」這個查詢要如何完成，比拆分前多付出什麼？</li>
+        <li>把一個資料庫依功能拆到三台機器後，除了寫入可以平行處理，每台的讀取為什麼通常也會變快？</li>
+      </template>
     </section>
 
     <section id="sharding">
@@ -349,6 +361,12 @@ shard_id = <span class="tk-fn">hash</span>(user_id) <span class="tk-op">%</span>
           分片函式只保證 key 平均分散，不保證流量平均分散。擁有大量 follower 的帳號集中在某個 shard 時，該 shard 會最先達到上限，整體容量取決於最忙的那一個 shard。設計分片時，除了資料量，也應評估各 key 的存取頻率。
         </div>
       </div>
+
+      <template data-recall>
+        <li>貼文依 user_id 分片後，「某位使用者的所有貼文」查得很快，「全站最新的貼文」卻很慢。原因是什麼，選擇分片的 key 時應以什麼為準？</li>
+        <li>user_id 經過 hash 後，各 shard 的使用者數幾乎相同，其中一個 shard 卻已滿載，其他仍有餘裕。為什麼會這樣，整體容量由什麼決定？</li>
+        <li>資料已經分散到四個 shard，為什麼每個 shard 仍需要自己的 replica？</li>
+      </template>
     </section>
 
     <section id="consistent-hashing">
@@ -438,6 +456,12 @@ consistent hashing   ≈ <span class="tk-num">20%</span>   <span class="tk-cm">#
           Cassandra 以 token ring 與 vnode 實作同樣的概念，把資料分散到叢集中的各個節點。詳見 <a class="inline-link" href="../cassandra/cassandra_02_architecture.html">Cassandra 02｜環狀架構與一致性</a>。
         </div>
       </div>
+
+      <template data-recall>
+        <li>以 hash 取餘數分片，shard 從 4 個擴充為 5 個。新 shard 只負責約兩成的資料，實際需要搬移的卻約占多少，為什麼？</li>
+        <li>consistent hashing 如何決定一個 key 由哪個 node 負責？為什麼新增 node 時，大部分的 key 都不需要搬移？</li>
+        <li>每台 node 在 hash ring 上只占一個位置時，平時與某台故障時各會出現什麼問題？virtual node 為什麼能改善？</li>
+      </template>
     </section>
 
     <section id="denormalization">
@@ -471,6 +495,11 @@ consistent hashing   ≈ <span class="tk-num">20%</span>   <span class="tk-cm">#
       </ul>
 
       <p>判斷某個欄位是否值得冗餘，可比較它被讀取與被修改的頻率。作者名稱的讀取頻率遠高於修改頻率，適合冗餘存放；按讚數則變動頻繁，冗餘存放在多處反而會放大寫入。</p>
+
+      <template data-recall>
+        <li>商品名稱與庫存數量都會出現在許多頁面。若要冗餘存放到多張 table 以省去 join，哪一個較適合，判斷的依據是什麼？</li>
+        <li>資料庫經過 federation 或 sharding 之後，為什麼比在單一資料庫時更常需要 denormalization？</li>
+      </template>
     </section>
 
     <section id="sql-tuning">
@@ -534,6 +563,11 @@ consistent hashing   ≈ <span class="tk-num">20%</span>   <span class="tk-cm">#
       </details>
 
       <p>經過本堂的拆分與調校，SQL 資料庫可以承擔更大的寫入量與資料量。然而 example-app 中還有一類資料不需要 join 與 transaction，讀寫量卻極高，例如 session、按讚數、點擊紀錄。<a class="inline-link" href="system_design_11_nosql.html">Lesson 11</a> 討論這類資料是否應離開關聯式資料庫，以及 NoSQL 的四種類型。</p>
+
+      <template data-recall>
+        <li>為了加快查詢，替一張 table 建立了十多個 index，寫入卻明顯變慢。原因是什麼，應依據什麼決定保留哪些 index？</li>
+        <li>一張上億筆的 table 已建立合適的 index，查詢仍然偏慢。不增加機器時，把它拆成兩張 table 為什麼可能有效，應依據什麼來拆？</li>
+      </template>
     </section>
 
     <nav class="lesson-nav" aria-label="上一課/下一課">

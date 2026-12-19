@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { addDays } from '../../review/js/dates.js';
-import { buildQueue, defaultCap, nextUnits, recordsOf, seriesSummary } from '../../review/js/queue.js';
+import { buildQueue, nextUnits, recordsOf, seriesSummary } from '../../review/js/queue.js';
 
 const TODAY = '2026-04-26';
 const YESTERDAY = addDays(TODAY, -1);
@@ -37,11 +37,6 @@ const A = makeSeries('series-a', 6);
 const B = makeSeries('series-b', 6);
 const C = makeSeries('cses', 4, 'problem');
 
-test('defaultCap: 5 for problem series, 20 otherwise', () => {
-  assert.equal(defaultCap(C), 5);
-  assert.equal(defaultCap(A), 20);
-});
-
 test('recordsOf keeps only records of units still in the series', () => {
   const records = { [A.units[0].id]: rec(TODAY), [B.units[0].id]: rec(TODAY), 'series_a/removed': rec(TODAY) };
   assert.deepEqual(Object.keys(recordsOf(A, records)), [A.units[0].id]);
@@ -58,106 +53,99 @@ test('seriesSummary', () => {
     [A.units[4].id]: rec(addDays(TODAY, 2), { ratings: [] }),
     [B.units[0].id]: rec(YESTERDAY)
   };
-  assert.deepEqual(seriesSummary(A, records, 2, TODAY), {
+  assert.deepEqual(seriesSummary(A, records, TODAY), {
     total: 6,
     marked: 4,
     mistakes: 1,
     due: 2,
-    queued: 1,
     reviewedToday: 1,
-    cap: 2,
     next: { date: addDays(TODAY, 2), count: 1 }
   });
-  assert.deepEqual(seriesSummary(C, {}, 5, TODAY), {
-    total: 4, marked: 0, mistakes: 0, due: 0, queued: 0, reviewedToday: 0, cap: 5, next: null
+  assert.deepEqual(seriesSummary(C, {}, TODAY), {
+    total: 4, marked: 0, mistakes: 0, due: 0, reviewedToday: 0, next: null
   });
 });
 
-test('seriesSummary: queued never exceeds what is left of the cap', () => {
+test('seriesSummary: every due item counts, however many there are or were reviewed today', () => {
   const records = {};
-  A.units.forEach(u => { records[u.id] = rec(YESTERDAY); });
-  assert.equal(seriesSummary(A, records, 4, TODAY).queued, 4);
-  assert.equal(seriesSummary(A, records, 100, TODAY).queued, 6);
-  assert.equal(seriesSummary(A, records, 0, TODAY).cap, 20, 'invalid cap falls back to the series default');
-  assert.equal(seriesSummary(C, records, 'x', TODAY).cap, 5);
+  A.units.forEach((u, i) => { records[u.id] = i < 2 ? done(addDays(TODAY, 4)) : rec(YESTERDAY); });
+  const summary = seriesSummary(A, records, TODAY);
+  assert.equal(summary.due, 4);
+  assert.equal(summary.reviewedToday, 2);
+  const big = makeSeries('big', 40, 'problem');
+  const bigRecords = {};
+  big.units.forEach((u) => { bigRecords[u.id] = rec(YESTERDAY); });
+  assert.equal(seriesSummary(big, bigRecords, TODAY).due, 40);
 });
 
-test('buildQueue today: each series applies its own cap', () => {
+test('buildQueue today: every due item of every series, with no limit', () => {
   const records = {};
   for (const series of [A, B, C]) series.units.forEach((u, i) => { records[u.id] = rec(addDays(TODAY, -i)); });
-  const queue = buildQueue('today', [A, B, C], records, { 'series-a': 2, 'series-b': 3, cses: 1 }, { today: TODAY, random: seeded(1) });
-  assert.deepEqual([...queue].sort(), [
-    A.units[5].id, A.units[4].id,
-    B.units[5].id, B.units[4].id, B.units[3].id,
-    C.units[3].id
-  ].sort());
+  const many = makeSeries('big', 60, 'problem');
+  many.units.forEach((u) => { records[u.id] = rec(YESTERDAY); });
+  const queue = buildQueue('today', [A, B, C, many], records, { today: TODAY, random: seeded(1) });
+  const expected = [...A.units, ...B.units, ...C.units, ...many.units].map(u => u.id);
+  assert.deepEqual([...queue].sort(), expected.sort());
+  assert.equal(queue.length, 6 + 6 + 4 + 60);
 });
 
-test('buildQueue today: reviews done in one series do not use up another series cap', () => {
-  const records = {};
-  A.units.slice(0, 3).forEach(u => { records[u.id] = done(addDays(TODAY, 4)); });
-  A.units.slice(3).forEach(u => { records[u.id] = rec(YESTERDAY); });
-  B.units.forEach(u => { records[u.id] = rec(YESTERDAY); });
-  const queue = buildQueue('today', [A, B], records, { 'series-a': 3, 'series-b': 3 }, { today: TODAY, random: seeded(2) });
-  assert.equal(queue.filter(id => id.startsWith('series_a/')).length, 0, 'series a used its cap up');
-  assert.equal(queue.filter(id => id.startsWith('series_b/')).length, 3);
-});
-
-test('buildQueue today: missing caps use the series default; the merged list is shuffled', () => {
-  const records = {};
-  C.units.forEach(u => { records[u.id] = rec(YESTERDAY); });
-  A.units.forEach(u => { records[u.id] = rec(YESTERDAY); });
-  const order1 = buildQueue('today', [A, C], records, {}, { today: TODAY, random: seeded(4) });
-  const order2 = buildQueue('today', [A, C], records, {}, { today: TODAY, random: seeded(5) });
-  assert.equal(order1.filter(id => id.startsWith('cses/')).length, 4);
-  assert.equal(order1.filter(id => id.startsWith('series_a/')).length, 6);
-  assert.notDeepEqual(order1, order2);
-  assert.deepEqual([...order1].sort(), [...order2].sort());
-  const many = makeSeries('big', 12, 'problem');
-  const manyRecords = {};
-  many.units.forEach(u => { manyRecords[u.id] = rec(YESTERDAY); });
-  assert.equal(buildQueue('today', [many], manyRecords, {}, { today: TODAY }).length, 5, 'problem default is 5');
-});
-
-test('buildQueue today: items already reviewed today and records of removed units are excluded', () => {
+test('buildQueue today: reviews done today and records of removed units are excluded', () => {
   const records = {
     [A.units[0].id]: done(YESTERDAY),
     [A.units[1].id]: rec(YESTERDAY),
     'series_a/removed': rec(YESTERDAY)
   };
-  assert.deepEqual(buildQueue('today', [A], records, {}, { today: TODAY }), [A.units[1].id]);
+  assert.deepEqual(buildQueue('today', [A], records, { today: TODAY }), [A.units[1].id]);
 });
 
-test("buildQueue extra: due items beyond today's allowance, most urgent first, not shuffled", () => {
+test('buildQueue today: mistakes first, then older due dates, random only among equals', () => {
   const records = {};
-  A.units.forEach((u, i) => { records[u.id] = rec(addDays(TODAY, -(i + 1))); });            // 逾期 1–6 天
-  B.units.slice(0, 4).forEach((u, i) => { records[u.id] = rec(addDays(TODAY, -(i + 2))); }); // 逾期 2–5 天
-  records[B.units[4].id] = rec(TODAY, { is_mistake: true });
-  const caps = { 'series-a': 2, 'series-b': 2 };
-  const noShuffle = () => { throw new Error('extra must not shuffle'); };
-  const extra = buildQueue('extra', [A, B], records, caps, { today: TODAY, random: noShuffle });
-  // A 的急迫度：u6、u5、u4、u3、u2、u1，今日取前 2 → 剩 u4、u3、u2、u1
-  // B 的急迫度：u5（錯題）、u4（逾期 5）、u3（4）、u2（3）、u1（2），今日取前 2 → 剩 u3、u2、u1
-  assert.deepEqual(extra, [
-    A.units[3].id, B.units[2].id,   // 逾期 4 天（同日期依 id 排序）
-    A.units[2].id, B.units[1].id,   // 3
-    A.units[1].id, B.units[0].id,   // 2
-    A.units[0].id                   // 1
-  ]);
-  const today = buildQueue('today', [A, B], records, caps, { today: TODAY, random: seeded(1) });
-  assert.equal(today.length, 4);
-  assert.equal(new Set([...today, ...extra]).size, today.length + extra.length, 'today and extra are disjoint');
-  assert.equal(today.length + extra.length, 11, 'together they cover every due item');
+  const mistakes = [A.units[0].id, A.units[1].id, B.units[0].id];
+  mistakes.forEach((id, i) => { records[id] = rec(addDays(TODAY, 3 + i), { is_mistake: true }); });
+  const oldest = [A.units[2].id, A.units[3].id, B.units[1].id, B.units[2].id];
+  oldest.forEach((id) => { records[id] = rec(addDays(TODAY, -5)); });
+  const middle = [A.units[4].id, B.units[3].id, C.units[0].id];
+  middle.forEach((id) => { records[id] = rec(addDays(TODAY, -2)); });
+  const newest = [A.units[5].id, B.units[4].id];
+  newest.forEach((id) => { records[id] = rec(TODAY); });
+  const groups = [mistakes, oldest, middle, newest];
+
+  const orders = new Set();
+  for (let seed = 1; seed <= 12; seed++) {
+    const queue = buildQueue('today', [A, B, C], records, { today: TODAY, random: seeded(seed) });
+    let from = 0;
+    for (const group of groups) {
+      assert.deepEqual(queue.slice(from, from + group.length).sort(), [...group].sort(), `seed ${seed}`);
+      from += group.length;
+    }
+    assert.equal(queue.length, from);
+    orders.add(queue.join());
+  }
+  assert.ok(orders.size > 1, 'ties are shuffled');
 });
 
-test('buildQueue extra: grows as the allowance is used up, empty when it covers everything', () => {
-  const records = { [A.units[0].id]: rec(YESTERDAY) };
-  assert.deepEqual(buildQueue('extra', [A], records, { 'series-a': 5 }, { today: TODAY }), []);
-  A.units.forEach(u => { records[u.id] = rec(YESTERDAY); });
-  assert.equal(buildQueue('extra', [A], records, { 'series-a': 4 }, { today: TODAY }).length, 2);
-  records[A.units[0].id] = done(addDays(TODAY, 4));
-  records[A.units[1].id] = done(addDays(TODAY, 4));
-  assert.equal(buildQueue('extra', [A], records, { 'series-a': 4 }, { today: TODAY }).length, 2, 'two reviews done: allowance 2 of 4 due left');
+test('buildQueue today: equal urgency is shuffled across series, not kept in lesson order', () => {
+  const records = {};
+  [...A.units, ...B.units].forEach((u) => { records[u.id] = rec(YESTERDAY); });
+  const firsts = new Set();
+  const lessonOrder = [...A.units, ...B.units].map(u => u.id).join();
+  let sameAsLessonOrder = 0;
+  for (let seed = 1; seed <= 20; seed++) {
+    const queue = buildQueue('today', [A, B], records, { today: TODAY, random: seeded(seed) });
+    firsts.add(queue[0].split('/')[0]);
+    if (queue.join() === lessonOrder) sameAsLessonOrder++;
+  }
+  assert.equal(firsts.size, 2, 'either series can come first');
+  assert.equal(sameAsLessonOrder, 0);
+});
+
+test('buildQueue today: does not change the input and uses the injected random', () => {
+  const records = { [A.units[0].id]: rec(YESTERDAY), [A.units[1].id]: rec(YESTERDAY), [A.units[2].id]: rec(YESTERDAY) };
+  const snapshot = JSON.stringify(records);
+  const one = buildQueue('today', [A], records, { today: TODAY, random: seeded(3) });
+  const two = buildQueue('today', [A], records, { today: TODAY, random: seeded(3) });
+  assert.deepEqual(one, two);
+  assert.equal(JSON.stringify(records), snapshot);
 });
 
 test('buildQueue mistakes: every mistake across series, including those reviewed today', () => {
@@ -168,7 +156,7 @@ test('buildQueue mistakes: every mistake across series, including those reviewed
     [C.units[0].id]: { ...done(addDays(TODAY, 1)), is_mistake: true },
     'series_a/removed': rec(TODAY, { is_mistake: true })
   };
-  const queue = buildQueue('mistakes', [A, B, C], records, {}, { today: TODAY, random: seeded(7) });
+  const queue = buildQueue('mistakes', [A, B, C], records, { today: TODAY, random: seeded(7) });
   assert.deepEqual([...queue].sort(), [A.units[0].id, B.units[2].id, C.units[0].id].sort());
 });
 
@@ -183,21 +171,22 @@ test('buildQueue ahead: not-yet-due items by date across series, capped by limit
     [C.units[0].id]: rec(addDays(TODAY, 2))
   };
   assert.deepEqual(
-    buildQueue('ahead', [A, B, C], records, {}, { today: TODAY }),
+    buildQueue('ahead', [A, B, C], records, { today: TODAY }),
     [B.units[0].id, C.units[0].id, A.units[1].id, B.units[1].id, A.units[0].id]
   );
-  assert.deepEqual(buildQueue('ahead', [A, B, C], records, {}, { today: TODAY, limit: 2 }), [B.units[0].id, C.units[0].id]);
-  assert.deepEqual(buildQueue('ahead', [A, B, C], records, {}, { today: TODAY, limit: 0 }), []);
+  assert.deepEqual(buildQueue('ahead', [A, B, C], records, { today: TODAY, limit: 2 }), [B.units[0].id, C.units[0].id]);
+  assert.deepEqual(buildQueue('ahead', [A, B, C], records, { today: TODAY, limit: 0 }), []);
   const many = {};
   for (const series of [A, B]) series.units.forEach((u, i) => { many[u.id] = rec(addDays(TODAY, 1 + i)); });
-  assert.equal(buildQueue('ahead', [A, B], many, {}, { today: TODAY }).length, 10, 'default limit is 10');
+  assert.equal(buildQueue('ahead', [A, B], many, { today: TODAY }).length, 10, 'default limit is 10');
 });
 
 test('buildQueue: unknown mode throws, empty input gives an empty queue', () => {
-  assert.throws(() => buildQueue('nope', [A], {}, {}), /未知的佇列模式/);
-  for (const mode of ['today', 'extra', 'mistakes', 'ahead']) {
-    assert.deepEqual(buildQueue(mode, [], {}, {}, { today: TODAY }), []);
-    assert.deepEqual(buildQueue(mode, [A, B], {}, {}, { today: TODAY }), []);
+  assert.throws(() => buildQueue('nope', [A], {}), /未知的佇列模式/);
+  assert.throws(() => buildQueue('extra', [A], {}), /未知的佇列模式/, 'the extra queue no longer exists');
+  for (const mode of ['today', 'mistakes', 'ahead']) {
+    assert.deepEqual(buildQueue(mode, [], {}, { today: TODAY }), []);
+    assert.deepEqual(buildQueue(mode, [A, B], {}, { today: TODAY }), []);
   }
 });
 

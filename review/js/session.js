@@ -1,16 +1,15 @@
 /* ============================================================
  * 複習系統 — 集中式複習頁
  * 一次一張卡：先回想，再展開原文對照，最後評分。評分立刻存檔，中途離開不會遺失。
- * 參數：?mode=today|extra|mistakes|ahead|custom，&series=<id>，&ids=a,b（視為 custom）。
+ * 參數：?mode=today|mistakes|ahead|custom，&series=<id>，&ids=a,b（視為 custom）。
  * 原文由 content.js 從課程頁取出；佇列由 queue.js 產生。
  * ============================================================ */
 import { $, ICONS, escapeHtml, toast } from './ui.js';
 import { RatingControl, doneInfo, progressInfo, scoreChip } from './rating.js';
-import { SITE_ROOT, loadCatalog, loadQuestions, pageUrl, unitUrl } from './catalog.js';
+import { SITE_ROOT, loadCatalog, pageUrl, unitUrl } from './catalog.js';
 import { buildQueue, recordsOf } from './queue.js';
 import { activateStyles, loadUnitContent, preload } from './content.js';
 import {
-  capFor,
   getRecord,
   getRecords,
   getSettings,
@@ -24,13 +23,11 @@ import { formatMonthDay, msUntilNextLocalMidnight, relativeDay, todayDateString 
 
 const MODES = {
   today: '今日複習',
-  extra: '繼續複習',
   mistakes: '弱項複習',
   ahead: '提前複習',
   custom: '自選複習'
 };
 const CUSTOM_KEY = 'lesson-review:custom';
-const MAX_CUSTOM = 200;
 const ADVANCE_MS = 1600;
 const MOVE_CANCEL_PX = 12;
 
@@ -68,10 +65,6 @@ const seriesId = () => params?.series?.id ?? null;
 
 function scopeSeries() {
   return params.series ? [params.series] : catalog.series;
-}
-
-function capsOf(scope) {
-  return Object.fromEntries(scope.map((series) => [series.id, capFor(series, settings)]));
 }
 
 function modeName() {
@@ -131,11 +124,10 @@ function parseParams() {
 
 function buildSessionQueue(records) {
   if (params.mode === 'custom') {
-    const unique = [...new Set(params.ids ?? [])].filter((id) => catalog.units.has(id));
-    return unique.slice(0, MAX_CUSTOM);
+    return [...new Set(params.ids ?? [])].filter((id) => catalog.units.has(id));
   }
   const scope = scopeSeries();
-  return buildQueue(params.mode, scope, records, capsOf(scope));
+  return buildQueue(params.mode, scope, records);
 }
 
 /* ─────────── 啟動 ─────────── */
@@ -210,8 +202,7 @@ function renderEmpty(records) {
   const scoped = Object.assign({}, ...scope.map((series) => recordsOf(series, records)));
   const total = Object.keys(scoped).length;
   const word = wordOf(scope.flatMap((series) => series.units));
-  const caps = capsOf(scope);
-  const aheadCount = buildQueue('ahead', scope, records, caps).length;
+  const aheadCount = buildQueue('ahead', scope, records).length;
   const series = seriesId();
   const overview = pageUrl('overview', { series });
   const aheadButton = aheadCount
@@ -237,25 +228,13 @@ function renderEmpty(records) {
     title = '沒有可提前複習的項目';
     body = '目前沒有已排程且尚未到期的項目。';
     actions = btnLink('回到總覽', overview, 'primary');
-  } else if (params.mode === 'extra') {
-    title = '沒有需要繼續複習的項目';
-    body = '到期的項目都已排進今日複習，或今天已經複習完。';
-    actions = aheadButton + btnLink('回到總覽', overview, aheadButton ? '' : 'primary');
   } else {
-    const extra = buildQueue('extra', scope, records, caps).length;
-    if (extra) {
-      title = '今日額度已完成';
-      body = `已達每日上限，還有 ${extra} ${word}到期，明天會優先排入；也可以現在繼續。`;
-      actions = btnLink(`現在繼續（${extra}）`, pageUrl('session', { mode: 'extra', series }), 'primary') +
-        btnLink('回到總覽', overview);
-    } else {
-      const next = nextUpcoming(scoped, today);
-      title = '今天沒有要複習的項目';
-      body = next
-        ? `下次複習：${formatMonthDay(next.date)}，${next.count} ${word}。`
-        : '目前沒有已排程的項目。';
-      actions = aheadButton + btnLink('回到總覽', overview, aheadButton ? '' : 'primary');
-    }
+    const next = nextUpcoming(scoped, today);
+    title = '今天沒有要複習的項目';
+    body = next
+      ? `下次複習：${formatMonthDay(next.date)}，${next.count} ${word}。`
+      : '目前沒有已排程的項目。';
+    actions = aheadButton + btnLink('回到總覽', overview, aheadButton ? '' : 'primary');
   }
 
   setTitle(title);
@@ -333,7 +312,6 @@ function showCard() {
   const id = S.queue[S.index];
   const unit = catalog.units.get(id);
   const problem = unit.kind === 'problem';
-  const needsQuestions = !problem && Boolean(unit.series.questions);
   const c = {
     token: ++S.token,
     id,
@@ -346,8 +324,6 @@ function showCard() {
     revealed: problem,
     viewed: { ideas: false, code: false },
     showTags: false,
-    questions: [],
-    questionsReady: !needsQuestions,
     result: null,
     undoing: false
   };
@@ -362,14 +338,6 @@ function showCard() {
   els.title.focus({ preventScroll: true });
 
   loadContent(c);
-  if (needsQuestions) {
-    loadQuestions(unit.series).then((map) => {
-      if (C !== c) return;
-      c.questions = map.get(id) ?? [];
-      c.questionsReady = true;
-      if (c.phase !== 'done') renderBody();
-    });
-  }
   const upcoming = catalog.units.get(S.queue[S.index + 1]);
   if (upcoming) preload(upcoming);
 }
@@ -430,8 +398,9 @@ function syncRating({ resetSelection = false } = {}) {
 }
 
 function questionsHtml(c) {
-  if (!c.questions.length) return '';
-  const items = c.questions.map((text) => `<li>${escapeHtml(text)}</li>`).join('');
+  const questions = c.content?.questions ?? [];
+  if (!questions.length) return '';
+  const items = questions.map((text) => `<li>${escapeHtml(text)}</li>`).join('');
   return c.revealed
     ? `<div class="rv-recall rv-recall-compact"><p class="rv-recall-lead">回想題</p><ol class="rv-questions">${items}</ol></div>`
     : `<ol class="rv-questions">${items}</ol>`;
@@ -462,8 +431,10 @@ function renderBody() {
     if (c.unit.kind !== 'problem') frag.append(html(questionsHtml(c)));
     if (c.load === 'ready') frag.append(c.content.element);
     else frag.append(html(c.load === 'error' ? errorHtml(c) : skeletonHtml()));
-  } else if (c.questionsReady) {
-    const lead = c.questions.length ? '先在心中回答，再展開原文對照。' : '先回想這一節的重點，再展開原文對照。';
+  } else if (c.load === 'loading') {
+    frag.append(html(skeletonHtml()));
+  } else {
+    const lead = c.content?.questions.length ? '先在心中回答，再展開原文對照。' : '先回想這一節的重點，再展開原文對照。';
     frag.append(html(`
       <div class="rv-recall">
         <p class="rv-recall-lead">${lead}</p>
@@ -729,8 +700,7 @@ function renderSummary({ first = true } = {}) {
   const word = wordOf(unitsOfIds(S.queue));
   const remaining = S.rest.length;
 
-  const scope = scopeSeries();
-  const weak = buildQueue('mistakes', scope, records, capsOf(scope)).length;
+  const weak = buildQueue('mistakes', scopeSeries(), records).length;
   const series = seriesId();
 
   const rows = entries.map(([id, result]) => {

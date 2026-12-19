@@ -1,12 +1,10 @@
 /* ============================================================
  * 複習中心 — 設定頁
- * 每日上限、評分與顯示選項、紀錄的匯出與匯入、清除全部紀錄。
+ * 評分與顯示選項、紀錄的匯出與匯入、清除全部紀錄。
  * 紀錄只存在這個瀏覽器，匯出是唯一的備份方式，因此匯入一律先顯示摘要再由使用者決定。
  * ============================================================ */
-import { $, $$, confirmDialog, escapeHtml, openDialog, toast } from './ui.js';
-import { loadCatalog } from './catalog.js';
+import { $, $$, confirmDialog, openDialog, toast } from './ui.js';
 import {
-  capFor,
   clearRecords,
   exportBackup,
   getRecords,
@@ -19,8 +17,6 @@ import {
   updateSettings,
   updateUi
 } from './store.js';
-import { defaultCap } from './queue.js';
-import { MAX_DAILY_CAP } from './scheduler.js';
 import { toDateString } from './dates.js';
 
 const MAX_FILE_BYTES = 20 * 1024 * 1024;
@@ -30,124 +26,7 @@ const OPTION_LABELS = {
   show_launcher: '在文章頁顯示複習按鈕'
 };
 
-let catalog = null;
-
 const fail = (error) => toast(error?.message || String(error), { type: 'error' });
-const unitWord = (series) => (series.kind === 'problem' ? '題' : '節');
-
-/* ─────────── 每日上限 ─────────── */
-
-function capsHtml() {
-  return catalog.series.map((series) => `
-    <div class="rv-cap-row" data-series="${escapeHtml(series.id)}">
-      <label class="rv-cap-name" for="cap-${escapeHtml(series.id)}">
-        <span>${escapeHtml(series.name)}</span>
-        <span class="rv-hint">${series.units.length} ${unitWord(series)}，預設 ${defaultCap(series)}</span>
-      </label>
-      <input class="rv-input rv-cap-input rv-num" id="cap-${escapeHtml(series.id)}" type="number" inputmode="numeric"
-        min="1" max="${MAX_DAILY_CAP}" step="1" aria-describedby="cap-error-${escapeHtml(series.id)}">
-      <button type="button" class="rv-btn rv-btn-sm rv-cap-reset" data-act="reset" hidden>恢復預設</button>
-      <p class="rv-cap-error" id="cap-error-${escapeHtml(series.id)}" role="alert" hidden></p>
-    </div>`).join('');
-}
-
-function syncCaps() {
-  if (!catalog) return;
-  const settings = getSettings();
-  for (const row of $$('.rv-cap-row')) {
-    const series = catalog.seriesById.get(row.dataset.series);
-    const input = $('input', row);
-    // 輸入中的欄位不覆寫，避免打斷使用者；離開欄位時再同步。
-    if (document.activeElement !== input) input.value = String(capFor(series, settings));
-    $('[data-act="reset"]', row).hidden = !Object.hasOwn(settings.caps, series.id);
-  }
-}
-
-function showCapError(row, message) {
-  const error = $('.rv-cap-error', row);
-  const input = $('input', row);
-  error.textContent = message;
-  error.hidden = !message;
-  if (message) input.setAttribute('aria-invalid', 'true');
-  else input.removeAttribute('aria-invalid');
-}
-
-function commitCap(row) {
-  const series = catalog.seriesById.get(row.dataset.series);
-  const input = $('input', row);
-  const raw = input.value.trim();
-  const settings = getSettings();
-  const current = capFor(series, settings);
-  const number = /^\d+$/.test(raw) ? Number(raw) : NaN;
-  if (!(number >= 1 && number <= MAX_DAILY_CAP)) {
-    showCapError(row, raw === ''
-      ? `請輸入每日上限，範圍是 1 到 ${MAX_DAILY_CAP} 的整數。`
-      : `「${raw}」不是有效的上限，範圍是 1 到 ${MAX_DAILY_CAP} 的整數。已恢復為 ${current}。`);
-    input.value = String(current);
-    return;
-  }
-  showCapError(row, '');
-  input.value = String(number);
-  if (number === current) return;
-  try {
-    updateSettings({ caps: { [series.id]: number } });
-    toast(`已儲存：${series.name}每日上限 ${number} ${unitWord(series)}`);
-  } catch (error) {
-    input.value = String(current);
-    fail(error);
-  }
-}
-
-function resetCap(row) {
-  const series = catalog.seriesById.get(row.dataset.series);
-  try {
-    updateSettings({ caps: { [series.id]: null } });
-    showCapError(row, '');
-    toast(`已儲存：${series.name}每日上限恢復為預設 ${defaultCap(series)}`);
-  } catch (error) {
-    fail(error);
-  }
-  const input = $('input', row);
-  input.value = String(capFor(series));
-}
-
-function bindCaps() {
-  const box = $('#caps');
-  box.addEventListener('change', (event) => {
-    const row = event.target.closest('.rv-cap-row');
-    if (row && event.target.matches('input')) commitCap(row);
-  });
-  box.addEventListener('input', (event) => {
-    const row = event.target.closest('.rv-cap-row');
-    if (row) showCapError(row, '');
-  });
-  box.addEventListener('focusout', () => syncCaps());
-  box.addEventListener('click', (event) => {
-    const button = event.target.closest('[data-act="reset"]');
-    if (button) resetCap(button.closest('.rv-cap-row'));
-  });
-}
-
-async function loadCaps() {
-  const box = $('#caps');
-  try {
-    catalog = await loadCatalog();
-  } catch (error) {
-    const file = location.protocol === 'file:';
-    box.innerHTML = `<div class="rv-empty rv-caps-error">
-      <h2>無法載入課程目錄</h2>
-      <p>${escapeHtml(file ? '請透過網站或本機伺服器開啟這個頁面。' : error?.message || '請檢查網路連線後再試。')}</p>
-      <div class="rv-btn-row"><button type="button" class="rv-btn rv-btn-primary" id="caps-retry">重新載入</button></div>
-    </div>`;
-    $('#caps-retry').addEventListener('click', () => {
-      box.innerHTML = '<p class="rv-muted">載入中⋯⋯</p>';
-      loadCaps();
-    });
-    return;
-  }
-  box.innerHTML = capsHtml();
-  syncCaps();
-}
 
 /* ─────────── 評分與顯示 ─────────── */
 
@@ -369,14 +248,11 @@ function bindBackup() {
 function syncAll() {
   syncOptions();
   syncBackup();
-  syncCaps();
 }
 
 bindOptions();
 bindBackup();
-bindCaps();
 syncAll();
-loadCaps();
 onStoreChange(() => syncAll());
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'visible') syncAll();

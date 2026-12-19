@@ -5,7 +5,7 @@
  * 連續高分（≥ 4）時間隔逐次加倍：基本間隔 × 2^(連續次數 − 1)，上限 180 天。
  * 自動推估的評分可信度較低，間隔打 7 折（至少 1 天）。
  *
- * 錯題：最近兩個「日」的評分都 ≤ 2。錯題每天都會進入佇列，直到評分改善為止，同一天不重複。
+ * 錯題：最近兩個「日」的評分都 ≤ 2。錯題每天都會到期，直到評分改善為止，同一天不重複。
  * 連續次數與錯題都以「天」計：同一天評多次，只算當天最後一次。
  */
 import { addDays, todayDateString } from './dates.js';
@@ -15,8 +15,6 @@ export { addDays, todayDateString };
 export const BASE_INTERVALS = Object.freeze({ 1: 1, 2: 2, 3: 4, 4: 8, 5: 21 });
 export const MAX_INTERVAL_DAYS = 180;
 export const AUTO_INTERVAL_FACTOR = 0.7;
-export const DEFAULT_DAILY_CAP = 20;
-export const MAX_DAILY_CAP = 200;
 
 export function isValidScore(score) {
   return Number.isInteger(score) && score >= 1 && score <= 5;
@@ -121,16 +119,7 @@ export function getDueIds(records, today = todayDateString()) {
     .map(([id]) => id);
 }
 
-/** `fallback` 預設為 DEFAULT_DAILY_CAP；範圍 1–MAX_DAILY_CAP。 */
-export function normalizeCap(cap, fallback = DEFAULT_DAILY_CAP) {
-  const n = Number.parseInt(cap, 10);
-  return Number.isFinite(n) && n >= 1 ? Math.min(n, MAX_DAILY_CAP) : fallback;
-}
-
-/**
- * 今天已複習的數量：今天評過，且更早的日子也評過。
- * 第一次標記不算複習，不佔用每日上限。
- */
+/** 今天已複習的數量：今天評過，且更早的日子也評過；第一次標記不算複習。 */
 export function countReviewedToday(records, today = todayDateString()) {
   let count = 0;
   for (const r of Object.values(records || {})) {
@@ -138,30 +127,6 @@ export function countReviewedToday(records, today = todayDateString()) {
     if (lastRating(r)?.date === today && ratings.some(x => x.date < today)) count++;
   }
   return count;
-}
-
-/** 今天還能再複習幾項。 */
-export function remainingCap(records, cap = DEFAULT_DAILY_CAP, today = todayDateString()) {
-  return Math.max(0, normalizeCap(cap) - countReviewedToday(records, today));
-}
-
-/** 今日佇列的長度，等同 getTodayQueue(...).length，但不洗牌。 */
-export function countTodayQueue(records, cap = DEFAULT_DAILY_CAP, today = todayDateString()) {
-  return Math.min(getDueIds(records, today).length, remainingCap(records, cap, today));
-}
-
-/** 今日佇列：最急的到期項目，取到今日剩餘額度為止，並洗牌。 */
-export function getTodayQueue(records, cap = DEFAULT_DAILY_CAP, today = todayDateString(), random = Math.random) {
-  return shuffle(getDueIds(records, today).slice(0, remainingCap(records, cap, today)), random);
-}
-
-/** 所有錯題（不論今天是否已評過），洗牌。 */
-export function getMistakeQueue(records, random = Math.random) {
-  const ids = Object.entries(records || {})
-    .filter(([, r]) => r?.is_mistake)
-    .map(([id]) => id)
-    .sort();
-  return shuffle(ids, random);
 }
 
 /** 提前複習：尚未到期、最快到期的項目。 */

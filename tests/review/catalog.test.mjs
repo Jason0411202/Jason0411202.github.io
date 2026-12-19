@@ -4,11 +4,10 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, test } from 'node:test';
 import {
-  SITE_ROOT, indexCatalog, lessonUrl, loadCatalog, loadQuestions, pageUrl, unitUrl
+  SITE_ROOT, indexCatalog, lessonUrl, loadCatalog, pageUrl, unitUrl
 } from '../../review/js/catalog.js';
 import {
-  buildCatalog, decodeEntities, diffIds, extractIndexData, extractSections, main,
-  parseLessonHtml, serializeCatalog, unitIdsOf
+  buildCatalog, decodeEntities, extractIndexData, extractSections, main, parseLessonHtml, unitIdsOf
 } from '../../scripts/build-review-catalog.mjs';
 
 const sample = () => ({
@@ -20,7 +19,6 @@ const sample = () => ({
       accent: '#4f46e5',
       kind: 'section',
       folders: ['system_design'],
-      questions: 'questions/system-design.json',
       lessons: [
         {
           n: '02',
@@ -46,7 +44,6 @@ const sample = () => ({
       accent: '#db2777',
       kind: 'problem',
       folders: ['cses'],
-      questions: null,
       lessons: [
         {
           n: '01',
@@ -164,22 +161,6 @@ test('loadCatalog：快取成功結果，失敗後下次重試', async () => {
   assert.equal(calls, 2);
 });
 
-test('loadQuestions：沒有題庫回空 Map，失敗也回空 Map', async () => {
-  let calls = 0;
-  globalThis.fetch = async () => { calls += 1; throw new Error('boom'); };
-  assert.equal((await loadQuestions({ id: 'cses', questions: null })).size, 0);
-  assert.equal(calls, 0);
-  assert.equal((await loadQuestions({ id: 'qa', questions: 'questions/qa.json' })).size, 0);
-
-  globalThis.fetch = async (url) => {
-    assert.ok(String(url).endsWith('/review/questions/qa.json'));
-    return { ok: true, status: 200, json: async () => ({ 'a/b#c': ['問題一', 3, '問題二'], 'bad/x#y': 'no' }) };
-  };
-  const map = await loadQuestions({ id: 'qa', questions: 'questions/qa.json' });
-  assert.deepEqual(map.get('a/b#c'), ['問題一', '問題二']);
-  assert.equal(map.has('bad/x#y'), false);
-});
-
 // ---------- 建目錄腳本 ----------
 
 test('extractIndexData：找不到錨點時丟出清楚的訊息', () => {
@@ -229,15 +210,17 @@ test('parseLessonHtml：標題去 tag 並還原 entity，沒有 h2 時用 eyebro
   const html = `<article class="lesson-article">
   <section id="a"><span class="section-eyebrow">01 — A</span><h2>標題 <code>x &lt; y</code> &amp;  更多</h2></section>
   <section id="no-heading"><span class="section-eyebrow">02 — 定義 proto</span><h3>Step 1</h3></section>
-  <section id="roadmap"><span class="section-eyebrow">00 — 地圖</span><h2>課程地圖</h2></section>
+  <section id="recall"><span class="section-eyebrow">03 — 回想題</span><h2>回想題不影響標題</h2><p>內文</p>
+    <template data-recall><li>問題一？</li><li>問題二？</li></template></section>
+  <section id="roadmap" data-no-review><span class="section-eyebrow">00 — 地圖</span><h2>課程地圖</h2></section>
   <section class="references"><h2>參考</h2></section>
 </article>`;
   const result = parseLessonHtml(html, 'lessons/mkdocs/mkdocs_01_intro.html');
   assert.deepEqual(result.units.map((u) => [u.id, u.title, u.label]), [
     ['mkdocs/intro#a', '標題 x < y & 更多', '01 A'],
-    ['mkdocs/intro#no-heading', '定義 proto', '02 定義 proto']
+    ['mkdocs/intro#no-heading', '定義 proto', '02 定義 proto'],
+    ['mkdocs/intro#recall', '回想題不影響標題', '03 回想題']
   ]);
-  assert.deepEqual(result.skipped, ['mkdocs/intro#roadmap']);
 });
 
 test('parseLessonHtml：沒有 lesson-article 的頁面沒有單位', () => {
@@ -248,26 +231,6 @@ test('parseLessonHtml：沒有 lesson-article 的頁面沒有單位', () => {
 
 test('decodeEntities：數字與具名 entity，未知的保持原樣', () => {
   assert.equal(decodeEntities('&lt;a&gt; &amp; &#39;x&#39; &#x4e2d; &nbsp;&unknown;'), "<a> & 'x' 中  &unknown;");
-});
-
-test('serializeCatalog：輸出穩定，每個 unit 一行', () => {
-  const data = sample();
-  const text = serializeCatalog(data);
-  assert.equal(text, serializeCatalog(JSON.parse(text)));
-  assert.deepEqual(JSON.parse(text), data);
-  assert.ok(text.endsWith('\n'));
-  assert.ok(!text.includes('\r'));
-  const unitLines = text.split('\n').filter((line) => line.includes('"anchor"'));
-  assert.equal(unitLines.length, 4);
-  assert.ok(unitLines.every((line) => line.trim().startsWith('{') && /[}],?$/.test(line)));
-});
-
-test('diffIds：新增與消失', () => {
-  assert.deepEqual(diffIds(['a', 'b'], ['b', 'c']), { added: ['c'], removed: ['a'] });
-  assert.deepEqual(unitIdsOf(sample()).slice(0, 2), [
-    'system_design/metrics#perf-vs-scale',
-    'system_design/metrics#latency-numbers'
-  ]);
 });
 
 test('整合：實際 repo 的目錄 id 不重複、title 不為空', () => {
@@ -325,38 +288,39 @@ const seriesMeta = {
 </script>`;
 const miniLesson = (anchor) => `<article class="lesson-article"><section id="${anchor}"><span class="section-eyebrow">01 — X</span><h2>標題</h2></section></article>`;
 
-test('main：找不到錨點時回傳非零且不寫檔', () => {
-  withSite({ 'index.html': '<html></html>' }, (root) => {
-    assert.notEqual(main([], root), 0);
-    assert.throws(() => readFileSync(path.join(root, 'review', 'catalog.json')));
-  });
-});
-
-test('main：寫入後 --check 為最新，課程變動後 --check 回傳 1 且不寫檔', () => {
-  const lesson = 'lessons/demo/demo_01_x.html';
-  withSite({ 'index.html': miniIndex(lesson), [lesson]: miniLesson('one'), 'review/placeholder.txt': '' }, (root) => {
-    const target = path.join(root, 'review', 'catalog.json');
-    assert.equal(main(['--check'], root), 1);
-    assert.equal(main([], root), 0);
-    const first = readFileSync(target, 'utf8');
-    assert.equal(main(['--check'], root), 0);
-    assert.equal(main([], root), 0);
-    assert.equal(readFileSync(target, 'utf8'), first);
-    assert.equal(JSON.parse(first).series[0].id, 'demo-series');
-
-    writeFileSync(path.join(root, ...lesson.split('/')), miniLesson('two'));
-    assert.equal(main(['--check'], root), 1);
-    assert.equal(readFileSync(target, 'utf8'), first);
-    assert.equal(main([], root), 0);
-    assert.ok(readFileSync(target, 'utf8').includes('"two"'));
-  });
-});
-
 test('buildCatalog：同一個單位 id 出現兩次視為錯誤', () => {
   const lesson = 'lessons/demo/demo_01_x.html';
   const dup = '<article class="lesson-article"><section id="a"><span class="section-eyebrow">01 — X</span><h2>A</h2></section><section id="a"><span class="section-eyebrow">02 — Y</span><h2>B</h2></section></article>';
   withSite({ 'index.html': miniIndex(lesson), [lesson]: dup }, (root) => {
     assert.throws(() => buildCatalog(root), /單位 id 重複/);
-    assert.notEqual(main([], root), 0);
+    assert.notEqual(main(root), 0);
+  });
+});
+
+test('main：找不到錨點時回傳非零且不寫檔', () => {
+  withSite({ 'index.html': '<html></html>' }, (root) => {
+    assert.notEqual(main(root), 0);
+    assert.throws(() => readFileSync(path.join(root, 'review', 'catalog.json')));
+  });
+});
+
+test('main：寫出目錄，並指出消失或改名的小節', () => {
+  const lesson = 'lessons/demo/demo_01_x.html';
+  withSite({ 'index.html': miniIndex(lesson), [lesson]: miniLesson('one'), 'review/placeholder.txt': '' }, (root) => {
+    const lines = [];
+    console.log = (line) => lines.push(line);
+    const build = () => {
+      lines.length = 0;
+      assert.equal(main(root), 0);
+      return unitIdsOf(JSON.parse(readFileSync(path.join(root, 'review', 'catalog.json'), 'utf8')));
+    };
+    assert.deepEqual(build(), ['demo/x#one']);
+    assert.ok(!lines.some((line) => line.includes('消失')));
+    writeFileSync(path.join(root, ...lesson.split('/')), miniLesson('two'));
+    assert.deepEqual(build(), ['demo/x#two']);
+    assert.ok(lines.some((line) => line.includes('1 個小節消失或改名') && line.includes('demo/x#one')));
+    // 下載到的舊目錄不完整時，照常產生
+    writeFileSync(path.join(root, 'review', 'catalog.json'), '<html>404</html>');
+    assert.deepEqual(build(), ['demo/x#two']);
   });
 });

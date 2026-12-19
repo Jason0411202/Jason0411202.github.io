@@ -223,6 +223,12 @@
       </div>
 
       <p>使用者等待的時間，從「全部步驟」縮短為「上傳加上放入 queue」；產生縮圖的 2 秒移到背景，不再占用 application server。</p>
+
+      <template data-recall>
+        <li>把產生縮圖交給獨立的 worker 後，這項工作仍然要花 2 秒，並沒有變快。為什麼尖峰時段連沒有上傳照片的使用者，也會感受到回應變快？</li>
+        <li>照片上傳改成非同步後，server 回應成功時縮圖其實還沒產生。回應之前至少要先完成哪些事，為什麼不能省略？</li>
+        <li>產生縮圖與彙總熱門貼文排行都很慢，也都能移出 request。為什麼前者可以先回應再補做，後者卻必須提前做好？</li>
+      </template>
     </section>
 
     <section id="queues">
@@ -275,6 +281,11 @@ job = queue.<span class="tk-fn">receive</span>()
           <tr><td>例子</td><td>Redis、RabbitMQ、Amazon SQS</td><td>Celery</td></tr>
         </tbody>
       </table>
+
+      <template data-recall>
+        <li>付款通知不能遺漏任何一則。用 Redis 或 Amazon SQS 當 broker 各有什麼風險，為什麼其中一種可以由 worker 補救，另一種卻不行？</li>
+        <li>已經用 RabbitMQ 傳遞 job，為什麼還會再加上 Celery 這類 task queue？兩者各負責什麼？</li>
+      </template>
     </section>
 
     <section id="back-pressure">
@@ -359,6 +370,12 @@ retry <span class="tk-num">4</span> → 等待 <span class="tk-num">8</span> s</
           以 example-app 為例，「讀取貼文」需要立即顯示結果，「修改暱稱」只是一次輕量的資料庫寫入，兩者都不適合非同步。Queue 適合耗時、可延後完成、且使用者不需要立即看到結果的工作，例如產生縮圖、發送通知、彙總統計。
         </div>
       </div>
+
+      <template data-recall>
+        <li>流量長時間超過 worker 的處理速度時，為什麼寧可限制 queue 的長度、拒絕新的 request，也不要收下所有 job？</li>
+        <li>server 已對過量的 request 回應 HTTP 503，湧入的數量卻遲遲沒有下降。最可能的原因是什麼，client 端應如何調整？</li>
+        <li>有人提議讓所有寫入都先進 queue，以縮短回應時間。以修改暱稱為例，這樣做為什麼得不償失？什麼樣的工作才值得放進 queue？</li>
+      </template>
     </section>
 
     <section id="rate-limiting">
@@ -409,6 +426,13 @@ retry <span class="tk-num">4</span> → 等待 <span class="tk-num">8</span> s</
           Rate limiting 的計數通常放在所有 server 共用的 memory cache 中。以 Redis 與 Lua script 實作 sliding window 的方式，詳見 <a class="inline-link" href="../redis/redis_06_patterns_antipatterns.html">Redis 06｜實戰模式與反模式</a>。
         </div>
       </div>
+
+      <template data-recall>
+        <li>監控顯示甲服務的 HTTP 429 激增，乙服務的 HTTP 503 激增。哪一個應先從 client 查起，哪一個應先從自己的系統查起，為什麼？</li>
+        <li>以 fixed window 限制每分鐘 100 次，為什麼 client 仍能在幾秒內送出近 200 次 request？sliding window 如何避免，代價是什麼？</li>
+        <li>API 要容許 client 偶爾在短時間內送出數十個 request，但長期平均不得超過每秒 5 次。適合用哪種演算法，它如何同時滿足這兩點？</li>
+        <li>規則是每個 client 每分鐘 100 次，request 由 5 台 server 分擔，每台各自在本機計數。實際上限會變成多少，應如何修正？</li>
+      </template>
     </section>
 
     <section id="idempotency">
@@ -493,6 +517,12 @@ retry <span class="tk-num">4</span> → 等待 <span class="tk-num">8</span> s</
       </div>
 
       <p>至此，example-app 的慢工作已移到背景，流量也有了控制機制。但所有功能仍集中在同一個 application 中：任一功能修改都需要整體重新部署，各功能也無法依各自的負載擴展。<a class="inline-link" href="system_design_13_services_communication.html">Lesson 13</a> 說明如何把 application 拆成多個服務，以及服務之間如何通訊。</p>
+
+      <template data-recall>
+        <li>付款 request timeout 時，client 能確定什麼、不能確定什麼？為什麼直接重送可能造成重複扣款？</li>
+        <li>付款 request 附上 idempotency key 後，timeout 重送時為什麼要沿用同一個 key？server 要記錄什麼，才能避免重複扣款？</li>
+        <li>worker 每完成一張縮圖就把「完成數」加 1，最後數字卻超過照片總數。最可能的原因是什麼，程式可以如何改寫？</li>
+      </template>
     </section>
 
     <nav class="lesson-nav" aria-label="上一課/下一課">

@@ -1,6 +1,7 @@
 /* ============================================================
  * 複習系統 — 原文內容載入
- * 從課程頁 HTML 取出單一小節（或一題），整理成可直接放進複習頁的 DOM。
+ * 從課程頁 HTML 取出單一小節（或一題）與它的回想題，整理成可直接放進複習頁的 DOM。
+ * 文章 HTML 是唯一的來源：複習頁不另存內容，文章改了這裡就跟著改。
  * 課程頁的文件依堂快取在記憶體；樣式沿用 _shared.css，只有 cses.css 需要依內容啟用或停用。
  * ============================================================ */
 import { SITE_ROOT } from './catalog.js';
@@ -35,7 +36,8 @@ async function fetchLesson(url) {
   try {
     let response;
     try {
-      response = await fetch(url, { signal: controller.signal });
+      // no-cache：每次都向伺服器確認是否有新版，文章更新後不會拿到瀏覽器快取的舊內容。
+      response = await fetch(url, { signal: controller.signal, cache: 'no-cache' });
     } catch (cause) {
       const message = location.protocol === 'file:'
         ? '無法讀取原文。請透過網站或本機伺服器開啟這個頁面。'
@@ -203,6 +205,14 @@ function prepareSection(section, { baseUrl, anchor, hideTags }) {
   }
 }
 
+/** 回想題寫在該小節的 <template data-recall> 裡，瀏覽器不會顯示它。取出後從內容中移除。 */
+function takeQuestions(section) {
+  const template = section.querySelector(':scope > template[data-recall]');
+  if (!template) return [];
+  template.remove();
+  return [...template.content.querySelectorAll('li')].map((li) => li.textContent.trim()).filter(Boolean);
+}
+
 function decodeHash(hash) {
   const text = hash.replace(/^#/, '');
   try {
@@ -274,7 +284,7 @@ function bindInteractions(article) {
  * 取出單位對應的原文。
  * @param {object} unit  catalog.js 的 Unit
  * @param {{hideTags?: boolean}} [options]  hideTags 預設取自設定，CSES 的標籤會透露解法
- * @returns {Promise<{element: HTMLElement, folds: {ideas: HTMLDetailsElement|null, code: HTMLDetailsElement|null}, styles: string[]}>}
+ * @returns {Promise<{element: HTMLElement, questions: string[], folds: {ideas: HTMLDetailsElement|null, code: HTMLDetailsElement|null}, styles: string[]}>}
  */
 export async function loadUnitContent(unit, { hideTags = getSettings().hide_tags } = {}) {
   const url = lessonHref(unit);
@@ -285,6 +295,7 @@ export async function loadUnitContent(unit, { hideTags = getSettings().hide_tags
     throw contentError('MISSING', '原文中找不到這個小節，可能已改名或移除。');
   }
   const section = source.cloneNode(true);
+  const questions = takeQuestions(section);
   prepareSection(section, { baseUrl: url, anchor: unit.anchor, hideTags });
 
   const element = document.createElement('article');
@@ -293,5 +304,5 @@ export async function loadUnitContent(unit, { hideTags = getSettings().hide_tags
   bindInteractions(element);
 
   const [ideas = null, code = null] = element.querySelectorAll('details.cses-fold');
-  return { element, folds: { ideas, code }, styles };
+  return { element, questions, folds: { ideas, code }, styles };
 }

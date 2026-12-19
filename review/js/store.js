@@ -6,8 +6,7 @@
  * 讀取時一律重新驗證並正規化：無效評分丟棄，is_mistake 由 ratings 重算，next_review 缺漏時重算。
  */
 import { isValidDateString, toDateString } from './dates.js';
-import { isMistake, isValidScore, lastRating, nextReviewDate, normalizeCap } from './scheduler.js';
-import { defaultCap } from './queue.js';
+import { isMistake, isValidScore, lastRating, nextReviewDate } from './scheduler.js';
 
 export const SCHEMA_VERSION = 1;
 export const BACKUP_APP_ID = 'lesson-review';
@@ -19,7 +18,6 @@ const KEYS = Object.freeze({
 });
 
 const UNIT_ID_RE = /^[a-z0-9_]+\/[A-Za-z0-9_.#-]+$/;
-const SERIES_ID_RE = /^[a-z0-9][a-z0-9-]{0,63}$/;
 const STAGES = new Set(['ideas', 'code']);
 const MAX_ID_LENGTH = 160;
 const MAX_TITLE_LENGTH = 200;
@@ -372,15 +370,9 @@ function mergeInto(current, incoming) {
 export function normalizeSettings(raw) {
   const src = isPlainObject(raw) ? raw : {};
   const bool = (key) => (typeof src[key] === 'boolean' ? src[key] : true);
-  const caps = {};
-  for (const [seriesId, value] of Object.entries(isPlainObject(src.caps) ? src.caps : {})) {
-    if (!SERIES_ID_RE.test(seriesId) || (typeof value !== 'number' && typeof value !== 'string')) continue;
-    const cap = normalizeCap(typeof value === 'number' ? Math.min(Math.trunc(value), 1000) : value, null);
-    if (cap !== null) caps[seriesId] = cap;
-  }
+  // 只取已知的欄位，設定或備份裡多出的欄位一律忽略。
   return {
     schema_version: SCHEMA_VERSION,
-    caps,
     auto_score: bool('auto_score'),
     show_launcher: bool('show_launcher'),
     hide_tags: bool('hide_tags')
@@ -391,24 +383,11 @@ export function getSettings() {
   return normalizeSettings(readJson(KEYS.settings));
 }
 
-/** 合併更新設定；caps 以系列為單位合併，值為 null 或無效時清除該系列的設定。 */
+/** 合併更新設定。 */
 export function updateSettings(patch) {
-  const current = getSettings();
-  const source = cleanObject(patch);
-  const next = normalizeSettings({
-    ...current,
-    ...source,
-    caps: { ...current.caps, ...cleanObject(source.caps) }
-  });
+  const next = normalizeSettings({ ...getSettings(), ...cleanObject(patch) });
   writeAll([[KEYS.settings, next]]);
   return next;
-}
-
-/** 系列的每日上限：有設定用設定，否則題目系列 5、其他 20；範圍 1–200。 */
-export function capFor(series, settings = getSettings()) {
-  const caps = settings?.caps;
-  const set = caps && Object.hasOwn(caps, series.id) ? caps[series.id] : undefined;
-  return normalizeCap(set, defaultCap(series));
 }
 
 // ---------------------------------------------------------------------------

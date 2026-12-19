@@ -126,10 +126,22 @@
 
 ## 5. 複習系統
 
-網站內建間隔重複複習：文章頁右下角的面板、`review/` 的複習中心、首頁的今日複習區塊。評分紀錄存在讀者瀏覽器的 localStorage，靠**小節的 id** 對應原文，因此修改課程時要注意：
+網站內建間隔重複複習：文章頁右下角的面板、`review/` 的複習中心、首頁的今日複習區塊。
 
-- **已上線的 `<section id="…">` 不要改名**，CSES 題目的 `id="p<題號>"` 也是。檔名的編號可以改，其餘部分不行（`system_design_02_metrics.html` 的 `metrics` 是 id 的一部分）。改名後既有紀錄會對不上原文。
-- 新增、刪除小節，或修改標題、首頁的課程清單後，執行 `npm run review:build` 更新 `review/catalog.json` 並一起提交。輸出若列出「消失」的單位，先確認是否真的要移除。
-- 沒有可回想內容的小節（課程地圖、來源標示、設定快照、系列總結）加進 `review/js/units.js` 的 `SKIPPED`。
-- 自我檢測問題放在 `review/questions/<系列 id>.json`，每節 2–3 題開放式問題，答案必須出自該節原文，問題要能脫離前後文單獨閱讀。參考 `system-design.json`；新增檔案後也要執行 `npm run review:build`。
-- 修改 `review/js/` 後執行 `npm test`。
+**文章 HTML 是唯一的來源，複習中心沒有任何內容的副本。** 改文章時只要改文章，複習中心會跟著變：
+
+| 複習中心顯示的 | 來自 |
+|---|---|
+| 小節的內容、CSES 題目 | 複習時即時讀取該堂的 HTML，取出對應的 `<section>` |
+| 回想題 | 該 `<section>` 最後的 `<template data-recall>`，每題一個 `<li>`，瀏覽文章時不會顯示 |
+| 標題、小節清單、題目標籤 | 部署時由 `scripts/build-review-catalog.mjs` 從文章產生 `review/catalog.json`（不放進 repo） |
+| 系列、課程順序與名稱 | `index.html` 的課程清單 |
+
+維護時注意：
+
+- **修改小節內文時，一併檢查同一個 `<section>` 裡的回想題**是否仍然成立、答案是否仍在該節內文中。
+- **已上線的 `<section id="…">` 不要改名**，CSES 題目的 `id="p<題號>"` 也是：讀者的複習紀錄存在瀏覽器裡，靠 id 對應原文。檔名的編號可以改，其餘部分不行（`system_design_02_metrics.html` 的 `metrics` 是 id 的一部分）。部署記錄會列出消失或改名的小節。
+- 沒有可回想內容的小節（課程地圖、來源標示、設定快照、系列總結）在 `<section>` 加上 `data-no-review`。
+- 回想題目前只有系統設計系列有。題目要讓讀者重建推理或做判斷，不考課文的結構與範例的數字，也不可洩漏答案。
+- 推送到 `main` 後由 `.github/workflows/deploy.yml` 測試並部署；失敗時網站維持前一版。
+- 本機預覽用 `npm run dev`；修改 `review/js/` 或 `scripts/` 後執行 `npm test`。

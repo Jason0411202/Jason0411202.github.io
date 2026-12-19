@@ -1,33 +1,17 @@
 /**
- * 複習佇列：依系列組出今日、額外、錯題、提前四種佇列，並找出「下一個要讀的單位」。
- * 純函式；series 與 units 的結構見 catalog.js。每個系列各有自己的每日上限，互不影響。
+ * 複習佇列：依系列組出今日、錯題、提前三種佇列，並找出「下一個要讀的單位」。
+ * 純函式；series 與 units 的結構見 catalog.js。
  */
 import {
-  DEFAULT_DAILY_CAP,
-  compareDue,
   countReviewedToday,
   getAheadQueue,
   getDueIds,
   lastRating,
   nextUpcoming,
-  normalizeCap,
-  remainingCap,
   shuffle,
   todayDateString
 } from './scheduler.js';
 import { countMarked, countMistakes } from './stats.js';
-
-/** 題目系列（CSES）每日上限的預設值；其他系列用 DEFAULT_DAILY_CAP。 */
-export const DEFAULT_PROBLEM_CAP = 5;
-
-export function defaultCap(series) {
-  return series?.kind === 'problem' ? DEFAULT_PROBLEM_CAP : DEFAULT_DAILY_CAP;
-}
-
-function capOf(series, caps) {
-  const set = caps && Object.hasOwn(caps, series.id) ? caps[series.id] : undefined;
-  return normalizeCap(set, defaultCap(series));
-}
 
 /** 只含該系列、而且仍在 series.units 裡的紀錄。 */
 export function recordsOf(series, records) {
@@ -39,37 +23,38 @@ export function recordsOf(series, records) {
   return out;
 }
 
-export function seriesSummary(series, records, cap, today = todayDateString()) {
+export function seriesSummary(series, records, today = todayDateString()) {
   const scoped = recordsOf(series, records);
-  const normalizedCap = normalizeCap(cap, defaultCap(series));
-  const due = getDueIds(scoped, today).length;
   return {
     total: series.units.length,
     marked: countMarked(scoped),
     mistakes: countMistakes(scoped),
-    due,
-    queued: Math.min(due, remainingCap(scoped, normalizedCap, today)),
+    due: getDueIds(scoped, today).length,
     reviewedToday: countReviewedToday(scoped, today),
-    cap: normalizedCap,
     next: nextUpcoming(scoped, today)
   };
 }
 
+/** 弱項在前，其次到期日較早的在前；兩者都相同時回傳 0。 */
+function compareUrgency(a, b) {
+  return Number(Boolean(b?.is_mistake)) - Number(Boolean(a?.is_mistake)) ||
+    (a?.next_review || '').localeCompare(b?.next_review || '');
+}
+
 /**
- * @param {'today'|'extra'|'mistakes'|'ahead'} mode
+ * @param {'today'|'mistakes'|'ahead'} mode
  * @param {object[]} seriesList
  * @param {Object} records
- * @param {Object<string, number>} caps  seriesId → 每日上限（由呼叫端用 capFor 算好）
  * @param {{today?: string, random?: () => number, limit?: number}} [options]
+ *   today：全部到期項目；弱項在前，其次依到期日由舊到新，兩者都相同的項目隨機排列。
+ *   同一堂課的小節常在同一天到期，照原本的順序出現會互相提示答案。
  */
-export function buildQueue(mode, seriesList, records, caps, { today = todayDateString(), random = Math.random, limit = 10 } = {}) {
+export function buildQueue(mode, seriesList, records, { today = todayDateString(), random = Math.random, limit = 10 } = {}) {
   const parts = [];
   for (const series of seriesList || []) {
     const scoped = recordsOf(series, records);
     if (mode === 'today') {
-      parts.push(getDueIds(scoped, today).slice(0, remainingCap(scoped, capOf(series, caps), today)));
-    } else if (mode === 'extra') {
-      parts.push(getDueIds(scoped, today).slice(remainingCap(scoped, capOf(series, caps), today)));
+      parts.push(getDueIds(scoped, today));
     } else if (mode === 'mistakes') {
       parts.push(Object.keys(scoped).filter(id => scoped[id]?.is_mistake).sort());
     } else if (mode === 'ahead') {
@@ -79,13 +64,9 @@ export function buildQueue(mode, seriesList, records, caps, { today = todayDateS
     }
   }
   const merged = parts.flat();
-  if (mode === 'today' || mode === 'mistakes') return shuffle(merged, random);
-  if (mode === 'extra') {
-    return merged
-      .map(id => [id, records[id]])
-      .sort(compareDue)
-      .map(([id]) => id);
-  }
+  if (mode === 'mistakes') return shuffle(merged, random);
+  // 先洗牌再做穩定排序，急迫程度相同的項目就維持隨機的相對順序。
+  if (mode === 'today') return shuffle(merged, random).sort((a, b) => compareUrgency(records[a], records[b]));
   return merged
     .sort((a, b) => records[a].next_review.localeCompare(records[b].next_review) || a.localeCompare(b))
     .slice(0, Math.max(0, limit));

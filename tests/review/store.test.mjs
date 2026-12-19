@@ -57,7 +57,7 @@ test('reads never throw when localStorage is missing or blocked', () => {
   delete globalThis.localStorage;
   assert.deepEqual(store.getRecords(), {});
   assert.equal(store.getRecord(ID), null);
-  assert.deepEqual(store.getSettings(), { schema_version: 1, caps: {}, auto_score: true, show_launcher: true, hide_tags: true });
+  assert.deepEqual(store.getSettings(), { schema_version: 1, auto_score: true, show_launcher: true, hide_tags: true });
   assert.deepEqual(store.getUi(), {});
   Object.defineProperty(globalThis, 'localStorage', {
     configurable: true,
@@ -189,16 +189,16 @@ test('a stored next_review is kept', () => {
 
 test('__proto__ keys cannot pollute objects', () => {
   fake.setItem('lesson-review:records', '{"__proto__":{"polluted":true},"a/x":{"ratings":[{"date":"2026-04-01","score":3,"__proto__":{"p2":1}}],"__proto__x":1}}');
-  fake.setItem('lesson-review:settings', '{"caps":{"__proto__":{"p3":1},"constructor":7,"ok":3},"__proto__":{"p4":1}}');
+  fake.setItem('lesson-review:settings', '{"hide_tags":false,"__proto__":{"p4":1}}');
   fake.setItem('lesson-review:ui', '{"__proto__":{"p5":1},"panel":"open"}');
   store.getRecords();
   const settings = store.getSettings();
   const ui = store.updateUi(JSON.parse('{"__proto__":{"p6":1},"more":1}'));
-  assert.deepEqual(settings.caps, { constructor: 7, ok: 3 });
+  assert.equal(settings.hide_tags, false);
   assert.deepEqual(ui, { panel: 'open', more: 1 });
   const evil = JSON.parse('{"app":"lesson-review","schema_version":1,"records":{"__proto__":{"polluted":true},"a/y":{"ratings":[{"date":"2026-04-01","score":3}]}}}');
   store.importBackup(store.parseBackup(evil), { mode: 'merge' });
-  for (const key of ['polluted', 'p2', 'p3', 'p4', 'p5', 'p6']) {
+  for (const key of ['polluted', 'p2', 'p4', 'p5', 'p6']) {
     assert.equal({}[key], undefined, key);
     assert.equal(store.getRecords()[key], undefined, key);
   }
@@ -270,27 +270,35 @@ test('clearRecords / restoreRecords merges with anything rated in between', () =
   assert.deepEqual(store.getRecords(), merged);
 });
 
-test('settings: defaults, validation and merging caps', () => {
-  assert.deepEqual(store.getSettings(), { schema_version: 1, caps: {}, auto_score: true, show_launcher: true, hide_tags: true });
-  let s = store.updateSettings({ caps: { 'system-design': 12, cses: 3 }, hide_tags: false });
-  assert.deepEqual(s.caps, { 'system-design': 12, cses: 3 });
+test('settings: defaults, validation and merging', () => {
+  assert.deepEqual(store.getSettings(), { schema_version: 1, auto_score: true, show_launcher: true, hide_tags: true });
+  let s = store.updateSettings({ hide_tags: false });
   assert.equal(s.hide_tags, false);
-  s = store.updateSettings({ caps: { cses: 999, 'Bad Id': 5, redis: 'x' }, auto_score: 'no' });
-  assert.deepEqual(s.caps, { 'system-design': 12, cses: 200 }, 'merge, clamp, drop invalid');
-  assert.equal(s.auto_score, true);
-  s = store.updateSettings({ caps: { cses: null } });
-  assert.deepEqual(s.caps, { 'system-design': 12 }, 'null clears a series cap');
+  s = store.updateSettings({ auto_score: 'no', show_launcher: false });
+  assert.equal(s.auto_score, true, 'a non-boolean falls back to the default');
+  assert.equal(s.show_launcher, false);
+  assert.equal(s.hide_tags, false, 'other settings are kept');
   assert.deepEqual(store.getSettings(), s);
 });
 
-test('capFor: configured value, else 5 for problem series and 20 for others', () => {
-  const settings = store.updateSettings({ caps: { cses: 8, redis: 0 } });
-  assert.equal(store.capFor({ id: 'cses', kind: 'problem' }, settings), 8);
-  assert.equal(store.capFor({ id: 'redis', kind: 'section' }, settings), 20);
-  assert.equal(store.capFor({ id: 'other', kind: 'problem' }, settings), 5);
-  assert.equal(store.capFor({ id: 'other', kind: 'section' }, settings), 20);
-  assert.equal(store.capFor({ id: 'constructor', kind: 'section' }, settings), 20);
-  assert.equal(store.capFor({ id: 'cses', kind: 'problem' }), 8, 'settings default to the stored ones');
+test('settings: stored daily caps from an older version are ignored and dropped on the next save', () => {
+  fake.setItem('lesson-review:settings', JSON.stringify({
+    schema_version: 1, caps: { cses: 8, 'system-design': 'x', redis: 0 }, hide_tags: false, other: 1
+  }));
+  const loaded = store.getSettings();
+  assert.deepEqual(loaded, { schema_version: 1, auto_score: true, show_launcher: true, hide_tags: false });
+  assert.equal('caps' in loaded, false);
+  assert.equal(typeof store.capFor, 'undefined');
+  const saved = store.updateSettings({ auto_score: false, caps: { cses: 3 } });
+  assert.deepEqual(saved, { schema_version: 1, auto_score: false, show_launcher: true, hide_tags: false });
+  assert.deepEqual(JSON.parse(fake.getItem('lesson-review:settings')), saved);
+});
+
+test('settings: malformed caps never throw', () => {
+  for (const caps of [null, 5, 'x', [], [1, 2], { '__proto__': 1 }, { cses: { a: 1 } }]) {
+    fake.setItem('lesson-review:settings', JSON.stringify({ caps }));
+    assert.deepEqual(store.getSettings(), { schema_version: 1, auto_score: true, show_launcher: true, hide_tags: true });
+  }
 });
 
 test('ui state is a shallow merge', () => {
@@ -395,7 +403,7 @@ test('onStoreChange works without a window object', () => {
 test('exportBackup / parseBackup round trip', () => {
   store.submitRating(ID, { score: 3 }, { title: 'T' }, at(1));
   store.submitRating('cses/1068', { score: 5, auto: true, stage: 'code' }, {}, at(2));
-  store.updateSettings({ caps: { cses: 7 } });
+  store.updateSettings({ hide_tags: false });
   store.updateUi({ secret: 1 });
   const backup = JSON.parse(JSON.stringify(store.exportBackup(at(5))));
   assert.equal(backup.app, 'lesson-review');
@@ -405,7 +413,9 @@ test('exportBackup / parseBackup round trip', () => {
   const parsed = store.parseBackup(backup);
   assert.deepEqual(parsed.summary, { recordCount: 2, ratingCount: 2, skipped: 0, exportedAt: at(5).toISOString() });
   assert.deepEqual(parsed.records, store.getRecords());
-  assert.equal(parsed.settings.caps.cses, 7);
+  assert.equal(parsed.settings.hide_tags, false);
+  assert.equal('caps' in backup.settings, false);
+  assert.equal('caps' in parsed.settings, false);
   assert.deepEqual(store.parseBackup(JSON.stringify(backup)).records, parsed.records, 'accepts JSON text');
 });
 
@@ -455,11 +465,11 @@ test('importBackup merge: 沒有新評分時保留「排進今天」的日期，
 
 test('importBackup merge: union of ratings, recomputed schedule, current settings kept', () => {
   store.submitRating(ID, { score: 2 }, { title: '本機標題' }, at(1));
-  store.updateSettings({ caps: { cses: 9 } });
+  store.updateSettings({ auto_score: false });
   const parsed = store.parseBackup({
     app: 'lesson-review',
     schema_version: 1,
-    settings: { caps: { cses: 3 }, hide_tags: false },
+    settings: { caps: { cses: 3 }, auto_score: true, hide_tags: false },
     records: {
       [ID]: {
         first_seen: '2026-03-01',
@@ -482,7 +492,7 @@ test('importBackup merge: union of ratings, recomputed schedule, current setting
   assert.equal(merged.first_seen, '2026-03-01');
   assert.equal(merged.next_review, '2026-04-26');
   assert.equal(merged.title, '本機標題', 'current metadata wins');
-  assert.equal(store.getSettings().caps.cses, 9);
+  assert.equal(store.getSettings().auto_score, false, 'current settings kept');
   assert.equal(store.getSettings().hide_tags, true);
   store.importBackup(parsed, { mode: 'merge' });
   assert.deepEqual(store.getRecord(ID), merged, 'importing twice changes nothing');
@@ -490,22 +500,23 @@ test('importBackup merge: union of ratings, recomputed schedule, current setting
 
 test('importBackup replace: swaps records, and settings when the backup has them', () => {
   store.submitRating('a/old', { score: 3 }, {}, at(1));
-  store.updateSettings({ caps: { cses: 9 } });
+  store.updateSettings({ hide_tags: false });
   const withSettings = store.parseBackup({
     app: 'lesson-review',
     schema_version: 1,
-    settings: { caps: { cses: 3 }, show_launcher: false },
+    settings: { caps: { cses: 3 }, show_launcher: false, hide_tags: true },
     records: { 'a/new': { ratings: [{ date: '2026-04-02', score: 3 }] } }
   });
   assert.deepEqual(store.importBackup(withSettings, { mode: 'replace' }), { recordCount: 1 });
   assert.deepEqual(Object.keys(store.getRecords()), ['a/new']);
-  assert.equal(store.getSettings().caps.cses, 3);
+  assert.equal(store.getSettings().hide_tags, true, 'settings replaced by the backup');
   assert.equal(store.getSettings().show_launcher, false);
+  assert.equal('caps' in store.getSettings(), false);
 
   const noSettings = store.parseBackup({ app: 'lesson-review', schema_version: 1, records: {} });
   assert.deepEqual(store.importBackup(noSettings, { mode: 'replace' }), { recordCount: 0 });
   assert.deepEqual(store.getRecords(), {});
-  assert.equal(store.getSettings().caps.cses, 3, 'settings kept when the backup has none');
+  assert.equal(store.getSettings().show_launcher, false, 'settings kept when the backup has none');
 });
 
 test('importBackup: bad mode or input throws; a failed second write rolls the first back', () => {

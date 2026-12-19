@@ -25,7 +25,6 @@ export function indexCatalog(data) {
       accent: rawSeries.accent,
       kind: rawSeries.kind,
       folders: [...(rawSeries.folders ?? [])],
-      questions: rawSeries.questions ?? null,
       lessons: [],
       units: []
     };
@@ -101,30 +100,6 @@ async function fetchJson(url, what) {
   } catch {
     throw new Error(`${what}的格式不正確`);
   }
-}
-
-const questionCache = new Map();
-
-export function loadQuestions(series) {
-  if (!series?.questions) return Promise.resolve(new Map());
-  if (!questionCache.has(series.id)) {
-    const url = new URL(`review/${series.questions}`, SITE_ROOT);
-    const promise = fetchJson(url, '回想題')
-      .then((data) => {
-        const map = new Map();
-        for (const [id, list] of Object.entries(data ?? {})) {
-          if (Array.isArray(list)) map.set(id, list.filter((item) => typeof item === 'string'));
-        }
-        return map;
-      })
-      .catch(() => {
-        // 回想題只是輔助，失敗時不快取，下次再試。
-        questionCache.delete(series.id);
-        return new Map();
-      });
-    questionCache.set(series.id, promise);
-  }
-  return questionCache.get(series.id);
 }
 
 export function lessonUrl(lesson) {

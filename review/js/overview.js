@@ -5,7 +5,7 @@
  * ============================================================ */
 import { $, ICONS, escapeHtml } from './ui.js';
 import { SITE_ROOT, loadCatalog, pageUrl, unitUrl } from './catalog.js';
-import { capFor, getRecords, getSettings, onStoreChange } from './store.js';
+import { getRecords, onStoreChange } from './store.js';
 import { buildQueue, nextUnits, recordsOf, seriesSummary } from './queue.js';
 import { averageScore, buildHeatmap, computeStreak, countMistakes, countRatingsThisWeek, levelCounts, ratingCountsByDate } from './stats.js';
 import { formatMonthDay, msUntilNextLocalMidnight, todayDateString, weekdayLabel } from './dates.js';
@@ -39,19 +39,14 @@ function seriesFromUrl() {
 function collect() {
   const today = todayDateString();
   const records = getRecords();
-  const settings = getSettings();
   const single = seriesFromUrl();
   const scope = single ? [single] : catalog.series;
 
-  const caps = {};
-  const all = catalog.series.map((series) => {
-    caps[series.id] = capFor(series, settings);
-    return {
-      series,
-      summary: seriesSummary(series, records, caps[series.id], today),
-      counts: levelCounts(series.units, records)
-    };
-  });
+  const all = catalog.series.map((series) => ({
+    series,
+    summary: seriesSummary(series, records, today),
+    counts: levelCounts(series.units, records)
+  }));
   const rows = all.filter((row) => scope.includes(row.series));
 
   // 標記數與弱項只算仍在目錄裡的單位，才會與各系列的數字一致。
@@ -72,16 +67,15 @@ function collect() {
   }
 
   return {
-    today, records, single, scope, caps, all, rows, scoped, activity,
+    today, records, single, scope, all, rows, scoped, activity,
     hasRecords: Object.keys(scoped).length > 0,
-    queued: sum('queued'),
     due: sum('due'),
     reviewedToday: sum('reviewedToday'),
     marked: sum('marked'),
     total: sum('total'),
     mistakes: countMistakes(scoped),
     upcoming,
-    hasAhead: buildQueue('ahead', scope, records, caps, { today, limit: 1 }).length > 0
+    hasAhead: buildQueue('ahead', scope, records, { today, limit: 1 }).length > 0
   };
 }
 
@@ -137,25 +131,12 @@ function onboardingHtml(d) {
 
 function rowsHtml(d) {
   const shown = d.rows.filter((row) => row.summary.due > 0);
-  return `<ul class="rv-today-list">${shown.map(({ series, summary }) => {
-    const over = summary.due - summary.queued;
-    const word = unitWord(series);
-    let note = '';
-    let action;
-    if (summary.queued === 0) {
-      note = `今日額度已完成，另有 ${over} ${word}到期`;
-      action = button(pageUrl('session', { mode: 'extra', series: series.id }), '繼續', { small: true });
-    } else {
-      if (over > 0) note = `另有 ${over} ${word}超過今日上限`;
-      action = button(pageUrl('session', { series: series.id }), '開始', { small: true });
-    }
-    return `
+  return `<ul class="rv-today-list">${shown.map(({ series, summary }) => `
       <li>
-        <div class="rv-today-name"><a href="${esc(pageUrl('overview', { series: series.id }))}">${esc(series.name)}</a>${note ? `<span class="rv-hint">${note}</span>` : ''}</div>
-        <span class="rv-today-amount rv-num">${summary.queued} ${word}</span>
-        ${action}
-      </li>`;
-  }).join('')}</ul>`;
+        <div class="rv-today-name"><a href="${esc(pageUrl('overview', { series: series.id }))}">${esc(series.name)}</a></div>
+        <span class="rv-today-amount rv-num">${summary.due} ${unitWord(series)}</span>
+        ${button(pageUrl('session', { series: series.id }), '開始', { small: true })}
+      </li>`).join('')}</ul>`;
 }
 
 function todayHtml(d) {
@@ -165,30 +146,17 @@ function todayHtml(d) {
 
   if (!d.hasRecords) {
     body = onboardingHtml(d);
-  } else if (d.queued > 0) {
-    let overNote = '';
-    if (d.single && d.due > d.queued) overNote = `<p class="rv-hint">另有 ${d.due - d.queued} ${unit}超過今日上限</p>`;
+  } else if (d.due > 0) {
     const start = d.single
       ? button(pageUrl('session', { series: sid }), '開始複習', { primary: true })
       : button(pageUrl('session'), '全部一起複習', { primary: true });
     body = `
       <div class="rv-today-hero">
-        <p class="rv-today-big"><span class="rv-big">${d.queued}</span><span class="rv-big-unit">${unit}</span></p>
-        <p class="rv-today-cap">今天要複習</p>
-        ${overNote}
+        <p class="rv-today-big"><span class="rv-big">${d.due}</span><span class="rv-big-unit">${unit}</span></p>
+        <p class="rv-today-caption">今天要複習</p>
       </div>
       ${d.single ? '' : rowsHtml(d)}
       <div class="rv-btn-row">${[start, ...secondaryButtons(d)].join('')}</div>`;
-  } else if (d.due > 0) {
-    body = `
-      <div class="rv-today-state">
-        <h3>今日額度已完成</h3>
-        <p class="rv-muted">今天已複習 ${d.reviewedToday} ${unit}，另有 ${d.due} ${unit}到期。</p>
-        <div class="rv-btn-row">${[
-          button(pageUrl('session', { mode: 'extra', series: sid }), `現在繼續（${d.due}）`, { primary: true }),
-          ...secondaryButtons(d)
-        ].join('')}</div>
-      </div>`;
   } else {
     const next = d.upcoming
       ? `下次複習：${formatMonthDay(d.upcoming.date)}，${d.upcoming.count} ${unit}。`
