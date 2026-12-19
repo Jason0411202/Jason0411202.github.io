@@ -200,9 +200,9 @@
       <p>儲存量以 PB 計，遠超過單台機器的容量。抓取與搜尋的負載特性也完全不同：抓取在背景持續進行，搜尋則直接面對使用者、要求低 latency。設計因此分成兩條路徑分別處理。</p>
 
       <template data-recall>
-        <li>設計 web crawler 時，為搜尋準備的兩種資料各是什麼？</li>
-        <li>Web crawler 每月抓取 40 億次、搜尋 1,000 億次，每秒各約多少次？</li>
-        <li>設計 web crawler 時，為何把抓取與搜尋分成兩條路徑？</li>
+        <li>抓回來的網頁本身就包含完整文字。Web crawler 為什麼還要另外建立 reverse index，才能支援快速搜尋？</li>
+        <li>10 億個網頁、每頁 500 KB，全部存一份約 500 TB。為什麼 web crawler 的估算卻是每月新增 2 PB？</li>
+        <li>Web crawler 系統在搜尋結果中顯示的頁面摘要，不隨搜尋字詞改變。產生摘要的工作因此可以在什麼時候完成，搜尋時省下了什麼？</li>
       </template>
     </section>
 
@@ -277,8 +277,8 @@
       <p>待抓取與已抓取的兩份網址清單（<code>links_to_crawl</code>、<code>crawled_links</code>）存放在 key-value 型的 NoSQL database（Lesson 11）。<code>links_to_crawl</code> 需要依優先序排序，可使用 Redis 的 sorted set 維護排名。SQL 與 NoSQL 的取捨同樣依 Lesson 11 的原則討論。</p>
 
       <template data-recall>
-        <li>Web crawler 的 Crawler Service 如何處理建立索引與產生標題摘要的工作？</li>
-        <li>web crawler 的 links_to_crawl 需依優先序取出，應以什麼資料結構維護？</li>
+        <li>Web crawler 的抓取端停擺一小時，使用者的搜尋會受到什麼影響，為什麼？</li>
+        <li>Web crawler 的待抓取清單有 10 億個網址。若用先進先出的 queue 存放，熱門網站會受到什麼影響，應改用什麼樣的資料結構？</li>
       </template>
     </section>
 
@@ -402,9 +402,8 @@
       <p>Crawler 本身只負責抓取與登記，建立索引這類耗時的工作交給 queue 後方的服務處理，兩者可以依各自的負載分別擴展。</p>
 
       <template data-recall>
-        <li>Crawler Service 遇到 page signature 相似的網址時如何處理，目的為何？</li>
-        <li>Crawler Service 抓取完一個不相似的頁面後，要更新哪些清單？</li>
-        <li>Crawler Service 為何把建立索引這類工作交給 queue 後方的服務？</li>
+        <li>網頁 A 與 B 互相連結。Web crawler 抓完兩頁後，又從待抓取清單取出 A。此時要做什麼檢查與處理，才不會陷入無限循環？</li>
+        <li>Web crawler 每秒抓取的頁數正常，新抓到的頁面卻遲遲搜尋不到。問題最可能出在哪裡，為什麼抓取本身沒有跟著變慢？</li>
       </template>
     </section>
 
@@ -452,9 +451,8 @@
       </div>
 
       <template data-recall>
-        <li>Crawler 只比對網址為何無法擋住所有迴圈，還需要什麼？</li>
-        <li>Jaccard index 與 cosine similarity 如何衡量兩份網頁內容的相似度？</li>
-        <li>Crawler 如何決定何時重新抓取頁面？</li>
+        <li>Web crawler 已去除重複的網址，短時間內仍從同一個網站反覆抓到幾乎相同的內容。最可能的原因是什麼，應如何偵測？</li>
+        <li>若 web crawler 對所有網頁一律每週重新抓取一次，會有什麼問題？間隔應該依據什麼調整？</li>
       </template>
     </section>
 
@@ -591,9 +589,9 @@
       </div>
 
       <template data-recall>
-        <li>Web crawler 搜尋時，Reverse Index 與 Document 兩個服務各做什麼？</li>
-        <li>Web crawler 搜尋端如何減輕兩個服務的負擔？</li>
-        <li>Web crawler 抓取端的 DNS 查詢與 connection 建立各如何優化？</li>
+        <li>Web crawler 系統處理搜尋時，先問 Reverse Index Service，再問 Document Service。為什麼不能同時查兩邊來縮短時間？</li>
+        <li>Web crawler 系統已把熱門 query 的結果放進 memory cache，為什麼 Reverse Index Service 仍需要大量 sharding？</li>
+        <li>Web crawler 的抓取速度不如預期，換上更快的 CPU 卻幾乎沒有改善。時間主要耗在哪些環節，各自可以如何縮短？</li>
       </template>
     </section>
 
@@ -652,9 +650,10 @@
       <p>十七堂的元件與方法到此告一段落。面對新的系統時，流程不變：先釐清需求與數字，從最簡單的架構出發，再逐一找出瓶頸，並說明每個取捨。</p>
 
       <template data-recall>
-        <li>演練 Mint.com 這類個人財務管理題時，如何處理帳戶交易與舊資料？</li>
-        <li>社群網路的資料結構題中，graph 無法放進單台機器時，如何找出兩人之間的最短路徑？</li>
-        <li>搜尋引擎的 query cache 題，要以什麼管理熱門 query，並比較什麼？</li>
+        <li>Pastebin 的設計重心在讀取路徑，Twitter 在 fan-out 的取捨，web crawler 在處理迴圈與網路。三者的負載各有什麼特性，才造成這個差別？</li>
+        <li>社群網路的 graph 大到單台機器放不下時，以 BFS 尋找兩人之間的最短路徑會多出什麼步驟？</li>
+        <li>Mint.com 這類個人財務管理服務若等使用者開啟頁面才擷取交易、計算支出，除了頁面變慢，還有哪項功能會失去作用？</li>
+        <li>Pastebin 的造訪統計算完後放進 data warehouse 即可，Amazon 的銷售排名卻要寫進排名表並搭配 memory cache。這個差別從何而來？</li>
       </template>
     </section>
 

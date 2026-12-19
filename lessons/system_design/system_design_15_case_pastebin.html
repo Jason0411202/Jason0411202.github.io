@@ -193,9 +193,8 @@
       <p>這組數字決定了後續設計的重心：寫入量極低，平均每秒僅 4 次；讀取量是寫入的 10 倍，且集中在熱門內容。設計的重點因此在於「讀取要快」，而非寫入擴展。</p>
 
       <template data-recall>
-        <li>設計 Pastebin 時，為何要明確列出排除的 use case？</li>
-        <li>Pastebin 每月 1,000 萬次寫入、1 億次讀取，平均每秒各約幾次？</li>
-        <li>設計 Pastebin 時，用量估算使設計的重心落在哪裡，原因為何？</li>
+        <li>Pastebin 每月有 1,000 萬次寫入，看似不少。換算成每秒約多少次，對資料庫的設計代表什麼？</li>
+        <li>Pastebin 平均每秒只有約 40 次讀取，單看平均值，一台資料庫就能負擔。除了讀多寫少，還有哪兩個理由讓設計重心仍放在讀取端？</li>
       </template>
     </section>
 
@@ -289,9 +288,8 @@
       </div>
 
       <template data-recall>
-        <li>設計 Pastebin 時，paste 本文與 metadata 為何分開存放？</li>
-        <li>Bit.ly 為何不需要 object store，Pastebin 卻需要？</li>
-        <li>Pastebin 以 shortlink 查存放路徑，為何 SQL 與 key-value store 皆可承擔？</li>
+        <li>把 Pastebin 的架構改用於 Bit.ly 這類短網址服務時，哪一個儲存元件可以省掉？Pastebin 自己為什麼不適合省？</li>
+        <li>有人提議把 Pastebin 的 shortlink 對應表從 SQL database 搬到 key-value store。從查詢方式來看，為什麼行得通？</li>
       </template>
     </section>
 
@@ -431,9 +429,10 @@ url = <span class="tk-fn">base_encode</span>(<span class="tk-fn">md5</span>(ip_a
       </div>
 
       <template data-recall>
-        <li>Pastebin 如何產生 7 碼的 shortlink？</li>
-        <li>產生 shortlink 時，為何採用 Base62 而不是 Base64？</li>
-        <li>只保留前 7 碼後 shortlink 可能重複，Pastebin 如何偵測與處理？</li>
+        <li>從使用者的 IP 位址與 timestamp，到 7 碼的 Pastebin shortlink，中間經過哪些轉換，各自解決什麼問題？</li>
+        <li>Pastebin 三年會用掉 3.6 億個 shortlink。若只取 5 碼（約 9 億種組合），屆時新產生的值約有多少機率重複？為什麼 7 碼就不成問題？</li>
+        <li>Pastebin 偵測到 shortlink 重複後重新產生，卻每次都得到同一個值。最可能的原因是什麼，應如何修正？</li>
+        <li>Pastebin 的兩個 request 同時產生相同的 shortlink，寫入前的查詢都沒有發現重複。最後靠什麼防止兩筆 paste 共用它？</li>
       </template>
     </section>
 
@@ -515,9 +514,8 @@ url = <span class="tk-fn">base_encode</span>(<span class="tk-fn">md5</span>(ip_a
       </div>
 
       <template data-recall>
-        <li>Pastebin 為何不在每次讀取時累加造訪計數，改用什麼方式統計？</li>
-        <li>以 MapReduce 統計每月造訪次數時，map 與 reduce 各做什麼？</li>
-        <li>Pastebin 把造訪統計與清除過期資料改為背景批次處理，對讀取路徑有何好處？</li>
+        <li>Pastebin 的讀取量是寫入的 10 倍。若每次開啟 paste 都同步把造訪次數加 1，資料庫的寫入量會變成幾倍，讀取 request 又會受到什麼影響？</li>
+        <li>以 MapReduce 分析 web server 的 log，統計 Pastebin 每個 paste 的每月造訪次數，map 應輸出什麼 key？改成每日統計時要調整哪裡？</li>
       </template>
     </section>
 
@@ -634,9 +632,8 @@ url = <span class="tk-fn">base_encode</span>(<span class="tk-fn">md5</span>(ip_a
       <p>Pastebin 的一次寫入只產生一筆資料。下一堂的 Twitter 則不同：一則 tweet 必須送達所有 follower 的 timeline，寫入本身成為設計的核心難題。</p>
 
       <template data-recall>
-        <li>Pastebin 的寫入為何單一 SQL write primary 即可，不需 sharding？</li>
-        <li>Pastebin 擴展後，memory cache 與 SQL read replicas 如何分工？</li>
-        <li>討論 Pastebin 的擴展時，為何不應直接畫出最終架構？</li>
+        <li>若 Pastebin 的讀取平均分散在所有 paste，而不是集中於少數熱門內容，memory cache 的效益為什麼會大幅下降，讀取壓力會落到哪裡？</li>
+        <li>Pastebin 只用一台 write primary 承擔寫入。什麼變化會讓這個決定不再成立，屆時有哪些選項？</li>
       </template>
     </section>
 

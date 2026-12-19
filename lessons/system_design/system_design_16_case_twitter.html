@@ -199,9 +199,8 @@ fan-out   每月 <span class="tk-num">1,500</span> 億次  ≈ 每秒 <span clas
       <p>這組數字揭示本題的核心矛盾：讀取每秒 10 萬次，必須優先優化讀取；但每則 tweet 平均要投遞 10 次，發文端每秒也需要 6 萬次寫入。讀寫兩端的負載都很重，設計必須在兩者之間取捨。</p>
 
       <template data-recall>
-        <li>Twitter 的 user timeline 與 home timeline 有何差異，哪一個是本題的難點？</li>
-        <li>Twitter 每月 150 億則 tweet、平均 fan-out 10 位，每秒發文與 fan-out 各約多少？</li>
-        <li>Twitter 的用量估算揭示了什麼核心矛盾？</li>
+        <li>Twitter 的讀取次數約為發文次數的 17 倍，看似典型的讀多寫少。為什麼寫入端仍然是設計的難題？</li>
+        <li>Twitter 估算每月新增約 150 TB 的儲存量。若 tweet 的文字上限從 140 字元放寬到 280，這個數字會改變多少，為什麼？</li>
       </template>
     </section>
 
@@ -318,8 +317,8 @@ fan-out   每月 <span class="tk-num">1,500</span> 億次  ≈ 每秒 <span clas
       <p>儲存分為四類：SQL database 存放 user timeline；memory cache 存放 home timeline 與 follower 關係；object store 存放照片、影片等 media；search cluster 存放搜尋用的 index。</p>
 
       <template data-recall>
-        <li>Twitter 的 memory cache、object store 各存放什麼資料？</li>
-        <li>Twitter 發文路徑中，Fan Out Service 負責什麼？</li>
+        <li>在 Twitter 發出一則附照片的 tweet，會有資料寫進哪四種儲存？每一種各服務哪一種讀取需求？</li>
+        <li>Twitter 的基本設計在回傳 home timeline 時，不必查詢使用者追蹤了誰。追蹤關係是在什麼時候用到的，用來完成什麼工作？</li>
       </template>
     </section>
 
@@ -493,9 +492,9 @@ fan-out   每月 <span class="tk-num">1,500</span> 億次  ≈ 每秒 <span clas
       </div>
 
       <template data-recall>
-        <li>Twitter 的 user timeline 與 home timeline 為何需要不同的儲存？</li>
-        <li>Twitter 發文時的 fan-out 成本如何隨帳號的 follower 數變化？</li>
-        <li>Twitter 的 home timeline 為何只存 id 與少量 metadata？</li>
+        <li>Twitter 的 user timeline 放在 SQL database 就足夠，home timeline 卻不行。決定性的差別是什麼？</li>
+        <li>從有 1,000 位 follower 的 Twitter 使用者按下發文，到 tweet 出現在 follower 的 home timeline，中間經過哪些步驟？</li>
+        <li>Twitter 的 home timeline 每一筆只存 id 而不存 tweet 內容。這樣省下了什麼，又把什麼工作留到讀取時？</li>
       </template>
     </section>
 
@@ -560,9 +559,8 @@ fan-out   每月 <span class="tk-num">1,500</span> 億次  ≈ 每秒 <span clas
       </div>
 
       <template data-recall>
-        <li>Twitter 讀取 home timeline 時，為何以 multiget 補齊內容而非逐筆查詢？</li>
-        <li>Twitter 的 search cluster 如何 scatter-gather，為何要詢問所有 server？</li>
-        <li>Twitter 的 Search Service 查詢 cluster 前，會先對 query 做哪些處理？</li>
+        <li>Twitter 的關鍵字搜尋每次都要詢問 search cluster 的所有 server。為什麼不能只問其中一台？若略過沒有回應的那台，代價是什麼？</li>
+        <li>Twitter 的 home timeline 一頁有 50 則 tweet，來自 50 位作者。讀取時依序存取哪些資料，用 multiget 與逐筆查詢各需幾次往返？</li>
       </template>
     </section>
 
@@ -643,9 +641,10 @@ fan-out   每月 <span class="tk-num">1,500</span> 億次  ≈ 每秒 <span clas
       <p>Pastebin 與 Twitter 都由使用者的 request 驅動。下一堂的 web crawler 則以背景處理為主：系統自行從 queue 取出網址、抓取網頁並建立索引，瓶頸也隨之轉移到處理迴圈與網路。</p>
 
       <template data-recall>
-        <li>擁有數百萬名 follower 的帳號發文時，fan-out 的延遲會造成什麼問題？</li>
-        <li>Twitter 如何處理高 follower 帳號的 tweet，以避免 fan-out 過慢？</li>
-        <li>Twitter 的 SQL database 為何需要 sharding 這類擴展模式，而 Pastebin 不需要？</li>
+        <li>有些 Twitter 使用者先看到某則 tweet 的回覆，幾分鐘後才看到原 tweet。這種順序顛倒最可能是怎麼發生的？</li>
+        <li>Twitter 在發文時就替每位 follower 組好 home timeline。這是用什麼換取什麼，對哪一種發文者不划算，該改用什麼做法？</li>
+        <li>Twitter 會把久未登入者的 home timeline 從 memory cache 移除。這為什麼不算遺失資料，使用者回來時內容又從哪裡來？</li>
+        <li>Pastebin 一台 write primary 就夠，Twitter 卻需要 sharding。關鍵差別是什麼，為什麼加大 memory cache 也解決不了？</li>
       </template>
     </section>
 
