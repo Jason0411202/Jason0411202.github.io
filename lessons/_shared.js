@@ -1,7 +1,7 @@
 /* ============================================================
  * Open Source Contribution Course Series — Shared JS
  * 純原生 JS，無依賴
- * 提供：reading progress / TOC scrollspy / code copy / 複習面板
+ * 提供：reading progress / TOC scrollspy / 章節連結 / code copy / 複習面板
  * 複習面板（review/js/panel.js）在頁面有 .lesson-article > section[id] 時才動態載入，
  * 載入失敗（例如以 file:// 開啟）時靜默略過，不影響文章閱讀。
  * ============================================================ */
@@ -76,6 +76,18 @@
     sections.forEach((s) => observer.observe(s));
   }
 
+  /* ─────────── In-page links ─────────── */
+  // 點擊章節連結時，如果頁面或導覽列還在捲動，Chrome 會略過這次跳轉，頁面停在原處。
+  // 網址與歷史紀錄仍由瀏覽器處理，這裡自行捲到目標，終點與瀏覽器的跳轉相同。
+  function initInPageLinks() {
+    document.addEventListener('click', (event) => {
+      if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+      const link = event.target.closest('a[href^="#"]');
+      const target = link && document.getElementById(decodeURIComponent(link.hash.slice(1)));
+      if (target) target.scrollIntoView();
+    });
+  }
+
   /* ─────────── Code copy buttons ─────────── */
   function initCodeCopy() {
     const blocks = document.querySelectorAll('.code-block');
@@ -128,6 +140,7 @@
   function boot() {
     initReadingProgress();
     initTocScrollspy();
+    initInPageLinks();
     initCodeCopy();
     initReviewPanel();
   }
