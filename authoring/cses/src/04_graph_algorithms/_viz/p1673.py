@@ -132,7 +132,7 @@ def cycle():
             g.edge(*e).style('warm')
         s.label(x + 154, 40, '每繞一圈 +3', fs=15, fill=C.O, fw=600)
         if q == 0:
-            g.edge(3, 5).style('warm')
+            g.edge(3, 5).style('teal')
         else:
             g.edge(1, 4).style('ok')
             g.edge(4, 5).style('ok')
