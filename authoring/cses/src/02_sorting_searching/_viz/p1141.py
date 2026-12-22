@@ -35,7 +35,7 @@ def run():
     f = a.frame(0, 0).hide()
     ln = s.var(470, 160, '視窗長度', 0, w=50, namew=84)
     va = s.var(470, 206, 'ans', 0, w=50, namew=84, style='idle')
-    s.step('上排是 8 首歌，下方的數字是索引。要讓紫框內的歌曲互不相同，紫框就是視窗 [l, r]。下排亮起的格子，代表那個編號目前在視窗內。')
+    s.step('上排是 8 首歌，紫框是視窗 [l, r]，框內的歌曲必須互不相同。下排的 `inWindow` 每格對應一種出現過的編號，亮起代表目前在視窗內。兩排下方的數字都是索引。')
     inside, l, ans = set(), 0, 0
     for r, v in enumerate(K):
         va.set(style='idle')

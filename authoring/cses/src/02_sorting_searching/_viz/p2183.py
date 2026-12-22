@@ -14,7 +14,7 @@ def join():
     def line(y, a, b, style, title, note='', color=C.INK, miss=None):
         for v in range(9):
             on = a <= v <= b
-            s.cell(X(v), y, w, w, v, 'badfill' if v == miss else style if on else 'ghost', fs=17)
+            s.cell(X(v), y, w, w, v, 'badfill' if v == miss else style if on else 'ok' if v <= base else 'ghost', fs=17)
         s.label(x0 - 16, y + w / 2, title, fs=15, fw=600, anchor='end')
         if note:
             s.label(X(8) + w + 18, y + w / 2, note, fs=15, fw=700, fill=color, anchor='start')

@@ -80,7 +80,7 @@ def dup():
             if broken:
                 s.mono(cx + size / 2, y + size + 14, '-1', fs=17, fill=color, fw=700)
         if not ok:
-            for i, (name, val) in enumerate((('x', u), ('y', w))):
+            for i, (name, val) in enumerate((('s', u), ('t', w))):
                 l = x0 + i * 2 * (size + gap)
                 s.brace(l, l + size * 2 + gap, y - 6, f'{name} = {val} 得到', down=False, fs=14, color=C.INK3)
         plus = sum(_broken(new, v) for v in lst)
