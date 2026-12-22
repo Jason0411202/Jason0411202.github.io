@@ -578,19 +578,20 @@ class Tray:
 
 class Table:
     """表格或矩陣：t[i, j] 是第 i 列第 j 行，編號從 first 開始（可以是 (列, 行) 兩個不同的起點）。
-    rows、cols 是各列、各行的標題，corner 是左上角的文字；bracket=True 時左右加上矩陣的括號。"""
+    rows、cols 是各列、各行的標題，corner 是左上角的文字；bracket=True 時左右加上矩陣的括號。
+    gapy 是列與列之間的空隙，要在列之間畫 elbow() 時設大一點。"""
 
     def __init__(self, parent, x, y, values, w=44, h=38, gap=4, first=1, rows=None, cols=None, corner='', style='idle',
-                 fs=17, rx=5, bracket=False, headfs=14, name=''):
-        self.parent, self.w, self.h, self.gap = parent, w, h, gap
+                 fs=17, rx=5, bracket=False, headfs=14, name='', gapy=None):
+        self.parent, self.w, self.h, self.gap, self.gapy = parent, w, h, gap, gap if gapy is None else gapy
         self.first = first if isinstance(first, tuple) else (first, first)
         self.nr, self.nc = len(values), len(values[0])
         rows = [str(v) for v in rows] if rows else None
         self.x = x + (max(tw(v, headfs) for v in rows + [corner]) + 12 if rows else 0) + (8 if bracket else 0)
         self.y = y + (headfs + 10 if cols else 0)
         self.right = self.x + self.nc * (w + gap) - gap
-        self.bottom = self.y + self.nr * (h + gap) - gap
-        self.cells = [[parent.cell(self.x + c * (w + gap), self.y + r * (h + gap), w, h, v, style, fs, rx)
+        self.bottom = self.y + self.nr * (h + self.gapy) - self.gapy
+        self.cells = [[parent.cell(self.x + c * (w + gap), self.y + r * (h + self.gapy), w, h, v, style, fs, rx)
                        for c, v in enumerate(row)] for r, row in enumerate(values)]
         self.rows = [parent.label(self.x - (18 if bracket else 10), c[0].cy, v, fs=headfs, fill=C.MUTED, anchor='end', mono=v.isascii())
                      for c, v in zip(self.cells, rows)] if rows else []
@@ -623,6 +624,15 @@ class Table:
         dx, dy = q.cx - p.cx, q.cy - p.cy
         k = min(self.w / abs(dx) if dx else 9, self.h / abs(dy) if dy else 9) * inset
         return self.parent.arrow(p.cx + dx * k, p.cy + dy * k, q.cx - dx * k, q.cy - dy * k, stroke=stroke, sw=sw, bend=bend, **kw)
+
+    def elbow(self, a, b, stroke=C.V, sw=2, head=7, lift=0.5):
+        """從上面一列的格子 a 往下，沿著列之間的空隙走到格子 b 上方的箭頭，不會穿過其他格子。
+        lift 是水平線在空隙中的高度比例。"""
+        p, q = self[a], self[b]
+        y1, y2 = p.y + p.h + 1, q.y - 2
+        ym = q.y - self.gapy * (1 - lift)
+        d = f'M{num(p.cx)} {num(y1)} V{num(ym)} H{num(q.cx)} V{num(y2)} M{num(q.cx - head * 0.6)} {num(y2 - head)} L{num(q.cx)} {num(y2)} L{num(q.cx + head * 0.6)} {num(y2 - head)}'
+        return self.parent.path(d, stroke=stroke, sw=sw, cap='round', join='round')
 
     def frame(self, i1, j1, i2, j2, color=C.V, pad=3, sw=2.6, dash=None):
         """框住左上角 (i1, j1) 到右下角 (i2, j2) 的外框。用 fit() 改變範圍。"""
