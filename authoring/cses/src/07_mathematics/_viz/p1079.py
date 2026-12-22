@@ -155,7 +155,7 @@ def run():
         fr[1].g.move(236, yq - 26)
         fr[2].g.move(326, yq - 26)
         if k == 0:
-            s.step(f'查詢 C({n}, {r}) = {n}! / ({r}! {n - r}!)：分子在上排，取第 {n} 格；分母的 {r}! 與 {n - r}! 在下排，取第 {r} 格與第 {n - r} 格。')
+            s.step(f'查詢 C({n}, {r}) = {n}! / ({r}! {n - r}!)：分子在上排，取 i = {n} 的格子；分母的 {r}! 與 {n - r}! 在下排，取 i = {r} 與 i = {n - r} 的格子。')
         s.phase(420)
         mid = fact[n] * inv[r] % MOD
         eq.show()
@@ -165,8 +165,8 @@ def run():
         if k == 0:
             s.step(f'{F[n]} / {F[r]} / {F[n - r]} = {ans}。最下面一列是程式的計算過程，箭頭代表取餘數：先得到 {mid}，再得到 {ans}。')
         else:
-            same = f'第 {r} 格與第 {n - r} 格'
-            s.step(f'查詢 C({n}, {r})：取上排的第 {n} 格，與下排的{same}，{F[n]} / {F[r]} / {F[n - r]} = {ans}。')
+            same = f' i = {r} 與 i = {n - r} 的格子'
+            s.step(f'查詢 C({n}, {r})：取上排 i = {n} 的格子，與下排{same}，{F[n]} / {F[r]} / {F[n - r]} = {ans}。')
     for i in range(V + 1):
         a[i].style('idle')
         b[i].style('idle')

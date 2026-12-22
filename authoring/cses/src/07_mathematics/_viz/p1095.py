@@ -50,7 +50,7 @@ def run():
             va.set(text=f'{BASE}{sup(e)} % MOD = {a}')
             tail = f'`a` 自乘成為 {e} 次方。'
         else:
-            tail = ''
+            tail = '`a` 最後還會自乘一次，但不會再用到，圖上省略。'
         if b == '1':
             s.step(f'第 {k} 輪：最低位是 1，把 `a` 的 {old} 次方接到 `result`，累計 {got} 次方。{tail}')
         else:

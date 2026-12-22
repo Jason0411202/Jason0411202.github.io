@@ -123,7 +123,7 @@ def run():
     a2 = s.cell(x0, y2 + 59, 2, h, '', 'pale', 15, 1)
     v2 = s.mono(x0 + 18, y2 + 74, '3¹ = 3', fs=16, anchor='start', fill=C.INK3)
     wait = s.label(x0, y2 + 116, 'e 是多少，要等內層算完才知道', fs=14, fill=C.MUTED, anchor='start')
-    s.step('範例第三筆是 3^(4^5)。橫條的長度代表次方，紫色是目前的 `a`，綠色是接到 `result` 的部分。先算上半部的內層 4^5，虛線框的長度是 5；外層要湊到多長，等內層算完才知道。')
+    s.step('範例第三筆是 3^(4^5)。橫條的長度與橫條內的數字都是次方，紫色是目前的 `a`，綠色是接到 `result` 的部分。先算上半部的內層 4^5，虛線框的長度是 5；外層要湊到多長，等內層算完才知道。')
     # 內層的三輪
     got, x, res, pw = 0, 1, 1, b
     for i, ch in enumerate(reversed(bit1)):
