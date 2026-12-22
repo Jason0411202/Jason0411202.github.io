@@ -285,7 +285,7 @@ def run():
     robot(3, 620, True)
     x = dist[3][corner]
     assert round(pct(old) * (100 - pct(x)) / 100) == pct(empty[corner]) == 84
-    s.step(f'第 2、3 個機器人從 (0, 1) 與 (0, 2) 出發，同樣走 10 步再乘進右圖。第 3 個在 (0, 0) 的機率是 {pct(x)}%，所以 {pct(old)}% × {100 - pct(x)}% ≈ {pct(empty[corner])}%。')
+    s.step(f'第 2、3 個機器人從 (0, 1) 與 (0, 2) 出發，同樣乘進右圖。看 (0, 0)：第 2 個走 10 步後不可能在這裡，機率不變；第 3 個在這裡的機率是 {pct(x)}%，所以 {pct(old)}% × {100 - pct(x)}% ≈ {pct(empty[corner])}%。')
     fa.hide()
     fb.hide()
     for k in range(4, 65):
