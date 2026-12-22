@@ -1,0 +1,5 @@
+- [Bit manipulation（cp-algorithms）](https://cp-algorithms.com/algebra/bit-manipulation.html) — 位元運算子與二補數、檢查與設定位元、判斷 2 的冪次，以及計算 1 的個數等 GCC 內建函式
+- [Binomial Coefficients（cp-algorithms）](https://cp-algorithms.com/combinatorics/binomial-coefficients.html) — 二項式係數的各種計算方法，包含 Lucas 定理
+- [XOR Basis（USACO Guide）](https://usaco.guide/adv/xor-basis) — 以線性獨立的角度說明線性基的建立、能湊出的值與最大 XOR
+- [Sum over Subsets DP（USACO Guide）](https://usaco.guide/plat/dp-sos) — SOS DP 的逐位元轉移與複雜度分析，附 CSES 與 Codeforces 練習題
+- [快速沃尔什变换（OI Wiki）](https://oi-wiki.org/math/poly/fwt/) — FWHT 的推導，涵蓋 OR、AND、XOR 三種卷積與逆轉換，簡體中文

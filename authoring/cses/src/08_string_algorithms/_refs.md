@@ -1,0 +1,5 @@
+- [cp-algorithms：Prefix function. Knuth–Morris–Pratt](https://cp-algorithms.com/string/prefix-function.html) — 前綴函數、KMP 比對與 KMP 自動機的完整推導
+- [cp-algorithms：Manacher's Algorithm](https://cp-algorithms.com/string/manacher.html) — 以每個位置為中心的最長迴文，含奇偶長度合併的寫法
+- [cp-algorithms：Aho-Corasick algorithm](https://cp-algorithms.com/string/aho_corasick.html) — AC 自動機的失配指標、補齊轉移與多模式比對
+- [cp-algorithms：Suffix Array](https://cp-algorithms.com/string/suffix-array.html) — 倍增法建構後綴數組，以及 LCP 與子字串計數的應用
+- [cp-algorithms：Suffix Automaton](https://cp-algorithms.com/string/suffix-automaton.html) — 後綴自動機的 endpos 等價類、線上建構與常見應用

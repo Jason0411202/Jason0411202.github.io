@@ -1,0 +1,5 @@
+- [cp-algorithms：Binomial Coefficients](https://cp-algorithms.com/combinatorics/binomial-coefficients.html) — 二項式係數的各種計算方式，包含巴斯卡三角形、階乘與模反元素
+- [cp-algorithms：The Inclusion-Exclusion Principle](https://cp-algorithms.com/combinatorics/inclusion-exclusion.html) — 排容原理的證明與多個應用，包含帶障礙的格子路徑與錯排
+- [cp-algorithms：Finding the largest zero submatrix](https://cp-algorithms.com/dynamic_programming/zero_matrix.html) — 柱狀高度搭配單調堆疊處理子矩形問題
+- [cp-algorithms：Counting labeled graphs](https://cp-algorithms.com/combinatorics/counting_labeled_graphs.html) — 以總數扣除、依分量分類計算有標號連通圖的數量
+- [cp-algorithms：Prüfer code](https://cp-algorithms.com/graph/pruefer_code.html) — Prüfer 序列與 Cayley 公式的證明，指定根的森林數可以用同樣的方式推導

@@ -1,0 +1,4 @@
+- [USACO Guide：Sliding Window](https://usaco.guide/gold/sliding-window) — 固定長度與長度不固定的滑動視窗、單調佇列的題型整理
+- [cp-algorithms：Minimum Stack / Minimum Queue](https://cp-algorithms.com/data_structures/stack_queue_modification.html) — 單調佇列求視窗最小值，以及以兩個堆疊模擬佇列
+- [cp-algorithms：Fenwick Tree](https://cp-algorithms.com/data_structures/fenwick.html) — BIT 的原理、lowbit 與常見變形
+- [cp-algorithms：Convex hull trick and Li Chao tree](https://cp-algorithms.com/geometry/convex_hull_trick.html) — 李超線段樹的插入、查詢與正確性

@@ -1,0 +1,788 @@
+<p>本章的技巧總覽分成兩部分。前四節是整個系列共用的基本功，依序為<a href="#c01-complexity">時間複雜度估算</a>、<a href="#c01-io">輸入輸出加速與多筆測資</a>、<a href="#c01-overflow">整數溢位</a>、<a href="#c01-modulo">取模運算</a>，後續各章的題解都直接沿用這些慣例。其後九節是本章題目用到的解題技巧，由淺入深排列。總覽只講技巧本身的原理、變化與注意事項，各題的範例推演、證明與圖解寫在該題的解題思路；每一節都可以獨立閱讀，結尾整理本章使用該技巧的題目。</p>
+
+<div class="cses-tech" id="c01-complexity">
+  <h3>時間複雜度估算</h3>
+  <p>CSES 的每一題都有時限，本章全部是 1 秒。程式寫完才發現最大測資超時，往往需要整個重寫，因此動手之前，應先從題目給的範圍判斷哪些做法來得及。判斷的工具是時間複雜度，它描述運算次數如何隨著輸入大小 n 成長。</p>
+  <h4>大 O 表示法</h4>
+  <p>時間複雜度以大 O 表示，只保留成長最快的項，並忽略常數倍數。兩層各跑 n 次的迴圈共執行 n<sup>2</sup> 次，記為 O(n<sup>2</sup>)。每次把 n 除以 5、直到 n 變成 0 的迴圈只執行約 log<sub>5</sub> n 次，記為 O(log n)。忽略常數的原因是 n 很大時，成長速度的差異遠比常數倍數重要：n = 10<sup>6</sup> 時，3n 只有 3·10<sup>6</sup>，n<sup>2</sup> 卻是 10<sup>12</sup>。</p>
+  <h4>每秒約 10<sup>8</sup> 次運算</h4>
+  <p>估算時採用一個經驗法則：C++ 每秒約可執行 10<sup>8</sup> 次簡單運算，例如加減、比較、陣列存取。把 n 的最大值代入複雜度，得到約略的運算次數，再與 10<sup>8</sup> 比較。遠小於 10<sup>8</sup> 即可放心，接近或超過就需要更快的做法。反過來，由 n 的範圍也能推出可接受的複雜度：</p>
+  <table>
+    <thead><tr><th>n 的範圍</th><th>可接受的複雜度</th><th>常見做法</th><th>本章例子</th></tr></thead>
+    <tbody>
+      <tr><td>n ≤ 10</td><td>O(n!)</td><td>列舉所有排列</td><td>Creating Strings，n ≤ 8</td></tr>
+      <tr><td>n ≤ 20</td><td>O(2<sup>n</sup> · n)</td><td>列舉所有子集</td><td>Apple Division，n ≤ 20</td></tr>
+      <tr><td>n ≤ 500</td><td>O(n<sup>3</sup>)</td><td>三層迴圈</td><td>Mex Grid Construction，n ≤ 100</td></tr>
+      <tr><td>n ≤ 5000</td><td>O(n<sup>2</sup>)</td><td>兩層迴圈、網格上每格做常數次處理</td><td>Knight Moves Grid，n ≤ 1000</td></tr>
+      <tr><td>n ≤ 10<sup>6</sup></td><td>O(n log n) 或 O(n)</td><td>排序、從頭到尾掃描一次</td><td>Repetitions、Increasing Array</td></tr>
+      <tr><td>n 達 10<sup>9</sup> 以上</td><td>O(log n) 或 O(1)</td><td>公式、每次把範圍縮小一個倍數</td><td>Number Spiral、Trailing Zeros、Digit Queries</td></tr>
+    </tbody>
+  </table>
+  <p>表中的界線是約略值，不是硬性規定。n = 500 時 n<sup>3</sup> = 1.25·10<sup>8</sup>，已接近上限，迴圈內只有簡單運算時仍可通過，若含有取模或 <code>map</code> 操作就可能超時。</p>
+  <h4>本章的估算實例</h4>
+  <p>下圖把本章幾種做法在最大測資下的運算次數，畫在同一把對數刻度的尺上。同一題的不同做法，運算次數可以相差好幾個數量級。Trailing Zeros 若逐一處理 1 到 n 的每個數，需要約 10<sup>9</sup> 次運算，改用公式後只需 13 次。Knight Moves Grid 若從每一格各做一次 BFS，需要約 8·10<sup>12</sup> 次，改成只從左上角做一次 BFS 後只需約 8·10<sup>6</sup> 次。</p>
+<div class="diagram">
+<svg viewBox="0 0 720 314" xmlns="http://www.w3.org/2000/svg" aria-label="本章幾種做法在最大測資下的約略運算次數，以對數刻度比較，10 的 8 次方約為一秒的上限">
+<text x="20" y="26" font-family="Syne, sans-serif" font-size="14" fill="#0a0a0f" text-anchor="start" font-weight="700">最大測資下的約略運算次數</text>
+<text x="20" y="46" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="start">橫軸為對數刻度，每一格刻度相差 100 倍</text>
+<rect x="540" y="60" width="162" height="216" rx="0" fill="#ff3d1f" stroke="none" stroke-width="1" fill-opacity="0.1"/>
+<line x1="540" y1="56" x2="540" y2="278" stroke="#ff3d1f" stroke-width="1.5" stroke-dasharray="5 4"/>
+<text x="534" y="52" font-family="JetBrains Mono, monospace" font-size="11" fill="#ff3d1f" text-anchor="end">10⁸ 次，約 1 秒</text>
+<text x="698" y="52" font-family="JetBrains Mono, monospace" font-size="11" fill="#ff3d1f" text-anchor="end">超時</text>
+<text x="20" y="83" font-family="JetBrains Mono, monospace" font-size="12" text-anchor="start"><tspan fill="#0a0a0f">Trailing Zeros</tspan><tspan fill="#6b6b7e" dx="8">公式</tspan></text>
+<rect x="300" y="70" width="33.4" height="18" rx="3" fill="#ede9fe" stroke="#7c3aed" stroke-width="1"/>
+<text x="339.4" y="83" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="start">13</text>
+<text x="20" y="113" font-family="JetBrains Mono, monospace" font-size="12" text-anchor="start"><tspan fill="#0a0a0f">Weird Algorithm</tspan><tspan fill="#6b6b7e" dx="8">逐步模擬</tspan></text>
+<rect x="300" y="100" width="81.6" height="18" rx="3" fill="#ede9fe" stroke="#7c3aed" stroke-width="1"/>
+<text x="387.6" y="113" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="start">525</text>
+<text x="20" y="143" font-family="JetBrains Mono, monospace" font-size="12" text-anchor="start"><tspan fill="#0a0a0f">Creating Strings</tspan><tspan fill="#6b6b7e" dx="8">列舉 8! 個排列</tspan></text>
+<rect x="300" y="130" width="165.2" height="18" rx="3" fill="#ede9fe" stroke="#7c3aed" stroke-width="1"/>
+<text x="471.2" y="143" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="start">3.2·10⁵</text>
+<text x="20" y="173" font-family="JetBrains Mono, monospace" font-size="12" text-anchor="start"><tspan fill="#0a0a0f">Knight Moves Grid</tspan><tspan fill="#6b6b7e" dx="8">一次 BFS</tspan></text>
+<rect x="300" y="160" width="207.1" height="18" rx="3" fill="#ede9fe" stroke="#7c3aed" stroke-width="1"/>
+<text x="501.1" y="173" font-family="JetBrains Mono, monospace" font-size="11" fill="#0a0a0f" text-anchor="end">8·10⁶</text>
+<text x="20" y="203" font-family="JetBrains Mono, monospace" font-size="12" text-anchor="start"><tspan fill="#0a0a0f">Apple Division</tspan><tspan fill="#6b6b7e" dx="8">位元枚舉</tspan></text>
+<rect x="300" y="190" width="219.7" height="18" rx="3" fill="#ede9fe" stroke="#7c3aed" stroke-width="1"/>
+<text x="513.7" y="203" font-family="JetBrains Mono, monospace" font-size="11" fill="#0a0a0f" text-anchor="end">2.1·10⁷</text>
+<text x="20" y="233" font-family="JetBrains Mono, monospace" font-size="12" text-anchor="start"><tspan fill="#0a0a0f">Trailing Zeros</tspan><tspan fill="#6b6b7e" dx="8">逐一處理 1 到 n</tspan></text>
+<rect x="300" y="220" width="270" height="18" rx="3" fill="#ff3d1f" stroke="#ff3d1f" stroke-width="1" fill-opacity="0.2"/>
+<text x="576" y="233" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="start">10⁹</text>
+<text x="20" y="263" font-family="JetBrains Mono, monospace" font-size="12" text-anchor="start"><tspan fill="#0a0a0f">Knight Moves Grid</tspan><tspan fill="#6b6b7e" dx="8">每格各做一次 BFS</tspan></text>
+<rect x="300" y="250" width="387.1" height="18" rx="3" fill="#ff3d1f" stroke="#ff3d1f" stroke-width="1" fill-opacity="0.2"/>
+<text x="681.1" y="263" font-family="JetBrains Mono, monospace" font-size="11" fill="#0a0a0f" text-anchor="end">8·10¹²</text>
+<line x1="300" y1="282" x2="690" y2="282" stroke="#d4d3cc" stroke-width="1"/>
+<line x1="300" y1="282" x2="300" y2="287" stroke="#d4d3cc" stroke-width="1"/>
+<text x="300" y="301" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">1</text>
+<line x1="360" y1="282" x2="360" y2="287" stroke="#d4d3cc" stroke-width="1"/>
+<text x="360" y="301" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">10²</text>
+<line x1="420" y1="282" x2="420" y2="287" stroke="#d4d3cc" stroke-width="1"/>
+<text x="420" y="301" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">10⁴</text>
+<line x1="480" y1="282" x2="480" y2="287" stroke="#d4d3cc" stroke-width="1"/>
+<text x="480" y="301" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">10⁶</text>
+<line x1="540" y1="282" x2="540" y2="287" stroke="#d4d3cc" stroke-width="1"/>
+<text x="540" y="301" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">10⁸</text>
+<line x1="600" y1="282" x2="600" y2="287" stroke="#d4d3cc" stroke-width="1"/>
+<text x="600" y="301" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">10¹⁰</text>
+<line x1="660" y1="282" x2="660" y2="287" stroke="#d4d3cc" stroke-width="1"/>
+<text x="660" y="301" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">10¹²</text>
+<text x="288" y="301" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="end">運算次數</text>
+</svg>
+<div class="diagram-caption">圖：本章幾種做法在最大測資下的約略運算次數。虛線右側超過約一秒可執行的運算量，同一題的不同做法可能相差好幾個數量級。</div>
+</div>
+  <h4>估算時容易忽略的地方</h4>
+  <ul>
+    <li>多筆測資要估算全部測資的總量。Number Spiral 有 10<sup>5</sup> 筆測資，每筆只能花常數時間或 O(log n)。</li>
+    <li>常數因素仍有影響。取模與除法比加減慢上數倍，<code>map</code> 與 <code>set</code> 的每次操作則需要 O(log n) 時間且常數較大；大量輸出時 <code>endl</code> 的 flush 也有成本，詳見下一節。</li>
+    <li>複製字串或 <code>vector</code> 的時間與長度成正比。range-based for 迴圈與函式參數加上 <code>&amp;</code> 改用參考，可以避免不必要的複製。</li>
+    <li>搜尋類的做法很難事先算出精確的運算次數，需要以最壞情況實測。Grid Path Description 在描述全部為 <code>?</code> 時最慢，加上三種剪枝後仍需呼叫遞迴函式約 1400 萬次。</li>
+  </ul>
+  <div class="callout callout-tip"><div class="callout-icon">i</div><div class="callout-body"><strong>先看範圍，再想做法</strong>讀完題目後，先看 n 的上限，依對照表推出可接受的複雜度，再尋找符合這個複雜度的做法。範圍本身就是提示：n ≤ 20 幾乎都指向 2<sup>n</sup> 的列舉，n 達 10<sup>9</sup> 以上則代表需要公式或規律。</div></div>
+  <p class="cses-related">本章相關題目：<a href="#p1068">Weird Algorithm</a>、<a href="#p1069">Repetitions</a>、<a href="#p1094">Increasing Array</a>、<a href="#p1071">Number Spiral</a>、<a href="#p1618">Trailing Zeros</a>、<a href="#p1622">Creating Strings</a>、<a href="#p1623">Apple Division</a>、<a href="#p3419">Mex Grid Construction</a>、<a href="#p3217">Knight Moves Grid</a>、<a href="#p2431">Digit Queries</a>、<a href="#p1625">Grid Path Description</a>。</p>
+</div>
+
+<div class="cses-tech" id="c01-io">
+  <h3>輸入輸出加速與多筆測資</h3>
+  <p>不少題目的輸入或輸出多達 10<sup>5</sup> 到 10<sup>6</sup> 個數字。<code>cin</code>、<code>cout</code> 的預設設定是為了與 C 語言的 <code>scanf</code>、<code>printf</code> 相容，每次讀寫都有額外的成本，資料量大時，光是讀取輸入就可能佔去可觀的時間。本節說明加速讀寫的兩行設定、<code>endl</code> 與 <code>"\n"</code> 的差別，以及多筆測資的標準寫法。</p>
+  <h4>關閉同步</h4>
+  <p>輸入或輸出量大的題目，在 <code>main</code> 的最前面加上兩行：</p>
+  <div class="code-block">
+  <div class="code-block-header"><span class="code-block-lang">cpp</span><button class="code-copy-btn" type="button">複製</button></div>
+<pre><code><span class="tk-kw">int</span> <span class="tk-fn">main</span>() {
+    ios::<span class="tk-fn">sync_with_stdio</span>(<span class="tk-kw">false</span>);
+    cin.<span class="tk-fn">tie</span>(<span class="tk-kw">nullptr</span>);
+    <span class="tk-cm">// 讀取輸入、計算、輸出</span>
+}</code></pre>
+  </div>
+  <ul>
+    <li><code>ios::sync_with_stdio(false);</code> 取消 C++ 串流與 C 標準輸入輸出的同步。預設情況下，<code>cin</code>、<code>cout</code> 的每次讀寫都轉交給 C 的輸入輸出函式處理，以確保與 <code>scanf</code>、<code>printf</code> 交錯使用時順序正確。取消同步後，<code>cin</code>、<code>cout</code> 改用自己的緩衝區，速度明顯提升，代價是之後不能再混用兩套函式，本系列一律使用 <code>cin</code>、<code>cout</code>。</li>
+    <li><code>cin.tie(nullptr);</code> 解除 <code>cin</code> 與 <code>cout</code> 的綁定。預設情況下，每次從 <code>cin</code> 讀取之前，都會先清空 <code>cout</code> 的輸出緩衝區，把裡面的內容送出，確保互動式程式的提示文字先出現在螢幕上。競程的輸入來自檔案，不需要這個行為，解除綁定可以省下大量不必要的清空動作。</li>
+  </ul>
+  <h4><code>endl</code> 與 <code>"\n"</code></h4>
+  <p>程式輸出的內容不會立刻寫進檔案，而是先放進記憶體中的輸出緩衝區，累積到一定的量或程式結束時，才一次交給作業系統寫出並清空緩衝區，這個動作稱為 flush。每次 flush 都是一次系統呼叫，成本遠高於把字元放進緩衝區。<code>"\n"</code> 只把換行字元放進緩衝區，<code>endl</code> 放入換行字元之後還會立刻 flush，因此輸出 10<sup>5</sup> 行時，每行都用 <code>endl</code> 就會 flush 10<sup>5</sup> 次。</p>
+<div class="diagram">
+<svg viewBox="0 0 720 240" xmlns="http://www.w3.org/2000/svg" aria-label="輸出緩衝區示意圖，endl 每一行都 flush，換行字元則累積在緩衝區後一次送出">
+<defs><marker id="c01-io-arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M 0 0 L 10 5 L 0 10 z" fill="#6b6b7e"/></marker><marker id="c01-io-arr-o" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M 0 0 L 10 5 L 0 10 z" fill="#ff3d1f"/></marker><marker id="c01-io-arr-g" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M 0 0 L 10 5 L 0 10 z" fill="#15803d"/></marker></defs>
+<text x="20" y="26" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" text-anchor="start" font-weight="700">endl：放入換行字元後立刻 flush</text>
+<rect x="20" y="42" width="120" height="50" rx="4" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<text x="80" y="63" font-family="JetBrains Mono, monospace" font-size="12" fill="#0a0a0f" text-anchor="middle">程式</text>
+<text x="80" y="80" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">cout &lt;&lt; x</text>
+<line x1="142" y1="67" x2="176" y2="67" stroke="#6b6b7e" stroke-width="1.5" marker-end="url(#c01-io-arr)"/>
+<rect x="180" y="42" width="260" height="50" rx="4" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<rect x="189" y="53" width="37" height="28" rx="3" fill="#ede9fe" stroke="#7c3aed" stroke-width="1"/>
+<text x="207.5" y="71" font-family="JetBrains Mono, monospace" font-size="11" fill="#7c3aed" text-anchor="middle">8\n</text>
+<rect x="230" y="53" width="37" height="28" rx="3" fill="none" stroke="#d4d3cc" stroke-width="1" stroke-dasharray="3 3"/>
+<rect x="271" y="53" width="37" height="28" rx="3" fill="none" stroke="#d4d3cc" stroke-width="1" stroke-dasharray="3 3"/>
+<rect x="312" y="53" width="37" height="28" rx="3" fill="none" stroke="#d4d3cc" stroke-width="1" stroke-dasharray="3 3"/>
+<rect x="353" y="53" width="37" height="28" rx="3" fill="none" stroke="#d4d3cc" stroke-width="1" stroke-dasharray="3 3"/>
+<rect x="394" y="53" width="37" height="28" rx="3" fill="none" stroke="#d4d3cc" stroke-width="1" stroke-dasharray="3 3"/>
+<text x="310" y="108" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">輸出緩衝區</text>
+<rect x="580" y="42" width="120" height="50" rx="4" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<text x="640" y="63" font-family="JetBrains Mono, monospace" font-size="12" fill="#0a0a0f" text-anchor="middle">作業系統</text>
+<text x="640" y="80" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">寫入輸出檔</text>
+<line x1="446" y1="52" x2="574" y2="52" stroke="#ff3d1f" stroke-width="1.2" marker-end="url(#c01-io-arr-o)"/>
+<line x1="446" y1="62" x2="574" y2="62" stroke="#ff3d1f" stroke-width="1.2" marker-end="url(#c01-io-arr-o)"/>
+<line x1="446" y1="72" x2="574" y2="72" stroke="#ff3d1f" stroke-width="1.2" marker-end="url(#c01-io-arr-o)"/>
+<line x1="446" y1="82" x2="574" y2="82" stroke="#ff3d1f" stroke-width="1.2" marker-end="url(#c01-io-arr-o)"/>
+<text x="510" y="108" font-family="JetBrains Mono, monospace" font-size="11" fill="#ff3d1f" text-anchor="middle">每行 flush 一次</text>
+<text x="20" y="140" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" text-anchor="start" font-weight="700">"\n"：只放入換行字元，累積後一次 flush</text>
+<rect x="20" y="156" width="120" height="50" rx="4" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<text x="80" y="177" font-family="JetBrains Mono, monospace" font-size="12" fill="#0a0a0f" text-anchor="middle">程式</text>
+<text x="80" y="194" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">cout &lt;&lt; x</text>
+<line x1="142" y1="181" x2="176" y2="181" stroke="#6b6b7e" stroke-width="1.5" marker-end="url(#c01-io-arr)"/>
+<rect x="180" y="156" width="260" height="50" rx="4" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<rect x="189" y="167" width="37" height="28" rx="3" fill="#ede9fe" stroke="#7c3aed" stroke-width="1"/>
+<text x="207.5" y="185" font-family="JetBrains Mono, monospace" font-size="11" fill="#7c3aed" text-anchor="middle">8\n</text>
+<rect x="230" y="167" width="37" height="28" rx="3" fill="#ede9fe" stroke="#7c3aed" stroke-width="1"/>
+<text x="248.5" y="185" font-family="JetBrains Mono, monospace" font-size="11" fill="#7c3aed" text-anchor="middle">1\n</text>
+<rect x="271" y="167" width="37" height="28" rx="3" fill="#ede9fe" stroke="#7c3aed" stroke-width="1"/>
+<text x="289.5" y="185" font-family="JetBrains Mono, monospace" font-size="11" fill="#7c3aed" text-anchor="middle">15\n</text>
+<rect x="312" y="167" width="37" height="28" rx="3" fill="#ede9fe" stroke="#7c3aed" stroke-width="1"/>
+<text x="330.5" y="185" font-family="JetBrains Mono, monospace" font-size="11" fill="#7c3aed" text-anchor="middle">7\n</text>
+<rect x="353" y="167" width="37" height="28" rx="3" fill="#ede9fe" stroke="#7c3aed" stroke-width="1"/>
+<text x="371.5" y="185" font-family="JetBrains Mono, monospace" font-size="11" fill="#7c3aed" text-anchor="middle">3\n</text>
+<rect x="394" y="167" width="37" height="28" rx="3" fill="#ede9fe" stroke="#7c3aed" stroke-width="1"/>
+<text x="412.5" y="185" font-family="JetBrains Mono, monospace" font-size="11" fill="#7c3aed" text-anchor="middle">…</text>
+<text x="310" y="222" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">輸出緩衝區</text>
+<rect x="580" y="156" width="120" height="50" rx="4" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<text x="640" y="177" font-family="JetBrains Mono, monospace" font-size="12" fill="#0a0a0f" text-anchor="middle">作業系統</text>
+<text x="640" y="194" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">寫入輸出檔</text>
+<line x1="446" y1="181" x2="574" y2="181" stroke="#15803d" stroke-width="2.5" marker-end="url(#c01-io-arr-g)"/>
+<text x="510" y="222" font-family="JetBrains Mono, monospace" font-size="11" fill="#15803d" text-anchor="middle">滿了或結束時 flush</text>
+</svg>
+<div class="diagram-caption">圖：輸出先寫進緩衝區，flush 時才交給作業系統寫出。endl 每一行都 flush 一次，"\n" 則累積到緩衝區滿或程式結束時才送出。</div>
+</div>
+  <p>本系列的程式換行一律寫 <code>endl</code>。只有輸出約 10<sup>5</sup> 行以上，而且實測 flush 明顯拖慢時間時，才把大量輸出的那幾行改成 <code>"\n"</code>，並在解題思路中說明原因。本章輸出行數最多的 Number Spiral 與 Coin Piles 各輸出 10<sup>5</sup> 行，全部使用 <code>endl</code>，在 CSES 上的執行時間約 0.2 秒，仍在時限內。</p>
+  <h4>多筆測資與 <code>while (t--)</code></h4>
+  <p>許多題目在第一行給出測資筆數 t，接著是 t 筆互相獨立的測資。標準寫法是 <code>while (t--)</code>：後置遞減 <code>t--</code> 先取出 t 目前的值作為條件，再把 t 減一，值為 0 時條件不成立，因此迴圈恰好執行 t 次。以 t = 3 為例：</p>
+  <table>
+    <thead><tr><th>第幾次判斷</th><th>判斷時 t 的值</th><th>條件</th><th>判斷後 t 的值</th><th>結果</th></tr></thead>
+    <tbody>
+      <tr><td>1</td><td>3</td><td>成立</td><td>2</td><td>處理第 1 筆測資</td></tr>
+      <tr><td>2</td><td>2</td><td>成立</td><td>1</td><td>處理第 2 筆測資</td></tr>
+      <tr><td>3</td><td>1</td><td>成立</td><td>0</td><td>處理第 3 筆測資</td></tr>
+      <tr><td>4</td><td>0</td><td>不成立</td><td>-1</td><td>結束迴圈</td></tr>
+    </tbody>
+  </table>
+  <div class="code-block">
+  <div class="code-block-header"><span class="code-block-lang">cpp</span><button class="code-copy-btn" type="button">複製</button></div>
+<pre><code><span class="tk-kw">int</span> t;
+cin &gt;&gt; t;
+<span class="tk-kw">while</span> (t--) {
+    <span class="tk-kw">int</span> n, a, b;
+    cin &gt;&gt; n &gt;&gt; a &gt;&gt; b;  <span class="tk-cm">// 先讀完這筆測資的全部輸入</span>
+    <span class="tk-kw">int</span> k = a + b;  <span class="tk-cm">// 分出勝負的回合數</span>
+    <span class="tk-kw">if</span> (k &gt; n || (a == <span class="tk-num">0</span> &amp;&amp; b &gt; <span class="tk-num">0</span>) || (a &gt; <span class="tk-num">0</span> &amp;&amp; b == <span class="tk-num">0</span>)) {
+        cout &lt;&lt; <span class="tk-st">"NO"</span> &lt;&lt; endl;
+        <span class="tk-kw">continue</span>;  <span class="tk-cm">// 直接處理下一筆測資</span>
+    }
+    <span class="tk-cm">// 有解時的構造與輸出</span>
+}</code></pre>
+  </div>
+  <p>某筆測資提前得出答案時，以 <code>continue</code> 直接進入下一筆，如上面節錄自 Raab Game I 的寫法。只有一筆測資的程式，則可以在判斷無解並輸出後立即 <code>return 0;</code> 結束，例如 Permutations、Two Sets、Palindrome Reorder 與 String Reorder。</p>
+  <div class="callout callout-warn"><div class="callout-icon">!</div><div class="callout-body"><strong>跳過一筆測資之前先讀完輸入</strong>以 <code>continue</code> 跳過一筆測資之前，這筆測資的輸入必須已經全部讀完，否則剩下的數字會被當成下一筆測資的開頭，之後的答案全部錯位。另外，宣告在迴圈內的變數每筆測資都會重新建立，全域陣列則需要在每筆測資開始前清空。</div></div>
+  <p class="cses-related">本章相關題目：<a href="#p1083">Missing Number</a>、<a href="#p1094">Increasing Array</a>、<a href="#p1070">Permutations</a>、<a href="#p1071">Number Spiral</a>、<a href="#p1092">Two Sets</a>、<a href="#p1754">Coin Piles</a>、<a href="#p3399">Raab Game I</a>、<a href="#p3217">Knight Moves Grid</a>、<a href="#p2431">Digit Queries</a>。</p>
+</div>
+
+<div class="cses-tech" id="c01-overflow">
+  <h3>整數溢位與 <code>long long</code></h3>
+  <p>整數型別的位元數固定，能表示的範圍有限，運算結果超出範圍稱為溢位。有號整數溢位在 C++ 中屬於未定義行為，實際上通常會繞回成一個錯誤的數值，而且編譯與執行時都不會出現任何錯誤訊息。溢位是競程中最常見的答案錯誤原因之一，撰寫時需要估算每個變數與中間結果的最大值。</p>
+  <h4>各型別的範圍</h4>
+  <table>
+    <thead><tr><th>型別</th><th>位元數</th><th>範圍</th><th>約略值</th></tr></thead>
+    <tbody>
+      <tr><td><code>int</code></td><td>32</td><td>-2<sup>31</sup> 到 2<sup>31</sup>-1</td><td>約 ±2.1·10<sup>9</sup></td></tr>
+      <tr><td><code>long long</code>，本系列寫成 <code>llt</code></td><td>64</td><td>-2<sup>63</sup> 到 2<sup>63</sup>-1</td><td>約 ±9.2·10<sup>18</sup></td></tr>
+      <tr><td><code>unsigned long long</code></td><td>64</td><td>0 到 2<sup>64</sup>-1</td><td>約 1.8·10<sup>19</sup></td></tr>
+      <tr><td><code>__int128</code></td><td>128</td><td>-2<sup>127</sup> 到 2<sup>127</sup>-1</td><td>約 ±1.7·10<sup>38</sup></td></tr>
+    </tbody>
+  </table>
+  <p>本系列的程式以 <code>typedef long long int llt;</code> 為 <code>long long</code> 取一個較短的別名 <code>llt</code>。<code>__int128</code> 是 GCC 提供的擴充型別，不能直接以 <code>cin</code>、<code>cout</code> 讀寫，只在 <code>long long</code> 也不夠時才使用。</p>
+  <p>判斷是否需要 <code>long long</code> 的經驗法則：10<sup>9</sup> 等級的數相加或乘 2 就可能超過 <code>int</code>；兩個都大於 46340 的數相乘必定超過，因為 46341<sup>2</sup> 已大於 2<sup>31</sup>-1；計數與總和類的答案也經常超出。</p>
+  <h4>運算的型別由運算元決定</h4>
+  <p>最常見的錯誤，是以為把結果存進 <code>long long</code> 變數就不會溢位。運算的型別只由參與運算的值決定：兩個 <code>int</code> 相乘，結果仍是 <code>int</code>，溢位在乘法時就已經發生，之後才轉成 <code>long long</code> 存入變數，為時已晚。以 z = 100000 為例，z × z = 10<sup>10</sup> 超過 <code>int</code> 的範圍：</p>
+<div class="diagram">
+<svg viewBox="0 0 720 278" xmlns="http://www.w3.org/2000/svg" aria-label="三種寫法的運算順序，只有 1LL 放在最前面時乘法以 long long 計算而不溢位">
+<defs><marker id="c01-of-arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M 0 0 L 10 5 L 0 10 z" fill="#6b6b7e"/></marker></defs>
+<text x="20" y="24" font-family="JetBrains Mono, monospace" font-size="12" text-anchor="start"><tspan fill="#0a0a0f">z = 100000，</tspan><tspan fill="#6b6b7e">z × z = 10¹⁰ 超過 int 的上限 2147483647</tspan></text>
+<text x="20" y="73" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" text-anchor="start" font-weight="700">llt x = z * z;</text>
+<rect x="210" y="44" width="150" height="48" rx="4" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<text x="285" y="64" font-family="JetBrains Mono, monospace" font-size="12" fill="#0a0a0f" text-anchor="middle">z * z</text>
+<text x="285" y="81" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">int × int → int</text>
+<line x1="362" y1="68" x2="376" y2="68" stroke="#6b6b7e" stroke-width="1.5" marker-end="url(#c01-of-arr)"/>
+<rect x="380" y="44" width="150" height="48" rx="4" fill="#ff3d1f" stroke="#ff3d1f" stroke-width="1" fill-opacity="0.1"/>
+<text x="455" y="64" font-family="JetBrains Mono, monospace" font-size="12" fill="#0a0a0f" text-anchor="middle">10¹⁰ 超出 int</text>
+<text x="455" y="81" font-family="JetBrains Mono, monospace" font-size="11" fill="#ff3d1f" text-anchor="middle">繞回成 1410065408</text>
+<line x1="532" y1="68" x2="546" y2="68" stroke="#6b6b7e" stroke-width="1.5" marker-end="url(#c01-of-arr)"/>
+<rect x="550" y="44" width="150" height="48" rx="4" fill="#ff3d1f" stroke="#ff3d1f" stroke-width="1" fill-opacity="0.1"/>
+<text x="625" y="64" font-family="JetBrains Mono, monospace" font-size="12" fill="#0a0a0f" text-anchor="middle">存入 x，錯誤</text>
+<text x="625" y="81" font-family="JetBrains Mono, monospace" font-size="11" fill="#ff3d1f" text-anchor="middle">x = 1410065408</text>
+<text x="20" y="149" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" text-anchor="start" font-weight="700">llt x = 1LL * z * z;</text>
+<rect x="210" y="120" width="150" height="48" rx="4" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<text x="285" y="140" font-family="JetBrains Mono, monospace" font-size="12" fill="#0a0a0f" text-anchor="middle">1LL * z</text>
+<text x="285" y="157" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">llt × int → llt</text>
+<line x1="362" y1="144" x2="376" y2="144" stroke="#6b6b7e" stroke-width="1.5" marker-end="url(#c01-of-arr)"/>
+<rect x="380" y="120" width="150" height="48" rx="4" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<text x="455" y="140" font-family="JetBrains Mono, monospace" font-size="12" fill="#0a0a0f" text-anchor="middle">(1LL * z) * z</text>
+<text x="455" y="157" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">llt × int → llt</text>
+<line x1="532" y1="144" x2="546" y2="144" stroke="#6b6b7e" stroke-width="1.5" marker-end="url(#c01-of-arr)"/>
+<rect x="550" y="120" width="150" height="48" rx="4" fill="#dcfce7" stroke="#15803d" stroke-width="1"/>
+<text x="625" y="140" font-family="JetBrains Mono, monospace" font-size="12" fill="#0a0a0f" text-anchor="middle">存入 x，正確</text>
+<text x="625" y="157" font-family="JetBrains Mono, monospace" font-size="11" fill="#15803d" text-anchor="middle">x = 10000000000</text>
+<text x="20" y="225" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" text-anchor="start" font-weight="700">llt x = z * z * 1LL;</text>
+<rect x="210" y="196" width="150" height="48" rx="4" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<text x="285" y="216" font-family="JetBrains Mono, monospace" font-size="12" fill="#0a0a0f" text-anchor="middle">z * z</text>
+<text x="285" y="233" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">int × int → int</text>
+<line x1="362" y1="220" x2="376" y2="220" stroke="#6b6b7e" stroke-width="1.5" marker-end="url(#c01-of-arr)"/>
+<rect x="380" y="196" width="150" height="48" rx="4" fill="#ff3d1f" stroke="#ff3d1f" stroke-width="1" fill-opacity="0.1"/>
+<text x="455" y="216" font-family="JetBrains Mono, monospace" font-size="12" fill="#0a0a0f" text-anchor="middle">10¹⁰ 超出 int</text>
+<text x="455" y="233" font-family="JetBrains Mono, monospace" font-size="11" fill="#ff3d1f" text-anchor="middle">繞回成 1410065408</text>
+<line x1="532" y1="220" x2="546" y2="220" stroke="#6b6b7e" stroke-width="1.5" marker-end="url(#c01-of-arr)"/>
+<rect x="550" y="196" width="150" height="48" rx="4" fill="#ff3d1f" stroke="#ff3d1f" stroke-width="1" fill-opacity="0.1"/>
+<text x="625" y="216" font-family="JetBrains Mono, monospace" font-size="12" fill="#0a0a0f" text-anchor="middle">再乘 1LL 為時已晚</text>
+<text x="625" y="233" font-family="JetBrains Mono, monospace" font-size="11" fill="#ff3d1f" text-anchor="middle">x = 1410065408</text>
+</svg>
+<div class="diagram-caption">圖：z = 100000 時三種寫法的計算過程。乘法由左往右計算，運算的型別由運算元決定，只有 1LL 放在最前面時，第一次乘法就以 long long 進行。</div>
+</div>
+  <p>修正方式是在乘法的最前面乘上 <code>1LL</code>，也就是 <code>long long</code> 型別的 1。乘法由左往右計算，<code>1LL * z</code> 的結果是 <code>long long</code>，再乘以 z 時也以 <code>long long</code> 計算。<code>1LL</code> 必須放在最前面，寫成 <code>z * z * 1LL</code> 時，<code>z * z</code> 仍先以 <code>int</code> 計算而溢位。另一種做法是直接把變數宣告為 <code>llt</code>，例如 Two Knights 的迴圈變數 k 與 Coin Piles 的 a、b。</p>
+  <h4>本章需要 <code>long long</code> 的地方</h4>
+  <table>
+    <thead><tr><th>題目</th><th>可能的最大值</th><th>處理方式</th></tr></thead>
+    <tbody>
+      <tr><td>Weird Algorithm</td><td>過程中的數約 5.7·10<sup>10</sup></td><td>n 宣告為 <code>llt</code></td></tr>
+      <tr><td>Increasing Array</td><td>答案約 2·10<sup>5</sup> × 10<sup>9</sup></td><td>答案宣告為 <code>llt</code></td></tr>
+      <tr><td>Number Spiral</td><td>z<sup>2</sup> 達 10<sup>18</sup></td><td><code>1LL * z * z</code></td></tr>
+      <tr><td>Two Knights</td><td>k<sup>4</sup> 約 10<sup>16</sup></td><td>k 宣告為 <code>llt</code></td></tr>
+      <tr><td>Two Sets</td><td>總和約 5·10<sup>11</sup></td><td><code>1LL * n * (n + 1) / 2</code></td></tr>
+      <tr><td>Coin Piles</td><td>a+b 與 2a 達 2·10<sup>9</sup></td><td>a、b 宣告為 <code>llt</code></td></tr>
+      <tr><td>Apple Division</td><td>總重達 2·10<sup>10</sup></td><td>總重宣告為 <code>llt</code></td></tr>
+      <tr><td>Digit Queries</td><td>k 達 10<sup>18</sup></td><td>k 與每組的數量宣告為 <code>llt</code></td></tr>
+    </tbody>
+  </table>
+  <p>Missing Number 則示範了避開溢位的另一個方向：以 1 到 n 的總和減去輸入的總和也能求出答案，但總和可達約 2·10<sup>10</sup>；改用 XOR 不會產生進位，結果始終在 <code>int</code> 的範圍內。</p>
+  <h4>其他相關的陷阱</h4>
+  <ul>
+    <li><code>pow</code> 回傳浮點數，轉成整數時可能產生誤差。計算 10 或 2 的次方時，應以整數連乘或位元左移代替，例如 Digit Queries 每換一組就把 <code>start</code> 乘以 10。</li>
+    <li><code>1 &lt;&lt; n</code> 的結果是 <code>int</code>，n ≥ 31 時會溢位，需要寫成 <code>1LL &lt;&lt; n</code>。</li>
+    <li><code>size()</code> 回傳無號整數，空字串的 <code>s.size() - 1</code> 會變成一個極大的正數。先存成 <code>int n = s.size();</code> 再運算較安全，也能避免有號與無號比較的編譯警告。</li>
+    <li>求最小值時，初始值設為該型別的最大值，例如 Apple Division 的 <code>LLONG_MAX</code>。</li>
+  </ul>
+  <div class="callout callout-warn"><div class="callout-icon">!</div><div class="callout-body"><strong>溢位不會產生錯誤訊息</strong>溢位後程式照常執行，只是輸出錯誤的數字，範例測資通常也測不出來。寫完程式後，以最大範圍代入每一個乘法與累加，確認中間結果都在型別的範圍內。</div></div>
+  <p class="cses-related">本章相關題目：<a href="#p1068">Weird Algorithm</a>、<a href="#p1083">Missing Number</a>、<a href="#p1094">Increasing Array</a>、<a href="#p1071">Number Spiral</a>、<a href="#p1072">Two Knights</a>、<a href="#p1092">Two Sets</a>、<a href="#p1754">Coin Piles</a>、<a href="#p1623">Apple Division</a>、<a href="#p2431">Digit Queries</a>。</p>
+</div>
+
+<div class="cses-tech" id="c01-modulo">
+  <h3>取模運算</h3>
+  <p>計數問題的答案常常大到任何整數型別都存不下。Bit Strings 的答案是 2<sup>n</sup>，n = 10<sup>6</sup> 時約有 30 萬位數。這類題目會要求輸出答案除以某個數 m 的餘數，最常見的是 m = 10<sup>9</sup>+7。完整的答案存不下，因此不能等到最後才取模，必須在計算過程中隨時取模，讓每個中間結果都保持在 0 到 m-1 之間。</p>
+  <h4>運算規則</h4>
+  <p>加法、減法、乘法都可以先取模再運算，最後的餘數不變：</p>
+  <ul>
+    <li>(a + b) mod m = ((a mod m) + (b mod m)) mod m</li>
+    <li>(a - b) mod m = ((a mod m) - (b mod m) + m) mod m</li>
+    <li>(a × b) mod m = ((a mod m) × (b mod m)) mod m</li>
+  </ul>
+  <p>以乘法為例說明理由。把 a 寫成 q<sub>1</sub>m + r<sub>1</sub>、b 寫成 q<sub>2</sub>m + r<sub>2</sub>，其中 r<sub>1</sub>、r<sub>2</sub> 是餘數。展開 a × b 之後，除了 r<sub>1</sub>r<sub>2</sub> 以外的每一項都含有因數 m，不影響除以 m 的餘數，因此 a × b 與 r<sub>1</sub>r<sub>2</sub> 除以 m 的餘數相同，加法與減法同理。除法沒有這個性質，需要用到模反元素，留待第 07 章介紹。</p>
+  <h4>逐步推演：2<sup>n</sup> 除以 10<sup>9</sup>+7 的餘數</h4>
+  <p>Bit Strings 從 1 開始連乘 n 次 2，每乘一次就取一次模，時間複雜度 O(n)。2<sup>29</sup> 以前的值都小於 10<sup>9</sup>+7，取模不改變數值。乘到 2<sup>30</sup> = 1073741824 時第一次超過，取模後變成 73741817，之後都以這個餘數繼續計算：</p>
+  <table>
+    <thead><tr><th>k</th><th>上一步的值乘以 2</th><th>取模後的值</th></tr></thead>
+    <tbody>
+      <tr><td>28</td><td>268435456</td><td>268435456</td></tr>
+      <tr><td>29</td><td>536870912</td><td>536870912</td></tr>
+      <tr><td>30</td><td>1073741824</td><td>73741817</td></tr>
+      <tr><td>31</td><td>147483634</td><td>147483634</td></tr>
+      <tr><td>32</td><td>294967268</td><td>294967268</td></tr>
+    </tbody>
+  </table>
+  <h4>為什麼選 10<sup>9</sup>+7</h4>
+  <ul>
+    <li>它是質數，之後需要模反元素時，才能保證模反元素存在。</li>
+    <li>兩個餘數相加小於 2.1·10<sup>9</sup>，仍在 <code>int</code> 的範圍內。</li>
+    <li>兩個餘數相乘約為 10<sup>18</sup>，超過 <code>int</code>，但在 <code>long long</code> 的範圍內。</li>
+  </ul>
+  <p>由最後一點可知，相乘時必須以 <code>long long</code> 計算，而且相乘後要立刻取模，再乘下一個數，連乘三個數才取模仍會溢位。實作上習慣把模數宣告為全域常數，答案宣告為 <code>llt</code>：</p>
+  <div class="code-block">
+  <div class="code-block-header"><span class="code-block-lang">cpp</span><button class="code-copy-btn" type="button">複製</button></div>
+<pre><code><span class="tk-kw">const</span> <span class="tk-kw">int</span> MOD = <span class="tk-num">1e9</span> + <span class="tk-num">7</span>;
+
+<span class="tk-cm">// a、b 都已在 0 到 MOD-1 之間，以 llt 儲存</span>
+<span class="tk-kw">llt</span> add = (a + b) % MOD;
+<span class="tk-kw">llt</span> sub = (a - b + MOD) % MOD;  <span class="tk-cm">// 先加 MOD，避免得到負數</span>
+<span class="tk-kw">llt</span> mul = a * b % MOD;  <span class="tk-cm">// 乘積最大約 10^18，在 llt 的範圍內</span></code></pre>
+  </div>
+  <p>取模之後，數值原本的大小關係也會消失，例如 10<sup>9</sup>+8 取模後是 1。題目同時要求比較大小時，比較必須在取模之前進行。</p>
+  <div class="callout callout-warn"><div class="callout-icon">!</div><div class="callout-body"><strong>負數取模</strong>C++ 的 <code>%</code> 結果與被除數同號，例如 <code>-3 % 5</code> 的結果是 -3，而不是 2。兩個餘數相減之後，需要先加上模數再取模，結果才會落在 0 到 m-1 之間。</div></div>
+  <p class="cses-related">本章相關題目：<a href="#p1617">Bit Strings</a>。</p>
+</div>
+
+<div class="cses-tech" id="c01-simulation">
+  <h3>模擬與線性掃描</h3>
+  <p>有些題目把規則或定義寫得很清楚，範圍又小到可以照著做，這時直接以程式重現整個過程即可，稱為模擬。模擬不需要特別的演算法，難處在於把規則正確地翻譯成程式：迴圈何時結束、邊界與特例如何處理、輸出格式是否正確。線性掃描是模擬的常見形式，由左往右看過每個元素一次，同時維護需要的資訊。</p>
+  <h4>在迴圈中間結束</h4>
+  <p>許多模擬要求先處理目前的狀態，再判斷是否結束，例如輸出必須包含最後一個狀態。結束的判斷若寫在迴圈的條件裡，最後一個狀態會在處理之前就離開迴圈。本系列把這種結構寫成 <code>while (1)</code> 搭配 <code>if (...) break;</code>，判斷可以放在迴圈中間任何需要的位置：</p>
+  <div class="code-block">
+  <div class="code-block-header"><span class="code-block-lang">cpp</span><button class="code-copy-btn" type="button">複製</button></div>
+<pre><code>while (1) {
+    // 處理並輸出目前的狀態
+    if (/* 已經是最後一個狀態 */) break;
+    // 更新成下一個狀態
+}</code></pre>
+  </div>
+  <p>模擬的時間取決於步數，動手之前需要先估算最多模擬幾步，以及過程中的數值會長到多大。兩者都可能遠超過輸入本身，例如 Weird Algorithm 的輸入不超過 10<sup>6</sup>，過程中的數卻可達約 5.7·10<sup>10</sup>。</p>
+  <h4>掃描時維護狀態</h4>
+  <p>線性掃描的關鍵是決定要維護哪些資訊，讓每讀進一個元素都能以常數時間更新。常見的狀態有三種：</p>
+  <ul>
+    <li>目前這一段的長度：與前一個元素相同就加一，不同就重設為 1。</li>
+    <li>目前為止的最大值或最小值：每讀進一個元素就比較並更新。</li>
+    <li>每種值出現的次數：值域小時以 <code>vector&lt;int&gt; counter</code> 計數，大寫字母可用 <code>c - 'A'</code> 對應到索引 0 到 25。</li>
+  </ul>
+  <p>每個元素只處理一次，時間複雜度 O(n)。</p>
+  <h4>標記陣列與 mex</h4>
+  <p>mex 是一組非負整數中沒有出現過的最小非負整數，例如 {0, 2, 3} 的 mex 是 1。求 mex 的常見寫法是以 <code>vector&lt;bool&gt; seen</code> 標記出現過的數，再從 0 往上找第一個沒有被標記的數。</p>
+  <p>標記陣列的大小需要事先決定。k 個數最多只能佔據 0 到 k 這 k+1 個值之中的 k 個，因此 mex 一定不超過 k，大於 k 的數不影響答案，<code>seen</code> 開 k+1 格即可：</p>
+  <div class="code-block">
+  <div class="code-block-header"><span class="code-block-lang">cpp</span><button class="code-copy-btn" type="button">複製</button></div>
+<pre><code>// a 有 k 個非負整數，求它們的 mex
+vector&lt;bool&gt; seen(k + 1, false);
+for (int x : a) {
+    if (x &lt;= k) seen[x] = true;  // 大於 k 的數不影響 mex
+}
+int mex = 0;
+while (seen[mex]) mex++;</code></pre>
+  </div>
+  <h4>本章題目</h4>
+  <table>
+    <thead><tr><th>題目</th><th>模擬或掃描的內容</th><th>維護的資訊</th></tr></thead>
+    <tbody>
+      <tr><td><a href="#p1068">Weird Algorithm</a></td><td>照規則更新 n，直到 n 變成 1</td><td>目前的 n，先輸出再判斷是否結束</td></tr>
+      <tr><td><a href="#p1069">Repetitions</a></td><td>找最長的一段連續相同字元</td><td>目前這一段的長度、目前為止的最大長度</td></tr>
+      <tr><td><a href="#p1094">Increasing Array</a></td><td>由左往右把陣列補成遞增</td><td>目前為止的最大值</td></tr>
+      <tr><td><a href="#p1755">Palindrome Reorder</a>、<a href="#p1743">String Reorder</a></td><td>統計每個字母的個數</td><td>26 個字母的出現次數</td></tr>
+      <tr><td><a href="#p3419">Mex Grid Construction</a></td><td>依定義逐格求 mex</td><td>標記陣列 <code>seen</code></td></tr>
+    </tbody>
+  </table>
+  <div class="callout callout-info"><div class="callout-icon">i</div><div class="callout-body"><strong>模擬的輸出常藏著規律</strong>範圍大到無法逐步模擬的題目，可以先寫模擬程式印出小範圍的結果，再從中尋找公式。例如 Mex Grid Construction 的輸出恰好是 i XOR j，做法詳見下一節。</div></div>
+</div>
+
+<div class="cses-tech" id="c01-math">
+  <h3>數學推導與找規律</h3>
+  <p>範圍達到 10<sup>9</sup> 甚至 10<sup>18</sup> 時，無法逐一模擬或列舉，只能找出公式或規律，以 O(1) 或 O(log n) 直接算出答案。座標可達 10<sup>9</sup> 的數字螺旋不可能真的填出來，位置可達 10<sup>18</sup> 的數字串也不可能真的接出來。</p>
+  <h4>找規律的步驟</h4>
+  <ol>
+    <li>手算或寫一個暴力程式，列出小範圍的答案。</li>
+    <li>觀察結構：答案能否分組、是否對稱、相鄰兩項如何變化。</li>
+    <li>寫成公式，並說明公式為什麼成立。</li>
+    <li>以暴力程式在小範圍對拍，確認公式在每個邊界都正確。</li>
+  </ol>
+  <h4>常見的推導方式</h4>
+  <p>本章的公式題大致可以歸成四種思路：</p>
+  <ul>
+    <li><strong>分組</strong>：把所有情況依某個量分成大小已知的組，例如依層數或位數。先以整組為單位定位或跳過，再在組內計算位置。各組大小呈等比成長時，需要跳過的組只有 O(log n) 組。</li>
+    <li><strong>補集計數</strong>：直接數符合條件的情況不容易時，改為數出全部的情況，再扣掉不符合條件的情況。</li>
+    <li><strong>計算質因數的個數</strong>：n! 中質因數 p 的個數是 n/p + n/p<sup>2</sup> + n/p<sup>3</sup> + …，除法都捨去小數。1 到 n 中 p 的倍數各貢獻一個 p，p<sup>2</sup> 的倍數再多貢獻一個，依此類推。</li>
+    <li><strong>不變量與必要條件</strong>：每一步操作之後都保持不變的性質稱為不變量，由它可以推出答案存在的必要條件。必要條件找齊之後，還需要證明它們也足夠，例如直接解出每種操作的次數，或構造出一組解。</li>
+  </ul>
+  <h4>本章題目</h4>
+  <table>
+    <thead><tr><th>題目</th><th>思路</th><th>結果</th><th>時間</th></tr></thead>
+    <tbody>
+      <tr><td><a href="#p1071">Number Spiral</a></td><td>依 z = max(y, x) 分層</td><td>第 z 層是 (z-1)<sup>2</sup>+1 到 z<sup>2</sup>，再從層的頭或尾往內數</td><td>每筆 O(1)</td></tr>
+      <tr><td><a href="#p2431">Digit Queries</a></td><td>依位數分組，整組跳過</td><td>定位到第幾個數的第幾位</td><td>每筆 O(log k)</td></tr>
+      <tr><td><a href="#p1072">Two Knights</a></td><td>補集計數</td><td>k<sup>2</sup>(k<sup>2</sup>-1)/2 - 4(k-1)(k-2)</td><td>每個 k 為 O(1)</td></tr>
+      <tr><td><a href="#p1618">Trailing Zeros</a></td><td>計算 n! 中因數 5 的個數</td><td>n/5 + n/25 + n/125 + …</td><td>O(log n)</td></tr>
+      <tr><td><a href="#p1754">Coin Piles</a></td><td>不變量與必要條件</td><td>a+b 是 3 的倍數，且 a ≤ 2b、b ≤ 2a</td><td>每筆 O(1)</td></tr>
+      <tr><td><a href="#p1092">Two Sets</a></td><td>必要條件加上構造</td><td>總和是偶數就一定能平分</td><td>O(n)</td></tr>
+    </tbody>
+  </table>
+  <div class="callout callout-success"><div class="callout-icon">✓</div><div class="callout-body"><strong>以暴力解驗證公式</strong>由觀察得到的公式，可能只在前幾項成立。寫一個直接模擬或列舉的暴力程式，在小範圍內與公式逐一比對，是確認推導正確最可靠的方式。</div></div>
+</div>
+
+<div class="cses-tech" id="c01-construction">
+  <h3>構造題的思考方式</h3>
+  <p>構造題要求輸出任意一個符合條件的解，例如一個排列、一個字串或一張方格表，或是判斷無解。這類題目沒有固定的演算法，關鍵在於找到一個容易證明正確的規律。本章有六題屬於這一類。</p>
+  <h4>四個步驟</h4>
+  <ol>
+    <li>找出無解的情況。以小例子實際嘗試，或從奇偶、總和、數量上限等角度推出必要條件。</li>
+    <li>設計構造方式。從小例子觀察規律，或把問題拆成互不影響的部分，例如前後兩半、黑白兩色。</li>
+    <li>證明構造合法。逐條檢查題目的每個條件，特別注意交界處與 n 最小的情況。</li>
+    <li>以程式檢查。寫一個檢查輸出是否合法的程式，並以暴力解確認有解與無解的判斷一致。</li>
+  </ol>
+  <h4>常見的構造手法</h4>
+  <ul>
+    <li><strong>分組</strong>：把元素或格子分成互不影響的兩組，各自滿足限制。例如棋盤分成黑白兩色後，相鄰兩格必定分屬不同的組，兩組使用不同的字母就不會衝突。</li>
+    <li><strong>對稱</strong>：迴文、鏡射這類對稱的結構，只需構造一半，另一半照著翻轉。</li>
+    <li><strong>由小構造大</strong>：假設規模 n-1 的解已經構造好，由它推出規模 n 的解，再從最小的情況開始反覆套用，與〈<a href="#c01-recursion">遞迴</a>〉的思考方式相同。</li>
+    <li><strong>錯位</strong>：把兩個序列依固定的差錯開對齊，使每一對的大小關係都能精確控制。</li>
+  </ul>
+  <p>無解的條件多半來自簡單的計數論證，例如總和必須是偶數、每種元素必須成對出現、雙方出牌的總和必須相等。各題的論證寫在該題的解題思路。</p>
+  <h4>本章題目</h4>
+  <p>下表整理各題無解的條件與構造方式，構造本身都只需要與輸出長度成正比的時間：</p>
+  <table>
+    <thead><tr><th>題目</th><th>無解的條件</th><th>構造方式</th><th>手法</th></tr></thead>
+    <tbody>
+      <tr><td><a href="#p1070">Permutations</a></td><td>n = 2 或 3</td><td>先輸出所有偶數，再輸出所有奇數</td><td>分組</td></tr>
+      <tr><td><a href="#p1092">Two Sets</a></td><td>1 到 n 的總和是奇數</td><td>從 n 往 1 貪心挑選，湊出總和的一半</td><td>貪心</td></tr>
+      <tr><td><a href="#p1755">Palindrome Reorder</a></td><td>出現奇數次的字母超過一種</td><td>左半邊、中間、左半邊反轉三段相接</td><td>對稱</td></tr>
+      <tr><td><a href="#p2205">Gray Code</a></td><td>一定有解</td><td>由長度 n-1 的格雷碼鏡射出長度 n 的格雷碼</td><td>由小構造大</td></tr>
+      <tr><td><a href="#p3399">Raab Game I</a></td><td>a+b &gt; n，或恰好一人得 0 分</td><td>第一位玩家依序出牌，第二位玩家的前 a+b 張錯開 a 位</td><td>錯位</td></tr>
+      <tr><td><a href="#p3311">Grid Coloring I</a></td><td>一定有解</td><td>依棋盤黑白分色，白格用 <code>A</code>、<code>B</code>，黑格用 <code>C</code>、<code>D</code></td><td>分組</td></tr>
+    </tbody>
+  </table>
+  <div class="callout callout-success"><div class="callout-icon">✓</div><div class="callout-body"><strong>為構造題寫檢查程式</strong>構造題的正確輸出不只一種，無法直接與範例逐字比對。寫一個檢查輸出是否合法的程式，再以暴力解確認有解與無解的判斷一致，可以有效找出構造中的漏洞，特別是 n 很小的特例。</div></div>
+</div>
+
+<div class="cses-tech" id="c01-greedy">
+  <h3>貪心</h3>
+  <p>貪心是每一步都做出目前看來最好的選擇，而且選了就不再更改。貪心通常只需掃描一次，時間複雜度 O(n) 或 O(n log n)，比列舉所有可能快得多。難處在於每一步都選最好的，未必能得到整體最好的結果，必須證明局部的選擇不會讓整體變差。</p>
+  <h4>確認貪心正確的方法</h4>
+  <ul>
+    <li><strong>交換論證</strong>：假設某個最佳解在某一步與貪心的選擇不同，證明把那一步改成貪心的選擇不會變差。逐步修改之後，最佳解就變成貪心的解，因此貪心的解也是最佳解。</li>
+    <li><strong>不變量</strong>：證明貪心的每一步之後某個性質始終成立，例如「剩下的元素仍然排得出來」，最後由這個性質推出結果正確。</li>
+    <li><strong>對拍</strong>：寫一個列舉所有可能的暴力解，在小範圍內與貪心的結果比對。對拍不能取代證明，但錯誤的貪心通常在很小的輸入就會出現反例。</li>
+  </ul>
+  <h4>本章題目</h4>
+  <table>
+    <thead><tr><th>題目</th><th>貪心的選擇</th><th>為什麼不會變差</th></tr></thead>
+    <tbody>
+      <tr><td><a href="#p1094">Increasing Array</a></td><td>小於目前最大值的元素，補到恰好等於最大值</td><td>補得更多只會讓後面的元素更難滿足條件</td></tr>
+      <tr><td><a href="#p1092">Two Sets</a></td><td>從 n 往 1，不超過剩餘需求就放進第一個集合</td><td>剩餘需求最後一定恰好歸零</td></tr>
+      <tr><td><a href="#p1743">String Reorder</a></td><td>每一格放可以放的最小字母，個數超過剩餘格數一半的字母優先</td><td>每放一格之後，剩下的字母仍然排得出來</td></tr>
+    </tbody>
+  </table>
+  <div class="callout callout-warn"><div class="callout-icon">!</div><div class="callout-body"><strong>看似正確的貪心不一定正確</strong>許多貪心策略在簡單的例子上都能得到正確答案，卻在少數情況下失敗。例如 String Reorder 若只放與前一格不同的最小字母，遇到某個字母特別多的輸入就無法填完。沒有證明的貪心，至少需要經過暴力解的對拍。</div></div>
+</div>
+
+<div class="cses-tech" id="c01-bits">
+  <h3>位元運算與位元枚舉</h3>
+  <p>整數在電腦中以二進位儲存，直接操作位元的運算子只需一個指令，而且一個 n 位元的整數恰好可以表示 n 個元素的一個子集。本章用到三種位元技巧：以 XOR 消去成對的數、以 <code>1 &lt;&lt; n</code> 計算 2<sup>n</sup>、以位元枚舉列出所有子集。</p>
+  <h4>位元運算子</h4>
+  <p>以 6 與 3 為例，兩者的二進位分別是 110 與 011，最右邊為第 0 個位元：</p>
+  <table>
+    <thead><tr><th>運算子</th><th>名稱</th><th>每個位元的規則</th><th>範例</th></tr></thead>
+    <tbody>
+      <tr><td><code>&amp;</code></td><td>AND</td><td>兩個位元都是 1 才是 1</td><td>110 &amp; 011 = 010，即 2</td></tr>
+      <tr><td><code>|</code></td><td>OR</td><td>至少一個位元是 1 就是 1</td><td>110 | 011 = 111，即 7</td></tr>
+      <tr><td><code>^</code></td><td>XOR</td><td>兩個位元不同才是 1</td><td>110 ^ 011 = 101，即 5</td></tr>
+      <tr><td><code>&lt;&lt;</code></td><td>左移</td><td>全部往左移，右邊補 0，相當於乘以 2 的次方</td><td>110 &lt;&lt; 1 = 1100，即 12</td></tr>
+      <tr><td><code>&gt;&gt;</code></td><td>右移</td><td>全部往右移，最右邊的位元捨去，相當於除以 2 的次方</td><td>110 &gt;&gt; 1 = 11，即 3</td></tr>
+    </tbody>
+  </table>
+  <p><code>1 &lt;&lt; n</code> 是把 1 往左移 n 個位元，結果為 2<sup>n</sup>，例如河內塔的最少步數 2<sup>n</sup>-1 可以寫成 <code>(1 &lt;&lt; n) - 1</code>。檢查整數 x 的第 i 個位元是否為 1，寫成 <code>x &amp; (1 &lt;&lt; i)</code>，結果不為 0 代表該位元為 1。</p>
+  <h4>XOR 消去成對的數</h4>
+  <p>XOR 有三個關鍵性質：任何數 XOR 自己是 0，任何數 XOR 0 是自己，而且滿足交換律與結合律。因此一串數 XOR 起來的結果與順序無關，出現偶數次的數會兩兩抵消，最後只剩下出現奇數次的數，例如 5 ^ 3 ^ 5 = (5 ^ 5) ^ 3 = 3。</p>
+  <p>這個性質常用來找出唯一沒有成對出現的數。與求總和再相減的做法相比，XOR 不會產生進位，結果始終在原本的位元數之內，不必擔心溢位。</p>
+  <h4>位元枚舉</h4>
+  <p>n 個元素的每一個子集，都可以用一個 n 位元的整數 <code>mask</code> 表示，第 i 個位元為 1 代表選了第 i 個元素。n 個位元的每一種 0 與 1 的組合，恰好對應 0 到 2<sup>n</sup>-1 之間的一個整數，因此 <code>mask</code> 從 0 跑到 2<sup>n</sup>-1，就能不重複、不遺漏地列出全部 2<sup>n</sup> 個子集。n = 3 時的對應如下：</p>
+  <table>
+    <thead><tr><th>mask</th><th>二進位</th><th>選到的元素</th></tr></thead>
+    <tbody>
+      <tr><td>0</td><td>000</td><td>無</td></tr>
+      <tr><td>1</td><td>001</td><td>第 0 個</td></tr>
+      <tr><td>2</td><td>010</td><td>第 1 個</td></tr>
+      <tr><td>3</td><td>011</td><td>第 0、1 個</td></tr>
+      <tr><td>4</td><td>100</td><td>第 2 個</td></tr>
+      <tr><td>5</td><td>101</td><td>第 0、2 個</td></tr>
+      <tr><td>6</td><td>110</td><td>第 1、2 個</td></tr>
+      <tr><td>7</td><td>111</td><td>第 0、1、2 個</td></tr>
+    </tbody>
+  </table>
+  <div class="code-block">
+  <div class="code-block-header"><span class="code-block-lang">cpp</span><button class="code-copy-btn" type="button">複製</button></div>
+<pre><code>for (int mask = 0; mask &lt; (1 &lt;&lt; n); mask++) {
+    for (int i = 0; i &lt; n; i++) {
+        if (mask &amp; (1 &lt;&lt; i)) {
+            // 第 i 個元素在這個子集裡
+        }
+    }
+}</code></pre>
+  </div>
+  <p>每個 <code>mask</code> 需要檢查 n 個位元，時間複雜度 O(2<sup>n</sup> · n)。n = 20 時約 2·10<sup>7</sup> 次運算，n = 25 時已增加到約 8·10<sup>8</sup> 次，因此 n ≤ 20 左右是位元枚舉的典型範圍。位元運算還有許多用途，例如 Gray Code 的第 i 個字串恰好是 <code>i ^ (i &gt;&gt; 1)</code> 的二進位表示，第 11 章會有更完整的介紹。</p>
+  <h4>本章題目</h4>
+  <table>
+    <thead><tr><th>題目</th><th>用到的技巧</th><th>用法</th></tr></thead>
+    <tbody>
+      <tr><td><a href="#p1083">Missing Number</a></td><td>XOR 消去成對的數</td><td>輸入的 n-1 個數與 1 到 n 全部 XOR，留下缺少的數</td></tr>
+      <tr><td><a href="#p2165">Tower of Hanoi</a></td><td><code>1 &lt;&lt; n</code></td><td>最少步數 2<sup>n</sup>-1 寫成 <code>(1 &lt;&lt; n) - 1</code></td></tr>
+      <tr><td><a href="#p1623">Apple Division</a></td><td>位元枚舉</td><td>每個 <code>mask</code> 代表一種分組方式，共 2<sup>n</sup> 種</td></tr>
+    </tbody>
+  </table>
+  <div class="callout callout-warn"><div class="callout-icon">!</div><div class="callout-body"><strong>位元運算的優先順序</strong>位元運算子的優先順序低於比較運算子，<code>x &amp; 1 &lt;&lt; i == 0</code> 會被解讀成 <code>x &amp; ((1 &lt;&lt; i) == 0)</code>。位元運算一律加上括號，寫成 <code>(x &amp; (1 &lt;&lt; i)) == 0</code>。另外，<code>1 &lt;&lt; i</code> 是 <code>int</code>，i ≥ 31 時需要改用 <code>1LL &lt;&lt; i</code>。</div></div>
+</div>
+
+<div class="cses-tech" id="c01-next-permutation">
+  <h3><code>next_permutation</code> 與排列枚舉</h3>
+  <p>需要檢查所有排列的題目，n 通常不超過 8 到 10，因為 8! = 40320，10! 已約為 3.6·10<sup>6</sup>。自行以遞迴產生排列容易出錯，遇到重複的元素還需要另外去除重複。C++ 的 <code>next_permutation</code> 會把一段序列改成字典序的下一個排列，從字典序最小的排列開始反覆呼叫，就能依序走過所有排列。字典序是查字典時的排列順序，從第一個字元開始比較，第一個不同的字元較小者排在前面。</p>
+  <h4>使用方式</h4>
+  <div class="code-block">
+  <div class="code-block-header"><span class="code-block-lang">cpp</span><button class="code-copy-btn" type="button">複製</button></div>
+<pre><code><span class="tk-fn">sort</span>(s.<span class="tk-fn">begin</span>(), s.<span class="tk-fn">end</span>());  <span class="tk-cm">// 先排成字典序最小的排列</span>
+<span class="tk-kw">while</span> (<span class="tk-num">1</span>) {
+    <span class="tk-cm">// 處理目前的排列 s</span>
+    <span class="tk-kw">if</span> (!<span class="tk-fn">next_permutation</span>(s.<span class="tk-fn">begin</span>(), s.<span class="tk-fn">end</span>())) <span class="tk-kw">break</span>;  <span class="tk-cm">// 已經是最後一個排列</span>
+}</code></pre>
+  </div>
+  <p><code>next_permutation</code> 在已經是最後一個排列時回傳 <code>false</code>，並把序列改回字典序最小的排列，否則回傳 <code>true</code>。迴圈先處理目前的排列再換下一個，因此排序後的第一個排列不會遺漏。</p>
+  <h4>運作方式</h4>
+  <p>下一個排列必須比目前大，而且是所有比目前大的排列中最小的一個。為了讓增加的幅度最小，改動的位置要盡量靠右：</p>
+  <ol>
+    <li>由右往左找第一個位置 i，使 a[i] &lt; a[i+1]。i 右邊的部分是非遞增的，已經是這些數所能排出的最大排列，只改動右邊無法變大，因此必須改動 a[i]。找不到這樣的 i，代表整個序列已經是最大的排列。</li>
+    <li>在 i 右邊找最右邊一個大於 a[i] 的數 a[j]，與 a[i] 交換。a[i] 換成比它大的數之中最小的一個，增加的幅度最小。</li>
+    <li>把 i 右邊的部分反轉。交換之後右邊仍是非遞增，反轉成遞增後，就是這些數所能排出的最小排列。</li>
+  </ol>
+<div class="diagram">
+<svg viewBox="0 0 720 298" xmlns="http://www.w3.org/2000/svg" aria-label="next_permutation 由 1 3 4 2 產生下一個排列 1 4 2 3 的三個步驟">
+<defs><marker id="c01-np-arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M 0 0 L 10 5 L 0 10 z" fill="#6b6b7e"/></marker><marker id="c01-np-sw" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M 0 0 L 10 5 L 0 10 z" fill="#ff3d1f"/></marker><marker id="c01-np-sw-s" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M 10 0 L 0 5 L 10 10 z" fill="#ff3d1f"/></marker></defs>
+<text x="465" y="32" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">0</text>
+<text x="523" y="32" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">1</text>
+<text x="581" y="32" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">2</text>
+<text x="639" y="32" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">3</text>
+<text x="20" y="58" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" text-anchor="start" font-weight="700">步驟 1：由右往左找第一個 a[i] &lt; a[i+1]</text>
+<text x="20" y="78" font-family="JetBrains Mono, monospace" font-size="12" fill="#6b6b7e" text-anchor="start">i = 1，右邊的 4 2 已是非遞增</text>
+<rect x="440" y="40" width="50" height="42" rx="4" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<text x="465" y="67" font-family="JetBrains Mono, monospace" font-size="16" fill="#0a0a0f" text-anchor="middle" font-weight="700">1</text>
+<rect x="498" y="40" width="50" height="42" rx="4" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.5"/>
+<text x="523" y="67" font-family="JetBrains Mono, monospace" font-size="16" fill="#0a0a0f" text-anchor="middle" font-weight="700">3</text>
+<rect x="556" y="40" width="50" height="42" rx="4" fill="#ccfbf1" stroke="#0f766e" stroke-width="1.5"/>
+<text x="581" y="67" font-family="JetBrains Mono, monospace" font-size="16" fill="#0a0a0f" text-anchor="middle" font-weight="700">4</text>
+<rect x="614" y="40" width="50" height="42" rx="4" fill="#ccfbf1" stroke="#0f766e" stroke-width="1.5"/>
+<text x="639" y="67" font-family="JetBrains Mono, monospace" font-size="16" fill="#0a0a0f" text-anchor="middle" font-weight="700">2</text>
+<text x="20" y="158" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" text-anchor="start" font-weight="700">步驟 2：右邊最右一個大於 a[1] 的是 4</text>
+<text x="20" y="178" font-family="JetBrains Mono, monospace" font-size="12" fill="#6b6b7e" text-anchor="start">交換 a[1] 與 a[2]，右邊仍是非遞增</text>
+<rect x="440" y="140" width="50" height="42" rx="4" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<text x="465" y="167" font-family="JetBrains Mono, monospace" font-size="16" fill="#0a0a0f" text-anchor="middle" font-weight="700">1</text>
+<rect x="498" y="140" width="50" height="42" rx="4" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.5"/>
+<text x="523" y="167" font-family="JetBrains Mono, monospace" font-size="16" fill="#0a0a0f" text-anchor="middle" font-weight="700">4</text>
+<rect x="556" y="140" width="50" height="42" rx="4" fill="#ff3d1f" stroke="#ff3d1f" stroke-width="1.5" fill-opacity="0.1"/>
+<text x="581" y="167" font-family="JetBrains Mono, monospace" font-size="16" fill="#0a0a0f" text-anchor="middle" font-weight="700">3</text>
+<rect x="614" y="140" width="50" height="42" rx="4" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<text x="639" y="167" font-family="JetBrains Mono, monospace" font-size="16" fill="#0a0a0f" text-anchor="middle" font-weight="700">2</text>
+<text x="20" y="258" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" text-anchor="start" font-weight="700">步驟 3：把 i 右邊反轉成遞增</text>
+<text x="20" y="278" font-family="JetBrains Mono, monospace" font-size="12" fill="#6b6b7e" text-anchor="start">得到下一個排列 1 4 2 3</text>
+<rect x="440" y="240" width="50" height="42" rx="4" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<text x="465" y="267" font-family="JetBrains Mono, monospace" font-size="16" fill="#0a0a0f" text-anchor="middle" font-weight="700">1</text>
+<rect x="498" y="240" width="50" height="42" rx="4" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
+<text x="523" y="267" font-family="JetBrains Mono, monospace" font-size="16" fill="#0a0a0f" text-anchor="middle" font-weight="700">4</text>
+<rect x="556" y="240" width="50" height="42" rx="4" fill="#dcfce7" stroke="#15803d" stroke-width="1.5"/>
+<text x="581" y="267" font-family="JetBrains Mono, monospace" font-size="16" fill="#0a0a0f" text-anchor="middle" font-weight="700">2</text>
+<rect x="614" y="240" width="50" height="42" rx="4" fill="#dcfce7" stroke="#15803d" stroke-width="1.5"/>
+<text x="639" y="267" font-family="JetBrains Mono, monospace" font-size="16" fill="#0a0a0f" text-anchor="middle" font-weight="700">3</text>
+<path d="M 523 136 Q 552 112 581 136" fill="none" stroke="#ff3d1f" stroke-width="1.5" marker-start="url(#c01-np-sw-s)" marker-end="url(#c01-np-sw)"/>
+<line x1="552" y1="88" x2="552" y2="108" stroke="#6b6b7e" stroke-width="1.5" marker-end="url(#c01-np-arr)"/>
+<line x1="552" y1="188" x2="552" y2="232" stroke="#6b6b7e" stroke-width="1.5" marker-end="url(#c01-np-arr)"/>
+</svg>
+<div class="diagram-caption">圖：next_permutation 由 1 3 4 2 產生下一個排列 1 4 2 3 的三個步驟，索引從 0 開始。</div>
+</div>
+  <p>這個過程也說明了重複的元素為什麼不會產生重複的排列：每一步都換成嚴格比目前大的最小排列，相同的排列不會出現兩次，例如 <code>aab</code> 只會產生 <code>aab</code>、<code>aba</code>、<code>baa</code> 三個排列。</p>
+  <h4>複雜度</h4>
+  <p>每次呼叫最多花 O(n) 時間，走完全部排列為 O(n! · n)。n = 8 時不超過 8! × 8 ≈ 3.2·10<sup>5</sup> 步，n = 10 時約 3.6·10<sup>7</sup> 步。</p>
+  <div class="callout callout-warn"><div class="callout-icon">!</div><div class="callout-body"><strong>先排序再列舉</strong><code>next_permutation</code> 只會往字典序較大的方向前進，沒有先排序時，比起始序列小的排列都會被跳過。</div></div>
+  <p class="cses-related">本章相關題目：<a href="#p1622">Creating Strings</a>。</p>
+</div>
+
+<div class="cses-tech" id="c01-recursion">
+  <h3>遞迴</h3>
+  <p>遞迴是函式呼叫自己，用來解決規模較小的同類問題。有些問題很難直接寫出每一步，卻能自然地拆成較小的同類問題，例如移動 n 個圓盤的河內塔，可以拆成兩次移動 n-1 個圓盤。遞迴函式由兩部分組成：</p>
+  <ul>
+    <li>終止條件：最小的問題直接處理，不再呼叫自己。</li>
+    <li>遞迴關係：說明大問題如何由較小的問題組合而成。</li>
+  </ul>
+  <p>撰寫時採用類似數學歸納法的思考方式：假設函式對較小的輸入已經正確，只需說明如何利用它完成目前的輸入，不需要追蹤每一層呼叫的細節。</p>
+  <h4>以遞迴式估算複雜度</h4>
+  <p>設規模 n 的呼叫總共需要 T(n) 步，就能依函式的結構寫出遞迴式。每次呼叫拆成兩個規模 n-1 的子問題，再加上常數的工作，遞迴式是 T(n) = 2T(n-1) + O(1)，展開後為 O(2<sup>n</sup>)；每次只拆成一個規模 n-1 的子問題，則是 T(n) = T(n-1) + O(1)，為 O(n)。</p>
+  <p>總步數與遞迴深度是兩回事。深度是同時存在的呼叫層數，也就是從最上層一路往下呼叫的最長鏈。上面兩種遞迴的深度都只有 n 層：每一層處理完子問題就返回，不會同時保留所有的呼叫。</p>
+  <h4>本章題目</h4>
+  <table>
+    <thead><tr><th>題目</th><th>拆成的子問題</th><th>步數</th></tr></thead>
+    <tbody>
+      <tr><td><a href="#p2165">Tower of Hanoi</a></td><td>移動 n 個圓盤，拆成移動 n-1 個、移動最大的一個、再移動 n-1 個</td><td>2<sup>n</sup>-1 步</td></tr>
+      <tr><td><a href="#p2205">Gray Code</a></td><td>長度 n 的格雷碼由長度 n-1 的格雷碼鏡射而成，程式以迴圈逐輪構造</td><td>共 2<sup>n</sup> 個字串</td></tr>
+      <tr><td><a href="#p1624">Chessboard and Queens</a>、<a href="#p1625">Grid Path Description</a></td><td>每一層遞迴做一個選擇，即下一節的回溯</td><td>取決於剪枝的效果</td></tr>
+    </tbody>
+  </table>
+  <div class="callout callout-warn"><div class="callout-icon">!</div><div class="callout-body"><strong>遞迴深度與堆疊空間</strong>每一層遞迴呼叫都會佔用一些堆疊空間，遞迴深度達到 10<sup>5</sup> 以上時，在堆疊較小的環境可能發生堆疊溢位而執行錯誤。CSES 的堆疊空間足夠大，但遇到深度可能很大的遞迴，仍需以最壞情況實測。</div></div>
+</div>
+
+<div class="cses-tech" id="c01-backtracking">
+  <h3>回溯與剪枝</h3>
+  <p>需要列舉所有符合條件的組合時，可以把組合的建立拆成一連串的選擇：一次做一個選擇，再遞迴處理後面的選擇，後面的所有可能都嘗試完之後，撤回這個選擇，換下一個選擇。這種做選擇、遞迴、撤回的搜尋方法稱為回溯。回溯沿著一連串的選擇一直往下走，走不下去時再退回上一步嘗試其他選擇，這種搜尋順序稱為 DFS，也就是深度優先搜尋，因此回溯的遞迴函式常命名為 <code>dfs</code>。回溯的效率取決於能否盡早發現走不通的選擇並放棄，避免把時間花在不可能成功的分支上，這稱為剪枝。</p>
+  <h4>回溯的骨架</h4>
+  <p>回溯函式通常以「目前做到第幾步」為參數，每一層嘗試這一步的所有選擇：</p>
+  <div class="code-block">
+  <div class="code-block-header"><span class="code-block-lang">cpp</span><button class="code-copy-btn" type="button">複製</button></div>
+<pre><code>void dfs(int step) {
+    if (step == n) {  // 每一步都選好了，得到一個完整的組合
+        ans++;
+        return;
+    }
+    for (int c = 0; c &lt; k; c++) {  // 第 step 步的 k 種選擇
+        if (!ok(step, c)) continue;  // 不合法或之後不可能成功，即剪枝
+        mark(step, c);  // 做選擇，標記用掉的資源
+        dfs(step + 1);
+        unmark(step, c);  // 撤回選擇
+    }
+}</code></pre>
+  </div>
+  <p>標記與撤回必須成對出現：進入下一步之前標記，回來之後撤回，同一層的下一個選擇才會看到與做選擇之前相同的狀態。</p>
+  <h4>剪枝</h4>
+  <p>回溯走過的所有狀態可以畫成一棵搜尋樹：每個節點是一個做到一半的組合，子節點是下一步的各種選擇。剪枝是在某個節點就判斷出它的整棵子樹都不可能有解，直接返回，不必走進去。剪枝的判斷越早、位置越靠近樹根，省下的節點就越多；八皇后每放一個皇后就檢查衝突，搜尋量比放完 8 個才檢查少了數千倍。</p>
+  <h4>實作要點</h4>
+  <ul>
+    <li>剪枝條件必須確實正確，錯誤的剪枝會刪掉合法的解，而且不會產生任何錯誤訊息。</li>
+    <li>在方格外圍加一圈預先標記為走過的格子當作牆壁，稱為哨兵，移動時不需要檢查邊界，剪枝時牆壁也能與走過的格子一視同仁。</li>
+    <li>回溯的執行時間取決於搜尋樹的大小，很難事先估算，需要以最慢的輸入實測。</li>
+  </ul>
+  <h4>本章題目</h4>
+  <table>
+    <thead><tr><th>題目</th><th>每一步的選擇</th><th>剪枝</th></tr></thead>
+    <tbody>
+      <tr><td><a href="#p1624">Chessboard and Queens</a></td><td>第 r 列的皇后放在哪一行</td><td>保留格、同一行或同一條斜線已有皇后</td></tr>
+      <tr><td><a href="#p1625">Grid Path Description</a></td><td>下一步往哪個方向走</td><td>提早走到終點、剩下的空格被切成兩塊</td></tr>
+    </tbody>
+  </table>
+  <div class="callout callout-success"><div class="callout-icon">✓</div><div class="callout-body"><strong>剪枝前後的答案必須一致</strong>加入新的剪枝之前，先保留沒有這項剪枝的版本，在較小或限制較多的輸入上比對兩者的答案。答案一致才代表剪枝只刪掉了不可能成功的分支。</div></div>
+</div>
+
+<div class="cses-tech" id="c01-bfs">
+  <h3>BFS 與方向陣列</h3>
+  <p>在網格上求最少需要幾步時，若每一步的代價都相同，就可以使用 BFS，也就是廣度優先搜尋。BFS 從起點出發，先找出 1 步能到的所有格子，再由它們找出 2 步能到的格子，像水波一樣一層一層往外擴散。每一格第一次被找到時所在的層數，就是它的最少步數。</p>
+  <h4>運作方式</h4>
+  <ol>
+    <li>每一格的步數 <code>dist</code> 設為 -1，代表還沒走過；起點設為 0，並放入佇列。</li>
+    <li>從佇列取出最前面的格子，嘗試每一種走法。</li>
+    <li>走到的格子若在範圍內且還沒走過，步數設為目前這格加 1，再放入佇列的尾端。</li>
+    <li>重複步驟 2 與 3，直到佇列為空。</li>
+  </ol>
+  <p>佇列是先放入的先取出的資料結構，C++ 寫成 <code>queue</code>。第 d 層的格子都在第 d+1 層的格子之前放入，取出的順序必定由近到遠，因此每一格第一次被設定的步數就是最少步數，之後不需要再更新。每一格最多放入佇列一次，n×n 的網格、每格 D 種走法時，時間複雜度為 O(n<sup>2</sup> · D)。</p>
+  <p>下圖是在有牆的方格中，從左上角出發、每步往上下左右走一格的 BFS 結果。第 0 列第 5 行與起點只隔 5 行，但牆擋住了直線的路，最少需要 9 步；BFS 不必知道該怎麼繞，一層一層擴散時自然會繞過牆。</p>
+<div class="diagram">
+<svg viewBox="0 0 720 374" xmlns="http://www.w3.org/2000/svg" aria-label="BFS 示意圖：在有牆的 6 乘 10 方格中從左上角出發，每格標出最少步數，顏色越深代表離起點越近">
+<text x="360" y="28" font-family="Syne, sans-serif" font-size="14" fill="#0a0a0f" text-anchor="middle" font-weight="700">從左上角出發，每步往上下左右走一格</text>
+<rect x="140" y="52" width="44" height="44" fill="#7c3aed" fill-opacity="0.62" stroke="#fafaf8" stroke-width="1.5"/>
+<text x="162" y="79" font-family="JetBrains Mono, monospace" font-size="14" fill="#ffffff" text-anchor="middle" font-weight="700">0</text>
+<rect x="184" y="52" width="44" height="44" fill="#7c3aed" fill-opacity="0.586" stroke="#fafaf8" stroke-width="1.5"/>
+<text x="206" y="79" font-family="JetBrains Mono, monospace" font-size="14" fill="#ffffff" text-anchor="middle">1</text>
+<rect x="228" y="52" width="44" height="44" fill="#7c3aed" fill-opacity="0.552" stroke="#fafaf8" stroke-width="1.5"/>
+<text x="250" y="79" font-family="JetBrains Mono, monospace" font-size="14" fill="#ffffff" text-anchor="middle">2</text>
+<rect x="272" y="52" width="44" height="44" fill="#7c3aed" fill-opacity="0.519" stroke="#fafaf8" stroke-width="1.5"/>
+<text x="294" y="79" font-family="JetBrains Mono, monospace" font-size="14" fill="#ffffff" text-anchor="middle">3</text>
+<rect x="316" y="52" width="44" height="44" fill="#6b6b7e" stroke="#fafaf8" stroke-width="1.5"/>
+<rect x="360" y="52" width="44" height="44" fill="#7c3aed" fill-opacity="0.316" stroke="#fafaf8" stroke-width="1.5"/>
+<text x="382" y="79" font-family="JetBrains Mono, monospace" font-size="14" fill="#0a0a0f" text-anchor="middle">9</text>
+<rect x="404" y="52" width="44" height="44" fill="#7c3aed" fill-opacity="0.282" stroke="#fafaf8" stroke-width="1.5"/>
+<text x="426" y="79" font-family="JetBrains Mono, monospace" font-size="14" fill="#0a0a0f" text-anchor="middle">10</text>
+<rect x="448" y="52" width="44" height="44" fill="#7c3aed" fill-opacity="0.249" stroke="#fafaf8" stroke-width="1.5"/>
+<text x="470" y="79" font-family="JetBrains Mono, monospace" font-size="14" fill="#0a0a0f" text-anchor="middle">11</text>
+<rect x="492" y="52" width="44" height="44" fill="#7c3aed" fill-opacity="0.215" stroke="#fafaf8" stroke-width="1.5"/>
+<text x="514" y="79" font-family="JetBrains Mono, monospace" font-size="14" fill="#0a0a0f" text-anchor="middle">12</text>
+<rect x="536" y="52" width="44" height="44" fill="#7c3aed" fill-opacity="0.181" stroke="#fafaf8" stroke-width="1.5"/>
+<text x="558" y="79" font-family="JetBrains Mono, monospace" font-size="14" fill="#0a0a0f" text-anchor="middle">13</text>
+<rect x="140" y="96" width="44" height="44" fill="#7c3aed" fill-opacity="0.586" stroke="#fafaf8" stroke-width="1.5"/>
+<text x="162" y="123" font-family="JetBrains Mono, monospace" font-size="14" fill="#ffffff" text-anchor="middle">1</text>
+<rect x="184" y="96" width="44" height="44" fill="#6b6b7e" stroke="#fafaf8" stroke-width="1.5"/>
+<rect x="228" y="96" width="44" height="44" fill="#6b6b7e" stroke="#fafaf8" stroke-width="1.5"/>
+<rect x="272" y="96" width="44" height="44" fill="#7c3aed" fill-opacity="0.485" stroke="#fafaf8" stroke-width="1.5"/>
+<text x="294" y="123" font-family="JetBrains Mono, monospace" font-size="14" fill="#ffffff" text-anchor="middle">4</text>
+<rect x="316" y="96" width="44" height="44" fill="#6b6b7e" stroke="#fafaf8" stroke-width="1.5"/>
+<rect x="360" y="96" width="44" height="44" fill="#7c3aed" fill-opacity="0.35" stroke="#fafaf8" stroke-width="1.5"/>
+<text x="382" y="123" font-family="JetBrains Mono, monospace" font-size="14" fill="#0a0a0f" text-anchor="middle">8</text>
+<rect x="404" y="96" width="44" height="44" fill="#6b6b7e" stroke="#fafaf8" stroke-width="1.5"/>
+<rect x="448" y="96" width="44" height="44" fill="#6b6b7e" stroke="#fafaf8" stroke-width="1.5"/>
+<rect x="492" y="96" width="44" height="44" fill="#6b6b7e" stroke="#fafaf8" stroke-width="1.5"/>
+<rect x="536" y="96" width="44" height="44" fill="#7c3aed" fill-opacity="0.147" stroke="#fafaf8" stroke-width="1.5"/>
+<text x="558" y="123" font-family="JetBrains Mono, monospace" font-size="14" fill="#0a0a0f" text-anchor="middle">14</text>
+<rect x="140" y="140" width="44" height="44" fill="#7c3aed" fill-opacity="0.552" stroke="#fafaf8" stroke-width="1.5"/>
+<text x="162" y="167" font-family="JetBrains Mono, monospace" font-size="14" fill="#ffffff" text-anchor="middle">2</text>
+<rect x="184" y="140" width="44" height="44" fill="#6b6b7e" stroke="#fafaf8" stroke-width="1.5"/>
+<rect x="228" y="140" width="44" height="44" fill="#7c3aed" fill-opacity="0.417" stroke="#fafaf8" stroke-width="1.5"/>
+<text x="250" y="167" font-family="JetBrains Mono, monospace" font-size="14" fill="#ffffff" text-anchor="middle">6</text>
+<rect x="272" y="140" width="44" height="44" fill="#7c3aed" fill-opacity="0.451" stroke="#fafaf8" stroke-width="1.5"/>
+<text x="294" y="167" font-family="JetBrains Mono, monospace" font-size="14" fill="#ffffff" text-anchor="middle">5</text>
+<rect x="316" y="140" width="44" height="44" fill="#7c3aed" fill-opacity="0.417" stroke="#fafaf8" stroke-width="1.5"/>
+<text x="338" y="167" font-family="JetBrains Mono, monospace" font-size="14" fill="#ffffff" text-anchor="middle">6</text>
+<rect x="360" y="140" width="44" height="44" fill="#7c3aed" fill-opacity="0.384" stroke="#fafaf8" stroke-width="1.5"/>
+<text x="382" y="167" font-family="JetBrains Mono, monospace" font-size="14" fill="#0a0a0f" text-anchor="middle">7</text>
+<rect x="404" y="140" width="44" height="44" fill="#7c3aed" fill-opacity="0.35" stroke="#fafaf8" stroke-width="1.5"/>
+<text x="426" y="167" font-family="JetBrains Mono, monospace" font-size="14" fill="#0a0a0f" text-anchor="middle">8</text>
+<rect x="448" y="140" width="44" height="44" fill="#7c3aed" fill-opacity="0.316" stroke="#fafaf8" stroke-width="1.5"/>
+<text x="470" y="167" font-family="JetBrains Mono, monospace" font-size="14" fill="#0a0a0f" text-anchor="middle">9</text>
+<rect x="492" y="140" width="44" height="44" fill="#6b6b7e" stroke="#fafaf8" stroke-width="1.5"/>
+<rect x="536" y="140" width="44" height="44" fill="#7c3aed" fill-opacity="0.114" stroke="#fafaf8" stroke-width="1.5"/>
+<text x="558" y="167" font-family="JetBrains Mono, monospace" font-size="14" fill="#0a0a0f" text-anchor="middle">15</text>
+<rect x="140" y="184" width="44" height="44" fill="#7c3aed" fill-opacity="0.519" stroke="#fafaf8" stroke-width="1.5"/>
+<text x="162" y="211" font-family="JetBrains Mono, monospace" font-size="14" fill="#ffffff" text-anchor="middle">3</text>
+<rect x="184" y="184" width="44" height="44" fill="#6b6b7e" stroke="#fafaf8" stroke-width="1.5"/>
+<rect x="228" y="184" width="44" height="44" fill="#7c3aed" fill-opacity="0.384" stroke="#fafaf8" stroke-width="1.5"/>
+<text x="250" y="211" font-family="JetBrains Mono, monospace" font-size="14" fill="#0a0a0f" text-anchor="middle">7</text>
+<rect x="272" y="184" width="44" height="44" fill="#6b6b7e" stroke="#fafaf8" stroke-width="1.5"/>
+<rect x="316" y="184" width="44" height="44" fill="#6b6b7e" stroke="#fafaf8" stroke-width="1.5"/>
+<rect x="360" y="184" width="44" height="44" fill="#6b6b7e" stroke="#fafaf8" stroke-width="1.5"/>
+<rect x="404" y="184" width="44" height="44" fill="#6b6b7e" stroke="#fafaf8" stroke-width="1.5"/>
+<rect x="448" y="184" width="44" height="44" fill="#7c3aed" fill-opacity="0.282" stroke="#fafaf8" stroke-width="1.5"/>
+<text x="470" y="211" font-family="JetBrains Mono, monospace" font-size="14" fill="#0a0a0f" text-anchor="middle">10</text>
+<rect x="492" y="184" width="44" height="44" fill="#6b6b7e" stroke="#fafaf8" stroke-width="1.5"/>
+<rect x="536" y="184" width="44" height="44" fill="#7c3aed" fill-opacity="0.08" stroke="#fafaf8" stroke-width="1.5"/>
+<text x="558" y="211" font-family="JetBrains Mono, monospace" font-size="14" fill="#0a0a0f" text-anchor="middle">16</text>
+<rect x="140" y="228" width="44" height="44" fill="#7c3aed" fill-opacity="0.485" stroke="#fafaf8" stroke-width="1.5"/>
+<text x="162" y="255" font-family="JetBrains Mono, monospace" font-size="14" fill="#ffffff" text-anchor="middle">4</text>
+<rect x="184" y="228" width="44" height="44" fill="#7c3aed" fill-opacity="0.451" stroke="#fafaf8" stroke-width="1.5"/>
+<text x="206" y="255" font-family="JetBrains Mono, monospace" font-size="14" fill="#ffffff" text-anchor="middle">5</text>
+<rect x="228" y="228" width="44" height="44" fill="#7c3aed" fill-opacity="0.417" stroke="#fafaf8" stroke-width="1.5"/>
+<text x="250" y="255" font-family="JetBrains Mono, monospace" font-size="14" fill="#ffffff" text-anchor="middle">6</text>
+<rect x="272" y="228" width="44" height="44" fill="#6b6b7e" stroke="#fafaf8" stroke-width="1.5"/>
+<rect x="316" y="228" width="44" height="44" fill="#7c3aed" fill-opacity="0.282" stroke="#fafaf8" stroke-width="1.5"/>
+<text x="338" y="255" font-family="JetBrains Mono, monospace" font-size="14" fill="#0a0a0f" text-anchor="middle">10</text>
+<rect x="360" y="228" width="44" height="44" fill="#7c3aed" fill-opacity="0.249" stroke="#fafaf8" stroke-width="1.5"/>
+<text x="382" y="255" font-family="JetBrains Mono, monospace" font-size="14" fill="#0a0a0f" text-anchor="middle">11</text>
+<rect x="404" y="228" width="44" height="44" fill="#7c3aed" fill-opacity="0.215" stroke="#fafaf8" stroke-width="1.5"/>
+<text x="426" y="255" font-family="JetBrains Mono, monospace" font-size="14" fill="#0a0a0f" text-anchor="middle">12</text>
+<rect x="448" y="228" width="44" height="44" fill="#7c3aed" fill-opacity="0.249" stroke="#fafaf8" stroke-width="1.5"/>
+<text x="470" y="255" font-family="JetBrains Mono, monospace" font-size="14" fill="#0a0a0f" text-anchor="middle">11</text>
+<rect x="492" y="228" width="44" height="44" fill="#6b6b7e" stroke="#fafaf8" stroke-width="1.5"/>
+<rect x="536" y="228" width="44" height="44" fill="#7c3aed" fill-opacity="0.114" stroke="#fafaf8" stroke-width="1.5"/>
+<text x="558" y="255" font-family="JetBrains Mono, monospace" font-size="14" fill="#0a0a0f" text-anchor="middle">15</text>
+<rect x="140" y="272" width="44" height="44" fill="#6b6b7e" stroke="#fafaf8" stroke-width="1.5"/>
+<rect x="184" y="272" width="44" height="44" fill="#6b6b7e" stroke="#fafaf8" stroke-width="1.5"/>
+<rect x="228" y="272" width="44" height="44" fill="#7c3aed" fill-opacity="0.384" stroke="#fafaf8" stroke-width="1.5"/>
+<text x="250" y="299" font-family="JetBrains Mono, monospace" font-size="14" fill="#0a0a0f" text-anchor="middle">7</text>
+<rect x="272" y="272" width="44" height="44" fill="#7c3aed" fill-opacity="0.35" stroke="#fafaf8" stroke-width="1.5"/>
+<text x="294" y="299" font-family="JetBrains Mono, monospace" font-size="14" fill="#0a0a0f" text-anchor="middle">8</text>
+<rect x="316" y="272" width="44" height="44" fill="#7c3aed" fill-opacity="0.316" stroke="#fafaf8" stroke-width="1.5"/>
+<text x="338" y="299" font-family="JetBrains Mono, monospace" font-size="14" fill="#0a0a0f" text-anchor="middle">9</text>
+<rect x="360" y="272" width="44" height="44" fill="#6b6b7e" stroke="#fafaf8" stroke-width="1.5"/>
+<rect x="404" y="272" width="44" height="44" fill="#6b6b7e" stroke="#fafaf8" stroke-width="1.5"/>
+<rect x="448" y="272" width="44" height="44" fill="#7c3aed" fill-opacity="0.215" stroke="#fafaf8" stroke-width="1.5"/>
+<text x="470" y="299" font-family="JetBrains Mono, monospace" font-size="14" fill="#0a0a0f" text-anchor="middle">12</text>
+<rect x="492" y="272" width="44" height="44" fill="#7c3aed" fill-opacity="0.181" stroke="#fafaf8" stroke-width="1.5"/>
+<text x="514" y="299" font-family="JetBrains Mono, monospace" font-size="14" fill="#0a0a0f" text-anchor="middle">13</text>
+<rect x="536" y="272" width="44" height="44" fill="#7c3aed" fill-opacity="0.147" stroke="#fafaf8" stroke-width="1.5"/>
+<text x="558" y="299" font-family="JetBrains Mono, monospace" font-size="14" fill="#0a0a0f" text-anchor="middle">14</text>
+<rect x="142" y="54" width="40" height="40" fill="none" stroke="#ff3d1f" stroke-width="2.5"/>
+<rect x="140" y="334" width="16" height="16" fill="#ff3d1f" fill-opacity="0" stroke="#ff3d1f" stroke-width="2"/>
+<text x="164" y="347" font-family="JetBrains Mono, monospace" font-size="12" fill="#0a0a0f">起點</text>
+<rect x="230" y="334" width="16" height="16" fill="#6b6b7e"/>
+<text x="254" y="347" font-family="JetBrains Mono, monospace" font-size="12" fill="#0a0a0f">牆</text>
+<text x="300" y="347" font-family="JetBrains Mono, monospace" font-size="12" fill="#6b6b7e">數字是最少步數，共 17 層（0 到 16）</text>
+</svg>
+<div class="diagram-caption">圖：在 6×10 的方格中從左上角做 BFS，格子內的數字是最少步數，顏色越深代表離起點越近，深灰色的格子是牆。</div>
+</div>
+  <h4>方向陣列</h4>
+  <p>每一種走法對應列與行的一組變化量。把變化量存在 <code>dr</code>、<code>dc</code> 兩個陣列中，用一個迴圈就能嘗試所有走法，不需要寫多段幾乎相同的程式碼。以下是上下左右四個方向的寫法；騎士的 8 種跳法只是換成另一組變化量，迴圈的寫法完全相同：</p>
+  <div class="code-block">
+  <div class="code-block-header"><span class="code-block-lang">cpp</span><button class="code-copy-btn" type="button">複製</button></div>
+<pre><code>// 上下左右四個方向，第 d 種是列加 dr[d]、行加 dc[d]
+vector&lt;int&gt; dr = {-1, 1, 0, 0};
+vector&lt;int&gt; dc = {0, 0, -1, 1};
+for (int d = 0; d &lt; 4; d++) {
+    int nr = r + dr[d], nc = c + dc[d];
+    if (nr &lt; 0 || nr &gt;= n || nc &lt; 0 || nc &gt;= m) continue;  // 走出網格
+    if (grid[nr][nc] == '#' || dist[nr][nc] != -1) continue;  // 牆或已經走過
+    dist[nr][nc] = dist[r][c] + 1;
+    q.push({nr, nc});
+}</code></pre>
+  </div>
+  <h4>反向思考</h4>
+  <p>題目要求每一格到同一個終點的最少步數時，從每一格各做一次 BFS 太慢。若走法是對稱的，也就是能從 A 一步走到 B，就能從 B 一步走回 A，那麼每一格到終點的最少步數，就等於終點到該格的最少步數，只需從終點做一次 BFS。</p>
+  <h4>邊界檢查與哨兵</h4>
+  <p>移動後的位置可能超出網格，常見的處理方式有兩種。一種是每次移動後檢查座標是否在範圍內，如 Knight Moves Grid；另一種是在網格外圍多開一圈預先標記為不可走的格子，如 Grid Path Description 的 9×9 陣列，走到外圍時自然被擋下。騎士一次會跳兩格，使用哨兵時外圍需要兩圈。</p>
+  <div class="callout callout-warn"><div class="callout-icon">!</div><div class="callout-body"><strong>放入佇列時就設定步數</strong>步數必須在格子放入佇列時就設定，而不是取出時才設定。若取出時才標記，同一格在被取出之前可能已被放入佇列許多次，佇列的大小與執行時間都會大幅增加。</div></div>
+  <p class="cses-related">本章相關題目：<a href="#p3217">Knight Moves Grid</a>、<a href="#p1625">Grid Path Description</a>。</p>
+</div>

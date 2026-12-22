@@ -1,0 +1,5 @@
+- [Introduction to Dynamic Programming（cp-algorithms）](https://cp-algorithms.com/dynamic_programming/intro-to-dp.html) — 記憶化搜尋與由下而上兩種寫法，以及常見的 DP 類型
+- [Knapsack Problem（cp-algorithms）](https://cp-algorithms.com/dynamic_programming/knapsack.html) — 0/1 背包與完全背包的狀態設計、迴圈方向與空間最佳化
+- [Longest increasing subsequence（cp-algorithms）](https://cp-algorithms.com/sequences/longest_increasing_subsequence.html) — LIS 的基本 DP 與 O(n log n) 做法，以及還原一組解的方法
+- [Dynamic Programming on Broken Profile（cp-algorithms）](https://cp-algorithms.com/dynamic_programming/profile-dynamics.html) — 以輪廓線 DP 計算骨牌鋪滿方格表的方法數
+- [Digit DP（USACO Guide）](https://usaco.guide/gold/digit-dp) — 數位 DP 的狀態設計與記憶化寫法，附練習題

@@ -1,0 +1,5 @@
+- [Lowest Common Ancestor - Binary Lifting（cp-algorithms）](https://cp-algorithms.com/graph/lca_binary_lifting.html) — 以倍增求 LCA 的原理與實作
+- [DP on Trees - Solving For All Roots（USACO Guide）](https://usaco.guide/gold/all-roots) — 換根 DP 的延伸例題，包含需要扣掉子節點貢獻的轉移
+- [Heavy-light decomposition（cp-algorithms）](https://cp-algorithms.com/graph/hld.html) — 輕重鏈剖分的複雜度證明與路徑查詢
+- [Small-To-Large Merging（USACO Guide）](https://usaco.guide/plat/merging) — 啟發式合併的 set 寫法與樹上的應用
+- [Centroid Decomposition（USACO Guide）](https://usaco.guide/plat/centroid) — 重心剖分的實作與更多題型

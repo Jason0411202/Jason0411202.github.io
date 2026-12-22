@@ -1,0 +1,5 @@
+- [Segment Tree（cp-algorithms）](https://cp-algorithms.com/data_structures/segment_tree.html) — 線段樹的完整講解，包含懶標記、線段樹上二分與持久化線段樹
+- [Fenwick Tree（cp-algorithms）](https://cp-algorithms.com/data_structures/fenwick.html) — BIT 的原理、區間修改的變形與二維 BIT
+- [Sparse Table（cp-algorithms）](https://cp-algorithms.com/data_structures/sparse-table.html) — 稀疏表的建表與 O(1) 區間最小值查詢
+- [Efficient and easy segment trees（Codeforces）](https://codeforces.com/blog/entry/18051) — 由下往上的非遞迴線段樹寫法與各種變形
+- [Point Update Range Sum（USACO Guide）](https://usaco.guide/gold/PURS) — 單點修改、區間求和的 BIT 與線段樹，附 CSES 練習題

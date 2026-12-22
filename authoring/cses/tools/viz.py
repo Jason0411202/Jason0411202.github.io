@@ -1,0 +1,540 @@
+"""圖解與動畫的產生器：用 Python 描述畫面，輸出靜態 SVG 或逐步動畫。
+
+用法（在 src/<章>/_viz/p<題號>.py）：
+
+    from viz import *
+
+    def scan():                                  # 函式名稱就是圖檔名稱的後半段
+        s = Scene('圖的內容描述')                  # 畫布自動貼合內容，內容寬度不超過 720
+        row = s.cells(60, 40, ['A', 'T', 'T'])
+        s.step('第一步的說明。')                    # 記錄目前畫面，成為動畫的一步
+        row[1].style('on')
+        s.phase()                                 # 同一步裡的中間畫面，播放時會依序經過
+        row[1].move(60, 90)
+        s.step('第二步的說明。')
+        return s
+
+有呼叫 step() 的 Scene 是動畫，輸出到 _anim/<名稱>.json；沒有的是靜態圖，輸出到 _svg/<名稱>.svg。
+畫面狀態一律由程式實際執行演算法算出，不手寫中間值。
+
+播放器是 lessons/cses/cses_player.js：讀取每一步改變的屬性，數字與顏色以補間動畫過渡。
+"""
+import html
+import math
+import re
+
+W = 720
+
+
+class C:
+    """配色，與網站的 token 一致。語義：紫＝目前處理、綠＝確定或成立、紅＝衝突或不合法、
+    橙＝新增或需要注意的量、青＝第二類、灰＝未處理或已略過。"""
+    INK, INK3, MUTED, FAINT = '#0a0a0f', '#3a3a4a', '#6b6b7e', '#a8a8b8'
+    WHITE, PAPER, PAPER2, PAPER3 = '#ffffff', '#fafaf8', '#eeede8', '#e4e3dc'
+    LINE, LINE2 = '#d4d3cc', '#b9b8ae'
+    V, VL, VM = '#7c3aed', '#ede9fe', '#c4b5fd'
+    G, GL, GM = '#15803d', '#dcfce7', '#86d9a4'
+    R, RL, RM = '#b91c1c', '#fee2e2', '#f2a3a3'
+    O, OL, OM = '#c2410c', '#ffedd5', '#fdba74'
+    T, TL, TM = '#0f766e', '#ccfbf1', '#7fd8cc'
+
+
+# 儲存格的樣式：fill、stroke、文字顏色、框線粗細
+STYLES = {
+    'idle': (C.PAPER, C.LINE, C.INK, 1.2),
+    'plain': (C.WHITE, C.LINE, C.INK, 1.2),
+    'dim': (C.PAPER2, C.PAPER3, C.FAINT, 1.2),
+    'wall': (C.INK3, C.INK3, C.WHITE, 1.2),
+    'black': (C.PAPER3, C.LINE2, C.INK, 1.2),
+    'on': (C.V, C.V, C.WHITE, 1.6),
+    'soft': (C.VL, C.V, C.INK, 1.6),
+    'pale': (C.VL, C.VM, C.INK, 1.2),
+    'ok': (C.GL, C.G, C.G, 1.6),
+    'okfill': (C.G, C.G, C.WHITE, 1.6),
+    'bad': (C.RL, C.R, C.R, 1.6),
+    'badfill': (C.R, C.R, C.WHITE, 1.6),
+    'warm': (C.OL, C.O, C.O, 1.6),
+    'warmfill': (C.O, C.O, C.WHITE, 1.6),
+    'teal': (C.TL, C.T, C.T, 1.6),
+    'tealfill': (C.T, C.T, C.WHITE, 1.6),
+    'ghost': ('none', C.LINE2, C.FAINT, 1.2),
+}
+
+ALIAS = {'sw': 'stroke-width', 'op': 'opacity', 'fs': 'font-size', 'fw': 'font-weight', 'anchor': 'text-anchor',
+         'dash': 'stroke-dasharray', 'cap': 'stroke-linecap', 'join': 'stroke-linejoin', 'ls': 'letter-spacing'}
+
+
+def num(v):
+    """數字輸出成最短的寫法。"""
+    if isinstance(v, bool) or not isinstance(v, (int, float)):
+        return str(v)
+    s = f'{v:.2f}'.rstrip('0').rstrip('.')
+    return '0' if s in ('-0', '') else s
+
+
+def tw(s, fs):
+    """估計文字寬度：中日韓全形 1em，其餘 0.6em。"""
+    return sum(fs if ord(ch) > 0x2e7f else fs * 0.6 for ch in str(s))
+
+
+class Node:
+    """一個 SVG 元素。以 set() 改屬性，Scene.step() 會記錄當下的狀態。"""
+
+    def __init__(self, scene, tag, attrs, text=None, cls=None):
+        self.scene, self.tag, self.text, self.cls = scene, tag, text, cls
+        self.a, self.kids = {}, []
+        self.pos = None  # 群組專用：[x, y]
+        self.sc = None   # 群組專用：縮放
+        self._put(attrs)
+        scene.nodes.append(self)
+
+    def _put(self, attrs):
+        for k, v in attrs.items():
+            if v is None:
+                continue
+            self.a[ALIAS.get(k, k).replace('_', '-')] = v
+
+    # ── 建立子元素（群組與場景共用） ──
+    def _add(self, tag, text=None, cls=None, **attrs):
+        n = Node(self.scene, tag, attrs, text, cls)
+        self.kids.append(n)
+        return n
+
+    def g(self, x=0, y=0, op=None, scale=None):
+        n = self._add('g', op=op)
+        n.pos = [x, y]
+        n.sc = scale
+        return n
+
+    def rect(self, x, y, w, h, fill=C.PAPER, stroke=C.LINE, sw=1.2, rx=0, **kw):
+        return self._add('rect', x=x, y=y, width=w, height=h, rx=rx or None, fill=fill, stroke=stroke, sw=sw, **kw)
+
+    def circle(self, cx, cy, r, fill=C.PAPER, stroke=C.LINE, sw=1.2, **kw):
+        return self._add('circle', cx=cx, cy=cy, r=r, fill=fill, stroke=stroke, sw=sw, **kw)
+
+    def line(self, x1, y1, x2, y2, stroke=C.LINE2, sw=1.4, **kw):
+        return self._add('line', x1=x1, y1=y1, x2=x2, y2=y2, stroke=stroke, sw=sw, **kw)
+
+    def path(self, d, fill='none', stroke=C.INK3, sw=1.4, **kw):
+        return self._add('path', d=d, fill=fill, stroke=stroke, sw=sw, **kw)
+
+    def label(self, x, y, text, fs=14, fill=C.INK, anchor='middle', fw=None, mono=False, **kw):
+        """文字。y 是文字的垂直中心。mono=True 用等寬字，否則用中文內文字型。"""
+        n = self._add('text', text=str(text), cls=None if mono else 's', x=x, y=y + fs * 0.36, fs=fs, fill=fill,
+                      anchor=None if anchor == 'start' else anchor, fw=fw, **kw)
+        n.fs = fs
+        return n
+
+    def mono(self, x, y, text, fs=14, fill=C.INK, anchor='middle', fw=500, **kw):
+        return self.label(x, y, text, fs, fill, anchor, fw, mono=True, **kw)
+
+    def arrow(self, x1, y1, x2, y2, stroke=C.INK3, sw=1.6, bend=0, head=7, **kw):
+        n = self._add('path', d=arrow_d(x1, y1, x2, y2, bend, head), fill='none', stroke=stroke, sw=sw,
+                      cap='round', join='round', **kw)
+        n.head = head
+        return n
+
+    # ── 複合元件 ──
+    def cell(self, x, y, w, h=None, text='', style='idle', fs=None, rx=6):
+        return Cell(self, x, y, w, h or w, text, style, fs, rx)
+
+    def cells(self, x, y, values, size=44, gap=6, style='idle', fs=None, h=None, rx=6):
+        return [self.cell(x + i * (size + gap), y, size, h or size, v, style, fs, rx) for i, v in enumerate(values)]
+
+    def grid(self, x, y, rows, cols, size=36, gap=0, values=None, style='idle', fs=None, rx=0):
+        return [[self.cell(x + c * (size + gap), y + r * (size + gap), size, size,
+                           values[r][c] if values else '', style, fs, rx) for c in range(cols)] for r in range(rows)]
+
+    def var(self, x, y, name, value='', w=70, h=34, fs=15, style='soft', namew=None):
+        """程式變數：左邊是名稱，右邊的框是值。"""
+        return Var(self, x, y, name, value, w, h, fs, style, namew)
+
+    def pointer(self, x, y, text='', up=True, color=C.V, fs=14):
+        """指向某一格的三角形，(x, y) 是尖端。up=True 表示三角形在下方往上指。"""
+        g = self.g(x, y)
+        k = 1 if up else -1
+        g.path(f'M0 0 L-6 {10 * k} L6 {10 * k} Z', fill=color, stroke='none', sw=0)
+        if text:
+            g.t = g.mono(0, 21 * k, text, fs=fs, fill=color, fw=600)
+        return g
+
+    def mark(self, x, y, ok=True, r=9):
+        """圓形的勾或叉。"""
+        g = self.g(x, y)
+        color = C.G if ok else C.R
+        g.circle(0, 0, r, fill=color, stroke=C.WHITE, sw=1.5)
+        k = r / 9
+        d = f'M{-4 * k} 0 L{-1 * k} {3.5 * k} L{4.5 * k} {-3.5 * k}' if ok else \
+            f'M{-3.4 * k} {-3.4 * k} L{3.4 * k} {3.4 * k} M{3.4 * k} {-3.4 * k} L{-3.4 * k} {3.4 * k}'
+        g.path(d, stroke=C.WHITE, sw=2 * k, cap='round', join='round')
+        return g
+
+    def brace(self, x1, x2, y, text='', down=True, color=C.MUTED, fs=13, depth=8, mono=False, sw=1.4, fw=None):
+        """水平的大括號。down=True 表示在內容下方，文字在括號更下面。"""
+        k = 1 if down else -1
+        m = (x1 + x2) / 2
+        g = self.g(0, 0)
+        g.p = g.path(f'M{num(x1)} {num(y)} v{num(depth * k)} H{num(x2)} v{num(-depth * k)}', stroke=color, sw=sw, join='round')
+        if text:
+            g.t = g.label(m, y + (depth + 12) * k, text, fs=fs, fill=color, mono=mono, fw=fw)
+        return g
+
+    def pill(self, x, y, text, style='pale', fs=13, pad=10, h=24, w=None, anchor='middle', mono=False):
+        """圓角標籤，(x, y) 是中心（anchor='start' 時 x 是左緣）。"""
+        width = w or tw(text, fs) + pad * 2
+        left = x if anchor == 'start' else x - width / 2
+        c = Cell(self, left, y - h / 2, width, h, text, style, fs, h / 2, mono=mono, fw=600 if mono else 500)
+        return c
+
+    # ── 改變狀態 ──
+    def set(self, text=None, **attrs):
+        if text is not None:
+            self.text = str(text)
+        fs = getattr(self, 'fs', None)
+        if fs and 'y' in attrs:
+            attrs['y'] = attrs['y'] + fs * 0.36
+        self._put(attrs)
+        return self
+
+    def move(self, x=None, y=None):
+        if x is not None:
+            self.pos[0] = x
+        if y is not None:
+            self.pos[1] = y
+        return self
+
+    def scale(self, k):
+        self.sc = k
+        return self
+
+    def to(self, x1, y1, x2, y2, bend=0):
+        """移動箭頭。"""
+        self.a['d'] = arrow_d(x1, y1, x2, y2, bend, self.head)
+        return self
+
+    def hide(self):
+        self.a['opacity'] = 0
+        return self
+
+    def show(self, op=1):
+        self.a['opacity'] = op
+        return self
+
+    # ── 輸出 ──
+    def state(self):
+        st = {k: num(v) for k, v in self.a.items()}
+        if self.pos is not None:
+            st['transform'] = f'translate({num(self.pos[0])},{num(self.pos[1])})'
+            if self.sc is not None:
+                st['transform'] += f' scale({num(self.sc)})'
+        if self.text is not None:
+            st['#'] = self.text
+        return st
+
+    def markup(self, st, keys):
+        a = ''
+        if self.cls:
+            a += f' class="{self.cls}"'
+        k = keys.get(id(self))
+        if k is not None:
+            a += f' data-k="{k}"'
+        for name, v in st[id(self)].items():
+            if name == '#' or (name == 'opacity' and v == '1' and k is None):
+                continue
+            a += f' {name}="{html.escape(v)}"'
+        inner = html.escape(st[id(self)].get('#', ''), quote=False) + ''.join(c.markup(st, keys) for c in self.kids)
+        return f'<{self.tag}{a}>{inner}</{self.tag}>' if inner else f'<{self.tag}{a}/>'
+
+
+def arrow_d(x1, y1, x2, y2, bend=0, head=7):
+    """箭頭的 path：直線或二次曲線，箭頭畫成開放的 V 形，所以不需要 marker 與 id。"""
+    if bend:
+        mx, my = (x1 + x2) / 2, (y1 + y2) / 2
+        dx, dy = x2 - x1, y2 - y1
+        L = math.hypot(dx, dy) or 1
+        qx, qy = mx + dy / L * bend, my - dx / L * bend
+        body = f'M{num(x1)} {num(y1)} Q{num(qx)} {num(qy)} {num(x2)} {num(y2)}'
+        ang = math.atan2(y2 - qy, x2 - qx)
+    else:
+        body = f'M{num(x1)} {num(y1)} L{num(x2)} {num(y2)}'
+        ang = math.atan2(y2 - y1, x2 - x1)
+    if not head:
+        return body
+    p = [(x2 - head * math.cos(ang + t), y2 - head * math.sin(ang + t)) for t in (0.5, -0.5)]
+    return f'{body} M{num(p[0][0])} {num(p[0][1])} L{num(x2)} {num(y2)} L{num(p[1][0])} {num(p[1][1])}'
+
+
+class Cell:
+    """方格加上置中的文字。"""
+
+    def __init__(self, parent, x, y, w, h, text='', style='idle', fs=None, rx=6, mono=True, fw=600):
+        self.w, self.h = w, h
+        self.g = parent.g(x, y)
+        fs = fs or max(12, round(min(w, h) * 0.42))
+        fill, stroke, tx, sw = STYLES[style]
+        self.r = self.g.rect(0, 0, w, h, fill=fill, stroke=stroke, sw=sw, rx=rx)
+        if any(ord(ch) > 0x2e7f for ch in str(text)):
+            mono = False
+        self.t = self.g.label(w / 2, h / 2, text, fs=fs, fill=tx, fw=fw, mono=mono)
+        self.st = style
+
+    @property
+    def x(self):
+        return self.g.pos[0]
+
+    @property
+    def y(self):
+        return self.g.pos[1]
+
+    @property
+    def cx(self):
+        return self.g.pos[0] + self.w / 2
+
+    @property
+    def cy(self):
+        return self.g.pos[1] + self.h / 2
+
+    def style(self, name, sw=None):
+        fill, stroke, tx, w = STYLES[name]
+        self.r.set(fill=fill, stroke=stroke, sw=sw or w)
+        self.t.set(fill=tx)
+        self.st = name
+        return self
+
+    def text(self, v):
+        self.t.set(text=v)
+        return self
+
+    def move(self, x=None, y=None):
+        self.g.move(x, y)
+        return self
+
+    def hide(self):
+        self.g.hide()
+        return self
+
+    def show(self, op=1):
+        self.g.show(op)
+        return self
+
+
+class Var:
+    def __init__(self, parent, x, y, name, value, w, h, fs, style, namew):
+        self.g = parent.g(x, y)
+        nw = namew if namew is not None else tw(name, fs) + 10
+        self.name = self.g.mono(nw - 8, h / 2, name, fs=fs, fill=C.MUTED, anchor='end', fw=500)
+        self.box = Cell(self.g, nw, 0, w, h, value, style, fs=fs + 2, rx=8)
+        self.w = nw + w
+
+    def set(self, value=None, style=None):
+        if value is not None:
+            self.box.text(value)
+        if style:
+            self.box.style(style)
+        return self
+
+    def hide(self):
+        self.g.hide()
+        return self
+
+    def show(self):
+        self.g.show()
+        return self
+
+
+def path_points(d):
+    """path 經過的點（曲線取控制點，足夠用來估計範圍）。"""
+    x = y = 0
+    pts = []
+    for cmd, args in re.findall(r'([MLHVQCAZmlhvqcaz])([^MLHVQCAZmlhvqcaz]*)', d):
+        n = [float(v) for v in re.findall(r'-?\d+(?:\.\d+)?', args)]
+        rel, c = cmd.islower(), cmd.upper()
+        size = {'M': 2, 'L': 2, 'H': 1, 'V': 1, 'Q': 4, 'C': 6, 'A': 7, 'Z': 0}[c]
+        for i in range(0, len(n), size or 1):
+            a = n[i:i + size]
+            ox, oy = (x, y) if rel else (0, 0)
+            if c == 'H':
+                x = ox + a[0]
+            elif c == 'V':
+                y = oy + a[0]
+            elif c == 'A':
+                x, y = ox + a[5], oy + a[6]
+            else:
+                pts += [(ox + a[j], oy + a[j + 1]) for j in range(0, size, 2)]
+                x, y = ox + a[-2], oy + a[-1]
+            pts.append((x, y))
+    return pts
+
+
+class Scene(Node):
+    """一張圖。label 是給螢幕閱讀器的描述。畫布大小自動貼合內容（含動畫經過的所有位置），
+    寬度至少 minw，讓各張圖的文字大小一致。"""
+
+    def __init__(self, label, minw=500):
+        self.nodes = []
+        self.minw, self.aria = minw, label
+        self.snaps, self.caps, self.ends = [], [], []
+        self._ms = []
+        Node.__init__(self, self, 'svg', {})
+        self.nodes.clear()
+
+    def _snap(self, ms):
+        self.snaps.append({id(n): n.state() for n in self.nodes})
+        self._ms.append(ms)
+
+    def phase(self, ms=None):
+        """同一步裡的中間畫面。"""
+        if not self.caps:
+            raise ValueError('第一步之前不能有 phase()')
+        self._snap(ms)
+
+    def step(self, cap, ms=None):
+        self._snap(ms)
+        self.caps.append(cap)
+        self.ends.append(len(self.snaps) - 1)
+
+    @property
+    def animated(self):
+        return bool(self.caps)
+
+    def _box(self, snaps):
+        """所有畫面中看得到的內容的範圍。"""
+        xs, ys = [], []
+
+        def walk(n, st, ox, oy, k):
+            a = st[id(n)]
+            if a.get('opacity') == '0':
+                return
+            if 'transform' in a:
+                m = re.match(r'translate\((.+?),(.+?)\)(?: scale\((.+?)\))?', a['transform'])
+                ox, oy = ox + float(m.group(1)) * k, oy + float(m.group(2)) * k
+                k *= float(m.group(3) or 1)
+            f = lambda name: float(a.get(name, 0))
+            pts = []
+            if n.tag == 'rect':
+                pts = [(f('x'), f('y')), (f('x') + f('width'), f('y') + f('height'))]
+            elif n.tag == 'circle':
+                pts = [(f('cx') - f('r'), f('cy') - f('r')), (f('cx') + f('r'), f('cy') + f('r'))]
+            elif n.tag == 'line':
+                pts = [(f('x1'), f('y1')), (f('x2'), f('y2'))]
+            elif n.tag == 'path':
+                pts = path_points(a['d'])
+            elif n.tag == 'text' and a.get('#'):
+                fs = f('font-size')
+                w = tw(a['#'], fs)
+                left = f('x') - {'middle': w / 2, 'end': w}.get(a.get('text-anchor'), 0)
+                pts = [(left, f('y') - fs * 0.9), (left + w, f('y') + fs * 0.28)]
+            for x, y in pts:
+                xs.append(ox + x * k)
+                ys.append(oy + y * k)
+            for c in n.kids:
+                walk(c, st, ox, oy, k)
+
+        for st in snaps:
+            for c in self.kids:
+                walk(c, st, 0, 0, 1)
+        x0, x1, y0, y1 = min(xs) - 12, max(xs) + 12, min(ys) - 10, max(ys) + 10
+        if x1 - x0 < self.minw:
+            m = (x0 + x1) / 2
+            x0, x1 = m - self.minw / 2, m + self.minw / 2
+        return math.floor(x0), math.floor(y0), math.ceil(x1 - math.floor(x0)), math.ceil(y1 - math.floor(y0))
+
+    def _svg(self, st, keys):
+        x, y, w, h = self.box
+        if w > 744:
+            print(f'  ! 圖太寬（{w}）：{self.aria[:30]}')
+        body = ''.join(k.markup(st, keys) for k in self.kids)
+        return (f'<svg class="cv" style="--w:{w}" viewBox="{x} {y} {w} {h}" xmlns="http://www.w3.org/2000/svg" '
+                f'role="img" aria-label="{html.escape(self.aria)}">{body}</svg>')
+
+    def _fill(self):
+        """後來才建立的元素，在它出現之前的畫面裡視為透明。"""
+        for st in self.snaps:
+            for n in self.nodes:
+                if id(n) not in st:
+                    first = next(x[id(n)] for x in self.snaps if id(n) in x)
+                    st[id(n)] = {**first, 'opacity': '0'}
+        for st in self.snaps:
+            for n in self.nodes:
+                if 'opacity' not in st[id(n)] and any('opacity' in x[id(n)] for x in self.snaps):
+                    st[id(n)]['opacity'] = '1'
+        self.box = self._box(self.snaps)
+
+    def static(self):
+        """靜態圖的 SVG。"""
+        st = {id(n): n.state() for n in self.nodes}
+        self.box = self._box([st])
+        return self._svg(st, {})
+
+    def frames(self):
+        """每一步結束時的畫面，用來檢查。"""
+        self._fill()
+        return [self._svg(self.snaps[i], {}) for i in self.ends]
+
+    def data(self):
+        """動畫資料：第一個畫面的 SVG、每一步的說明、每一步依序改變的屬性。"""
+        self._fill()
+        keys = {}
+        for n in self.nodes:
+            if any(st[id(n)] != self.snaps[0][id(n)] for st in self.snaps):
+                keys[id(n)] = len(keys)
+        steps, prev, i = [], self.snaps[0], 0
+        for e in self.ends:
+            phases = []
+            while i <= e:
+                cur, d = self.snaps[i], {}
+                for n in self.nodes:
+                    a, b = prev[id(n)], cur[id(n)]
+                    if a != b:
+                        diff = {k: v for k, v in b.items() if a.get(k) != v}
+                        gone = [k for k in a if k not in b]
+                        if gone:
+                            raise ValueError(f'屬性不能中途消失：{gone}')
+                        d[str(keys[id(n)])] = diff
+                if self._ms[i]:
+                    d['~'] = self._ms[i]
+                if d and (len(d) > 1 or '~' not in d):
+                    phases.append(d)
+                prev = cur
+                i += 1
+            steps.append(phases)
+        return {'svg': self._svg(self.snaps[0], keys), 'caps': self.caps, 'steps': steps}
+
+
+# ───────────── 圖表 ─────────────
+def log_bars(rows, label='', x0=250, x1=640, lo=0, hi=None, limit=None, rowh=46, top=34):
+    """對數刻度的橫條圖。rows 是 (名稱, 數值, 顯示文字, 樣式) 的清單，limit 是 (數值, 文字)。"""
+    s = Scene(label)
+    hi = hi or math.ceil(max(math.log10(r[1]) for r in rows))
+    X = lambda v: x0 + (math.log10(v) - lo) / (hi - lo) * (x1 - x0)
+    bottom = top + rowh * len(rows)
+    for e in range(lo, hi + 1, 2 if hi - lo > 6 else 1):
+        x = x0 + (e - lo) / (hi - lo) * (x1 - x0)
+        s.line(x, top - 6, x, bottom, stroke=C.PAPER3, sw=1)
+        s.mono(x, bottom + 14, f'10{sup(e)}', fs=12, fill=C.MUTED)
+    if limit:
+        x = X(limit[0])
+        s.line(x, top - 6, x, bottom, stroke=C.R, sw=1.6, dash='5 4')
+        s.label(x, top - 18, limit[1], fs=13, fill=C.R, fw=500)
+    for i, (name, v, txt, style) in enumerate(rows):
+        y = top + i * rowh + 8
+        fill, stroke, _, sw = STYLES[style]
+        s.label(x0 - 14, y + 14, name, fs=14, anchor='end')
+        s.rect(x0, y, max(2, X(v) - x0), 28, fill=fill, stroke=stroke, sw=sw, rx=5)
+        s.mono(X(v) + 10, y + 14, txt, fs=14, anchor='start', fw=600)
+    return s
+
+
+SUP = str.maketrans('0123456789-+n()', '⁰¹²³⁴⁵⁶⁷⁸⁹⁻⁺ⁿ⁽⁾')
+SUB = str.maketrans('0123456789+-', '₀₁₂₃₄₅₆₇₈₉₊₋')
+
+
+def sup(v):
+    return str(v).translate(SUP)
+
+
+def sub(v):
+    return str(v).translate(SUB)
+
+
+__all__ = ['Scene', 'C', 'STYLES', 'Cell', 'Node', 'W', 'num', 'tw', 'sup', 'sub', 'log_bars', 'arrow_d', 'math']

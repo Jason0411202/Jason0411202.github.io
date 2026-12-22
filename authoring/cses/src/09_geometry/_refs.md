@@ -1,0 +1,5 @@
+- [cp-algorithms：Check if two segments intersect](https://cp-algorithms.com/geometry/check-segments-intersection.html) — 以外積判斷兩條線段是否相交，包含四點共線的特例
+- [cp-algorithms：Pick's Theorem](https://cp-algorithms.com/geometry/picks-theorem.html) — Pick 定理的公式與證明
+- [cp-algorithms：Convex Hull construction](https://cp-algorithms.com/geometry/convex-hull.html) — Graham 掃描與 Andrew 單調鏈兩種凸包演算法的實作
+- [cp-algorithms：Convex hull trick and Li Chao tree](https://cp-algorithms.com/geometry/convex_hull_trick.html) — 凸包優化與李超線段樹，兩者處理同一類直線最大值問題
+- [OI Wiki：李超线段树](https://oi-wiki.org/ds/li-chao-tree/) — 李超線段樹的插入過程，以及只在區間內有效的線段的處理方式

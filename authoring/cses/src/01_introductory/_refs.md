@@ -1,0 +1,5 @@
+- [Time Complexity（USACO Guide）](https://usaco.guide/bronze/time-comp) — 大 O 表示法、常見演算法的複雜度，以及由輸入範圍推估可接受的複雜度
+- [Fast Input & Output（USACO Guide）](https://usaco.guide/general/fast-io) — 關閉同步與 cin.tie 的作用，以及 endl 等輸出寫法的實測時間比較
+- [Complete Search with Recursion（USACO Guide）](https://usaco.guide/bronze/complete-rec) — 以遞迴與位元枚舉產生子集、以遞迴與 next_permutation 產生排列，以及回溯
+- [Gray code（cp-algorithms）](https://cp-algorithms.com/algebra/gray-code.html) — 格雷碼的 i ^ (i >> 1) 公式、由格雷碼反推原數與相關應用
+- [Breadth First Search（cp-algorithms）](https://cp-algorithms.com/graph/breadth-first-search.html) — BFS 的原理、實作，以及求最短路徑等應用

@@ -1,0 +1,5 @@
+- [Hamilton Paths in Grid Graphs（SIAM Journal on Computing, 1982）](https://doi.org/10.1137/0211056) — Itai、Papadimitriou 與 Szwarcfiter 的原始論文，Grid Path Construction 引用的判定定理
+- [Erdős–Szekeres theorem（Wikipedia）](https://en.wikipedia.org/wiki/Erd%C5%91s%E2%80%93Szekeres_theorem) — 單調子序列的鴿籠原理證明與各種推廣
+- [Havel–Hakimi algorithm（Wikipedia）](https://en.wikipedia.org/wiki/Havel%E2%80%93Hakimi_algorithm) — 由度數序列構造簡單圖的演算法與正確性證明
+- [Erdős–Gallai theorem（Wikipedia）](https://en.wikipedia.org/wiki/Erd%C5%91s%E2%80%93Gallai_theorem) — 判斷度數序列是否可圖的完整條件
+- [Bertrand's postulate（Wikipedia）](https://en.wikipedia.org/wiki/Bertrand%27s_postulate) — 伯特蘭假設的敘述、歷史與證明

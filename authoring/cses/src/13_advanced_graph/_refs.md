@@ -1,0 +1,5 @@
+- [cp-algorithms：Finding bridges in a graph](https://cp-algorithms.com/graph/bridge-searching.html) — 以 DFS 的 tin 與 low 找出所有橋
+- [cp-algorithms：Finding articulation points](https://cp-algorithms.com/graph/cutpoints.html) — 割點的判斷條件與根節點的特例
+- [cp-algorithms：Strong orientation](https://cp-algorithms.com/graph/strong-orientation.html) — Robbins 定理與把無向圖定向成強連通的構造
+- [cp-algorithms：Prüfer code](https://cp-algorithms.com/graph/pruefer_code.html) — Prüfer 序列的編碼、還原與線性時間做法
+- [cp-algorithms：Heavy-light decomposition](https://cp-algorithms.com/graph/hld.html) — 輕重鏈剖分與樹上路徑查詢

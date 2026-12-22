@@ -1,0 +1,5 @@
+- [Binary Exponentiation（cp-algorithms）](https://cp-algorithms.com/algebra/binary-exp.html) — 快速冪的原理與實作，以及費氏數列、圖上長度為 k 的路徑數等矩陣快速冪的應用
+- [Modular Inverse（cp-algorithms）](https://cp-algorithms.com/algebra/module-inverse.html) — 以擴展歐幾里得演算法或快速冪求模反元素，以及一次求出整個陣列的模反元素
+- [Sieve of Eratosthenes（cp-algorithms）](https://cp-algorithms.com/algebra/sieve-of-eratosthenes.html) — 質數篩的實作、O(n log log n) 的分析、區間篩與線性篩
+- [Burnside's lemma / Pólya enumeration theorem（cp-algorithms）](https://cp-algorithms.com/combinatorics/burnside.html) — Burnside 引理的證明與項鍊著色等計數應用
+- [Sprague-Grundy theorem. Nim（cp-algorithms）](https://cp-algorithms.com/game_theory/sprague-grundy-nim.html) — Nim 的證明、SG 函數與 Sprague-Grundy 定理，以及 SG 值的找規律

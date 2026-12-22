@@ -1,0 +1,5 @@
+- [Binary Search（cp-algorithms）](https://cp-algorithms.com/num_methods/binary_search.html) — 二分搜的不變量寫法、標準函式庫的 lower_bound 與對答案二分搜
+- [Search the subsegment with the maximum/minimum sum（cp-algorithms）](https://cp-algorithms.com/others/maximum_average_segment.html) — 以前綴和與 Kadane 演算法求最大子陣列和
+- [Minimum Stack / Minimum Queue（cp-algorithms）](https://cp-algorithms.com/data_structures/stack_queue_modification.html) — 能隨時取出最小值的堆疊與佇列，以及固定長度視窗的最小值
+- [Fenwick Tree（cp-algorithms）](https://cp-algorithms.com/data_structures/fenwick.html) — BIT 又稱樹狀數組，說明 lowbit、單點加值與前綴總和查詢的原理
+- [Segment Tree（cp-algorithms）](https://cp-algorithms.com/data_structures/segment_tree.html#counting-zero-search-kth) — 由根往下尋找第 k 個元素的做法，對應 Josephus Problem II
