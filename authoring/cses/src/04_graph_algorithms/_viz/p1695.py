@@ -44,8 +44,7 @@ def run():
     zone = s.rect(-6, 22, 336, 232, fill=C.TL, stroke=C.T, sw=1.8, rx=28, op=0)
     pos = {1: (42, 66), 2: (100, 206), 3: (282, 186), 4: (470, 66)}
     g = s.graph(pos, STREETS, r=22, fs=19, edge='ink')
-    s.label(42, 24, '銀行', fs=15, fill=C.MUTED, dy=0) if False else None
-    bank = s.label(42, 34, '銀行', fs=14, fill=C.MUTED)
+    s.label(42, 34, '銀行', fs=14, fill=C.MUTED)
     s.label(470, 34, '港口', fs=14, fill=C.MUTED)
     way = s.graph(pos, [(1, 4), (1, 3), (3, 4), (1, 2), (2, 3)], directed=True, r=22, fs=19)
     for v in pos:
