@@ -57,7 +57,7 @@ def sheet(path, figs):
 <style>body{{padding:10px 14px;width:1480px;--mono:'JetBrains Mono','Noto Sans TC',monospace}}h2{{font:600 15px var(--mono);margin:12px 0 6px}}
 .many{{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}}.one figure{{width:760px}}
 figure{{background:#fff;border:1px solid var(--border);border-radius:8px;padding:8px}}
-svg{{width:100%;height:auto;display:block}}figcaption{{font-size:13px;line-height:1.6;margin-top:6px;border-top:1px solid var(--border);padding-top:4px}}
+svg{{width:100%;height:auto;display:block}}svg,code{{font-variant-ligatures:none}}figcaption{{font-size:13px;line-height:1.6;margin-top:6px;border-top:1px solid var(--border);padding-top:4px}}
 figcaption i{{font:700 12px var(--mono);color:var(--ecc)}}figcaption code{{font-family:var(--mono);background:var(--paper3);padding:0 4px;border-radius:3px}}</style>{body}'''
     tmp = path[:-4] + '.html'
     with open(tmp, 'w', encoding='utf-8') as f:

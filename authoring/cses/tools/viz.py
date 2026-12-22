@@ -186,6 +186,27 @@ class Node:
         c = Cell(self, left, y - h / 2, width, h, text, style, fs, h / 2, mono=mono, fw=600 if mono else 500)
         return c
 
+    # ── 陣列、數線、柱狀圖、容器（類別的說明在檔案後段） ──
+    def arr(self, x, y, values, **kw):
+        return Arr(self, x, y, values, **kw)
+
+    def axis(self, x0, x1, y, lo, hi, **kw):
+        return Axis(self, x0, x1, y, lo, hi, **kw)
+
+    def bars(self, x, base, values, **kw):
+        return Bars(self, x, base, values, **kw)
+
+    def tray(self, x, y, n, **kw):
+        return Tray(self, x, y, n, **kw)
+
+    def legend(self, x, y, items, fs=13, gap=22):
+        """圖例：items 是 (樣式, 文字) 的清單，由左到右排成一列，(x, y) 是左緣與垂直中心。"""
+        for style, text in items:
+            fill, stroke, _, sw = STYLES[style]
+            self.rect(x, y - 7, 14, 14, fill=fill, stroke=stroke, sw=sw, rx=3)
+            self.label(x + 21, y, text, fs=fs, fill=C.INK3, anchor='start')
+            x += 21 + tw(text, fs) + gap
+
     # ── 改變狀態 ──
     def set(self, text=None, **attrs):
         if text is not None:
@@ -309,6 +330,13 @@ class Cell:
         self.g.move(x, y)
         return self
 
+    def resize(self, w=None, h=None):
+        """改變大小，左上角不動，文字維持置中。"""
+        self.w, self.h = w or self.w, h or self.h
+        self.r.set(width=self.w, height=self.h)
+        self.t.set(x=self.w / 2, y=self.h / 2)
+        return self
+
     def hide(self):
         self.g.hide()
         return self
@@ -340,6 +368,206 @@ class Var:
     def show(self):
         self.g.show()
         return self
+
+
+class Arr:
+    """陣列：一列格子，下方標索引。arr[i] 的 i 就是畫面上的索引（從 first 開始），與程式的寫法一致。
+    name 是左邊的陣列名稱；index=False 不畫索引。"""
+
+    def __init__(self, parent, x, y, values, size=44, gap=6, h=None, first=1, style='idle', fs=None, index=True, name='', rx=6):
+        self.parent, self.x, self.y, self.size, self.gap, self.first, self.h = parent, x, y, size, gap, first, h or size
+        self.cells = parent.cells(x, y, values, size, gap, style, fs, h, rx)
+        self.index = [parent.mono(c.cx, y + self.h + 12, first + i, fs=13, fill=C.MUTED)
+                      for i, c in enumerate(self.cells)] if index else []
+        self.low = y + self.h + (24 if index else 5)  # 下方的指標與括號從這裡開始
+        if name:
+            self.name = parent.mono(x - 12, y + self.h / 2, name, fs=15, fill=C.MUTED, anchor='end')
+
+    def __getitem__(self, i):
+        if not self.first <= i < self.first + len(self.cells):
+            raise IndexError(i)
+        return self.cells[i - self.first]
+
+    def __len__(self):
+        return len(self.cells)
+
+    def __iter__(self):
+        return iter(self.cells)
+
+    def cx(self, i):
+        """第 i 格的水平中心；i 可以超出兩端，用來放還沒進入陣列的指標。"""
+        return self.x + (i - self.first) * (self.size + self.gap) + self.size / 2
+
+    def style(self, l, r, name):
+        """把第 l 到 r 格都換成同一種樣式。"""
+        for i in range(l, r + 1):
+            self[i].style(name)
+
+    def pointer(self, i, text='', up=True, color=C.V, fs=14, dy=0):
+        """指向第 i 格的指標，up=True 在下方往上指。用 point() 移動。"""
+        return self.parent.pointer(self.cx(i), self.low + dy if up else self.y - 5 - dy, text, up, color, fs)
+
+    def point(self, ptr, i):
+        ptr.move(self.cx(i))
+        return ptr
+
+    def _span(self, l, r, pad):
+        return self.cx(l) - self.size / 2 - pad, self.cx(r) + self.size / 2 + pad
+
+    def frame(self, l, r, color=C.V, pad=4, sw=2.6, dash=None):
+        """框住第 l 到 r 格的外框（視窗、目前的區段）。用 fit() 改變範圍，l > r 時隱藏。"""
+        a, b = self._span(l, max(l, r), pad)
+        f = self.parent.rect(a, self.y - pad, b - a, self.h + pad * 2, fill='none', stroke=color, sw=sw, rx=9, dash=dash, op=1)
+        f.pad = pad
+        return self.fit(f, l, r)
+
+    def fit(self, f, l, r):
+        if l > r:
+            f.hide()
+        else:
+            a, b = self._span(l, r, f.pad)
+            f.set(x=a, width=b - a).show()
+        return f
+
+    def brace(self, l, r, text='', down=True, dy=0, **kw):
+        a, b = self._span(l, r, 0)
+        return self.parent.brace(a, b, self.low + dy if down else self.y - 6 - dy, text, down, **kw)
+
+
+class Axis:
+    """數線：數值 lo 到 hi 對應座標 x0 到 x1，at(v) 把數值換成 x 座標。
+    ticks 是要標的數值（預設每 step 一個），fmt 把數值換成文字，name 是右端的名稱。"""
+
+    def __init__(self, parent, x0, x1, y, lo, hi, step=1, ticks=None, fmt=str, fs=13, name='', color=C.LINE2):
+        self.parent, self.x0, self.x1, self.y, self.lo, self.hi = parent, x0, x1, y, lo, hi
+        parent.line(x0 - 12, y, x1 + 12, y, stroke=color, sw=2)
+        self.ticks = {}
+        for v in range(lo, hi + 1, step) if ticks is None else ticks:
+            parent.line(self.at(v), y - 4, self.at(v), y + 4, stroke=color, sw=1.6)
+            self.ticks[v] = parent.mono(self.at(v), y + 17, fmt(v), fs=fs, fill=C.MUTED)
+        if name:
+            self.name = parent.label(x1 + 18, y, name, fs=13, fill=C.MUTED, anchor='start')
+
+    def at(self, v):
+        return self.x0 + (v - self.lo) / (self.hi - self.lo) * (self.x1 - self.x0)
+
+    def bar(self, a, b, y, text='', style='soft', h=28, fs=14, rx=6):
+        """數值 a 到 b 的橫條：區間、一段時間。"""
+        return self.parent.cell(self.at(a), y, self.at(b) - self.at(a), h, text, style, fs, rx)
+
+    def vline(self, v, y1, y2, stroke=C.V, sw=2.2, dash=None, **kw):
+        """數值 v 的直線。用 slide() 移動。"""
+        return self.parent.line(self.at(v), y1, self.at(v), y2, stroke=stroke, sw=sw, dash=dash, **kw)
+
+    def slide(self, line, v):
+        return line.set(x1=self.at(v), x2=self.at(v))
+
+    def dot(self, v, y=None, color=C.V, r=6):
+        return self.parent.circle(self.at(v), self.y if y is None else y, r, fill=color, stroke=C.WHITE, sw=1.5)
+
+
+class Bar:
+    """一根柱子，底部固定在 base，數值寫在柱頂上方。"""
+
+    def __init__(self, parent, x, base, w, v, unit, style, fs):
+        self.x, self.base, self.w, self.unit, self.v = x, base, w, unit, v
+        self.r = parent.rect(x, base - v * unit, w, v * unit, rx=3)
+        self.t = parent.mono(x + w / 2, base - v * unit - 12, v, fs=fs, fw=600)
+        self.style(style)
+
+    @property
+    def cx(self):
+        return self.x + self.w / 2
+
+    @property
+    def top(self):
+        return self.base - self.v * self.unit
+
+    def style(self, name):
+        fill, stroke, tx, sw = STYLES[name]
+        self.r.set(fill=fill, stroke=stroke, sw=sw)
+        self.t.set(fill=stroke if tx == C.WHITE else tx)
+        self.st = name
+        return self
+
+    def value(self, v, text=None):
+        """改變高度；text 是柱頂的文字，預設就是數值。"""
+        self.v = v
+        self.r.set(y=self.top, height=v * self.unit)
+        self.t.set(text=v if text is None else text, y=self.top - 12)
+        return self
+
+
+class Bars:
+    """柱狀圖：高度是數值 × unit，base 是底線的 y 座標。bars[i] 的 i 從 first 開始，index=False 不標索引。"""
+
+    def __init__(self, parent, x, base, values, unit=20, w=40, gap=12, first=1, style='idle', fs=16, index=True):
+        self.parent, self.x, self.base, self.w, self.gap, self.unit, self.first = parent, x, base, w, gap, unit, first
+        self.list = [Bar(parent, x + i * (w + gap), base, w, v, unit, style, fs) for i, v in enumerate(values)]
+        self.right = x + len(values) * (w + gap) - gap
+        self.floor = parent.line(x - 10, base, self.right + 10, base, stroke=C.LINE2, sw=2)
+        self.index = [parent.mono(b.cx, base + 14, first + i, fs=13, fill=C.MUTED)
+                      for i, b in enumerate(self.list)] if index else []
+        self.low = base + (26 if index else 5)
+
+    def __getitem__(self, i):
+        if not self.first <= i < self.first + len(self.list):
+            raise IndexError(i)
+        return self.list[i - self.first]
+
+    def __len__(self):
+        return len(self.list)
+
+    def __iter__(self):
+        return iter(self.list)
+
+    def cx(self, i):
+        return self.x + (i - self.first) * (self.w + self.gap) + self.w / 2
+
+    def level(self, v, text='', color=C.O, dash='7 5'):
+        """數值 v 的水平線，用來表示門檻。回傳群組，.line 是線、.t 是文字；用 raise_to() 移動。"""
+        g = self.parent.g(0, self.base - v * self.unit)
+        g.line = Node.line(g, self.x - 14, 0, self.right + 14, 0, stroke=color, sw=2.2, dash=dash)
+        g.t = Node.mono(g, self.right + 22, 0, text, fs=15, fill=color, anchor='start', fw=700)
+        return g
+
+    def raise_to(self, g, v, text=None):
+        g.move(y=self.base - v * self.unit)
+        if text is not None:
+            g.t.set(text=text)
+        return g
+
+    def pointer(self, i, text='', color=C.V, fs=14, dy=0):
+        """在底線下方往上指的指標。用 point() 移動。"""
+        return self.parent.pointer(self.cx(i), self.low + dy, text, True, color, fs)
+
+    def point(self, ptr, i):
+        ptr.move(self.cx(i))
+        return ptr
+
+
+class Tray:
+    """容器：n 個空位加上外框，slot(k) 是第 k 個空位（從 0 開始）的左上角，搭配 Cell.move(*slot(k)) 使用。
+    vertical=True 是開口朝上的堆疊，第 0 個空位在最底下；否則由左到右，title 寫在上方。"""
+
+    def __init__(self, parent, x, y, n, w=44, h=None, gap=6, vertical=False, title='', pad=7, fs=13, color=C.LINE2):
+        self.x, self.y, self.n, self.w, self.h, self.gap, self.vertical, self.pad = x, y, n, w, h or w, gap, vertical, pad
+        k = n if vertical else 1
+        self.width = w + pad * 2 if vertical else n * (w + gap) - gap + pad * 2
+        self.height = k * (self.h + gap) - gap + pad * 2
+        if vertical:
+            self.box = parent.path(f'M{num(x)} {num(y)} v{num(self.height)} h{num(self.width)} v{num(-self.height)}',
+                                   fill=C.PAPER2, stroke=color, sw=2, join='round')
+        else:
+            self.box = parent.rect(x, y, self.width, self.height, fill=C.PAPER2, stroke=color, sw=1.4, rx=10)
+        if title:
+            self.title = parent.label(x + self.width / 2 if vertical else x, y - 13, title, fs=fs, fill=C.MUTED,
+                                      anchor='middle' if vertical else 'start')
+
+    def slot(self, k):
+        if self.vertical:
+            return self.x + self.pad, self.y + self.height - self.pad - (k + 1) * self.h - k * self.gap
+        return self.x + self.pad + k * (self.w + self.gap), self.y + self.pad
 
 
 def path_points(d):
@@ -537,4 +765,4 @@ def sub(v):
     return str(v).translate(SUB)
 
 
-__all__ = ['Scene', 'C', 'STYLES', 'Cell', 'Node', 'W', 'num', 'tw', 'sup', 'sub', 'log_bars', 'arrow_d', 'math']
+__all__ = ['Scene', 'C', 'STYLES', 'Cell', 'Node', 'Arr', 'Axis', 'Bar', 'Bars', 'Tray', 'W', 'num', 'tw', 'sup', 'sub', 'log_bars', 'arrow_d', 'math']
