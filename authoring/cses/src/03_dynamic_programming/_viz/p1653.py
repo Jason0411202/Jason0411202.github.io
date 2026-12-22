@@ -136,7 +136,7 @@ class _State:
 
     def __init__(self, s, x, y, u, h=32):
         self.s, self.x, self.y, self.u, self.h = s, x, y, u, h
-        self.t = s.label(x - 12, y + h / 2, '', fs=16, anchor='end')
+        self.t = s.label(x - 12, y + h / 2, '', fs=16, anchor='end', fw=400)
         self.box = s.rect(x, y, CAP * u, h, fill=C.WHITE, stroke=C.LINE2, sw=1.4, rx=5)
 
     def put(self, trips, parts):

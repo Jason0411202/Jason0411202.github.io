@@ -989,6 +989,9 @@ class Scene(Node):
                         gone = [k for k in a if k not in b]
                         if gone:
                             raise ValueError(f'屬性不能中途消失：{gone}')
+                        late = [k for k in b if k != '#' and k not in self.snaps[0][id(n)]]
+                        if late:
+                            raise ValueError(f'播放器無法處理中途才出現的屬性，請在建立元素時就給初始值：{late}（{b.get("#", n.tag)}）')
                         d[str(keys[id(n)])] = diff
                 if self._ms[i]:
                     d['~'] = self._ms[i]

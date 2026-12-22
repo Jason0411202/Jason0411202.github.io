@@ -153,7 +153,7 @@ def run():
             d.link(i, a[i - 1], a[i], stroke=color, sw=3)
         d[2, a[1]].style({C.O: 'warm', C.V: 'soft', C.T: 'teal'}[color])
     d[3, 2].style('okfill')
-    s.step('最後一個位置的填法數總和是 3，就是答案。三種顏色的走法依序是 [2,1,2]、[2,2,2]、[2,3,2]。')
+    s.step('最後一個位置的填法數總和是 3，就是答案。橙色的走法是 [2,1,2]，紫色是 [2,2,2]，青色是 [2,3,2]。')
     return s
 
 
