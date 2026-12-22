@@ -1,9 +1,10 @@
 """執行 src/<章>/_viz/p<題號>.py，輸出該題的圖與動畫。
 
-用法：python tools/make_viz.py <NN> [題號 ...] [--sheet <資料夾>]
+用法：python tools/make_viz.py <NN> [題號 ...] [--sheet <資料夾>] [--phases]
   每個檔案裡以底線以外字元開頭、沒有參數的函式各產生一張圖，檔名為 <題號>-<函式名稱，底線換成連字號>。
   有呼叫 step() 的是動畫 → _anim/<名稱>.json，其餘是靜態圖 → _svg/<名稱>.svg。
   --sheet 會另外把每一張圖（動畫則是每一步）排成一張 PNG，用來檢查實際的樣子。
+  加上 --phases 時，檢查圖連同每一步的中間畫面一起列出，檔名是 <題號>-phases.png。
 """
 import glob
 import html
@@ -56,8 +57,8 @@ def sheet(path, figs):
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
 <style>body{{padding:10px 14px;width:1480px;--mono:'JetBrains Mono','Noto Sans TC',monospace}}h2{{font:600 15px var(--mono);margin:12px 0 6px}}
 .many{{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}}.one figure{{width:760px}}
-figure{{background:#fff;border:1px solid var(--border);border-radius:8px;padding:8px}}
-svg{{width:100%;height:auto;display:block}}figcaption{{font-size:13px;line-height:1.6;margin-top:6px;border-top:1px solid var(--border);padding-top:4px}}
+figure{{background:var(--white);border:1px solid var(--border);border-radius:8px;padding:8px}}
+svg{{width:100%;height:auto;display:block}}svg,code{{font-variant-ligatures:none}}figcaption{{font-size:13px;line-height:1.6;margin-top:6px;border-top:1px solid var(--border);padding-top:4px}}
 figcaption i{{font:700 12px var(--mono);color:var(--ecc)}}figcaption code{{font-family:var(--mono);background:var(--paper3);padding:0 4px;border-radius:3px}}</style>{body}'''
     tmp = path[:-4] + '.html'
     with open(tmp, 'w', encoding='utf-8') as f:
@@ -73,9 +74,23 @@ figcaption i{{font:700 12px var(--mono);color:var(--ecc)}}figcaption code{{font-
     print('  檢查圖', path)
 
 
+def all_phases(s):
+    """每一步的中間畫面與最後畫面，說明只寫在每一步的最後一格。"""
+    s.frames()
+    out, step, k = [], 0, 1
+    for i, st in enumerate(s.snaps):
+        end = i == s.ends[step]
+        out.append((s._svg(st, {}), f'第 {step + 1} 步：{s.caps[step]}' if end else f'第 {step + 1} 步的中間畫面 {k}'))
+        step, k = (step + 1, 1) if end else (step, k + 1)
+    return out
+
+
 def main():
     argv = sys.argv[1:]
     out = None
+    phases = '--phases' in argv
+    if phases:
+        argv.remove('--phases')
     if '--sheet' in argv:
         i = argv.index('--sheet')
         out = argv[i + 1]
@@ -95,7 +110,7 @@ def main():
             anim, stat = os.path.join(src, '_anim', name + '.json'), os.path.join(src, '_svg', name + '.svg')
             if s.animated:
                 text, target, other = json.dumps(s.data(), ensure_ascii=False, separators=(',', ':')), anim, stat
-                figs.append((name, list(zip(s.frames(), s.caps))))
+                figs.append((name, all_phases(s) if phases else list(zip(s.frames(), s.caps))))
             else:
                 text, target, other = s.static(), stat, anim
                 figs.append((name, [(s.static(), '')]))
@@ -105,7 +120,7 @@ def main():
                 os.remove(other)
             print(f'{name}：{"動畫 " + str(len(s.caps)) + " 步" if s.animated else "圖"}，{len(text.encode("utf-8")) / 1024:.1f} KB')
         if out and figs:
-            sheet(os.path.join(out, pid + '.png'), figs)
+            sheet(os.path.join(out, pid + ('-phases' if phases else '') + '.png'), figs)
 
 
 if __name__ == '__main__':

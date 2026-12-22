@@ -79,6 +79,7 @@ def tw(s, fs):
 
 class Node:
     """一個 SVG 元素。以 set() 改屬性，Scene.step() 會記錄當下的狀態。"""
+    tight = False  # path 專用：估計範圍時取曲線上的點，不取控制點
 
     def __init__(self, scene, tag, attrs, text=None, cls=None):
         self.scene, self.tag, self.text, self.cls = scene, tag, text, cls
@@ -185,6 +186,37 @@ class Node:
         left = x if anchor == 'start' else x - width / 2
         c = Cell(self, left, y - h / 2, width, h, text, style, fs, h / 2, mono=mono, fw=600 if mono else 500)
         return c
+
+    # ── 陣列、數線、柱狀圖、容器（類別的說明在檔案後段） ──
+    def arr(self, x, y, values, **kw):
+        return Arr(self, x, y, values, **kw)
+
+    def axis(self, x0, x1, y, lo, hi, **kw):
+        return Axis(self, x0, x1, y, lo, hi, **kw)
+
+    def bars(self, x, base, values, **kw):
+        return Bars(self, x, base, values, **kw)
+
+    def tray(self, x, y, n, **kw):
+        return Tray(self, x, y, n, **kw)
+
+    def queue(self, x, y, n, **kw):
+        """queue、priority_queue 或 stack 的內容，用法見 Queue。"""
+        return Queue(self, x, y, n, **kw)
+
+    def table(self, x, y, values, **kw):
+        return Table(self, x, y, values, **kw)
+
+    def graph(self, pos, edges, **kw):
+        return Graph(self, pos, edges, **kw)
+
+    def legend(self, x, y, items, fs=13, gap=22):
+        """圖例：items 是 (樣式, 文字) 的清單，由左到右排成一列，(x, y) 是左緣與垂直中心。"""
+        for style, text in items:
+            fill, stroke, _, sw = STYLES[style]
+            self.rect(x, y - 7, 14, 14, fill=fill, stroke=stroke, sw=sw, rx=3)
+            self.label(x + 21, y, text, fs=fs, fill=C.INK3, anchor='start')
+            x += 21 + tw(text, fs) + gap
 
     # ── 改變狀態 ──
     def set(self, text=None, **attrs):
@@ -309,6 +341,13 @@ class Cell:
         self.g.move(x, y)
         return self
 
+    def resize(self, w=None, h=None):
+        """改變大小，左上角不動，文字維持置中。"""
+        self.w, self.h = w or self.w, h or self.h
+        self.r.set(width=self.w, height=self.h)
+        self.t.set(x=self.w / 2, y=self.h / 2)
+        return self
+
     def hide(self):
         self.g.hide()
         return self
@@ -342,8 +381,460 @@ class Var:
         return self
 
 
-def path_points(d):
-    """path 經過的點（曲線取控制點，足夠用來估計範圍）。"""
+class Arr:
+    """陣列：一列格子，下方標索引。arr[i] 的 i 就是畫面上的索引（從 first 開始），與程式的寫法一致。
+    name 是左邊的陣列名稱；index=False 不畫索引。"""
+
+    def __init__(self, parent, x, y, values, size=44, gap=6, h=None, first=1, style='idle', fs=None, index=True, name='', rx=6):
+        self.parent, self.x, self.y, self.size, self.gap, self.first, self.h = parent, x, y, size, gap, first, h or size
+        self.cells = parent.cells(x, y, values, size, gap, style, fs, h, rx)
+        self.index = [parent.mono(c.cx, y + self.h + 12, first + i, fs=13, fill=C.MUTED)
+                      for i, c in enumerate(self.cells)] if index else []
+        self.low = y + self.h + (24 if index else 5)  # 下方的指標與括號從這裡開始
+        if name:
+            self.name = parent.mono(x - 12, y + self.h / 2, name, fs=15, fill=C.MUTED, anchor='end')
+
+    def __getitem__(self, i):
+        if not self.first <= i < self.first + len(self.cells):
+            raise IndexError(i)
+        return self.cells[i - self.first]
+
+    def __len__(self):
+        return len(self.cells)
+
+    def __iter__(self):
+        return iter(self.cells)
+
+    def cx(self, i):
+        """第 i 格的水平中心；i 可以超出兩端，用來放還沒進入陣列的指標。"""
+        return self.x + (i - self.first) * (self.size + self.gap) + self.size / 2
+
+    def style(self, l, r, name):
+        """把第 l 到 r 格都換成同一種樣式。"""
+        for i in range(l, r + 1):
+            self[i].style(name)
+
+    def pointer(self, i, text='', up=True, color=C.V, fs=14, dy=0):
+        """指向第 i 格的指標，up=True 在下方往上指。用 point() 移動。"""
+        return self.parent.pointer(self.cx(i), self.low + dy if up else self.y - 5 - dy, text, up, color, fs)
+
+    def point(self, ptr, i):
+        ptr.move(self.cx(i))
+        return ptr
+
+    def _span(self, l, r, pad):
+        return self.cx(l) - self.size / 2 - pad, self.cx(r) + self.size / 2 + pad
+
+    def frame(self, l, r, color=C.V, pad=4, sw=2.6, dash=None):
+        """框住第 l 到 r 格的外框（視窗、目前的區段）。用 fit() 改變範圍，l > r 時隱藏。"""
+        a, b = self._span(l, max(l, r), pad)
+        f = self.parent.rect(a, self.y - pad, b - a, self.h + pad * 2, fill='none', stroke=color, sw=sw, rx=9, dash=dash, op=1)
+        f.pad = pad
+        return self.fit(f, l, r)
+
+    def fit(self, f, l, r):
+        if l > r:
+            f.hide()
+        else:
+            a, b = self._span(l, r, f.pad)
+            f.set(x=a, width=b - a).show()
+        return f
+
+    def brace(self, l, r, text='', down=True, dy=0, **kw):
+        a, b = self._span(l, r, 0)
+        return self.parent.brace(a, b, self.low + dy if down else self.y - 6 - dy, text, down, **kw)
+
+
+class Axis:
+    """數線：數值 lo 到 hi 對應座標 x0 到 x1，at(v) 把數值換成 x 座標。
+    ticks 是要標的數值（預設每 step 一個），fmt 把數值換成文字，name 是右端的名稱。"""
+
+    def __init__(self, parent, x0, x1, y, lo, hi, step=1, ticks=None, fmt=str, fs=13, name='', color=C.LINE2):
+        self.parent, self.x0, self.x1, self.y, self.lo, self.hi = parent, x0, x1, y, lo, hi
+        parent.line(x0 - 12, y, x1 + 12, y, stroke=color, sw=2)
+        self.ticks = {}
+        for v in range(lo, hi + 1, step) if ticks is None else ticks:
+            parent.line(self.at(v), y - 4, self.at(v), y + 4, stroke=color, sw=1.6)
+            self.ticks[v] = parent.mono(self.at(v), y + 17, fmt(v), fs=fs, fill=C.MUTED)
+        if name:
+            self.name = parent.label(x1 + 18, y, name, fs=13, fill=C.MUTED, anchor='start')
+
+    def at(self, v):
+        return self.x0 + (v - self.lo) / (self.hi - self.lo) * (self.x1 - self.x0)
+
+    def bar(self, a, b, y, text='', style='soft', h=28, fs=14, rx=6):
+        """數值 a 到 b 的橫條：區間、一段時間。"""
+        return self.parent.cell(self.at(a), y, self.at(b) - self.at(a), h, text, style, fs, rx)
+
+    def vline(self, v, y1, y2, stroke=C.V, sw=2.2, dash=None, **kw):
+        """數值 v 的直線。用 slide() 移動。"""
+        return self.parent.line(self.at(v), y1, self.at(v), y2, stroke=stroke, sw=sw, dash=dash, **kw)
+
+    def slide(self, line, v):
+        return line.set(x1=self.at(v), x2=self.at(v))
+
+    def dot(self, v, y=None, color=C.V, r=6):
+        return self.parent.circle(self.at(v), self.y if y is None else y, r, fill=color, stroke=C.WHITE, sw=1.5)
+
+
+class Bar:
+    """一根柱子，底部固定在 base，數值寫在柱頂上方。"""
+
+    def __init__(self, parent, x, base, w, v, unit, style, fs):
+        self.x, self.base, self.w, self.unit, self.v = x, base, w, unit, v
+        self.r = parent.rect(x, base - v * unit, w, v * unit, rx=3)
+        self.t = parent.mono(x + w / 2, base - v * unit - 12, v, fs=fs, fw=600)
+        self.style(style)
+
+    @property
+    def cx(self):
+        return self.x + self.w / 2
+
+    @property
+    def top(self):
+        return self.base - self.v * self.unit
+
+    def style(self, name):
+        fill, stroke, tx, sw = STYLES[name]
+        self.r.set(fill=fill, stroke=stroke, sw=sw)
+        self.t.set(fill=stroke if tx == C.WHITE else tx)
+        self.st = name
+        return self
+
+    def value(self, v, text=None):
+        """改變高度；text 是柱頂的文字，預設就是數值。"""
+        self.v = v
+        self.r.set(y=self.top, height=v * self.unit)
+        self.t.set(text=v if text is None else text, y=self.top - 12)
+        return self
+
+
+class Bars:
+    """柱狀圖：高度是數值 × unit，base 是底線的 y 座標。bars[i] 的 i 從 first 開始，index=False 不標索引。"""
+
+    def __init__(self, parent, x, base, values, unit=20, w=40, gap=12, first=1, style='idle', fs=16, index=True):
+        self.parent, self.x, self.base, self.w, self.gap, self.unit, self.first = parent, x, base, w, gap, unit, first
+        self.list = [Bar(parent, x + i * (w + gap), base, w, v, unit, style, fs) for i, v in enumerate(values)]
+        self.right = x + len(values) * (w + gap) - gap
+        self.floor = parent.line(x - 10, base, self.right + 10, base, stroke=C.LINE2, sw=2)
+        self.index = [parent.mono(b.cx, base + 14, first + i, fs=13, fill=C.MUTED)
+                      for i, b in enumerate(self.list)] if index else []
+        self.low = base + (26 if index else 5)
+
+    def __getitem__(self, i):
+        if not self.first <= i < self.first + len(self.list):
+            raise IndexError(i)
+        return self.list[i - self.first]
+
+    def __len__(self):
+        return len(self.list)
+
+    def __iter__(self):
+        return iter(self.list)
+
+    def cx(self, i):
+        return self.x + (i - self.first) * (self.w + self.gap) + self.w / 2
+
+    def level(self, v, text='', color=C.O, dash='7 5'):
+        """數值 v 的水平線，用來表示門檻。回傳群組，.line 是線、.t 是文字；用 raise_to() 移動。"""
+        g = self.parent.g(0, self.base - v * self.unit)
+        g.line = Node.line(g, self.x - 14, 0, self.right + 14, 0, stroke=color, sw=2.2, dash=dash)
+        g.t = Node.mono(g, self.right + 22, 0, text, fs=15, fill=color, anchor='start', fw=700)
+        return g
+
+    def raise_to(self, g, v, text=None):
+        g.move(y=self.base - v * self.unit)
+        if text is not None:
+            g.t.set(text=text)
+        return g
+
+    def pointer(self, i, text='', color=C.V, fs=14, dy=0):
+        """在底線下方往上指的指標。用 point() 移動。"""
+        return self.parent.pointer(self.cx(i), self.low + dy, text, True, color, fs)
+
+    def point(self, ptr, i):
+        ptr.move(self.cx(i))
+        return ptr
+
+
+class Tray:
+    """容器：n 個空位加上外框，slot(k) 是第 k 個空位（從 0 開始）的左上角，搭配 Cell.move(*slot(k)) 使用。
+    vertical=True 是開口朝上的堆疊，第 0 個空位在最底下；否則由左到右，title 寫在上方。"""
+
+    def __init__(self, parent, x, y, n, w=44, h=None, gap=6, vertical=False, title='', pad=7, fs=13, color=C.LINE2):
+        self.x, self.y, self.n, self.w, self.h, self.gap, self.vertical, self.pad = x, y, n, w, h or w, gap, vertical, pad
+        k = n if vertical else 1
+        self.width = w + pad * 2 if vertical else n * (w + gap) - gap + pad * 2
+        self.height = k * (self.h + gap) - gap + pad * 2
+        if vertical:
+            self.box = parent.path(f'M{num(x)} {num(y)} v{num(self.height)} h{num(self.width)} v{num(-self.height)}',
+                                   fill=C.PAPER2, stroke=color, sw=2, join='round')
+        else:
+            self.box = parent.rect(x, y, self.width, self.height, fill=C.PAPER2, stroke=color, sw=1.4, rx=10)
+        if title:
+            self.title = parent.label(x + self.width / 2 if vertical else x, y - 13, title, fs=fs, fill=C.MUTED,
+                                      anchor='middle' if vertical else 'start')
+
+    def slot(self, k):
+        if self.vertical:
+            return self.x + self.pad, self.y + self.height - self.pad - (k + 1) * self.h - k * self.gap
+        return self.x + self.pad + k * (self.w + self.gap), self.y + self.pad
+
+
+class Table:
+    """表格或矩陣：t[i, j] 是第 i 列第 j 行，編號從 first 開始（可以是 (列, 行) 兩個不同的起點）。
+    rows、cols 是各列、各行的標題，corner 是左上角的文字；bracket=True 時左右加上矩陣的括號。
+    gapy 是列與列之間的空隙，要在列之間畫 elbow() 時設大一點。"""
+
+    def __init__(self, parent, x, y, values, w=44, h=38, gap=4, first=1, rows=None, cols=None, corner='', style='idle',
+                 fs=17, rx=5, bracket=False, headfs=14, name='', gapy=None):
+        self.parent, self.w, self.h, self.gap, self.gapy = parent, w, h, gap, gap if gapy is None else gapy
+        self.first = first if isinstance(first, tuple) else (first, first)
+        self.nr, self.nc = len(values), len(values[0])
+        rows = [str(v) for v in rows] if rows else None
+        self.x = x + (max(tw(v, headfs) for v in rows + [corner]) + 12 if rows else 0) + (8 if bracket else 0)
+        self.y = y + (headfs + 10 if cols else 0)
+        self.right = self.x + self.nc * (w + gap) - gap
+        self.bottom = self.y + self.nr * (h + self.gapy) - self.gapy
+        self.cells = [[parent.cell(self.x + c * (w + gap), self.y + r * (h + self.gapy), w, h, v, style, fs, rx)
+                       for c, v in enumerate(row)] for r, row in enumerate(values)]
+        self.rows = [parent.label(self.x - (18 if bracket else 10), c[0].cy, v, fs=headfs, fill=C.MUTED, anchor='end', mono=v.isascii())
+                     for c, v in zip(self.cells, rows)] if rows else []
+        self.cols = [parent.label(c.cx, self.y - headfs * 0.5 - 7, v, fs=headfs, fill=C.MUTED, mono=str(v).isascii())
+                     for c, v in zip(self.cells[0], cols)] if cols else []
+        if corner:
+            self.corner = parent.label(self.x - (18 if bracket else 10), self.y - headfs * 0.5 - 7, corner, fs=headfs, fill=C.MUTED, anchor='end')
+        if bracket:
+            a, b, hh = self.y - 3, self.bottom + 3, self.bottom - self.y + 6
+            self.brackets = [parent.path(f'M{num(xx + 7 * k)} {num(a)} h{-7 * k} v{num(hh)} h{7 * k}', stroke=C.INK3, sw=1.8, join='round')
+                             for xx, k in ((self.x - 7, 1), (self.right + 7, -1))]
+        if name:
+            self.name = parent.mono((self.x + self.right) / 2, self.bottom + 20, name, fs=16, fw=600)
+
+    def __getitem__(self, ij):
+        i, j = ij[0] - self.first[0], ij[1] - self.first[1]
+        if not (0 <= i < self.nr and 0 <= j < self.nc):
+            raise IndexError(ij)
+        return self.cells[i][j]
+
+    def row(self, i):
+        return self.cells[i - self.first[0]]
+
+    def col(self, j):
+        return [r[j - self.first[1]] for r in self.cells]
+
+    def arrow(self, a, b, stroke=C.V, sw=2, bend=0, inset=0.34, **kw):
+        """從格子 a 指向格子 b 的箭頭，a、b 是 (列, 行)。兩端縮進 inset 倍的格子大小。"""
+        p, q = self[a], self[b]
+        dx, dy = q.cx - p.cx, q.cy - p.cy
+        k = min(self.w / abs(dx) if dx else 9, self.h / abs(dy) if dy else 9) * inset
+        return self.parent.arrow(p.cx + dx * k, p.cy + dy * k, q.cx - dx * k, q.cy - dy * k, stroke=stroke, sw=sw, bend=bend, **kw)
+
+    def elbow(self, a, b, stroke=C.V, sw=2, head=7, lift=0.5):
+        """從上面一列的格子 a 往下，沿著列之間的空隙走到格子 b 上方的箭頭，不會穿過其他格子。
+        lift 是水平線在空隙中的高度比例。"""
+        p, q = self[a], self[b]
+        y1, y2 = p.y + p.h + 1, q.y - 2
+        ym = q.y - self.gapy * (1 - lift)
+        d = f'M{num(p.cx)} {num(y1)} V{num(ym)} H{num(q.cx)} V{num(y2)} M{num(q.cx - head * 0.6)} {num(y2 - head)} L{num(q.cx)} {num(y2)} L{num(q.cx + head * 0.6)} {num(y2 - head)}'
+        return self.parent.path(d, stroke=stroke, sw=sw, cap='round', join='round')
+
+    def frame(self, i1, j1, i2, j2, color=C.V, pad=3, sw=2.6, dash=None):
+        """框住左上角 (i1, j1) 到右下角 (i2, j2) 的外框。用 fit() 改變範圍。"""
+        f = self.parent.rect(0, 0, 1, 1, fill='none', stroke=color, sw=sw, rx=8, dash=dash, op=1)
+        f.pad = pad
+        return self.fit(f, i1, j1, i2, j2)
+
+    def fit(self, f, i1, j1, i2, j2):
+        a, b = self[i1, j1], self[i2, j2]
+        f.set(x=a.x - f.pad, y=a.y - f.pad, width=b.x + b.w - a.x + 2 * f.pad, height=b.y + b.h - a.y + 2 * f.pad).show()
+        return f
+
+
+class Queue:
+    """queue、priority_queue 或 stack 的內容：push() 放入、pop() 取出，其餘的自動補位。
+    key 不為 None 時依 key 由小到大排列，用來表示 priority_queue；q[k] 是第 k 格，q.values() 是目前的內容。
+    取出最前面的一筆用 pop()，取出最後放入的一筆（stack）用 pop(-1)。"""
+
+    def __init__(self, parent, x, y, n, w=44, h=36, gap=6, title='', key=None, style='soft', fs=16, rx=6, **kw):
+        self.parent, self.n, self.key, self.style, self.fs, self.rx = parent, n, key, style, fs, rx
+        self.tray = parent.tray(x, y, n, w=w, h=h, gap=gap, title=title, **kw)
+        self.items = []
+
+    def __len__(self):
+        return len(self.items)
+
+    def __getitem__(self, k):
+        return self.items[k][1]
+
+    def values(self):
+        return [v for v, _ in self.items]
+
+    def _place(self):
+        for k, (_, c) in enumerate(self.items):
+            c.move(*self.tray.slot(k))
+
+    def push(self, v, text=None, style=None):
+        """放入 v，畫面上顯示 text。回傳新的格子。"""
+        k = len(self.items)
+        if self.key is not None:
+            k = sum(self.key(u) <= self.key(v) for u in self.values())
+        if len(self.items) == self.n:
+            raise ValueError('空位不足')
+        c = self.parent.cell(*self.tray.slot(k), self.tray.w, self.tray.h, v if text is None else text, style or self.style, self.fs, self.rx)
+        self.items.insert(k, (v, c))
+        self._place()
+        return c
+
+    def pop(self, k=0):
+        """取出第 k 筆並讓格子消失，回傳它的值。"""
+        v, c = self.items.pop(k)
+        c.hide()
+        self._place()
+        return v
+
+
+# 邊的樣式：顏色、粗細
+EDGES = {'idle': (C.LINE2, 1.8), 'dim': (C.PAPER3, 1.6), 'ink': (C.INK3, 2), 'on': (C.V, 3.2), 'ok': (C.G, 3.2), 'bad': (C.R, 3.2),
+         'warm': (C.O, 3.2), 'teal': (C.T, 3.2)}
+
+
+class Edge:
+    """圖的一條邊。style() 換顏色，text() 換權重，at(t) 是線上的位置（t 從 0 到 1），用來放沿著邊移動的標記。"""
+
+    def __init__(self, parent, p, q, r, directed, bend, text, style, fs, head):
+        (x1, y1), (x2, y2) = p, q
+        if p == q:
+            return self._loop(parent, x1, y1, r, directed, bend or 'up', text, style, fs, head)
+        L = math.hypot(x2 - x1, y2 - y1) or 1
+        nx, ny = (y2 - y1) / L, -(x2 - x1) / L
+        cx, cy = (x1 + x2) / 2 + nx * bend, (y1 + y2) / 2 + ny * bend
+        a, b = math.hypot(cx - x1, cy - y1), math.hypot(cx - x2, cy - y2)
+        gap = r + (3 if directed else 0)
+        self.p = (x1 + (cx - x1) / a * r, y1 + (cy - y1) / a * r)
+        self.q = (x2 + (cx - x2) / b * gap, y2 + (cy - y2) / b * gap)
+        self.c = (cx, cy)
+        sx, sy = self.p
+        ex, ey = self.q
+        d = f'M{num(sx)} {num(sy)} Q{num(cx)} {num(cy)} {num(ex)} {num(ey)}' if bend else f'M{num(sx)} {num(sy)} L{num(ex)} {num(ey)}'
+        if directed:
+            ang = math.atan2(ey - cy, ex - cx)
+            h = [(ex - head * math.cos(ang + t), ey - head * math.sin(ang + t)) for t in (0.45, -0.45)]
+            d += f' M{num(h[0][0])} {num(h[0][1])} L{num(ex)} {num(ey)} L{num(h[1][0])} {num(h[1][1])}'
+        self.g = parent.g(0, 0)
+        self.path = self.g.path(d, stroke=C.LINE2, sw=1.8, cap='round', join='round')
+        self.path.tight = True
+        self.box = self.t = None
+        if text != '':
+            mx, my = self.at(0.5)
+            w = tw(text, fs) + 8
+            self.box = self.g.rect(mx - w / 2, my - fs * 0.62, w, fs * 1.24, fill=C.PAPER, stroke='none', sw=0, rx=4)
+            self.t = self.g.mono(mx, my, text, fs=fs, fw=600)
+        self.style(style)
+
+    def _loop(self, parent, x, y, r, directed, side, text, style, fs, head):
+        """自環：從點出發再回到自己，side 是環所在的方向。"""
+        ux, uy = {'up': (0, -1), 'down': (0, 1), 'left': (-1, 0), 'right': (1, 0)}[side]
+        vx, vy = -uy, ux
+        rot = lambda a, b: (x + ux * a + vx * b, y + uy * a + vy * b)
+        self.p, self.q = rot(r * 0.8, -r * 0.6), rot(r * 0.8 + 2, r * 0.6 + 2)
+        c1, c2 = rot(r * 2.7, -r * 1.3), rot(r * 2.7, r * 1.3)
+        self.c = rot(r * 3, 0)
+        d = f'M{num(self.p[0])} {num(self.p[1])} C{num(c1[0])} {num(c1[1])} {num(c2[0])} {num(c2[1])} {num(self.q[0])} {num(self.q[1])}'
+        if directed:
+            ang = math.atan2(self.q[1] - c2[1], self.q[0] - c2[0])
+            ex, ey = self.q
+            h = [(ex - head * math.cos(ang + t), ey - head * math.sin(ang + t)) for t in (0.45, -0.45)]
+            d += f' M{num(h[0][0])} {num(h[0][1])} L{num(ex)} {num(ey)} L{num(h[1][0])} {num(h[1][1])}'
+        self.g = parent.g(0, 0)
+        self.path = self.g.path(d, stroke=C.LINE2, sw=1.8, cap='round', join='round')
+        self.path.tight = True
+        self.box = self.t = None
+        if text != '':
+            mx, my = rot(r * 2.2, 0)
+            w = tw(text, fs) + 8
+            self.box = self.g.rect(mx - w / 2, my - fs * 0.62, w, fs * 1.24, fill=C.PAPER, stroke='none', sw=0, rx=4)
+            self.t = self.g.mono(mx, my, text, fs=fs, fw=600)
+        self.style(style)
+
+    def at(self, t):
+        (a, b), (c, d), (e, f) = self.p, self.c, self.q
+        u = 1 - t
+        return u * u * a + 2 * u * t * c + t * t * e, u * u * b + 2 * u * t * d + t * t * f
+
+    def style(self, name):
+        color, sw = EDGES[name]
+        self.path.set(stroke=color, sw=sw)
+        if self.t:
+            self.t.set(fill=C.FAINT if name == 'dim' else C.INK3 if name in ('idle', 'ink') else color)
+        self.st = name
+        return self
+
+    def text(self, v):
+        self.t.set(text=v)
+        return self
+
+    def hide(self):
+        self.g.hide()
+        return self
+
+    def show(self, op=1):
+        self.g.show(op)
+        return self
+
+
+class Graph:
+    """圖：pos 是 {點: (x, y)}，edges 是 (a, b) 或 (a, b, 權重) 的清單。
+    g[v] 是點（用法與 Cell 相同），g.edge(a, b) 是邊；無向圖的 a、b 可以對調。
+    directed=True 畫箭頭，a 到 b 與 b 到 a 都存在時自動彎開；bend={(a, b): 彎曲程度} 另外指定。
+    同一對點之間有好幾條邊時自動彎開，第 k 條用 g.edge(a, b, k)；a 等於 b 是自環，bend 填 up、down、left、right 指定方向。
+    tag() 在點的旁邊加上文字，例如距離或編號。"""
+
+    def __init__(self, parent, pos, edges, directed=False, r=19, fs=17, style='plain', edge='idle', names=None, bend=None,
+                 wfs=15, head=9):
+        self.parent, self.pos, self.r, self.directed = parent, dict(pos), r, directed
+        pairs = {(e[0], e[1]) for e in edges}
+        self.edges, self.multi = {}, {}
+        same = [[f for f in edges if (f[0], f[1]) == (e[0], e[1]) or not directed and (f[1], f[0]) == (e[0], e[1])] for e in edges]
+        for e, group in zip(edges, same):
+            a, b = e[0], e[1]
+            k = (bend or {}).get((a, b), 26 if directed and (b, a) in pairs and a != b else 0)
+            lst = self.multi.setdefault((a, b) if directed or (b, a) not in self.multi else (b, a), [])
+            if len(group) > 1 and a != b:
+                k = ((k or 0) if directed and (b, a) in pairs else -32 * (len(group) - 1)) + 64 * len(lst)
+                k = k if directed or (a, b) in self.multi else -k
+            x = Edge(parent, pos[a], pos[b], r, directed, k, str(e[2]) if len(e) > 2 else '', edge, wfs, head)
+            self.edges.setdefault((a, b), x)
+            lst.append(x)
+        self.nodes = {v: parent.cell(x - r, y - r, 2 * r, 2 * r, (names or {}).get(v, v), style, fs, r) for v, (x, y) in pos.items()}
+
+    def __getitem__(self, v):
+        return self.nodes[v]
+
+    def __iter__(self):
+        return iter(self.nodes)
+
+    def edge(self, a, b, k=0):
+        if (a, b) not in self.multi and not self.directed:
+            a, b = b, a
+        return self.multi[a, b][k]
+
+    def tag(self, v, text='', side='up', fs=14, color=C.O, mono=True, d=13):
+        """點旁邊的文字，side 是 up、down、left、right。用 .set(text=…) 更新。"""
+        x, y = self.pos[v]
+        dx, dy, anchor = {'up': (0, -1, 'middle'), 'down': (0, 1, 'middle'), 'left': (-1, 0, 'end'), 'right': (1, 0, 'start')}[side]
+        return self.parent.label(x + dx * (self.r + 7), y + dy * (self.r + d), text, fs=fs, fill=color, anchor=anchor, fw=600, mono=mono)
+
+    def token(self, v, r=8, color=C.V):
+        """可以在點之間移動的標記，用 .move(*g.pos[v]) 移到點 v。"""
+        x, y = self.pos[v]
+        g = self.parent.g(x, y)
+        g.circle(0, 0, r, fill=color, stroke=C.WHITE, sw=2)
+        return g
+
+
+def path_points(d, tight=False):
+    """path 經過的點，用來估計範圍。曲線取控制點，tight=True 時改取曲線上的點。"""
     x = y = 0
     pts = []
     for cmd, args in re.findall(r'([MLHVQCAZmlhvqcaz])([^MLHVQCAZmlhvqcaz]*)', d):
@@ -359,6 +850,14 @@ def path_points(d):
                 y = oy + a[0]
             elif c == 'A':
                 x, y = ox + a[5], oy + a[6]
+            elif tight and size in (4, 6):
+                p = [(x, y)] + [(ox + a[j], oy + a[j + 1]) for j in range(0, size, 2)]
+                for t in (k / 12 for k in range(1, 12)):
+                    q = p
+                    while len(q) > 1:
+                        q = [tuple(u + (v - u) * t for u, v in zip(*ab)) for ab in zip(q, q[1:])]
+                    pts += q
+                x, y = p[-1]
             else:
                 pts += [(ox + a[j], oy + a[j + 1]) for j in range(0, size, 2)]
                 x, y = ox + a[-2], oy + a[-1]
@@ -418,7 +917,7 @@ class Scene(Node):
             elif n.tag == 'line':
                 pts = [(f('x1'), f('y1')), (f('x2'), f('y2'))]
             elif n.tag == 'path':
-                pts = path_points(a['d'])
+                pts = path_points(a['d'], n.tight)
             elif n.tag == 'text' and a.get('#'):
                 fs = f('font-size')
                 w = tw(a['#'], fs)
@@ -537,4 +1036,4 @@ def sub(v):
     return str(v).translate(SUB)
 
 
-__all__ = ['Scene', 'C', 'STYLES', 'Cell', 'Node', 'W', 'num', 'tw', 'sup', 'sub', 'log_bars', 'arrow_d', 'math']
+__all__ = ['Scene', 'C', 'STYLES', 'Cell', 'Node', 'Arr', 'Axis', 'Bar', 'Bars', 'Tray', 'Queue', 'Table', 'Edge', 'EDGES', 'Graph', 'W', 'num', 'tw', 'sup', 'sub', 'log_bars', 'arrow_d', 'math']
