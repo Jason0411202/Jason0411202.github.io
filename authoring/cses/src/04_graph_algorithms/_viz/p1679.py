@@ -138,7 +138,7 @@ def back():
     g['A'].style('soft')
     for k, c in enumerate(names):
         s.label(pos[c][0], 190, '起點' if k == 0 else f'退第 {k} 次', fs=15, fill=C.V if k == 0 else C.INK3, fw=600)
-    s.label((pos['B'][0] + pos['D'][0]) / 2, 74, '退第 4 次，回到 B', fs=16, fill=C.R, fw=700)
+    s.label((pos['B'][0] + pos['D'][0]) / 2, 74, 'B 是 D 的先修課程，退第 4 次由 D 回到 B', fs=16, fill=C.R, fw=700)
     s.arrow(40, 222, 490, 222, stroke=C.O, sw=2)
     s.label(265, 242, '每次退到其中一門先修課程，方向與箭頭相反', fs=15, fill=C.O, fw=600)
     return s
