@@ -79,6 +79,7 @@ def tw(s, fs):
 
 class Node:
     """一個 SVG 元素。以 set() 改屬性，Scene.step() 會記錄當下的狀態。"""
+    tight = False  # path 專用：估計範圍時取曲線上的點，不取控制點
 
     def __init__(self, scene, tag, attrs, text=None, cls=None):
         self.scene, self.tag, self.text, self.cls = scene, tag, text, cls
@@ -198,6 +199,10 @@ class Node:
 
     def tray(self, x, y, n, **kw):
         return Tray(self, x, y, n, **kw)
+
+    def queue(self, x, y, n, **kw):
+        """queue、priority_queue 或 stack 的內容，用法見 Queue。"""
+        return Queue(self, x, y, n, **kw)
 
     def table(self, x, y, values, **kw):
         return Table(self, x, y, values, **kw)
@@ -646,6 +651,49 @@ class Table:
         return f
 
 
+class Queue:
+    """queue、priority_queue 或 stack 的內容：push() 放入、pop() 取出，其餘的自動補位。
+    key 不為 None 時依 key 由小到大排列，用來表示 priority_queue；q[k] 是第 k 格，q.values() 是目前的內容。
+    取出最前面的一筆用 pop()，取出最後放入的一筆（stack）用 pop(-1)。"""
+
+    def __init__(self, parent, x, y, n, w=44, h=36, gap=6, title='', key=None, style='soft', fs=16, rx=6, **kw):
+        self.parent, self.n, self.key, self.style, self.fs, self.rx = parent, n, key, style, fs, rx
+        self.tray = parent.tray(x, y, n, w=w, h=h, gap=gap, title=title, **kw)
+        self.items = []
+
+    def __len__(self):
+        return len(self.items)
+
+    def __getitem__(self, k):
+        return self.items[k][1]
+
+    def values(self):
+        return [v for v, _ in self.items]
+
+    def _place(self):
+        for k, (_, c) in enumerate(self.items):
+            c.move(*self.tray.slot(k))
+
+    def push(self, v, text=None, style=None):
+        """放入 v，畫面上顯示 text。回傳新的格子。"""
+        k = len(self.items)
+        if self.key is not None:
+            k = sum(self.key(u) <= self.key(v) for u in self.values())
+        if len(self.items) == self.n:
+            raise ValueError('空位不足')
+        c = self.parent.cell(*self.tray.slot(k), self.tray.w, self.tray.h, v if text is None else text, style or self.style, self.fs, self.rx)
+        self.items.insert(k, (v, c))
+        self._place()
+        return c
+
+    def pop(self, k=0):
+        """取出第 k 筆並讓格子消失，回傳它的值。"""
+        v, c = self.items.pop(k)
+        c.hide()
+        self._place()
+        return v
+
+
 # 邊的樣式：顏色、粗細
 EDGES = {'idle': (C.LINE2, 1.8), 'dim': (C.PAPER3, 1.6), 'ink': (C.INK3, 2), 'on': (C.V, 3.2), 'ok': (C.G, 3.2), 'bad': (C.R, 3.2),
          'warm': (C.O, 3.2), 'teal': (C.T, 3.2)}
@@ -656,6 +704,8 @@ class Edge:
 
     def __init__(self, parent, p, q, r, directed, bend, text, style, fs, head):
         (x1, y1), (x2, y2) = p, q
+        if p == q:
+            return self._loop(parent, x1, y1, r, directed, bend or 'up', text, style, fs, head)
         L = math.hypot(x2 - x1, y2 - y1) or 1
         nx, ny = (y2 - y1) / L, -(x2 - x1) / L
         cx, cy = (x1 + x2) / 2 + nx * bend, (y1 + y2) / 2 + ny * bend
@@ -673,9 +723,35 @@ class Edge:
             d += f' M{num(h[0][0])} {num(h[0][1])} L{num(ex)} {num(ey)} L{num(h[1][0])} {num(h[1][1])}'
         self.g = parent.g(0, 0)
         self.path = self.g.path(d, stroke=C.LINE2, sw=1.8, cap='round', join='round')
+        self.path.tight = True
         self.box = self.t = None
         if text != '':
             mx, my = self.at(0.5)
+            w = tw(text, fs) + 8
+            self.box = self.g.rect(mx - w / 2, my - fs * 0.62, w, fs * 1.24, fill=C.PAPER, stroke='none', sw=0, rx=4)
+            self.t = self.g.mono(mx, my, text, fs=fs, fw=600)
+        self.style(style)
+
+    def _loop(self, parent, x, y, r, directed, side, text, style, fs, head):
+        """自環：從點出發再回到自己，side 是環所在的方向。"""
+        ux, uy = {'up': (0, -1), 'down': (0, 1), 'left': (-1, 0), 'right': (1, 0)}[side]
+        vx, vy = -uy, ux
+        rot = lambda a, b: (x + ux * a + vx * b, y + uy * a + vy * b)
+        self.p, self.q = rot(r * 0.8, -r * 0.6), rot(r * 0.8 + 2, r * 0.6 + 2)
+        c1, c2 = rot(r * 2.7, -r * 1.3), rot(r * 2.7, r * 1.3)
+        self.c = rot(r * 3, 0)
+        d = f'M{num(self.p[0])} {num(self.p[1])} C{num(c1[0])} {num(c1[1])} {num(c2[0])} {num(c2[1])} {num(self.q[0])} {num(self.q[1])}'
+        if directed:
+            ang = math.atan2(self.q[1] - c2[1], self.q[0] - c2[0])
+            ex, ey = self.q
+            h = [(ex - head * math.cos(ang + t), ey - head * math.sin(ang + t)) for t in (0.45, -0.45)]
+            d += f' M{num(h[0][0])} {num(h[0][1])} L{num(ex)} {num(ey)} L{num(h[1][0])} {num(h[1][1])}'
+        self.g = parent.g(0, 0)
+        self.path = self.g.path(d, stroke=C.LINE2, sw=1.8, cap='round', join='round')
+        self.path.tight = True
+        self.box = self.t = None
+        if text != '':
+            mx, my = rot(r * 2.2, 0)
             w = tw(text, fs) + 8
             self.box = self.g.rect(mx - w / 2, my - fs * 0.62, w, fs * 1.24, fill=C.PAPER, stroke='none', sw=0, rx=4)
             self.t = self.g.mono(mx, my, text, fs=fs, fw=600)
@@ -711,17 +787,25 @@ class Graph:
     """圖：pos 是 {點: (x, y)}，edges 是 (a, b) 或 (a, b, 權重) 的清單。
     g[v] 是點（用法與 Cell 相同），g.edge(a, b) 是邊；無向圖的 a、b 可以對調。
     directed=True 畫箭頭，a 到 b 與 b 到 a 都存在時自動彎開；bend={(a, b): 彎曲程度} 另外指定。
+    同一對點之間有好幾條邊時自動彎開，第 k 條用 g.edge(a, b, k)；a 等於 b 是自環，bend 填 up、down、left、right 指定方向。
     tag() 在點的旁邊加上文字，例如距離或編號。"""
 
     def __init__(self, parent, pos, edges, directed=False, r=19, fs=17, style='plain', edge='idle', names=None, bend=None,
                  wfs=15, head=9):
         self.parent, self.pos, self.r, self.directed = parent, dict(pos), r, directed
         pairs = {(e[0], e[1]) for e in edges}
-        self.edges = {}
-        for e in edges:
+        self.edges, self.multi = {}, {}
+        same = [[f for f in edges if (f[0], f[1]) == (e[0], e[1]) or not directed and (f[1], f[0]) == (e[0], e[1])] for e in edges]
+        for e, group in zip(edges, same):
             a, b = e[0], e[1]
             k = (bend or {}).get((a, b), 26 if directed and (b, a) in pairs and a != b else 0)
-            self.edges[a, b] = Edge(parent, pos[a], pos[b], r, directed, k, str(e[2]) if len(e) > 2 else '', edge, wfs, head)
+            lst = self.multi.setdefault((a, b) if directed or (b, a) not in self.multi else (b, a), [])
+            if len(group) > 1 and a != b:
+                k = ((k or 0) if directed and (b, a) in pairs else -32 * (len(group) - 1)) + 64 * len(lst)
+                k = k if directed or (a, b) in self.multi else -k
+            x = Edge(parent, pos[a], pos[b], r, directed, k, str(e[2]) if len(e) > 2 else '', edge, wfs, head)
+            self.edges.setdefault((a, b), x)
+            lst.append(x)
         self.nodes = {v: parent.cell(x - r, y - r, 2 * r, 2 * r, (names or {}).get(v, v), style, fs, r) for v, (x, y) in pos.items()}
 
     def __getitem__(self, v):
@@ -730,10 +814,10 @@ class Graph:
     def __iter__(self):
         return iter(self.nodes)
 
-    def edge(self, a, b):
-        if (a, b) in self.edges or self.directed:
-            return self.edges[a, b]
-        return self.edges[b, a]
+    def edge(self, a, b, k=0):
+        if (a, b) not in self.multi and not self.directed:
+            a, b = b, a
+        return self.multi[a, b][k]
 
     def tag(self, v, text='', side='up', fs=14, color=C.O, mono=True, d=13):
         """點旁邊的文字，side 是 up、down、left、right。用 .set(text=…) 更新。"""
@@ -742,15 +826,15 @@ class Graph:
         return self.parent.label(x + dx * (self.r + 7), y + dy * (self.r + d), text, fs=fs, fill=color, anchor=anchor, fw=600, mono=mono)
 
     def token(self, v, r=8, color=C.V):
-        """可以在點之間移動的標記，用 walk() 沿著邊移動。"""
+        """可以在點之間移動的標記，用 .move(*g.pos[v]) 移到點 v。"""
         x, y = self.pos[v]
         g = self.parent.g(x, y)
         g.circle(0, 0, r, fill=color, stroke=C.WHITE, sw=2)
         return g
 
 
-def path_points(d):
-    """path 經過的點（曲線取控制點，足夠用來估計範圍）。"""
+def path_points(d, tight=False):
+    """path 經過的點，用來估計範圍。曲線取控制點，tight=True 時改取曲線上的點。"""
     x = y = 0
     pts = []
     for cmd, args in re.findall(r'([MLHVQCAZmlhvqcaz])([^MLHVQCAZmlhvqcaz]*)', d):
@@ -766,6 +850,14 @@ def path_points(d):
                 y = oy + a[0]
             elif c == 'A':
                 x, y = ox + a[5], oy + a[6]
+            elif tight and size in (4, 6):
+                p = [(x, y)] + [(ox + a[j], oy + a[j + 1]) for j in range(0, size, 2)]
+                for t in (k / 12 for k in range(1, 12)):
+                    q = p
+                    while len(q) > 1:
+                        q = [tuple(u + (v - u) * t for u, v in zip(*ab)) for ab in zip(q, q[1:])]
+                    pts += q
+                x, y = p[-1]
             else:
                 pts += [(ox + a[j], oy + a[j + 1]) for j in range(0, size, 2)]
                 x, y = ox + a[-2], oy + a[-1]
@@ -825,7 +917,7 @@ class Scene(Node):
             elif n.tag == 'line':
                 pts = [(f('x1'), f('y1')), (f('x2'), f('y2'))]
             elif n.tag == 'path':
-                pts = path_points(a['d'])
+                pts = path_points(a['d'], n.tight)
             elif n.tag == 'text' and a.get('#'):
                 fs = f('font-size')
                 w = tw(a['#'], fs)
@@ -944,4 +1036,4 @@ def sub(v):
     return str(v).translate(SUB)
 
 
-__all__ = ['Scene', 'C', 'STYLES', 'Cell', 'Node', 'Arr', 'Axis', 'Bar', 'Bars', 'Tray', 'Table', 'Edge', 'EDGES', 'Graph', 'W', 'num', 'tw', 'sup', 'sub', 'log_bars', 'arrow_d', 'math']
+__all__ = ['Scene', 'C', 'STYLES', 'Cell', 'Node', 'Arr', 'Axis', 'Bar', 'Bars', 'Tray', 'Queue', 'Table', 'Edge', 'EDGES', 'Graph', 'W', 'num', 'tw', 'sup', 'sub', 'log_bars', 'arrow_d', 'math']
