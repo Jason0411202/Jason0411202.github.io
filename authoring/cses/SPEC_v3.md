@@ -67,6 +67,18 @@ playwright install --with-deps chromium
 ### 產生方式
 
 - 每題一個 `src/<章>/_viz/p<題號>.py`，每個函式回傳一個 `Scene`，函式名稱就是圖名的後半（`p1743.py` 的 `run()` → `1743-run`）。API 見 `tools/viz.py` 開頭與各方法的說明，範例直接看第 01 章的 24 個檔案。
+- 常用的整組畫法已經是 `Scene` 的方法，先找有沒有現成的，再自己畫：
+
+| 方法 | 畫什麼 | 範例 |
+|---|---|---|
+| `arr` | 一列陣列與索引，可加指標、圈出一段 | 1640、1660、2216 |
+| `bars`、`axis` | 柱狀圖與水平門檻線、數線與刻度 | 1074、1645；1619、1630 |
+| `tray` | 堆疊或一列容器 | 1644、1645 |
+| `table` | DP 表格、網格、矩陣，可用箭頭連接格子 | 1158、1639；1193；1723 |
+| `graph` | 節點與邊，有向或無向，可標權重 | 1671、1694 |
+| `queue` | queue、stack 或 priority_queue 的內容 | 1671 |
+| `legend` | 一列圖例 | 1641 |
+
 - `python tools/make_viz.py <NN> [題號…] --sheet <資料夾>`：產生 `_svg/`、`_anim/`，並把每一步並排成一張 PNG。**每次改圖都要用 Read 打開檢查**：重疊、裁切、文字是否看得清楚、說明與畫面是否一致。
 - 播放器是 repo 的 `lessons/cses/cses_player.js`，樣式在 `cses.css` 的「圖解與逐步動畫」。有動畫的頁面由 build.py 自動引入；複習中心由 `review/js/content.js` 載入。
 - 含有新版圖解的解題思路，build.py 會加上 `cses-visual`，新樣式只寫在這個 class 底下，不影響還沒改寫的章節。這個區塊關閉了字型連字，否則 `n /= 5` 會被畫得像「n ≠ 5」。改了 `cses.css` 就跑 `python tools/css_cmp.py <資料夾> 02 03 …`，確認其他章節的外觀不變。
