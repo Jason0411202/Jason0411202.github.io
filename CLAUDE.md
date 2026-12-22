@@ -142,6 +142,7 @@
 - **修改小節內文時，一併檢查同一個 `<section>` 裡的回想題**是否仍然成立、答案是否仍在該節內文中。
 - **已上線的 `<section id="…">` 不要改名**，CSES 題目的 `id="p<題號>"` 也是：讀者的複習紀錄存在瀏覽器裡，靠 id 對應原文。檔名的編號可以改，其餘部分不行（`system_design_02_metrics.html` 的 `metrics` 是 id 的一部分）。部署記錄會列出消失或改名的小節。
 - 沒有可回想內容的小節（課程地圖、來源標示、設定快照、系列總結）在 `<section>` 加上 `data-no-review`。
+- CSES 解題思路的逐步動畫是 `<cses-anim>`，播放器 `lessons/cses/cses_player.js` 由課程頁引入。原文的 `<script>` 不會帶進複習中心，改由 `review/js/content.js` 在遇到動畫時載入；日後新增需要腳本的元件，兩邊都要處理。
 - 回想題目前只有系統設計系列有。題目要讓讀者重建推理或做判斷，不考課文的結構與範例的數字，也不可洩漏答案。
 - 推送到 `main` 後由 `.github/workflows/deploy.yml` 測試並部署；失敗時網站維持前一版。
 - 本機預覽用 `npm run dev`；修改 `review/js/` 或 `scripts/` 後執行 `npm test`。

@@ -148,6 +148,132 @@
 .cses-fold .cses-ideas2 .code-block { margin: 0.6rem 0 1rem; }
 .cses-ideas2 .cses-figure { margin: 0.4rem 0 1rem; }
 
+/* ─────────── 圖解與逐步動畫（cses_player.js） ───────────
+ * 含有新版圖解的解題思路由產生器加上 cses-visual，其餘章節不受這一段影響。
+ * 圖裡的程式變數、數字用等寬字，中文說明用內文字型。
+ * 沒有 JavaScript 時，動畫顯示第一個畫面，說明以清單全部列出。 */
+.cv text { font-family: var(--mono), var(--sans); }
+.cv text.s { font-family: var(--sans); }
+/* --w 是畫布寬度，由產生器寫在 <svg> 上；限制放大倍率，讓每張圖的文字大小一致 */
+svg.cv { display: block; width: 100%; max-width: calc(var(--w) * 1.12px); height: auto; margin: 0 auto; }
+/* 等寬字型沒有中文字，補上內文字型，避免圖說與表頭的中文落到系統的點陣字型 */
+.cses-visual { --mono: 'JetBrains Mono', 'Noto Sans TC', monospace; }
+/* 顯示的字元要與鍵盤輸入的一致：字型的連字會把 /= 畫得像不等號，容易誤讀 */
+.cses-visual code, .cses-visual svg.cv { font-variant-ligatures: none; }
+.cses-visual .diagram-caption { font-family: var(--sans); font-size: 13px; line-height: 1.75; letter-spacing: 0; }
+cses-anim {
+  display: block;
+  background: var(--white);
+  border: 1px solid var(--ecc-mid);
+  border-radius: 12px;
+  margin: 0.8rem 0 1.2rem;
+  box-shadow: var(--shadow);
+  overflow: hidden;
+}
+.anim-title {
+  display: flex;
+  align-items: baseline;
+  gap: 0.6rem;
+  padding: 0.55rem 1rem;
+  background: var(--ecc-light);
+  font-size: 13.5px;
+  line-height: 1.6;
+  color: var(--ink2);
+}
+.anim-title b {
+  flex-shrink: 0;
+  font-size: 11.5px;
+  font-weight: 500;
+  padding: 1px 9px;
+  border-radius: 999px;
+  background: var(--ecc);
+  color: var(--white);
+}
+.anim-stage { padding: 0.9rem 1rem 0.2rem; overflow-x: auto; }
+.lesson-article ol.anim-caps {
+  margin: 0.4rem 1rem 0;
+  padding: 0.7rem 1rem;
+  background: var(--paper2);
+  border-radius: 8px;
+  color: var(--ink);
+  font-size: 14.5px;
+  line-height: 1.75;
+}
+/* 所有說明疊在同一格，高度固定為最長的一則，換步時版面不會跳動 */
+cses-anim:defined ol.anim-caps { display: grid; list-style: none; }
+cses-anim:defined .anim-caps > li { grid-area: 1 / 1; margin: 0; visibility: hidden; }
+cses-anim:defined .anim-caps > li.on { visibility: visible; }
+cses-anim:not(:defined) ol.anim-caps { padding-left: 2.2rem; margin-bottom: 1rem; }
+.anim-bar {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.7rem 1rem 0.9rem;
+}
+.anim-btn {
+  font-family: var(--sans);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.4;
+  white-space: nowrap;
+  padding: 6px 12px;
+  border-radius: 8px;
+  border: 1px solid var(--border2);
+  background: var(--white);
+  color: var(--ink2);
+  cursor: pointer;
+  transition: background 0.15s, border-color 0.15s, color 0.15s;
+}
+.anim-btn:hover:not(:disabled) { border-color: var(--ecc); color: var(--ecc); }
+.anim-btn:disabled { opacity: 0.4; cursor: default; }
+.anim-next { background: var(--ecc); border-color: var(--ecc); color: var(--white); }
+.anim-next:hover:not(:disabled) { background: #6d28d9; color: var(--white); }
+.anim-speed { font-family: var(--mono); min-width: 50px; padding: 6px 8px; }
+.anim-count {
+  font-family: var(--mono);
+  font-size: 12px;
+  color: var(--muted);
+  white-space: nowrap;
+  min-width: 52px;
+  text-align: center;
+}
+.anim-range {
+  flex: 1;
+  min-width: 60px;
+  height: 18px;
+  margin: 0 0.3rem;
+  background: none;
+  cursor: pointer;
+  -webkit-appearance: none;
+  appearance: none;
+}
+.anim-range::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 2px;
+  background: linear-gradient(var(--ecc), var(--ecc)) 0 / var(--p, 0%) 100% no-repeat, var(--paper3);
+}
+.anim-range::-moz-range-track { height: 4px; border-radius: 2px; background: var(--paper3); }
+.anim-range::-moz-range-progress { height: 4px; border-radius: 2px; background: var(--ecc); }
+.anim-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 14px;
+  height: 14px;
+  margin-top: -5px;
+  border-radius: 50%;
+  background: var(--ecc);
+  border: 2px solid var(--white);
+  box-shadow: 0 0 0 1px var(--ecc);
+}
+.anim-range::-moz-range-thumb {
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: var(--ecc);
+  border: 2px solid var(--white);
+  box-shadow: 0 0 0 1px var(--ecc);
+}
+.anim-btn:focus-visible, .anim-range:focus-visible { outline: 2px solid var(--ecc); outline-offset: 2px; }
+
 /* ─────────── 技巧總覽與模板速查 ─────────── */
 .cses-tech {
   margin: 1.6rem 0 2.6rem;
@@ -227,4 +353,24 @@
 @media (max-width: 720px) {
   .cses-samples { grid-template-columns: 1fr; }
   .cses-link { margin-left: 0; }
+  .cses-fold .cses-visual { padding-left: 0.8rem; padding-right: 0.8rem; }
+  /* 窄螢幕先完整顯示整張圖；點圖放大成原尺寸，在框內左右捲動，再點一次縮回 */
+  .cses-visual::before {
+    content: '點圖可以放大，再點一次縮回。';
+    display: block;
+    margin-bottom: 0.5rem;
+    font-size: 12.5px;
+    color: var(--muted);
+  }
+  .cses-visual .diagram:has(> svg.cv), cses-anim { margin-left: -0.5rem; margin-right: -0.5rem; }
+  .cses-visual .diagram:has(> svg.cv) { padding: 0.8rem 0.3rem; cursor: zoom-in; }
+  .anim-stage { padding-left: 0.3rem; padding-right: 0.3rem; cursor: zoom-in; }
+  .cses-visual .diagram.cv-zoom, .anim-stage.cv-zoom { overflow-x: auto; cursor: zoom-out; }
+  .cv-zoom > svg.cv { min-width: calc(var(--w) * 1px); }
+  .cses-visual .diagram-caption { position: sticky; left: 0; }
+  .anim-bar { flex-wrap: wrap; }
+  .anim-btn { flex: 1; padding: 8px 6px; }
+  .anim-range { order: 1; flex: 1 1 40%; }
+  .anim-count { order: 2; }
+  .anim-speed { order: 3; flex: 0 0 50px; }
 }

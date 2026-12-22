@@ -13,6 +13,7 @@ const COPY_RESET_MS = 1500;
 const SAFE_PROTOCOLS = new Set(['http:', 'https:', 'mailto:']);
 const FONT_HOSTS = new Set(['fonts.googleapis.com', 'fonts.gstatic.com']);
 const SHARED_CSS = new URL('lessons/_shared.css', SITE_ROOT).href;
+const PLAYER_JS = new URL('lessons/cses/cses_player.js', SITE_ROOT).href;
 
 /* ─────────── 課程頁文件快取 ─────────── */
 
@@ -135,6 +136,21 @@ export async function activateStyles(urls = []) {
     pending.push(entry.ready);
   }
   await Promise.all(pending);
+}
+
+/* ─────────── 圖解動畫 ─────────── */
+
+/**
+ * `<cses-anim>` 的播放器：第一次遇到動畫時才載入，之後插入的動畫由瀏覽器自動接手。
+ * 載入失敗時動畫顯示第一個畫面與全部說明，下一張有動畫的卡片會再試一次。
+ */
+function loadPlayer() {
+  if (customElements.get('cses-anim') || document.querySelector('script[data-rv-player]')) return;
+  const script = document.createElement('script');
+  script.dataset.rvPlayer = '';
+  script.addEventListener('error', () => script.remove(), { once: true });
+  script.src = PLAYER_JS;
+  document.head.append(script);
 }
 
 /* ─────────── 內容整理 ─────────── */
@@ -302,6 +318,7 @@ export async function loadUnitContent(unit, { hideTags = getSettings().hide_tags
   element.className = 'lesson-article rv-lesson';
   element.append(document.importNode(section, true));
   bindInteractions(element);
+  if (element.querySelector('cses-anim')) loadPlayer();
 
   const [ideas = null, code = null] = element.querySelectorAll('details.cses-fold');
   return { element, questions, folds: { ideas, code }, styles };
