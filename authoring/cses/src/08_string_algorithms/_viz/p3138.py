@@ -151,7 +151,7 @@ def record():
     assert low == [4, 5, 6]
     for e in range(n):
         row[e].style('bad' if e in low else 'pale')
-    s.step('其餘中心的最長迴文只有 1 個字元，不影響結果。紅色的三格仍然太小：結尾在 4 的 bb、在 5 的 abba、在 6 的 babbab，都包在 ababbaba 裡面。')
+    s.step('其餘中心的最長迴文最多只有 1 個字元，不影響結果。紅色的三格仍然太小：結尾在 4 的 bb、在 5 的 abba、在 6 的 babbab，都包在 ababbaba 裡面。')
     return s
 
 
@@ -161,7 +161,7 @@ def spread():
     n = len(TEXT)
     s = Scene('由右往左令 ans[e] 與 ans[e + 1] - 2 取較大值，位置 6、5、4 由 3、1、1 變成 6、4、2，得到 1 1 3 3 2 4 6 8 5 5 2')
     size, gap, x = 44, 6, 56
-    s.legend(x, 6, [('teal', '結尾在 e + 1 的最長迴文'), ('warm', '去掉頭尾之後比較長，更新'), ('dim', '沒有比較長')], gap=18)
+    s.legend(x, 6, [('teal', '結尾在 e + 1 的最長迴文'), ('warm', '去掉頭尾之後比較長，更新'), ('dim', '去掉的頭尾，或沒有比較長')], gap=18)
     sy = 92
     arr = s.arr(x, sy, list(TEXT), first=0, size=size, gap=gap, name='s', fs=19)
     ry = arr.low + 8

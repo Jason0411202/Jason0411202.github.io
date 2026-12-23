@@ -174,7 +174,7 @@ def run():
         if pos['i'] == pos['j']:
             pos['j'] += 1
             look()
-            s.step(f'`i` 與 `j` 都是 {pos["i"]}，兩列完全相同，比較沒有意義。兩個候選起點必須不同，所以把 `j` 加一，變成 {pos["j"]}。')
+            s.step(f'上一步的 `i` 與 `j` 都是 {pos["i"]}，兩列完全相同，比較沒有意義。兩個候選起點必須不同，所以把 `j` 加一，變成 {pos["j"]}。')
     assert (pos['i'], pos['j']) == end[:2] and pos['j'] >= n
     left = [q for q in range(n) if q not in out]
     assert left == [min(pos.values())] and t[left[0]:left[0] + n] == OUT
