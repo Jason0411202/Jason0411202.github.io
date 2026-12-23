@@ -191,6 +191,10 @@ class Node:
     def arr(self, x, y, values, **kw):
         return Arr(self, x, y, values, **kw)
 
+    def ops(self, x, y, items, **kw):
+        """右側的操作清單與輸出，用法見 Ops。"""
+        return Ops(self, x, y, items, **kw)
+
     def axis(self, x0, x1, y, lo, hi, **kw):
         return Axis(self, x0, x1, y, lo, hi, **kw)
 
@@ -459,6 +463,84 @@ class Arr:
     def brace(self, l, r, text='', down=True, dy=0, **kw):
         a, b = self._span(l, r, 0)
         return self.parent.brace(a, b, self.low + dy if down else self.y - 6 - dy, text, down, **kw)
+
+    def arc(self, i, j, style='on', **kw):
+        """連接第 i 格與第 j 格的弧線，用法見 Arc。"""
+        return Arc(self, i, j, style, **kw)
+
+
+class Arc:
+    """陣列上方（up=False 時在下方）連接兩格的弧線，樣式同圖的邊。head 大於 0 時是由第 i 格指向第 j 格的箭頭。
+    h 是弧頂的高度，預設隨距離變高；text 寫在弧頂。at(i, j) 移動，style() 換色，text() 換字。"""
+
+    def __init__(self, arr, i, j, style='on', up=True, head=0, h=None, text='', fs=14, dy=0, sw=None, dash=None):
+        self.arr, self.up, self.head, self.h, self.dy, self.sw = arr, up, head, h, dy, sw
+        self.p = arr.parent.path('M0 0', cap='round', join='round', dash=dash, op=1)
+        self.t = arr.parent.mono(0, 0, text, fs=fs, fw=700, op=1, stroke=C.PAPER, sw=5, join='round', paint_order='stroke')
+        self.at(i, j)
+        self.style(style)
+
+    def at(self, i, j):
+        a, d = self.arr, 1 if j > i else -1
+        x1, x2 = a.cx(i) + 5 * d, a.cx(j) - 5 * d
+        k = self.h or 14 + abs(x2 - x1) * 0.2
+        y = a.y - 7 - self.dy if self.up else a.low + self.dy
+        up = 1 if self.up else -1
+        self.p.set(d=arrow_d(x1, y, x2, y, 2 * k * d * up, self.head))
+        self.t.set(x=(x1 + x2) / 2, y=y - up * (k + 11))
+        return self
+
+    def style(self, name):
+        color, sw = EDGES[name]
+        self.p.set(stroke=color, sw=self.sw or min(sw, 2.4))
+        self.t.set(fill=color if name not in ('idle', 'dim') else C.MUTED)
+        self.st = name
+        return self
+
+    def text(self, v):
+        self.t.set(text=v)
+        return self
+
+    def hide(self):
+        self.p.hide()
+        self.t.hide()
+        return self
+
+    def show(self, op=1):
+        self.p.show(op)
+        self.t.show(op)
+        return self
+
+
+class Ops:
+    """操作清單：每筆操作一格，右邊是輸出。ops[k] 是第 k 筆（從 0 開始）的格子。
+    now(k) 把第 k 筆標成目前的操作，更早的標成已處理；out(k, 文字) 寫出那一筆的輸出。"""
+
+    def __init__(self, parent, x, y, items, w=None, h=30, gap=8, fs=15, heads=('操作', '輸出'), style='ok'):
+        self.w = w or max(tw(str(v), fs) for v in items) + 24
+        self.x, self.y, self.right, self.color = x, y, x + self.w + 14, STYLES[style][1]
+        if heads[0]:
+            parent.label(x + self.w / 2, y - 15, heads[0], fs=13, fill=C.MUTED)
+        if heads[1]:
+            parent.label(self.right, y - 15, heads[1], fs=13, fill=C.MUTED, anchor='start')
+        self.cells = [parent.cell(x, y + k * (h + gap), self.w, h, v, 'dim', fs) for k, v in enumerate(items)]
+        self.outs = [parent.mono(self.right, c.cy, '', fs=fs + 2, fw=700, anchor='start', fill=self.color) for c in self.cells]
+        self.low = y + len(items) * (h + gap) - gap
+
+    def __getitem__(self, k):
+        return self.cells[k]
+
+    def __len__(self):
+        return len(self.cells)
+
+    def now(self, k):
+        for i, c in enumerate(self.cells):
+            c.style('on' if i == k else 'pale' if i < k else 'dim')
+        return self
+
+    def out(self, k, text, color=None):
+        self.outs[k].set(text=text, fill=color or self.color)
+        return self
 
 
 class Axis:
@@ -1641,5 +1723,5 @@ def sub(v):
     return str(v).translate(SUB)
 
 
-__all__ = ['Scene', 'C', 'STYLES', 'Cell', 'Node', 'Arr', 'Axis', 'Bar', 'Bars', 'Tray', 'Queue', 'Table', 'Edge', 'EDGES', 'Graph', 'W', 'num', 'tw', 'sup', 'sub', 'log_bars', 'arrow_d', 'rooted', 'tree_pos',
+__all__ = ['Scene', 'C', 'STYLES', 'Cell', 'Node', 'Arr', 'Arc', 'Ops', 'Axis', 'Bar', 'Bars', 'Tray', 'Queue', 'Table', 'Edge', 'EDGES', 'Graph', 'W', 'num', 'tw', 'sup', 'sub', 'log_bars', 'arrow_d', 'rooted', 'tree_pos',
            'Block', 'SegTree', 'Fenwick', 'Trie', 'Strings', 'DARK', 'math']
