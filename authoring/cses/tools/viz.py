@@ -1262,8 +1262,8 @@ class Seg:
 class Poly:
     """平面上的多邊形。op 是填色的不透明度，重疊的部分因此看得出來。"""
 
-    def __init__(self, plane, pts, style, op, dash, sw):
-        self.plane, self.sw = plane, sw
+    def __init__(self, plane, pts, style, op, dash, sw, edge):
+        self.plane, self.sw, self.edge = plane, sw, edge
         self.p = plane.fills.path('M0 0', join='round', dash=dash, fill_opacity=op)
         self.at(pts)
         self.style(style)
@@ -1276,7 +1276,45 @@ class Poly:
 
     def style(self, name):
         fill, stroke, _, sw = STYLES[name]
-        self.p.set(fill=fill, stroke=stroke, sw=self.sw if self.sw is not None else sw)
+        self.p.set(fill=fill, stroke=stroke if self.edge else 'none', sw=self.sw if self.sw is not None else sw)
+        self.st = name
+        return self
+
+    def hide(self):
+        self.p.hide()
+        return self
+
+    def show(self, op=1):
+        self.p.show(op)
+        return self
+
+
+class Turn:
+    """以 c 為中心，由 a 的方向轉到 b 的方向的弧形箭頭，走較小的一側。r 是畫布上的半徑。"""
+
+    def __init__(self, plane, c, a, b, r, style):
+        self.plane, self.r = plane, r
+        self.p = plane.lines.path('M0 0', cap='round', join='round')
+        self.at(c, a, b)
+        self.style(style)
+
+    def at(self, c, a, b):
+        (cx, cy), (ax, ay), (bx, by) = (self.plane.at(*q) for q in (c, a, b))
+        t0, t1 = math.atan2(ay - cy, ax - cx), math.atan2(by - cy, bx - cx)
+        d = (t1 - t0 + math.pi) % (2 * math.pi) - math.pi
+        gap = 4 / self.r if abs(d) > 12 / self.r else 0  # 兩端離方向線一點距離，箭頭才看得清楚
+        t0, d = t0 + math.copysign(gap, d), d - 2 * math.copysign(gap, d)
+        q = [(cx + self.r * math.cos(t0 + d * k / 16), cy + self.r * math.sin(t0 + d * k / 16)) for k in range(17)]
+        ang = t0 + d + math.copysign(math.pi / 2 - min(4 / self.r, 0.3), d)
+        (x, y), head = q[-1], min(8, abs(d) * self.r * 0.6)
+        h = [(x - head * math.cos(ang + t), y - head * math.sin(ang + t)) for t in (0.5, -0.5)]
+        self.p.set(d='M' + ' L'.join(f'{num(u)} {num(v)}' for u, v in q)
+                     + f' M{num(h[0][0])} {num(h[0][1])} L{num(x)} {num(y)} L{num(h[1][0])} {num(h[1][1])}')
+        return self
+
+    def style(self, name):
+        color, sw = EDGES[name]
+        self.p.set(stroke=color, sw=min(sw, 2.6))
         self.st = name
         return self
 
@@ -1298,14 +1336,16 @@ class Plane:
         p.dot((2, 3), 'A', side='ne')      點與標籤；.at((4, 1)) 移動、.style('on') 換色、.text('B') 換標籤
         p.seg((1, 1), (5, 3), 'ink')       線段，樣式同圖的邊；.at(a, b) 移動；p.vec(…) 是有箭頭的向量
         p.line((1, 1), (5, 3), 'dim')      通過兩點的直線，延伸到邊界；p.line(k=-2, b=10) 是 y = -2x + 10
-        p.poly([(1, 1), (4, 2), (3, 5)])   多邊形；.at([…]) 變形（頂點數要相同）、.style(name)
+        p.poly([(1, 1), (4, 2), (3, 5)])   多邊形；.at([…]) 變形（頂點數要相同）、.style(name)；edge=False 不畫外框
+        p.turn((0, 0), (4, 2), (3, 5))     以第一點為中心，由第二點的方向轉到第三點的弧形箭頭；.at(c, a, b) 移動
         p.rect(1, 3, 4, 5, 'soft', '文字')  矩形，回傳 Cell
         p.vline(3)、p.hline(2)             貫穿繪圖區的掃描線；.at(5) 移動
         p.label((2, 3), '文字', side='n')  說明文字
 
-    step 是格線的間隔，ticks 是要標刻度的間隔（0 代表不標），axes=False 不畫座標軸。"""
+    step 是格線的間隔，ticks 是要標刻度的間隔（0 代表不標），axes=False 不畫座標軸。
+    origin='O' 時，左下角的兩個 0 換成這個名稱（用在 x0 = y0 = 0 的圖）。"""
 
-    def __init__(self, parent, x, y, x0, x1, y0, y1, unit=40, uy=None, step=1, ticks=1, axes=True, names=('x', 'y'), fs=12):
+    def __init__(self, parent, x, y, x0, x1, y0, y1, unit=40, uy=None, step=1, ticks=1, axes=True, names=('x', 'y'), fs=12, origin=''):
         self.parent, self.x, self.y, self.ux, self.uy = parent, x, y, unit, uy or unit
         self.x0, self.x1, self.y0, self.y1 = x0, x1, y0, y1
         self.w, self.h = (x1 - x0) * self.ux, (y1 - y0) * self.uy
@@ -1324,9 +1364,13 @@ class Plane:
                 g.mono(self.at(ox, 0)[0], y - 17, names[1], fs=fs + 1, fill=C.MUTED)
         if ticks:
             for v in range(math.ceil(x0), math.floor(x1) + 1, ticks):
-                g.mono(self.at(v, 0)[0], y + self.h + 13, v, fs=fs, fill=C.MUTED)
+                if v or not origin:
+                    g.mono(self.at(v, 0)[0], y + self.h + 13, v, fs=fs, fill=C.MUTED)
             for v in range(math.ceil(y0), math.floor(y1) + 1, ticks):
-                g.mono(x - 9, self.at(0, v)[1], v, fs=fs, fill=C.MUTED, anchor='end')
+                if v or not origin:
+                    g.mono(x - 9, self.at(0, v)[1], v, fs=fs, fill=C.MUTED, anchor='end')
+        if origin:
+            g.mono(x - 11, y + self.h + 12, origin, fs=fs + 2, fill=C.INK3, fw=700)
         self.fills, self.lines, self.dots = parent.g(0, 0), parent.g(0, 0), parent.g(0, 0)
 
     def at(self, a, b):
@@ -1356,8 +1400,11 @@ class Plane:
             a, b = (0, b), (1, k + b)
         return Seg(self, a, b, style, 0, dash, sw, True, op)
 
-    def poly(self, pts, style='soft', op=0.8, dash=None, sw=None):
-        return Poly(self, pts, style, op, dash, sw)
+    def poly(self, pts, style='soft', op=0.8, dash=None, sw=None, edge=True):
+        return Poly(self, pts, style, op, dash, sw, edge)
+
+    def turn(self, c, a, b, r=26, style='warm'):
+        return Turn(self, c, a, b, r, style)
 
     def rect(self, x1, y1, x2, y2, style='soft', text='', fs=None, rx=0):
         (a, b), (c, d) = self.at(x1, y2), self.at(x2, y1)
