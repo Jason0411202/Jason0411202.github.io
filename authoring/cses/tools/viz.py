@@ -216,6 +216,12 @@ class Node:
     def fenwick(self, x, y, n, **kw):
         return Fenwick(self, x, y, n, **kw)
 
+    def trie(self, words, x=0, y=0, **kw):
+        return Trie(self, words, x, y, **kw)
+
+    def strings(self, x, y, rows, **kw):
+        return Strings(self, x, y, rows, **kw)
+
     def legend(self, x, y, items, fs=13, gap=22):
         """圖例：items 是 (樣式, 文字) 的清單，由左到右排成一列，(x, y) 是左緣與垂直中心。"""
         for style, text in items:
@@ -1059,6 +1065,117 @@ class Fenwick:
             self[k].style(name)
 
 
+class Trie:
+    """Trie 與 AC 自動機。words 依序插入，節點編號與程式相同：根是 0，新節點的編號是加入前的節點數。
+    節點裡寫它代表的字串（根寫「空」），旁邊的小字是節點編號，邊上是字元；across=True 時根在左邊、往右加深。
+    資料：t.kid[v][ch] 子節點、t.par[v] 父節點、t.str[v] 代表的字串、t.end[i] 第 i 個字串的結尾節點、t.fail[v] 失配指標、
+    t.order 由淺到深的 BFS 順序（不含根）、t.go(v, ch) 補齊後的轉移、t.pos[v] 座標。
+    畫面：t[v] 是節點（用法與 Cell 相同），t.edge(v) 是父節點連到 v 的邊，t.tag(v, …) 與 Graph 相同，
+    t.link(v) 是 v 的失配指標（第一次呼叫時畫出虛線箭頭，之後回傳同一條），bend={v: 彎曲程度} 可以個別調整。"""
+
+    def __init__(self, parent, words, x=0, y=0, dx=78, dy=66, across=False, r=20, fs=13, style='plain', ids=True, bend=None):
+        self.kid, self.par, self.str, self.end = [{}], [0], [''], []
+        for w in words:
+            v = 0
+            for ch in w:
+                if ch not in self.kid[v]:
+                    self.kid[v][ch] = len(self.kid)
+                    self.kid.append({})
+                    self.par.append(v)
+                    self.str.append(self.str[v] + ch)
+                v = self.kid[v][ch]
+            self.end.append(v)
+        n = len(self.kid)
+        self.fail, self.order = [0] * n, [self.kid[0][c] for c in sorted(self.kid[0])]
+        for v in self.order:
+            for c in sorted(self.kid[v]):
+                u = self.kid[v][c]
+                self.fail[u] = self.go(self.fail[v], c)
+                self.order.append(u)
+        kids = {v: [self.kid[v][c] for c in sorted(self.kid[v])] for v in range(n)}
+        pos = tree_pos(kids, 0, y, x, dy, dx) if across else tree_pos(kids, 0, x, y, dx, dy)
+        self.pos = {v: (b, a) if across else (a, b) for v, (a, b) in pos.items()}
+        self.parent, self.r, self.bend, self.links = parent, r, bend or {}, {}
+        self.back = parent.g(0, 0)  # 失配指標畫在節點下面
+        self.g = parent.graph(self.pos, [(self.par[v], v, self.str[v][-1]) for v in range(1, n)], r=r, fs=fs, style=style,
+                              names={v: self.str[v] or '空' for v in range(n)})
+        self.ids = {v: parent.mono(a if across else a - r - 5, b - r - 9 if across else b - 9, v, fs=12, fill=C.MUTED,
+                                   anchor='middle' if across else 'end') for v, (a, b) in self.pos.items()} if ids else {}
+
+    def go(self, v, ch):
+        while v and ch not in self.kid[v]:
+            v = self.fail[v]
+        return self.kid[v].get(ch, 0)
+
+    def __getitem__(self, v):
+        return self.g[v]
+
+    def __iter__(self):
+        return iter(self.g)
+
+    def __len__(self):
+        return len(self.kid)
+
+    def edge(self, v):
+        return self.g.edge(self.par[v], v)
+
+    def tag(self, v, text='', **kw):
+        return self.g.tag(v, text, **kw)
+
+    def link(self, v, style='warm'):
+        if v not in self.links:
+            e = Edge(self.back, self.pos[v], self.pos[self.fail[v]], self.r, True, self.bend.get(v, 24), '', style, 13, 8)
+            e.path.set(dash='5 4')
+            self.links[v] = e
+        return self.links[v]
+
+
+class Strings:
+    """一組字串逐列排列，每個字元一格，整列可以搬動，用在排好序的後綴、旋轉表格這類圖。
+    f[k] 是第 k 個字串的格子（k 是建立時的順序，與目前排在第幾列無關），f.row[k] 是整列的群組，可以再放其他文字（格子的左上角是 (0, 0)）。
+    f.place(order) 重新排列，order[r] 是排在第 r 列的字串；f.cy(r) 是第 r 列的垂直中心，f.right 是最長一列的右緣，f.low 是最後一列的下緣。
+    tags 是跟著每一列移動的左側小字（例如後綴的起點），rank=True 在更左邊固定標出名次 0, 1, 2, …，heads 是三欄的標題。"""
+
+    def __init__(self, parent, x, y, rows, size=28, gap=2, gapy=8, tags=None, rank=False, heads=('', '', ''), order=None, style='plain',
+                 fs=15, rx=4, tagw=40):
+        self.x, self.y, self.size, self.gap, self.h = x, y, size, gap, size + gapy
+        self.row = [parent.g(x, y + k * self.h) for k in range(len(rows))]
+        self.cells = [g.cells(0, 0, list(w), size, gap, style, fs, rx=rx) for g, w in zip(self.row, rows)]
+        self.right = x + max(len(w) for w in rows) * (size + gap) - gap
+        self.low = y + len(rows) * self.h - gapy
+        tx = x - 22
+        self.tags = [g.mono(-22, size / 2, t, fs=fs, fill=C.INK3) for g, t in zip(self.row, tags)] if tags else []
+        self.rank = [parent.mono(tx - tagw, self.cy(r), r, fs=fs, fill=C.MUTED) for r in range(len(rows))] if rank else []
+        for hx, text, anchor in ((tx - tagw, heads[0], 'middle'), (tx, heads[1], 'middle'), (x, heads[2], 'start')):
+            if text:
+                parent.label(hx, y - 16, text, fs=13, fill=C.MUTED, anchor=anchor)
+        if order:
+            self.place(order)
+
+    def __getitem__(self, k):
+        return self.cells[k]
+
+    def __len__(self):
+        return len(self.cells)
+
+    def cy(self, r):
+        return self.y + r * self.h + self.size / 2
+
+    def cx(self, j):
+        return self.x + j * (self.size + self.gap) + self.size / 2
+
+    def place(self, order):
+        for r, k in enumerate(order):
+            self.row[k].move(y=self.y + r * self.h)
+        return self
+
+    def style(self, k, l, r, name):
+        """第 k 個字串的第 l 到 r 個字元換成同一種樣式。"""
+        for c in self.cells[k][l:r + 1]:
+            c.style(name)
+        return self
+
+
 def path_points(d, tight=False):
     """path 經過的點，用來估計範圍。曲線取控制點，tight=True 時改取曲線上的點。"""
     x = y = 0
@@ -1266,4 +1383,4 @@ def sub(v):
 
 
 __all__ = ['Scene', 'C', 'STYLES', 'Cell', 'Node', 'Arr', 'Axis', 'Bar', 'Bars', 'Tray', 'Queue', 'Table', 'Edge', 'EDGES', 'Graph', 'W', 'num', 'tw', 'sup', 'sub', 'log_bars', 'arrow_d', 'rooted', 'tree_pos',
-           'Block', 'SegTree', 'Fenwick', 'DARK', 'math']
+           'Block', 'SegTree', 'Fenwick', 'Trie', 'Strings', 'DARK', 'math']
