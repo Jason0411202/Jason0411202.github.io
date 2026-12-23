@@ -276,7 +276,7 @@ def run():
             s.phase(420)
 
     pair(0)
-    s.step('先固定上邊在第 r1 = 0 列，下邊 r2 也從第 0 列開始。由左往右逐行判斷，`downLen[0]` 是從第 0 列往下連續同字母的格數。')
+    s.step('先固定上邊在第 r1 = 0 列，下邊 r2 也從第 0 列開始。`downLen[0]` 是從第 0 列往下連續同字母的格數。`cur` 是目前區段的字母，`.` 代表沒有區段。')
     for c in range(N):
         column(c, slow=False)
     assert ans == {'A': 1, 'B': 6, 'C': 1}

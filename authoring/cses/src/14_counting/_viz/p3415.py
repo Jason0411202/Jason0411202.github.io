@@ -134,7 +134,7 @@ def letter():
     calm()
     two.hide()
     notes = {'up': '邊長 3 的正方形由三個邊長 2 的正方形與 (2, 3) 蓋滿。先看上方 (1, 3) 的紫框，四格都是 B，沒有 C。',
-             'diag': '左上方 (1, 2) 的橙框也都是 B。這兩格往左上再怎麼加大都遇不到 C，所以 d 值是 INF，代表沒有這個字母。',
+             'diag': '左上方 (1, 2) 的橙框也都是 B。方格外當作沒有字母，所以這兩格往左上再怎麼加大都遇不到 C，d 值記成 INF。',
              'left': '左方 (2, 2) 的青框包含 (2, 1) 的 C，d 值是 2。三個之中只要有一個包含 C，邊長 3 的正方形就包含 C。'}
     for name, _, (r, q), _, _ in near:
         calm()
@@ -167,8 +167,8 @@ def contrast():
     dp, ds = (2, 2, 1), (D[1][3][2], D[2][2][2], D[1][2][2])
     assert ds == (INF, 2, INF)
     for k, (title, vals, test, join, foot, res) in enumerate((
-            ('3413：三個都要同字母', dp, lambda v, m: m <= v, all, '三個都成立', 'min(2, 2, 1) + 1 = 2'),
-            ('本題：任一個包含 C 即可', ds, lambda v, m: m >= v, any, '至少一個成立', 'min(INF, 2, INF) + 1 = 3'))):
+            ('求最大邊長：三個都要同字母', dp, lambda v, m: m <= v, all, '三個都成立', 'min(2, 2, 1) + 1 = 2'),
+            ('求最小邊長：任一個包含 C 即可', ds, lambda v, m: m >= v, any, '至少一個成立', 'min(INF, 2, INF) + 1 = 3'))):
         x0 = k * 356
         X = lambda m: x0 + 158 + (m - 1) * 54
         s.label(x0 + 150, 8, title, fs=16, fill=C.INK3, fw=700)

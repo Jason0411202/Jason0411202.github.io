@@ -63,7 +63,7 @@ def corner():
     square = {(r, l) for r, l in good if r == l}
     assert len(good) == 13 and len(square) == 3
     z, gap = 42, 4
-    for k, (title, ok, pick) in enumerate((('3413 的正方形', square, (3, 3)), ('本題的長方形', good, (3, 1)))):
+    for k, (title, ok, pick) in enumerate((('上一題的正方形', square, (3, 3)), ('本題的長方形', good, (3, 1)))):
         t = s.table(k * 340, 30, [list(r) for r in GRID], w=z, h=z, gap=gap, first=(0, 0), rows=IDX, cols=IDX, style='plain', fs=18)
         s.label((t.x + t.right) / 2, 8, title, fs=16, fill=C.INK3, fw=700)
         for q in ok:

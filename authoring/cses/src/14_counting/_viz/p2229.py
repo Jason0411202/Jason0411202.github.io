@@ -40,7 +40,7 @@ def insert():
     s = Scene('把 4 插入 2 1 3 的四個位置。4 的右邊有 t 個數，就多出 t 個逆序對，總數是 1、2、3、4 個')
     s.label(26, 34, '插入之前', fs=16, fw=700, fill=C.INK3, anchor='start')
     b = s.arr(26, 58, base, size=42, gap=6, index=False)
-    b.arc(1, 2, 'ink', up=False, h=16)
+    b.arc(1, 2, 'idle', up=False, h=16)
     s.label(26, 138, '1 個逆序對', fs=15, fill=C.INK3, anchor='start')
     s.line(196, 4, 196, 214, stroke=C.LINE2, sw=1.4)
     for t in range(4):
@@ -50,6 +50,7 @@ def insert():
         a = s.arr(x, y, p, size=40, gap=5, index=False)
         k = 3 - t + 1
         a[k].style('on')
+        a.arc(p.index(2) + 1, p.index(1) + 1, 'idle', up=False, h=14)
         for q in range(k + 1, 5):
             a.arc(k, q, 'on', h=8 + 9 * (q - k))
         s.label(x + 190, y + 9, f't = {t}', fs=16, fw=700, fill=C.V, anchor='start')
