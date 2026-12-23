@@ -32,7 +32,7 @@ def expand():
         g[0, i].style(st)
         assert cnt == math.comb(2, i)
         s.label(pos[0, i][0], pos[0, i][1] + 44, f'{cnt} 條路徑', fs=15, fill=C.R if cnt == 2 else C.V, fw=600)
-        s.mono(pos[0, i][0], pos[0, i][1] + 66, f'a_{i}', fs=15, fill=C.MUTED)
+        s.mono(pos[0, i][0], pos[0, i][1] + 66, f'a{sub(i)}', fs=15, fill=C.MUTED)
     for a, b in e:
         if (0, 1) == b:
             g.edge(a, b).style('bad')
@@ -47,7 +47,7 @@ def expand():
 def mask():
     s = Scene('每一列是一層 j，每一行是底層的 a_k；k 是 j 的子遮罩時塗成紫色，把一列中紫色的 a_k 全部 XOR，就是第 j 層最左邊的數')
     x, y, w, h, gap = 118, 62, 50, 32, 5
-    s.label(x - 14, 16, '底層 a_k', fs=14, fill=C.MUTED, anchor='end')
+    s.label(x - 14, 16, '底層的數', fs=14, fill=C.MUTED, anchor='end')
     s.label(x - 14, 44, 'k', fs=14, fill=C.MUTED, anchor='end')
     for k in range(N):
         cx = x + k * (w + gap) + w / 2

@@ -1,5 +1,5 @@
 """2191 Polygon Area：每條邊與原點圍成一個三角形，逆時針加、順時針減，外部互相抵消。"""
-from viz import C, Scene
+from viz import C, Scene, sub
 
 O = (0, 0)
 P = [(1, 1), (4, 2), (3, 5), (1, 4)]
@@ -49,9 +49,9 @@ def run():
         nums[k] = p.label(off[k], '0', side='n', d=0, fs=15, mono=True, color=C.FAINT, fw=700)
         # 細長的區域放不下整個數字，加上與底色相同的外框，壓到線也看得清楚
         nums[k].set(y=p.at(*off[k])[1], stroke=C.PAPER, sw=4, join='round', paint_order='stroke')
-    for q, name, side in zip(P, ('P_1', 'P_2', 'P_3', 'P_4'), ('ne', 'e', 'ne', 'nw')):
-        p.dot(q, '' if name == 'P_1' else name, side=side)
-    p.label((1.12, 1.42), 'P_1', side='e', d=0, fs=14, mono=True, fw=600)
+    for i, (q, side) in enumerate(zip(P, ('ne', 'e', 'ne', 'nw')), 1):
+        p.dot(q, '' if i == 1 else 'P' + sub(i), side=side)
+    p.label((1.12, 1.42), 'P' + sub(1), side='e', d=0, fs=14, mono=True, fw=600)
     p.dot(O)
 
     x0 = 426
@@ -61,7 +61,7 @@ def run():
     for r, ((i, j), t) in enumerate(zip(EDGES, TERM)):
         y = 68 + r * 40
         bg = s.rect(x0 - 12, y - 17, 268, 34, fill=C.PAPER2, stroke='none', rx=6).hide()
-        a = s.mono(x0, y, f'P_{i + 1}→P_{j + 1}', fs=15, fill=C.FAINT, anchor='start', fw=600)
+        a = s.mono(x0, y, f'P{sub(i + 1)}→P{sub(j + 1)}', fs=15, fill=C.FAINT, anchor='start', fw=600)
         b = s.mono(x0 + 96, y, f'{P[i][0]}·{P[j][1]} - {P[j][0]}·{P[i][1]} = {t}', fs=15, fill=C.FAINT, anchor='start', fw=600)
         rows.append((bg, a, b))
     total = s.var(x0 + 96, 236, 'sum', 0, w=64, style='plain')

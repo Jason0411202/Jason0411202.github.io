@@ -43,16 +43,16 @@ def run():
     x, y, w, h, gap = 118, 86, 96, 46, 6
     s.label(x - 14, 15, '陣列', fs=14, fill=C.MUTED, anchor='end')
     arr = s.cells(x, 0, A, size=44, gap=6, style='idle', h=30, fs=17)
-    col = [s.mono(x + c * (w + gap) + w / 2, y - 18, f'P_{c} = {P[c]}', fs=15, fill=C.MUTED, fw=600) for c in range(n)]
-    row, box, val, sub = {}, {}, {}, {}
+    col = [s.mono(x + c * (w + gap) + w / 2, y - 18, f'P{sub(c)} = {P[c]}', fs=15, fill=C.MUTED, fw=600) for c in range(n)]
+    row, box, val, small = {}, {}, {}, {}
     for r in range(1, n + 1):
         yy = y + (r - 1) * (h + gap)
-        row[r] = s.mono(x - 14, yy + h / 2, f'P_{r} = {P[r]}', fs=15, fill=C.MUTED, anchor='end', fw=600)
+        row[r] = s.mono(x - 14, yy + h / 2, f'P{sub(r)} = {P[r]}', fs=15, fill=C.MUTED, anchor='end', fw=600)
         for c in range(r):
             xx = x + c * (w + gap)
             box[r, c] = s.cell(xx, yy, w, h, '', 'ghost')
             val[r, c] = s.mono(xx + w / 2, yy + 17, '', fs=19, fw=700)
-            sub[r, c] = s.mono(xx + w / 2, yy + 36, '', fs=13, fill=C.INK3)
+            small[r, c] = s.mono(xx + w / 2, yy + 36, '', fs=13, fill=C.INK3)
     y2 = y + n * (h + gap) + 34
     s.label(26, y2 - 14, '出現過的值', fs=14, fill=C.MUTED, anchor='start')
     lit = s.cells(26, y2, list(range(16)), size=38, gap=4, style='plain', h=34, fs=17)
@@ -85,7 +85,7 @@ def run():
             fresh = v not in seen
             box[r, c].style('warm' if fresh else 'dim')
             val[r, c].set(text=v, fill=C.O if fresh else C.MUTED)
-            sub[r, c].set(text=' '.join(map(str, A[c:r])))
+            small[r, c].set(text=' '.join(map(str, A[c:r])))
             if fresh:
                 lit[v].style('warm')
             (new if fresh else old).append(v)
@@ -332,7 +332,7 @@ def zero():
         x = 66
         for i, v in enumerate(p):
             same = p.count(v) > 1
-            s.mono(x + i * dx + w / 2, y - 14, f'P_{i}', fs=14, fill=C.MUTED)
+            s.mono(x + i * dx + w / 2, y - 14, f'P{sub(i)}', fs=14, fill=C.MUTED)
             c = s.cell(x + i * dx, y, w, h, v, 'ok' if same else 'plain', 19)
             if i:
                 s.arrow(x + (i - 1) * dx + w + 4, y + h / 2, x + i * dx - 4, y + h / 2, stroke=C.LINE2, sw=1.6)

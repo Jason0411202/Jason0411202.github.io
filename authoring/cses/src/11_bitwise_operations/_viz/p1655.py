@@ -14,7 +14,7 @@ def _bits(v):
 
 def prefix():
     s = Scene('子陣列 1 5 9 的 XOR 和：前綴 P_4 是 5 1 5 9 的 XOR，P_1 是 5，兩者 XOR 之後第 1 個元素 5 出現兩次而抵消，剩下 1 5 9')
-    rows = [('P_4 = 8', 4, 24), ('P_1 = 5', 1, 88)]
+    rows = [('P₄ = 8', 4, 24), ('P₁ = 5', 1, 88)]
     for name, k, y in rows:
         s.mono(118, y + 22, name, fs=17, anchor='end', fw=700)
         a = s.cells(140, y, A[:k], size=46, gap=10, style='pale', h=44, fs=20)
@@ -78,7 +78,7 @@ def run():
         t.hide()
     x0 = 566
     s.label(x0 + 58, 100, '由高位到低位', fs=13, fill=C.MUTED)
-    labs = ['P_r', '選的數', 'XOR']
+    labs = ['前綴', '選的數', 'XOR']
     grid = []
     for i, name in enumerate(labs):
         y = 116 + i * 52

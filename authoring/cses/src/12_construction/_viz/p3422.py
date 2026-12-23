@@ -178,7 +178,7 @@ def circle():
             assert w == head
             s.label(cx, 284, '往後兩格回到環首 1', fs=15, fill=C.R, fw=700)
             x, y = pos[4]
-            s.label(cx, 308, '但 4 只能指向自己，與 a_i ≠ b_i 矛盾', fs=14, fill=C.MUTED)
+            s.label(cx, 308, '但 4 只能指向自己，這種箭頭不存在', fs=14, fill=C.MUTED)
     return s
 
 

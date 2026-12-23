@@ -30,7 +30,7 @@ def _name(l):
 
 
 def _tag(l):
-    return f'l_{LINES.index(l) + 1}: {_name(l)}'
+    return f'l{sub(LINES.index(l) + 1)}: {_name(l)}'
 
 
 def _at(l, x):
@@ -50,7 +50,7 @@ def keep():
         stay = x12 < x23
         assert stay == (k == 0)
         p = s.plane(40 + k * 360, 48, 0, M, 0, 10, unit=56, uy=24, ticks=0, step=1)
-        s.label(p.x + p.w / 2, 14, 'l_2 必須留下' if stay else 'l_2 可以移除', fs=16, fill=C.G if stay else C.R, fw=700)
+        s.label(p.x + p.w / 2, 14, f'l{sub(2)} 必須留下' if stay else f'l{sub(2)} 可以移除', fs=16, fill=C.G if stay else C.R, fw=700)
         for l in (l1, l3):
             p.line(k=l[0], b=l[1], style='idle')
         p.line(k=l2[0], b=l2[1], style='warm', dash=None if stay else '6 5', sw=2.6)
@@ -65,7 +65,7 @@ def keep():
             s.line(X, p.at(0, y)[1], X, p.y + p.h, stroke=C.LINE2, sw=1.6, dash='4 4')
             p.dot((float(x), y), style='ink', r=5)
             s.label(X + (12 if x == left else -12), p.y + p.h + 17, f'{name} = {x}', fs=15, fill=C.INK3, mono=True, anchor='end' if x == left else 'start')
-        for l, t, x, side in ((l1, 'l_1', 0.55, 'ne'), (l3, 'l_3', 4.6, 'n'), (l2, 'l_2', 4.1, 's')):
+        for l, t, x, side in ((l1, 'l₁', 0.55, 'ne'), (l3, 'l₃', 4.6, 'n'), (l2, 'l₂', 4.1, 's')):
             p.label((x, _at(l, x)), t, side=side, fs=15, mono=True, fw=700, color=C.O if l == l2 else C.V, d=6)
     return s
 
@@ -116,7 +116,7 @@ def build():
             pt, side = (4.35, _at(l, 4.35)), 's'
         if l == (-2, 10):
             pt, side = (4.45, _at(l, 4.45)), 's'
-        tag[l] = p.label(pt, f'l_{i + 1}', side=side, fs=15, mono=True, fw=700, color=C.FAINT, d=6)
+        tag[l] = p.label(pt, f'l{sub(i + 1)}', side=side, fs=15, mono=True, fw=700, color=C.FAINT, d=6)
     env = [p.seg((0, 0), (1, 1), 'on', sw=5).hide() for _ in LINES]
     mk = [p.dot((0, 0), style='ink', r=5).hide() for _ in '12']
     mt = [s.mono(0, 0, '', fs=14, fill=C.INK3, fw=600, op=0) for _ in '12']

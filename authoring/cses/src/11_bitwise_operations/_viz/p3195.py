@@ -59,7 +59,7 @@ def jump():
             else:
                 s.label(x0 + 4 * p + 34, at(j, 1)[1], f'第 {j} 層', fs=14, fill=C.MUTED, anchor='start')
         for i in range(1, 2 + top):
-            s.mono(at(0, i)[0], base + 34, f'b_{i}', fs=14, fill=C.MUTED)
+            s.mono(at(0, i)[0], base + 34, f'b{sub(i)}', fs=14, fill=C.MUTED)
         l, rr = at(0, 1)[0], at(0, 1 + top)[0]
         s.brace(l, rr, base + 50, f'相距 {top}', fs=14, color=C.V, fw=500)
         s.label((l + rr) / 2, 20, title, fs=15, fw=700)

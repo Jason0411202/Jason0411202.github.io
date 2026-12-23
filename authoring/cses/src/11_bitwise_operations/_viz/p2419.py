@@ -153,7 +153,8 @@ def mask():
         s.cell(cx[q] - w / 2, y, w, h, b, 'on' if b == '1' else 'plain', 18)
     c1, c2 = 366, 462
     s.mono(c1, 16, 'C(5, k)', fs=15, fill=C.MUTED)
-    s.mono(c2, 16, 'a_k', fs=15, fill=C.MUTED)
+    s.mono(c2 - 4, 16, 'a', fs=15, fill=C.MUTED)
+    s.mono(c2 + 5, 20, 'k', fs=11, fill=C.MUTED)
     ylast = 0
     for k in range(n):
         yy = y + (k + 1) * (h + gy) + 14
