@@ -230,7 +230,7 @@ def query():
     for i, c in enumerate(out):
         s.mono(c.cx, 264, i, fs=13, fill=C.MUTED)
     s.label(x0 - 24, 196, '每個 x 的最大值', fs=14, fill=C.MUTED, anchor='start')
-    s.step('`hull` 由上到下是上包絡線由左到右的三段。指標 `p` 指向目前最高的直線，x 由 0 往 5 移動時，`p` 只會往後移。')
+    s.step('右側把 `hull[0]` 畫在最上面，由上到下是上包絡線由左到右的三段。指標 `p` 指向目前最高的直線，x 由 0 往 5 移動時，`p` 只會往後移。')
     q, res = 0, []
     text = {
         0: 'x = 0：l_1 的值是 10，下一條 l_3 是 5，比較小，`p` 不動，輸出 10。',

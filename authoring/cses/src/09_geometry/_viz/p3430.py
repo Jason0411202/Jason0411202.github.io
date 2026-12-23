@@ -114,7 +114,7 @@ def run():
 
     x, y, *_ = g.spot((3, 4), '4', False)
     ghost = g.p.dot((3, 4), style='dim', r=6).hide(), g._num(x, y, 4, C.MUTED)
-    ask(4, '查詢 x = 3：路徑上只有 [2,3] 的 y = x + 2，值是 5。y = 4 在 [2,2]，不在路徑上，它在 x = 3 的值 4 也比較低，輸出 5。', lambda: [c.show() for c in ghost])
+    ask(4, '查詢 x = 3：路徑上只有 [2,3] 有直線 y = x + 2，值是 5。y = 4 在 [1,1]、[2,2]、[4,5]，都不在路徑上，它在 x = 3 的值 4 也比較低。輸出 5。', lambda: [c.show() for c in ghost])
     for c in ghost:
         c.hide()
     ask(5, '查詢 x = 4：這次 [4,5] 有直線 y = 4，輸出 4。四個輸出依序是 5、NO、5、4，與範例相同。')
