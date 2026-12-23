@@ -206,7 +206,7 @@ def odd():
     h, w = 15, 7
     parts = _build(h, w)
     s = Scene('15 列 7 行的方格：左上角放 9×5 的特殊鋪法，右邊兩行切成三個 3×2，下方六列左邊切成三個 2×3、右邊切成四個 3×2')
-    u, x, y = 25, 60, 10
+    u, x, y = 25, 60, 30
     _board(s, x, y, h, w, u)
     groups = {'special': [], 'right': [], 'low2': [], 'low3': []}
     for kind, ps in parts:
@@ -226,8 +226,9 @@ def odd():
     s.label(x - 12, y + 4.5 * u, '9', fs=15, fill=C.MUTED, anchor='end', mono=True)
     s.label(x - 12, y + 12 * u, '6', fs=15, fill=C.MUTED, anchor='end', mono=True)
     s.line(x - 34, y + 9 * u, x, y + 9 * u, stroke=C.LINE2, sw=1.4, dash='4 4')
-    s.label(x + 2.5 * u, y + h * u + 15, '5', fs=15, fill=C.MUTED, mono=True)
-    s.label(x + 6 * u, y + h * u + 15, '2', fs=15, fill=C.MUTED, mono=True)
+    s.label(x + 2.5 * u, y - 14, '5', fs=15, fill=C.MUTED, mono=True)
+    s.label(x + 6 * u, y - 14, '2', fs=15, fill=C.MUTED, mono=True)
+    low = [s.label(x + q * u, y + h * u + 15, v, fs=15, fill=C.MUTED, mono=True, op=1).hide() for q, v in ((1.5, '3'), (5, '4'))]
     X = x + w * u + 50
     rows = [('9×5 特殊鋪法', '15 個 L 形', C.O), ('右邊 9 列 2 行', '3 個 3×2，共 6 個', C.V), ('下方 6 列，左 3 行', '3 個 2×3，共 6 個', C.T), ('下方 6 列，右 4 行', '4 個 3×2，共 8 個', C.V)]
     txt = []
@@ -249,6 +250,8 @@ def odd():
     on('right', 1)
     s.step('特殊區塊的右邊是 9 列、7 - 5 = 2 行。9 是 3 的倍數，2 是偶數，切成 3 個 3×2 長方形。')
     on('low2', 2)
+    for q in low:
+        q.show()
     s.step('下方剩下 15 - 9 = 6 列，是 6 的倍數，與 h 為偶數的情況相同：左邊 3 行切成 3 個 2×3 長方形。')
     on('low3', 3)
     head.set(text='15 + 6 + 6 + 8 = 35 個 L 形', fill=C.G)
