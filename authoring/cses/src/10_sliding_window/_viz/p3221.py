@@ -17,7 +17,7 @@ def _bars(s, x, base, w=46, gap=14):
 
 
 def drop():
-    s = Scene('索引 3 的 8 與索引 4 的 2：從 i = 4 開始，仍然包含索引 3 的三個視窗 0 到 4、1 到 5、2 到 6 都同時包含索引 4，所以 8 不會是任何一個視窗的最小值')
+    s = Scene('索引 3 的 8 與索引 4 的 2：從 i = 4 開始，仍然包含索引 3 的四個視窗 0 到 4、1 到 5、2 到 6、3 到 7 都同時包含索引 4，所以 8 不會是任何一個視窗的最小值')
     b = _bars(s, 70, 170)
     for i in range(N):
         b[i].style('idle')
@@ -26,8 +26,8 @@ def drop():
     s.label(b.cx(3), 170 - 8.6 * UNIT - 34, '較舊的 8', fs=14, fill=C.R, fw=600)
     s.label(b.cx(4) + 6, 170 - 2.6 * UNIT - 34, '較新的 2', fs=14, fill=C.G, fw=600)
     for x, color in ((b.cx(3), C.RM), (b.cx(4), C.GM)):
-        s.line(x, 198, x, 322, stroke=color, sw=2, dash='4 4')
-    for k in range(3):
+        s.line(x, 198, x, 362, stroke=color, sw=2, dash='4 4')
+    for k in range(N - K + 1):
         l, r = k, k + K - 1
         assert l <= 3 <= r and 4 <= r and min(V[l:r + 1]) != V[3]
         y = 206 + k * 40

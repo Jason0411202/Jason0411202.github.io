@@ -415,7 +415,7 @@ def sweep():
     PX = ch.right + 44
     vr = s.var(PX, 146, 'rise', '', w=44, h=32, namew=50, style='teal')
     vf = s.var(PX, 188, 'fall', '', w=44, h=32, namew=50, style='warm')
-    vk = s.var(PX, 230, 'flat', '', w=44, h=32, namew=50, style='black')
+    vk = s.var(PX, 230, 'flat', '', w=44, h=32, namew=50, style='plain')
     vk.box.r.set(stroke=KEEP, sw=1.8)
     heap = s.queue(20, 388, 7, w=58, h=34, gap=6, title='flat 的內容：面積, Q（最左邊是堆頂）', key=lambda v: (-v[0], -v[1]), style='idle', fs=16)
     s.step('第二趟由左往右掃描，`ans` 先存著第一趟的青色結果。橙色的下降段在 s = Q 時加入 `fall`，黑色的水平段在 s = P 時放入 `flat`。右邊三格是三段在 s 的最大值。')
@@ -478,7 +478,7 @@ def sweep():
         vr.set(first[t])
         vf.set(fall)
         vk.set(keep)
-        heap[0].style('black').r.set(stroke=KEEP, sw=1.8)
+        heap[0].style('soft' if heap.values()[0] in [(FLAT[i], QQ[i]) for i in put] else 'plain').r.set(stroke=KEEP, sw=2.4)  # 堆頂是深色外框
         marks += [ch.dot(t, first[t], RISE, 6), ch.dot(t, fall, FALL, 6), ch.dot(t, keep, KEEP, 6)]
         s.phase(520)
         best = max(first[t], fall, keep)

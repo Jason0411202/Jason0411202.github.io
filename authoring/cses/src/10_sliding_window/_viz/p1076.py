@@ -190,6 +190,8 @@ def run():
         assert [val(j) for j in low] == sorted(val(j) for j in low) and [val(j) for j in high] == sorted(val(j) for j in high)
         if split_:
             s.step(f'i = {i}，平衡：`low` 剩 {nl} 個、`high` 有 {nh} 個。把 `high` 的最小值 {val(moved[0])} 移過虛線，兩邊變成 2 個與 1 個。')
+            for w_ in cross.values():  # 越過虛線的動作在上一步已經完成
+                w_.hide()
         # 4. 輸出
         if i >= K - 1:
             m = val(low[-1])

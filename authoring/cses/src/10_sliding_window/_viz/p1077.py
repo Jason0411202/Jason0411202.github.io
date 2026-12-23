@@ -246,6 +246,9 @@ def run():
         if i < K - 1:
             continue
         paint()
+        if i > K:  # 合併成一步的 i，仍以深色標出剛放入與剛換邊的元素
+            for j in {i} | ({moved[0]} if moved else set()):
+                b[j].style('on' if j in low else 'tealfill')
         if i == K - 1:
             lo_, hi_ = [X[j] for j in low], [X[j] for j in high]
             assert (lo_, hi_) == ([2, 3], [4])
