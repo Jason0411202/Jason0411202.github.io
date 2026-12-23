@@ -833,6 +833,44 @@ class Graph:
         return g
 
 
+def rooted(edges, root=1):
+    """把無向的樹邊轉成有根樹，回傳 (kids, par)：kids 是 {點: [子節點, …]}，子節點依邊的輸入順序排列，par[root] 是 0。"""
+    adj = {root: []}
+    for e in edges:
+        adj.setdefault(e[0], []).append(e[1])
+        adj.setdefault(e[1], []).append(e[0])
+    par, kids, order = {root: 0}, {}, [root]
+    for v in order:
+        kids[v] = [u for u in adj[v] if u != par[v]]
+        for u in kids[v]:
+            par[u] = v
+            order.append(u)
+    return kids, par
+
+
+def tree_pos(kids, root, x=0, y=0, dx=70, dy=74, leaf=None):
+    """有根樹的座標，直接交給 graph()：kids 是 {點: [子節點, …]}（沒有子節點的點可以省略）。
+    葉子由左到右每隔 dx 排一個，父節點放在第一個與最後一個子節點的正中間，深度每多一層往下 dy。
+    x、y 是最左邊的葉子與根的座標；leaf 可以指定某些葉子的 x 座標（{點: x}）。"""
+    pos, nxt = {}, [x]
+
+    def walk(v, d):
+        ch = kids.get(v, [])
+        for u in ch:
+            walk(u, d + 1)
+        if ch:
+            px = (pos[ch[0]][0] + pos[ch[-1]][0]) / 2
+        elif leaf and v in leaf:
+            px = leaf[v]
+        else:
+            px = nxt[0]
+            nxt[0] += dx
+        pos[v] = (px, y + d * dy)
+
+    walk(root, 0)
+    return pos
+
+
 def path_points(d, tight=False):
     """path 經過的點，用來估計範圍。曲線取控制點，tight=True 時改取曲線上的點。"""
     x = y = 0
@@ -1039,4 +1077,4 @@ def sub(v):
     return str(v).translate(SUB)
 
 
-__all__ = ['Scene', 'C', 'STYLES', 'Cell', 'Node', 'Arr', 'Axis', 'Bar', 'Bars', 'Tray', 'Queue', 'Table', 'Edge', 'EDGES', 'Graph', 'W', 'num', 'tw', 'sup', 'sub', 'log_bars', 'arrow_d', 'math']
+__all__ = ['Scene', 'C', 'STYLES', 'Cell', 'Node', 'Arr', 'Axis', 'Bar', 'Bars', 'Tray', 'Queue', 'Table', 'Edge', 'EDGES', 'Graph', 'W', 'num', 'tw', 'sup', 'sub', 'log_bars', 'arrow_d', 'rooted', 'tree_pos', 'math']
