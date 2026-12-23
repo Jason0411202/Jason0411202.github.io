@@ -210,6 +210,12 @@ class Node:
     def graph(self, pos, edges, **kw):
         return Graph(self, pos, edges, **kw)
 
+    def segtree(self, x, y, n, **kw):
+        return SegTree(self, x, y, n, **kw)
+
+    def fenwick(self, x, y, n, **kw):
+        return Fenwick(self, x, y, n, **kw)
+
     def legend(self, x, y, items, fs=13, gap=22):
         """圖例：items 是 (樣式, 文字) 的清單，由左到右排成一列，(x, y) 是左緣與垂直中心。"""
         for style, text in items:
@@ -871,6 +877,188 @@ def tree_pos(kids, root, x=0, y=0, dx=70, dy=74, leaf=None):
     return pos
 
 
+DARK = {'on', 'okfill', 'badfill', 'warmfill', 'tealfill', 'wall'}  # 底色深、文字用白色的樣式
+
+
+class Block(Cell):
+    """線段樹與 BIT 的節點：方塊，角落的小字是節點編號或負責的區間，內容可以是一個值或並排的幾個欄位。
+    b.text(v) 改變值；有欄位時 b.f[名稱] 是該欄位的小方格，b.put([…]) 一次填入全部欄位。"""
+
+    def __init__(self, parent, x, y, w, h, text, style, fs, rx, tag='', side='left', fields=(), fw=40):
+        self.tag, self.f = None, {}
+        Cell.__init__(self, parent, x, y, w, h, '' if fields else text, style, fs, rx)
+        if tag:
+            self.t.set(y=h / 2 + 6)
+            self.tag = self.g.mono(6 if side == 'left' else w - 6, 9, tag, fs=11, fill=C.MUTED, anchor='start' if side == 'left' else 'end')
+        x0 = (w - len(fields) * (fw + 4) + 4) / 2
+        for k, name in enumerate(fields):
+            self.g.mono(x0 + k * (fw + 4) + fw / 2, h - 34, name, fs=11, fill=C.MUTED)
+            self.f[name] = self.g.cell(x0 + k * (fw + 4), h - 27, fw, 22, '', 'plain', 14, 4)
+        if fields and text != '':
+            self.put(text)
+        if style in DARK:
+            self.style(style)
+
+    def style(self, name, sw=None):
+        Cell.style(self, name, sw)
+        if self.tag:
+            self.tag.set(fill=C.WHITE if name in DARK else C.FAINT if name == 'dim' else C.MUTED)
+        return self
+
+    def put(self, values, style=None):
+        """依欄位的順序填入各個值。"""
+        for c, v in zip(self.f.values(), values):
+            c.text(v)
+            if style:
+                c.style(style)
+        return self
+
+
+class SegTree:
+    """線段樹：每個節點是一個方塊，寬度等於它負責的區間，由上往下是根到葉節點，左右直接對齊陣列的位置。
+    t[v] 是編號 v 的節點（用法與 Cell 相同），子節點是 2v 與 2v+1，t.rng[v] 是它負責的 (l, r)。
+    區間依 mid = (l + r) / 2 切開，與遞迴的寫法一致；由下往上的寫法先把 n 補到 2 的冪次，編號就會相同。
+    vals 是 {節點: 文字}；tag 是角落的小字：'id' 為節點編號、'rng' 為負責的區間、None 不顯示。
+    fields 是內部節點的欄位名稱（例如 ('sum', 'pre', 'suf', 'best')），這時 vals 與 put() 給的是各欄位的值，
+    葉節點仍然只有一個值。link(v) 是父節點連到 v 的短線；path、cover、leaf 回傳節點編號，方便依演算法上色。"""
+
+    def __init__(self, parent, x, y, n, w=54, h=None, gap=6, gapy=14, first=1, vals=None, style='plain', fs=17, tag='id',
+                 index=True, fields=(), fw=40, rx=6):
+        self.parent, self.x, self.y, self.n, self.w, self.gap, self.first = parent, x, y, n, w, gap, first
+        self.h, self.gapy = h or (58 if fields and tag else 50 if fields else 40 if tag else 34), gapy
+        self.rng, self.nodes, self.links = {}, {}, {}
+
+        def walk(v, l, r):
+            self.rng[v] = (l, r)
+            if l < r:
+                m = (l + r) // 2
+                walk(2 * v, l, m)
+                walk(2 * v + 1, m + 1, r)
+
+        walk(1, first, first + n - 1)
+        self.depth = max(self.rng).bit_length() - 1
+        self.bottom = self.top(max(self.rng)) + self.h
+        self.right = x + n * (w + gap) - gap
+        for v, (l, r) in self.rng.items():
+            if v > 1:
+                m = (self.cx(l) + self.cx(r)) / 2
+                self.links[v] = parent.line(m, self.top(v) - gapy, m, self.top(v), stroke=C.LINE2, sw=1.6)
+        for v in sorted(self.rng):
+            l, r = self.rng[v]
+            name = {'id': str(v), 'rng': f'[{l},{r}]'}.get(tag, '')
+            self.nodes[v] = Block(parent, self.cx(l) - w / 2, self.top(v), (r - l + 1) * (w + gap) - gap, self.h, (vals or {}).get(v, ''),
+                                  style, fs, rx, name, fields=fields if l < r else (), fw=fw)
+        self.index = {i: parent.mono(self.cx(i), self.bottom + 13, i, fs=13, fill=C.MUTED) for i in range(first, first + n)} if index else {}
+        self.low = self.bottom + (24 if index else 5)
+
+    def __getitem__(self, v):
+        return self.nodes[v]
+
+    def __iter__(self):
+        return iter(self.nodes)
+
+    def __contains__(self, v):
+        return v in self.nodes
+
+    def cx(self, i):
+        """位置 i 的水平中心。"""
+        return self.x + (i - self.first) * (self.w + self.gap) + self.w / 2
+
+    def top(self, v):
+        return self.y + (v.bit_length() - 1) * (self.h + self.gapy)
+
+    def link(self, v):
+        return self.links[v]
+
+    def leaf(self, i):
+        return self.path(i)[-1]
+
+    def path(self, i):
+        """根節點到位置 i 的葉節點，由上往下。"""
+        v, out = 1, [1]
+        while self.rng[v][0] < self.rng[v][1]:
+            v = 2 * v if i <= self.rng[2 * v][1] else 2 * v + 1
+            out.append(v)
+        return out
+
+    def cover(self, a, b, v=1):
+        """恰好拼成 [a, b] 的節點，由左到右。"""
+        l, r = self.rng[v]
+        if b < l or r < a:
+            return []
+        return [v] if a <= l and r <= b else self.cover(a, b, 2 * v) + self.cover(a, b, 2 * v + 1)
+
+    def style(self, nodes, name):
+        for v in nodes:
+            self[v].style(name)
+
+    def trail(self, nodes, name='on'):
+        """把這些節點與父節點之間的短線換成某種邊的樣式（EDGES 的名稱）。"""
+        for v in nodes:
+            if v in self.links:
+                self.links[v].set(stroke=EDGES[name][0], sw=EDGES[name][1])
+
+    def pointer(self, i, text='', color=C.V, fs=14, dy=0):
+        """在下方指向位置 i 的指標，用 point() 移動。"""
+        return self.parent.pointer(self.cx(i), self.low + dy, text, True, color, fs)
+
+    def point(self, ptr, i):
+        ptr.move(self.cx(i))
+        return ptr
+
+    def brace(self, a, b, text='', dy=0, **kw):
+        return self.parent.brace(self.cx(a) - self.w / 2, self.cx(b) + self.w / 2, self.low + dy, text, **kw)
+
+
+class Fenwick:
+    """BIT：bit[k] 是一個方塊，寬度等於它負責的區間 [k - lowbit(k) + 1, k]，右端對齊位置 k；區間長的在上，短的在下。
+    b[k] 是方塊（用法與 Cell 相同），low(k) 是 lowbit，query(k) 與 update(k) 依序列出 sum(k)、add(k) 經過的位置。"""
+
+    def __init__(self, parent, x, y, n, w=54, h=None, gap=6, gapy=8, vals=None, style='plain', fs=17, tag='bit[{}]', index=True, rx=6):
+        self.parent, self.x, self.y, self.n, self.w, self.gap, self.gapy = parent, x, y, n, w, gap, gapy
+        self.h = h or (40 if tag else 34)
+        top = n.bit_length() - 1
+        self.blocks = {}
+        for k in range(1, n + 1):
+            low = self.low(k)
+            self.blocks[k] = Block(parent, self.cx(k - low + 1) - w / 2, y + (top - low.bit_length() + 1) * (self.h + gapy), low * (w + gap) - gap,
+                                   self.h, (vals or {}).get(k, ''), style, fs, rx, tag.format(k) if tag else '', side='right')
+        self.bottom = y + (top + 1) * (self.h + gapy) - gapy
+        self.right = x + n * (w + gap) - gap
+        self.index = {i: parent.mono(self.cx(i), self.bottom + 13, i, fs=13, fill=C.MUTED) for i in range(1, n + 1)} if index else {}
+
+    def __getitem__(self, k):
+        return self.blocks[k]
+
+    def __iter__(self):
+        return iter(self.blocks)
+
+    def cx(self, i):
+        return self.x + (i - 1) * (self.w + self.gap) + self.w / 2
+
+    @staticmethod
+    def low(k):
+        return k & -k
+
+    def query(self, k):
+        out = []
+        while k > 0:
+            out.append(k)
+            k -= k & -k
+        return out
+
+    def update(self, k):
+        out = []
+        while k <= self.n:
+            out.append(k)
+            k += k & -k
+        return out
+
+    def style(self, ks, name):
+        for k in ks:
+            self[k].style(name)
+
+
 def path_points(d, tight=False):
     """path 經過的點，用來估計範圍。曲線取控制點，tight=True 時改取曲線上的點。"""
     x = y = 0
@@ -1077,4 +1265,5 @@ def sub(v):
     return str(v).translate(SUB)
 
 
-__all__ = ['Scene', 'C', 'STYLES', 'Cell', 'Node', 'Arr', 'Axis', 'Bar', 'Bars', 'Tray', 'Queue', 'Table', 'Edge', 'EDGES', 'Graph', 'W', 'num', 'tw', 'sup', 'sub', 'log_bars', 'arrow_d', 'rooted', 'tree_pos', 'math']
+__all__ = ['Scene', 'C', 'STYLES', 'Cell', 'Node', 'Arr', 'Axis', 'Bar', 'Bars', 'Tray', 'Queue', 'Table', 'Edge', 'EDGES', 'Graph', 'W', 'num', 'tw', 'sup', 'sub', 'log_bars', 'arrow_d', 'rooted', 'tree_pos',
+           'Block', 'SegTree', 'Fenwick', 'DARK', 'math']
