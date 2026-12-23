@@ -222,8 +222,7 @@ def run():
         new = first[u] < first[f]
         first[f] = min(first[f], first[u])
         put(f if new else None)
-        if f:
-            t[f].style('warm')
+        t[f].style('warm')
         if u in say:
             s.step(say[u])
         else:

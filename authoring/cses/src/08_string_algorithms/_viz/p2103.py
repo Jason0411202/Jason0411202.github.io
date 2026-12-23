@@ -236,7 +236,7 @@ def run():
         counter[f] += counter[u]
         ends[f] += ends[u]
         put(f if counter[u] else None)
-        if counter[u] and f:
+        if counter[u]:
             t[f].style('warm')
         if u in say:
             s.step(say[u])

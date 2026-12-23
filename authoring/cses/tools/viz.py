@@ -22,6 +22,7 @@
 import html
 import math
 import re
+from types import SimpleNamespace
 
 W = 720
 
@@ -213,6 +214,10 @@ class Node:
 
     def graph(self, pos, edges, **kw):
         return Graph(self, pos, edges, **kw)
+
+    def zone(self, points, d=30, fill=C.TL, stroke=C.TM, sw=1.8, **kw):
+        """圈住一群點的圓角底色，例如連通塊。points 是座標清單，要在點與邊之前畫；換一群點用 .set(d=hull(points, d))。"""
+        return self.path(hull(points, d), fill=fill, stroke=stroke, sw=sw, join='round', **kw)
 
     def segtree(self, x, y, n, **kw):
         return SegTree(self, x, y, n, **kw)
@@ -923,6 +928,13 @@ class Graph:
         dx, dy, anchor = {'up': (0, -1, 'middle'), 'down': (0, 1, 'middle'), 'left': (-1, 0, 'end'), 'right': (1, 0, 'start')}[side]
         return self.parent.label(x + dx * (self.r + 7), y + dy * (self.r + d), text, fs=fs, fill=color, anchor=anchor, fw=600, mono=mono)
 
+    def link(self, a, b, bend=0, style='on', dash='6 5', directed=True, text='', head=9):
+        """在兩個點之間另外加一條線，例如 DFS 樹的回邊、新加的邊，回傳 Edge。dash=None 是實線，bend 是彎曲程度。"""
+        e = Edge(self.parent, self.pos[a], self.pos[b], self.r, directed, bend, str(text), style, 15, head)
+        if dash:
+            e.path.set(dash=dash)
+        return e
+
     def token(self, v, r=8, color=C.V):
         """可以在點之間移動的標記，用 .move(*g.pos[v]) 移到點 v。"""
         x, y = self.pos[v]
@@ -967,6 +979,96 @@ def tree_pos(kids, root, x=0, y=0, dx=70, dy=74, leaf=None):
 
     walk(root, 0)
     return pos
+
+
+def dfs_low(edges, root=1, start=1, parent=False):
+    """無向圖從 root 做 DFS，鄰居依邊的輸入順序檢查，tin 從 start 開始編號。回傳的物件有：
+    kids、par（DFS 樹，kids 可以直接交給 tree_pos）、tin、tout（子樹中最大的 tin）、low、order（依 tin 排列的點）、
+    back（回邊 (子孫, 祖先)，依走到的順序）。parent=True 時，low 連回到父節點的那條樹邊也計入。"""
+    adj = {root: []}
+    for k, e in enumerate(edges):
+        adj.setdefault(e[0], []).append((e[1], k))
+        adj.setdefault(e[1], []).append((e[0], k))
+    t, used = SimpleNamespace(kids={}, par={root: 0}, tin={}, tout={}, low={}, order=[], back=[]), set()
+
+    def walk(u):
+        t.tin[u] = t.low[u] = start + len(t.order)
+        t.order.append(u)
+        t.kids[u] = []
+        if parent and t.par[u]:
+            t.low[u] = t.tin[t.par[u]]
+        for v, k in adj[u]:
+            if k in used:
+                continue
+            used.add(k)
+            if v in t.tin:
+                t.back.append((u, v))
+                t.low[u] = min(t.low[u], t.tin[v])
+            else:
+                t.par[v] = u
+                t.kids[u].append(v)
+                walk(v)
+                t.low[u] = min(t.low[u], t.low[v])
+        t.tout[u] = start + len(t.order) - 1
+
+    walk(root)
+    return t
+
+
+class Dsu:
+    """並查集，寫法與 AC 程式相同（路徑壓縮、按大小合併），畫圖時用來算出每一步的連通塊。items 是所有的點。"""
+
+    def __init__(self, items):
+        self.parent = {v: v for v in items}
+        self.sz = dict.fromkeys(self.parent, 1)
+
+    def find(self, x):
+        if self.parent[x] != x:
+            self.parent[x] = self.find(self.parent[x])
+        return self.parent[x]
+
+    def unite(self, a, b):
+        """合併兩個集合，原本就在同一個集合時回傳 False。"""
+        a, b = self.find(a), self.find(b)
+        if a == b:
+            return False
+        if self.sz[a] < self.sz[b]:
+            a, b = b, a
+        self.parent[b] = a
+        self.sz[a] += self.sz[b]
+        return True
+
+    def groups(self):
+        """目前的連通塊，每一塊是由小到大排列的 tuple。"""
+        out = {}
+        for v in self.parent:
+            out.setdefault(self.find(v), []).append(v)
+        return sorted(tuple(sorted(g)) for g in out.values())
+
+
+def hull(points, d):
+    """把一群點包在一起的圓角外框（路徑字串），每個點到外框的距離是 d。圓弧經過正上、正下、正左、正右時都放一個端點，畫布才量得到範圍。"""
+    ps, q = sorted(set(points)), math.pi / 2
+
+    def half(seq):
+        h = []
+        for p in seq:
+            while len(h) > 1 and (h[-1][0] - h[-2][0]) * (p[1] - h[-2][1]) <= (h[-1][1] - h[-2][1]) * (p[0] - h[-2][0]):
+                h.pop()
+            h.append(p)
+        return h[:-1]
+
+    h = half(ps) + half(ps[::-1]) or ps
+    out = [math.atan2(y2 - y1, x2 - x1) - q for (x1, y1), (x2, y2) in zip(h, h[1:] + h[:1])]   # 每條邊朝外的方向
+    at = lambda v, a: f'{num(v[0] + d * math.cos(a))} {num(v[1] + d * math.sin(a))}'
+    path = 'M' + at(h[0], out[-1])
+    for k, v in enumerate(h):
+        a = out[k - 1]
+        b = a + ((out[k] - a) % math.tau or math.tau)
+        stops = [j * q for j in range(math.floor(a / q + 1e-9) + 1, math.ceil(b / q - 1e-9))] + [b]
+        path += ''.join(f' A{num(d)} {num(d)} 0 0 1 {at(v, t)}' for t in stops)
+        path += f' L{at(h[(k + 1) % len(h)], b)}'
+    return path + ' Z'
 
 
 DARK = {'on', 'okfill', 'badfill', 'warmfill', 'tealfill', 'wall'}  # 底色深、文字用白色的樣式
@@ -1723,5 +1825,5 @@ def sub(v):
     return str(v).translate(SUB)
 
 
-__all__ = ['Scene', 'C', 'STYLES', 'Cell', 'Node', 'Arr', 'Arc', 'Ops', 'Axis', 'Bar', 'Bars', 'Tray', 'Queue', 'Table', 'Edge', 'EDGES', 'Graph', 'W', 'num', 'tw', 'sup', 'sub', 'log_bars', 'arrow_d', 'rooted', 'tree_pos',
+__all__ = ['Scene', 'C', 'STYLES', 'Cell', 'Node', 'Arr', 'Arc', 'Ops', 'Axis', 'Bar', 'Bars', 'Tray', 'Queue', 'Table', 'Edge', 'EDGES', 'Graph', 'W', 'num', 'tw', 'sup', 'sub', 'log_bars', 'arrow_d', 'rooted', 'tree_pos', 'dfs_low', 'Dsu', 'hull',
            'Block', 'SegTree', 'Fenwick', 'Trie', 'Strings', 'DARK', 'math']
