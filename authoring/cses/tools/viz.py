@@ -222,6 +222,10 @@ class Node:
     def strings(self, x, y, rows, **kw):
         return Strings(self, x, y, rows, **kw)
 
+    def plane(self, x, y, x0, x1, y0, y1, **kw):
+        """座標平面，用法見 Plane。"""
+        return Plane(self, x, y, x0, x1, y0, y1, **kw)
+
     def legend(self, x, y, items, fs=13, gap=22):
         """圖例：items 是 (樣式, 文字) 的清單，由左到右排成一列，(x, y) 是左緣與垂直中心。"""
         for style, text in items:
@@ -1178,6 +1182,210 @@ class Strings:
         for c in self.cells[k][l:r + 1]:
             c.style(name)
         return self
+
+
+DOTS = {'ink': C.INK3, 'on': C.V, 'soft': C.VM, 'ok': C.G, 'bad': C.R, 'warm': C.O, 'teal': C.T, 'dim': C.LINE2, 'open': C.INK3}
+SIDES = {'n': (0, -1, 'middle'), 's': (0, 1, 'middle'), 'e': (1, 0, 'start'), 'w': (-1, 0, 'end'),
+         'ne': (0.75, -0.8, 'start'), 'nw': (-0.75, -0.8, 'end'), 'se': (0.75, 0.8, 'start'), 'sw': (-0.75, 0.8, 'end')}
+
+
+class Dot:
+    """平面上的點與它的標籤。"""
+
+    def __init__(self, plane, pt, text, side, style, r, fs, mono):
+        self.plane, self.r, self.fs = plane, r, fs
+        self.g = plane.dots.g(*plane.at(*pt))
+        self.c = self.g.circle(0, 0, r, fill=C.INK3, stroke=C.WHITE, sw=1.6)
+        self.t = None
+        if text != '':
+            dx, dy, anchor = SIDES[side]
+            d = r + 4
+            self.t = self.g.label(dx * d, dy * (d + fs * 0.42), text, fs=fs, anchor=anchor, mono=mono, fw=600 if mono else 500)
+        self.style(style)
+
+    def at(self, pt):
+        self.g.move(*self.plane.at(*pt))
+        return self
+
+    def style(self, name):
+        color = DOTS[name]
+        self.c.set(fill=C.WHITE if name == 'open' else color, stroke=color if name == 'open' else C.WHITE)
+        if self.t:
+            self.t.set(fill=C.FAINT if name == 'dim' else C.INK3 if name in ('ink', 'open') else color)
+        self.st = name
+        return self
+
+    def text(self, v):
+        self.t.set(text=v)
+        return self
+
+    def hide(self):
+        self.g.hide()
+        return self
+
+    def show(self, op=1):
+        self.g.show(op)
+        return self
+
+
+class Seg:
+    """平面上的線段、向量（head 大於 0）或直線（full=True，延伸到繪圖區邊界）。"""
+
+    def __init__(self, plane, a, b, style, head, dash, sw, full, op):
+        self.plane, self.head, self.sw, self.full = plane, head, sw, full
+        self.p = plane.lines.path('M0 0', cap='round', join='round', dash=dash, op=op)
+        self.at(a, b)
+        self.style(style)
+
+    def at(self, a, b):
+        if self.full:
+            a, b = self.plane.clip(a, b)
+        self.a, self.b = a, b
+        self.p.set(d=arrow_d(*self.plane.at(*a), *self.plane.at(*b), head=self.head))
+        return self
+
+    def style(self, name):
+        color, sw = EDGES[name]
+        self.p.set(stroke=color, sw=self.sw or sw)
+        self.st = name
+        return self
+
+    def hide(self):
+        self.p.hide()
+        return self
+
+    def show(self, op=1):
+        self.p.show(op)
+        return self
+
+
+class Poly:
+    """平面上的多邊形。op 是填色的不透明度，重疊的部分因此看得出來。"""
+
+    def __init__(self, plane, pts, style, op, dash, sw):
+        self.plane, self.sw = plane, sw
+        self.p = plane.fills.path('M0 0', join='round', dash=dash, fill_opacity=op)
+        self.at(pts)
+        self.style(style)
+
+    def at(self, pts):
+        q = [self.plane.at(*p) for p in pts]
+        self.pts = pts
+        self.p.set(d='M' + ' L'.join(f'{num(x)} {num(y)}' for x, y in q) + ' Z')
+        return self
+
+    def style(self, name):
+        fill, stroke, _, sw = STYLES[name]
+        self.p.set(fill=fill, stroke=stroke, sw=self.sw if self.sw is not None else sw)
+        self.st = name
+        return self
+
+    def hide(self):
+        self.p.hide()
+        return self
+
+    def show(self, op=1):
+        self.p.show(op)
+        return self
+
+
+class Plane:
+    """座標平面：x 從 x0 到 x1、y 從 y0 到 y1（往上為正）。(x, y) 是繪圖區左上角在畫布上的位置，
+    unit 是一單位的長度，uy 另外指定 y 方向。at(a, b) 把座標換成畫布上的位置。
+    元素分成三層，由下而上是面、線、點，與建立的先後無關。
+
+        p = s.plane(40, 20, 0, 6, 0, 5, unit=44)
+        p.dot((2, 3), 'A', side='ne')      點與標籤；.at((4, 1)) 移動、.style('on') 換色、.text('B') 換標籤
+        p.seg((1, 1), (5, 3), 'ink')       線段，樣式同圖的邊；.at(a, b) 移動；p.vec(…) 是有箭頭的向量
+        p.line((1, 1), (5, 3), 'dim')      通過兩點的直線，延伸到邊界；p.line(k=-2, b=10) 是 y = -2x + 10
+        p.poly([(1, 1), (4, 2), (3, 5)])   多邊形；.at([…]) 變形（頂點數要相同）、.style(name)
+        p.rect(1, 3, 4, 5, 'soft', '文字')  矩形，回傳 Cell
+        p.vline(3)、p.hline(2)             貫穿繪圖區的掃描線；.at(5) 移動
+        p.label((2, 3), '文字', side='n')  說明文字
+
+    step 是格線的間隔，ticks 是要標刻度的間隔（0 代表不標），axes=False 不畫座標軸。"""
+
+    def __init__(self, parent, x, y, x0, x1, y0, y1, unit=40, uy=None, step=1, ticks=1, axes=True, names=('x', 'y'), fs=12):
+        self.parent, self.x, self.y, self.ux, self.uy = parent, x, y, unit, uy or unit
+        self.x0, self.x1, self.y0, self.y1 = x0, x1, y0, y1
+        self.w, self.h = (x1 - x0) * self.ux, (y1 - y0) * self.uy
+        g = self.base = parent.g(0, 0)
+        for v in range(math.ceil(x0), math.floor(x1) + 1, step):
+            g.line(self.at(v, 0)[0], y, self.at(v, 0)[0], y + self.h, stroke=C.PAPER3, sw=1)
+        for v in range(math.ceil(y0), math.floor(y1) + 1, step):
+            g.line(x, self.at(0, v)[1], x + self.w, self.at(0, v)[1], stroke=C.PAPER3, sw=1)
+        ox, oy = (0 if x0 <= 0 <= x1 else x0), (0 if y0 <= 0 <= y1 else y0)
+        if axes:
+            g.line(self.at(ox, 0)[0], y - 8, self.at(ox, 0)[0], y + self.h, stroke=C.LINE2, sw=1.6)
+            g.line(x, self.at(0, oy)[1], x + self.w + 8, self.at(0, oy)[1], stroke=C.LINE2, sw=1.6)
+            if names[0]:
+                g.mono(x + self.w + 16, self.at(0, oy)[1], names[0], fs=fs + 1, fill=C.MUTED)
+            if names[1]:
+                g.mono(self.at(ox, 0)[0], y - 17, names[1], fs=fs + 1, fill=C.MUTED)
+        if ticks:
+            for v in range(math.ceil(x0), math.floor(x1) + 1, ticks):
+                g.mono(self.at(v, 0)[0], y + self.h + 13, v, fs=fs, fill=C.MUTED)
+            for v in range(math.ceil(y0), math.floor(y1) + 1, ticks):
+                g.mono(x - 9, self.at(0, v)[1], v, fs=fs, fill=C.MUTED, anchor='end')
+        self.fills, self.lines, self.dots = parent.g(0, 0), parent.g(0, 0), parent.g(0, 0)
+
+    def at(self, a, b):
+        return self.x + (a - self.x0) * self.ux, self.y + (self.y1 - b) * self.uy
+
+    def clip(self, a, b):
+        """通過 a、b 的直線落在繪圖區內的兩端。"""
+        (px, py), (qx, qy) = a, b
+        dx, dy, lo, hi = qx - px, qy - py, -math.inf, math.inf
+        for d, p, l, r in ((dx, px, self.x0, self.x1), (dy, py, self.y0, self.y1)):
+            if d:
+                t = sorted(((l - p) / d, (r - p) / d))
+                lo, hi = max(lo, t[0]), min(hi, t[1])
+        return (px + dx * lo, py + dy * lo), (px + dx * hi, py + dy * hi)
+
+    def dot(self, pt, text='', side='ne', style='ink', r=5, fs=14, mono=True):
+        return Dot(self, pt, text, side, style, r, fs, mono)
+
+    def seg(self, a, b, style='ink', head=0, dash=None, sw=None, op=None):
+        return Seg(self, a, b, style, head, dash, sw, False, op)
+
+    def vec(self, a, b, style='on', head=9, **kw):
+        return self.seg(a, b, style, head=head, **kw)
+
+    def line(self, a=None, b=None, style='idle', k=None, dash=None, sw=None, op=None):
+        if k is not None:
+            a, b = (0, b), (1, k + b)
+        return Seg(self, a, b, style, 0, dash, sw, True, op)
+
+    def poly(self, pts, style='soft', op=0.8, dash=None, sw=None):
+        return Poly(self, pts, style, op, dash, sw)
+
+    def rect(self, x1, y1, x2, y2, style='soft', text='', fs=None, rx=0):
+        (a, b), (c, d) = self.at(x1, y2), self.at(x2, y1)
+        return Cell(self.fills, a, b, c - a, d - b, text, style, fs, rx)
+
+    def _rule(self, v, vertical, style, dash, over):
+        color, sw = EDGES[style]
+        x, y = self.at(v, v)
+        a = (x, self.y - over, x, self.y + self.h + over) if vertical else (self.x - over, y, self.x + self.w + over, y)
+        n = self.lines.line(*a, stroke=color, sw=min(sw, 2.4), dash=dash)
+
+        def at(v):
+            x, y = self.at(v, v)
+            return n.set(x1=x, x2=x) if vertical else n.set(y1=y, y2=y)
+
+        n.at = at
+        return n
+
+    def vline(self, v, style='warm', dash=None, over=0):
+        return self._rule(v, True, style, dash, over)
+
+    def hline(self, v, style='warm', dash=None, over=0):
+        return self._rule(v, False, style, dash, over)
+
+    def label(self, pt, text, side='n', fs=13, color=C.INK3, mono=False, d=8, fw=500):
+        dx, dy, anchor = SIDES[side]
+        x, y = self.at(*pt)
+        return self.dots.label(x + dx * d, y + dy * (d + fs * 0.42), text, fs=fs, fill=color, anchor=anchor, mono=mono, fw=fw)
 
 
 def path_points(d, tight=False):

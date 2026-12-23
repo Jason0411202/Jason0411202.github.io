@@ -19,14 +19,6 @@ def _rows():
     return rows
 
 
-def _pyramid(s, x, y, rows, size=44, dy=52, style='plain'):
-    """底層在最下面。g[j][i] 是第 j 層左起第 i 個數。"""
-    g, top = [], len(rows) - 1
-    for j, r in enumerate(rows):
-        g.append([s.cell(x + (i + j / 2) * (size + 8), y + (top - j) * dy, size, size - 6, v, style, 18, 9) for i, v in enumerate(r)])
-    return g
-
-
 def expand():
     s = Scene('把第 2 層最左邊的 7 往下展開：它等於 8 XOR 15，再等於 2 XOR 10 XOR 10 XOR 5，中間的 10 有兩條路徑可以到達，出現兩次而抵消')
     rows = _rows()[:3]
