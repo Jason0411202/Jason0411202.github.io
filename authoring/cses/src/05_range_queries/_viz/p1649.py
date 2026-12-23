@@ -169,7 +169,7 @@ def run():
             rows[i][1].set(text=m)
             up = ''.join(f'，往上變成 {a}、{b}' for a, b in pairs[1:])
             s.step(f'{"再次查詢" if i == 3 else "查詢"} [{op[1]}, {op[2]}]：a、b 從 {pairs[0][0]}、{pairs[0][1]} 出發{up}，都是 a 偶、b 奇，不需要單獨納入。'
-                   f'最後在節點 {v} 會合，它恰好負責 [{q.rng[v][0]}, {q.rng[v][1]}]，納入 {t.t[v]}，輸出 {m}。')
+                   f'最後在節點 {v} 會合，{"b 是偶數" if v % 2 == 0 else "a 是奇數"}，納入 {t.t[v]}。它恰好負責 [{q.rng[v][0]}, {q.rng[v][1]}]，輸出 {m}。')
         else:
             k, u = op[1], op[2]
             old = list(t.t)

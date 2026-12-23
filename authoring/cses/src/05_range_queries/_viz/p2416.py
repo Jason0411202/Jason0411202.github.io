@@ -137,8 +137,10 @@ def cut():
         h, r = MINE[p - 1], _end(MINE, st, k)
         if k < j:
             g.plat(p, r, h, 'dim')
+            g.area(p, r, h, f'{h}×{r - p + 1}={h * (r - p + 1)}', C.MUTED)
         elif k == j:
             g.plat(b + 1, r, h, 'dim')
+            g.area(b + 1, r, h, f'{h}×{r - b}={h * (r - b)}', C.MUTED)
             g.plat(p, b, h, 'soft')
             g.area(p, b, h, f'{h}×{b - p + 1}={part}', C.V)
         else:
