@@ -1067,13 +1067,15 @@ class Fenwick:
 
 class Trie:
     """Trie 與 AC 自動機。words 依序插入，節點編號與程式相同：根是 0，新節點的編號是加入前的節點數。
-    節點裡寫它代表的字串（根寫「空」），旁邊的小字是節點編號，邊上是字元；across=True 時根在左邊、往右加深。
+    節點裡寫它代表的字串（根寫「空」），旁邊的小字是節點編號，邊上是字元，結尾節點外面多一圈青色；across=True 時根在左邊、往右加深。
     資料：t.kid[v][ch] 子節點、t.par[v] 父節點、t.str[v] 代表的字串、t.end[i] 第 i 個字串的結尾節點、t.fail[v] 失配指標、
     t.order 由淺到深的 BFS 順序（不含根）、t.go(v, ch) 補齊後的轉移、t.pos[v] 座標。
     畫面：t[v] 是節點（用法與 Cell 相同），t.edge(v) 是父節點連到 v 的邊，t.tag(v, …) 與 Graph 相同，
-    t.link(v) 是 v 的失配指標（第一次呼叫時畫出虛線箭頭，之後回傳同一條），bend={v: 彎曲程度} 可以個別調整。"""
+    t.link(v) 是 v 的失配指標（第一次呼叫時畫出虛線箭頭，之後回傳同一條），bend={v: 彎曲程度} 可以個別調整。
+    right 是編號要改放在右邊的節點，避免失配指標壓到編號；ids=False 不畫編號，ring=False 不畫結尾節點的外圈。"""
 
-    def __init__(self, parent, words, x=0, y=0, dx=78, dy=66, across=False, r=20, fs=13, style='plain', ids=True, bend=None):
+    def __init__(self, parent, words, x=0, y=0, dx=78, dy=66, across=False, r=20, fs=13, style='plain', ids=True, bend=None,
+                 right=(), ring=True):
         self.kid, self.par, self.str, self.end = [{}], [0], [''], []
         for w in words:
             v = 0
@@ -1097,10 +1099,12 @@ class Trie:
         self.pos = {v: (b, a) if across else (a, b) for v, (a, b) in pos.items()}
         self.parent, self.r, self.bend, self.links = parent, r, bend or {}, {}
         self.back = parent.g(0, 0)  # 失配指標畫在節點下面
+        self.rings = {v: parent.circle(*self.pos[v], r + 4, fill='none', stroke=C.T, sw=2) for v in set(self.end)} if ring else {}
         self.g = parent.graph(self.pos, [(self.par[v], v, self.str[v][-1]) for v in range(1, n)], r=r, fs=fs, style=style,
                               names={v: self.str[v] or '空' for v in range(n)})
-        self.ids = {v: parent.mono(a if across else a - r - 5, b - r - 9 if across else b - 9, v, fs=12, fill=C.MUTED,
-                                   anchor='middle' if across else 'end') for v, (a, b) in self.pos.items()} if ids else {}
+        side = {v: 1 if v in right else -1 for v in self.pos}
+        self.ids = {v: parent.mono(a if across else a + side[v] * (r + 7), b - r - 11 if across else b - 9, v, fs=12, fill=C.MUTED,
+                                   anchor='middle' if across else 'start' if side[v] > 0 else 'end') for v, (a, b) in self.pos.items()} if ids else {}
 
     def go(self, v, ch):
         while v and ch not in self.kid[v]:
