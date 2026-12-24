@@ -1569,7 +1569,7 @@ vector&lt;<span class="tk-kw">int</span>&gt; par, depth, sz, heavy, head, pos, s
 <ul><li><code>counter[x]</code> 是顏色 x 出現的次數。</li><li><code>distinct</code> 是出現次數大於 0 的顏色數，也就是目前有幾種顏色。</li></ul>
 <p><code>add(u)</code> 把節點 u 加入統計。若 u 的顏色原本出現 0 次，代表這是一種新的顏色，<code>distinct</code> 加 1；接著這個顏色的次數加 1。因此隨時都能直接讀出目前有幾種顏色。</p>
 <p>顏色最大為 10<sup>9</sup>，無法直接當作 <code>counter</code> 的索引。n 個節點最多只有 n 種顏色，先做座標壓縮，把每個顏色換成它在排序去重後的位置，編號落在 0 到 n-1 之間，原理見第 02 堂〈<a class="inline-link" href="cses_02_sorting_searching.html#c02-coordinate-compression">座標壓縮</a>〉。</p>
-<p>程式把顏色複製到 <code>vals</code>，以 <code>sort</code> 排序、<code>unique</code> 搭配 <code>erase</code> 去除重複，再以 <code>lower_bound</code> 找出每個顏色的位置，回傳的迭代器減去 <code>vals.begin()</code> 就是編號。範例的顏色 2、3、2、2、1 壓縮後為 1、2、1、1、0。</p>
+<p>程式把所有顏色放進 <code>map&lt;int, int&gt; id</code> 自動排序去重，再依序編號為 0 到 m-1，最後把每個顏色換成 <code>id</code> 中對應的編號。範例的顏色 2、3、2、2、1 壓縮後為 1、2、1、1、0。</p>
 <h4>只沿用最大的子樹</h4>
 <p>處理節點 u 時，子樹中的其他節點都已經在處理子節點時加入過，若能沿用當時的統計，就不必全部重新加入。</p>
 <p>但是 <code>counter</code> 只有一個，而每個子節點都要從空的 <code>counter</code> 開始，才能算出自己的答案。因此一個子節點處理完，要先清空統計，才能處理下一個子節點。只有最後處理的那一個不必清空，它的統計可以留給 u 沿用。</p>
@@ -1606,11 +1606,11 @@ vector&lt;<span class="tk-kw">int</span>&gt; par, depth, sz, heavy, head, pos, s
 <p>因此 u 的子樹是編號 <code>tin[u]</code> 到 <code>tout[u] - 1</code>，本題的 <code>tout</code> 比總覽主要寫法中的 <code>tout</code> 多 1。加入輕兒子 v 的子樹時，讓 t 由 <code>tin[v]</code> 遞增到 <code>tout[v] - 1</code>，依序加入 <code>ver[t]</code>。</p>
 <p>清空時也以同樣的迴圈，把 u 子樹中每個節點的顏色次數設為 0，再把 <code>distinct</code> 直接設為 0。這樣就足夠，因為呼叫 <code>dfs2(u)</code> 時 <code>counter</code> 是空的，結束前留在其中的只有 u 子樹的節點。不必掃過整個 <code>counter</code>，清空所花的時間與子樹大小成正比。</p>
 <h4>複雜度與實作細節</h4>
-<ul><li>每個節點除了處理自己時加入一次，最多再加入 log n 次。清空的次數也相同：只有輕兒子的子樹處理完才會清空，之後父節點再把這棵子樹重新加入一次，所以每個節點清空幾次，就重新加入幾次。總時間複雜度是 O(n log n)，n 最大 2·10<sup>5</sup> 時約 3.6·10<sup>6</sup> 次加入；座標壓縮的排序同樣是 O(n log n)。</li><li><code>heavy[u]</code> 以 0 代表尚未找到重兒子，葉節點的 <code>heavy</code> 維持 0，<code>dfs2</code> 因此只在 <code>heavy[u] != 0</code> 時處理重兒子。根節點以 <code>dfs2(1, 0, true)</code> 開始，統計不必清空。</li><li>樹是一條鏈時 <code>dfs1</code> 與 <code>dfs2</code> 的遞迴深度可達 2·10<sup>5</sup> 層，本機測試的注意事項見技巧總覽〈<a class="inline-link" href="#c06-tree-traversal">樹的儲存與走訪</a>〉。</li></ul>
+<ul><li>每個節點除了處理自己時加入一次，最多再加入 log n 次。清空的次數也相同：只有輕兒子的子樹處理完才會清空，之後父節點再把這棵子樹重新加入一次，所以每個節點清空幾次，就重新加入幾次。總時間複雜度是 O(n log n)，n 最大 2·10<sup>5</sup> 時約 3.6·10<sup>6</sup> 次加入；座標壓縮的 <code>map</code> 操作同樣是 O(n log n)。</li><li><code>heavy[u]</code> 以 0 代表尚未找到重兒子，葉節點的 <code>heavy</code> 維持 0，<code>dfs2</code> 因此只在 <code>heavy[u] != 0</code> 時處理重兒子。根節點以 <code>dfs2(1, 0, true)</code> 開始，統計不必清空。</li><li>樹是一條鏈時 <code>dfs1</code> 與 <code>dfs2</code> 的遞迴深度可達 2·10<sup>5</sup> 層，本機測試的注意事項見技巧總覽〈<a class="inline-link" href="#c06-tree-traversal">樹的儲存與走訪</a>〉。</li></ul>
         </div>
       </details>
       <details class="collapse cses-fold">
-        <summary>AC 程式 <span class="collapse-tag">C++ · 82 行</span></summary>
+        <summary>AC 程式 <span class="collapse-tag">C++ · 83 行</span></summary>
         <div class="collapse-body">
 <div class="code-block">
   <div class="code-block-header"><span class="code-block-lang">cpp</span><button class="code-copy-btn" type="button">複製</button></div>
@@ -1672,11 +1672,12 @@ vector&lt;<span class="tk-kw">int</span>&gt; c, sz, heavy, tin, tout, ver, count
     cin &gt;&gt; n;
     c.<span class="tk-fn">resize</span>(n + <span class="tk-num">1</span>);
     <span class="tk-kw">for</span> (<span class="tk-kw">int</span> i = <span class="tk-num">1</span>; i &lt;= n; i++) cin &gt;&gt; c[i];
-    <span class="tk-cm">// 座標壓縮，把顏色換成排序去重後的位置，編號落在 0 到 n - 1</span>
-    vector&lt;<span class="tk-kw">int</span>&gt; <span class="tk-fn">vals</span>(c.<span class="tk-fn">begin</span>() + <span class="tk-num">1</span>, c.<span class="tk-fn">end</span>());
-    <span class="tk-fn">sort</span>(vals.<span class="tk-fn">begin</span>(), vals.<span class="tk-fn">end</span>());
-    vals.<span class="tk-fn">erase</span>(<span class="tk-fn">unique</span>(vals.<span class="tk-fn">begin</span>(), vals.<span class="tk-fn">end</span>()), vals.<span class="tk-fn">end</span>());
-    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> i = <span class="tk-num">1</span>; i &lt;= n; i++) c[i] = <span class="tk-fn">lower_bound</span>(vals.<span class="tk-fn">begin</span>(), vals.<span class="tk-fn">end</span>(), c[i]) - vals.<span class="tk-fn">begin</span>();
+    <span class="tk-cm">// 座標壓縮，以 map 自動排序去重，再依序編號為 0 到 m - 1</span>
+    map&lt;<span class="tk-kw">int</span>, <span class="tk-kw">int</span>&gt; id;
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> i = <span class="tk-num">1</span>; i &lt;= n; i++) id[c[i]] = <span class="tk-num">0</span>;
+    <span class="tk-kw">int</span> m = <span class="tk-num">0</span>;
+    <span class="tk-kw">for</span> (<span class="tk-kw">auto</span>&amp; p : id) p.second = m++;
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> i = <span class="tk-num">1</span>; i &lt;= n; i++) c[i] = id[c[i]];
     adj.<span class="tk-fn">resize</span>(n + <span class="tk-num">1</span>);
     <span class="tk-kw">for</span> (<span class="tk-kw">int</span> i = <span class="tk-num">0</span>; i &lt; n - <span class="tk-num">1</span>; i++) {
         <span class="tk-kw">int</span> a, b;

@@ -59,32 +59,6 @@ def count():
     return s
 
 
-def keep():
-    v, r = [1, 2, 2, 1], 3
-    old, last = _lefts(v)[r - 1], 0
-    assert (old, last + 1) == (2, 1) and v[last] == v[r] and _lefts(v)[r] == max(old, last + 1)
-    s = Scene('陣列 1 2 2 1 處理最後的 1：上一個 1 在索引 0，只避開它的話左端點是 1，視窗仍有兩個 2；取較大的 2 才沒有重複')
-    a = s.arr(140, 74, v, size=54, gap=12, first=0)
-    a[0].style('warm')
-    a[3].style('warm')
-    a[1].style('teal')
-    a[2].style('teal')
-    x1, x2, yt = a.cx(0), a.cx(3), a.y - 6
-    s.path(f'M{x1} {yt} C{x1 + 26} {yt - 34} {x2 - 26} {yt - 34} {x2} {yt}', stroke=C.O, sw=2)
-    s.label((x1 + x2) / 2, yt - 40, '兩個 1 不能都在視窗內，左端點至少是 1', fs=15, fill=C.O, fw=500)
-    x1, x2, yb = a.cx(1), a.cx(2), a.low + 4
-    s.path(f'M{x1} {yb} C{x1 + 14} {yb + 22} {x2 - 14} {yb + 22} {x2} {yb}', stroke=C.T, sw=2)
-    s.label((x1 + x2) / 2, yb + 30, '兩個 2 不能都在視窗內，左端點至少是 2，也就是原本的 l', fs=15, fill=C.T, fw=500)
-    y = yb + 58
-    for k, (l, title, ok) in enumerate(((last + 1, 'l = last[1] + 1 = 1', False), (old, 'l = max(2, 1) = 2', True))):
-        yy = y + k * 44
-        assert (len(set(v[l:r + 1])) == r + 1 - l) == ok
-        _strip(s, a, l, r, yy, v, 'ok' if ok else 'bad', h=30, bad=() if ok else (1, 2))
-        s.mono(a.cx(r) + 48, yy + 15, title, fs=15, fw=700, anchor='start', fill=C.G if ok else C.R)
-        s.mark(a.cx(r) + 48 + tw(title, 15) + 20, yy + 15, ok, r=10)
-    return s
-
-
 def run():
     n, vals = len(X), sorted(set(X))
     s = Scene('範例 1 2 1 3 依右端點累加合法的子陣列：以 0、1、2、3 結尾的分別有 1、2、2、3 個，共 8 個')
@@ -92,54 +66,51 @@ def run():
     pl = a.pointer(0, 'l', color=C.T, dy=2)
     pr = a.pointer(0, 'r', up=False, dy=4).hide()
     f = a.frame(0, 0).hide()
-    # last 以數值查詢，下方標的是數值
-    b = s.arr(416, 40, [-1] * len(vals), size=54, gap=8, index=False, name='last')
-    for c, v in zip(b, vals):
-        s.label(c.cx, b.y + 66, f'值 {v}', fs=13, fill=C.MUTED)
-    calc = s.mono(416, 150, '', fs=15, anchor='start', fw=700, fill=C.T)
-    va = s.var(416, 178, 'ans', 0, w=54, namew=0, style='idle')
+    # inWindow 每格對應一種出現過的值，亮起代表目前在視窗內
+    w = s.arr(432, 40, vals, size=54, gap=8, first=0, name='inWindow', style='dim')
+    va = s.var(432, 168, 'ans', 0, w=54, namew=0, style='idle')
     va.name.set(x=-12, y=17, anchor='end')
     y0, pitch, gap = 162, 26, 10
-    s.step('左上是陣列，箭頭 `l` 指著左端點。右上的 `last` 記錄每個值上一次出現的索引，-1 代表還沒出現過。r 每右移一格，就把以 r 結尾的合法子陣列畫成橫條，放在陣列下方。')
-    want, last, l, ans, rows, new, red = _lefts(X), {v: -1 for v in vals}, 0, 0, 0, [], None
+    s.step('左上是陣列，箭頭 `l` 指著左端點。右上的 `inWindow` 每格對應一種出現過的值，亮起代表目前在視窗內，格子下方是壓縮後的索引。r 每右移一格，就把以 r 結尾的合法子陣列畫成橫條，放在陣列下方。')
+    want, inside, l, ans, rows, new = _lefts(X), set(), 0, 0, 0, []
     for r, v in enumerate(X):
-        # 第一步：決定左端點
+        # 第一步：加入 x[r] 前先移出重複的值
         for g in new:
             _dye(g, 'ok')
         va.set(style='idle')
-        k = vals.index(v)
-        for c in b:
-            c.style('idle')
+        flag = w[vals.index(v)]
         a.point(pr, r).show()
         a[r].style('on')
         s.phase(420)
-        b[k + 1].style('warm')
-        old, seen = l, last[v]
-        l = max(l, seen + 1)
-        calc.set(text=f'l = max({old}, {seen} + 1) = {l}')
-        if seen >= old:
-            red = seen
-            a[seen].style('bad')
+        out = []
+        if v in inside:
             a[r].style('bad')
-            s.phase(700)
-            a.style(old, l - 1, 'dim')
-            a[seen].style('bad')
+            flag.style('bad')
+            j = next(i for i in range(l, r) if X[i] == v)
+            a[j].style('bad')
+            s.phase(620)
+        l0 = l
+        while v in inside:
+            out.append(X[l])
+            inside.discard(X[l])
+            a[l].style('dim')
+            w[vals.index(X[l])].style('dim')
+            l += 1
             a.point(pl, l)
+            a.fit(f, l, r - 1)
+            s.phase(460)
+        inside.add(v)
+        a[r].style('soft')
+        flag.style('teal')
         a.fit(f, l, r)
         a.style(l, r, 'soft')
         assert l == want[r]
-        if seen < 0:
-            cap = f'r = {r}：值 {v} 的 `last` 是 -1，還沒出現過。-1 + 1 = 0 不比原本的 `l` 大，`l` 維持 {l}。紫框是視窗 [{l}, {r}]。'
+        if out:
+            cap = f'r = {r}：值 {v} 已經亮起，視窗內已有 {v}。從左端移出 {"、".join(map(str, out))}，`l` 由 {l0} 移到 {l}，再加入新的 {v}。紫框是視窗 [{l}, {r}]。'
         else:
-            cap = f'r = {r}：值 {v} 的 `last` 是 {seen}，就是紅色的那一格，它在視窗內會與新的 {v} 重複。`l` 直接跳到它的下一格，{seen} + 1 = {l}。'
+            cap = f'r = {r}：值 {v} 沒有亮起，直接加入視窗，`l` 維持 {l}。紫框是視窗 [{l}, {r}]。'
         s.step(cap)
-        # 第二步：累加橫條，並更新 last
-        if red is not None:
-            a[red].style('dim')
-            red = None
-        last[v] = r
-        b[k + 1].text(r)
-        s.phase(420)
+        # 第二步：累加橫條
         new = []
         for i in range(l, r + 1):
             new.append(_strip(s, a, i, r, a.y + 14, X, 'warm', h=22).hide())
@@ -154,16 +125,15 @@ def run():
         ans += r - l + 1
         va.set(ans, 'warm')
         who = f'左端點只能是 {l}' if l == r else f'左端點可以是 {"、".join(map(str, range(l, r + 1)))}'
-        s.step(f'`last` 更新為 {r}。{who}，新增 {r} - {l} + 1 = {r - l + 1} 條橙色橫條，`ans` 變成 {ans}。')
+        s.step(f'{who}，新增 {r} - {l} + 1 = {r - l + 1} 條橙色橫條，`ans` 變成 {ans}。')
     assert ans == rows == 8 == sum(len(set(X[l:r + 1])) == r - l + 1 for r in range(n) for l in range(r + 1))
     for g in new:
         _dye(g, 'ok')
     pl.hide()
     pr.hide()
     f.hide()
-    calc.set(text='')
-    for c in b:
-        c.style('idle')
+    for c in w:
+        c.style('dim')
     a.style(0, n - 1, 'idle')
     va.set(style='ok')
     s.step('4 個右端點都處理完。綠色的橫條就是全部合法的子陣列，每一條只在自己的右端點算過一次，共 1 + 2 + 2 + 3 = 8 個。')

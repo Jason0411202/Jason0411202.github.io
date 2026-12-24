@@ -2188,7 +2188,7 @@ vector&lt;vector&lt;<span class="tk-kw">llt</span>&gt;&gt; memo;  <span class="t
 </cses-anim>
 <p>第 4 步與第 6 步各處理一個已經出現過的數值。遞增子序列的相鄰元素必須嚴格變大，相同的數值不能接在一起，所以查詢範圍只到 r − 1，不包含自己的排名 r。</p>
 <h4>複雜度與實作細節</h4>
-<ul><li><code>vals</code> 是複製一份數值之後，排序並去除重複的結果。x<sub>i</sub> 在 <code>vals</code> 中的位置用 <code>lower_bound</code> 求出，位置從 0 開始，所以加 1 才是排名。</li><li>去除重複使用 <code>unique</code> 與 <code>erase</code>。<code>unique</code> 不會縮短 <code>vector</code>，只把要留下的元素往前移，並回傳新的結尾；從新的結尾到原本的結尾是多餘的部分，由 <code>erase</code> 刪除。</li><li>BIT 的索引從 1 開始，所以排名也從 1 開始。最小的數值 r = 1，<code>query(0)</code> 不會進入迴圈，直接回傳 0。</li><li><code>bit[i]</code> 存放以 i 結尾、共 <code>i &amp; -i</code> 格的總和，<code>i &amp; -i</code> 是 i 最低位的 1 所代表的值。<code>-i</code> 在二補數表示中，等於把 i 的每個位元取反再加一，與 i 做 AND 之後只剩最低位的 1。例如 12 是二進位 1100，<code>12 &amp; -12</code> 是二進位 100，也就是 4。</li><li>查詢時每次減去 <code>i &amp; -i</code> 往前跳，加值時每次加上 <code>i &amp; -i</code> 往後跳，都最多經過約 log n 個位置。總時間 O(n log n)，n 最大 2·10<sup>5</sup> 時約 3.6·10<sup>6</sup> 次運算，不會超時。</li><li>所有加總都要取模。取模後的數值都小於 10<sup>9</sup>+7，兩個相加最大約 2·10<sup>9</sup>，只比 <code>int</code> 的上限約 2.1·10<sup>9</sup> 小一點，因此 <code>dp</code>、BIT 與答案都使用 <code>long long</code> 保留餘裕。</li></ul>
+<ul><li>座標壓縮把所有數值放進 <code>map&lt;int, int&gt; id</code>，<code>map</code> 會自動依鍵由小到大排序並去除重複，再走訪 <code>id</code> 依序編號為 1 到 k。處理 <code>x[i]</code> 時直接以 <code>id[x[i]]</code> 查出排名。</li><li>BIT 的索引從 1 開始，所以排名也從 1 開始。最小的數值 r = 1，<code>query(0)</code> 不會進入迴圈，直接回傳 0。</li><li><code>bit[i]</code> 存放以 i 結尾、共 <code>i &amp; -i</code> 格的總和，<code>i &amp; -i</code> 是 i 最低位的 1 所代表的值。<code>-i</code> 在二補數表示中，等於把 i 的每個位元取反再加一，與 i 做 AND 之後只剩最低位的 1。例如 12 是二進位 1100，<code>12 &amp; -12</code> 是二進位 100，也就是 4。</li><li>查詢時每次減去 <code>i &amp; -i</code> 往前跳，加值時每次加上 <code>i &amp; -i</code> 往後跳，都最多經過約 log n 個位置。總時間 O(n log n)，n 最大 2·10<sup>5</sup> 時約 3.6·10<sup>6</sup> 次運算，不會超時。</li><li>所有加總都要取模。取模後的數值都小於 10<sup>9</sup>+7，兩個相加最大約 2·10<sup>9</sup>，只比 <code>int</code> 的上限約 2.1·10<sup>9</sup> 小一點，因此 <code>dp</code>、BIT 與答案都使用 <code>long long</code> 保留餘裕。</li></ul>
         </div>
       </details>
       <details class="collapse cses-fold">
@@ -2223,16 +2223,16 @@ vector&lt;<span class="tk-kw">llt</span>&gt; bit;  <span class="tk-cm">// bit[i]
     cin &gt;&gt; n;
     vector&lt;<span class="tk-kw">int</span>&gt; <span class="tk-fn">x</span>(n);
     <span class="tk-kw">for</span> (<span class="tk-kw">int</span> i = <span class="tk-num">0</span>; i &lt; n; i++) cin &gt;&gt; x[i];
-    <span class="tk-cm">// 座標壓縮，排序去重後的位置加一就是排名</span>
-    vector&lt;<span class="tk-kw">int</span>&gt; vals = x;
-    <span class="tk-fn">sort</span>(vals.<span class="tk-fn">begin</span>(), vals.<span class="tk-fn">end</span>());
-    vals.<span class="tk-fn">erase</span>(<span class="tk-fn">unique</span>(vals.<span class="tk-fn">begin</span>(), vals.<span class="tk-fn">end</span>()), vals.<span class="tk-fn">end</span>());
-    k = vals.<span class="tk-fn">size</span>();
+    <span class="tk-cm">// 座標壓縮，以 map 自動排序去重，再依序編號為 1 到 k</span>
+    map&lt;<span class="tk-kw">int</span>, <span class="tk-kw">int</span>&gt; id;
+    <span class="tk-kw">for</span> (<span class="tk-kw">int</span> v : x) id[v] = <span class="tk-num">0</span>;
+    k = <span class="tk-num">0</span>;
+    <span class="tk-kw">for</span> (<span class="tk-kw">auto</span>&amp; p : id) p.second = ++k;
     bit.<span class="tk-fn">assign</span>(k + <span class="tk-num">1</span>, <span class="tk-num">0</span>);  <span class="tk-cm">// 排名從 1 開始</span>
     vector&lt;<span class="tk-kw">llt</span>&gt; <span class="tk-fn">dp</span>(n);
     <span class="tk-kw">llt</span> ans = <span class="tk-num">0</span>;
     <span class="tk-kw">for</span> (<span class="tk-kw">int</span> i = <span class="tk-num">0</span>; i &lt; n; i++) {
-        <span class="tk-kw">int</span> r = <span class="tk-fn">lower_bound</span>(vals.<span class="tk-fn">begin</span>(), vals.<span class="tk-fn">end</span>(), x[i]) - vals.<span class="tk-fn">begin</span>() + <span class="tk-num">1</span>;
+        <span class="tk-kw">int</span> r = id[x[i]];
         <span class="tk-cm">// 1 加上數值比 x[i] 小的 dp 總和，相同數值不計入</span>
         dp[i] = (<span class="tk-fn">query</span>(r - <span class="tk-num">1</span>) + <span class="tk-num">1</span>) % MOD;
         <span class="tk-cm">// 記錄在排名 r 的位置，供之後的元素查詢</span>
@@ -2798,7 +2798,7 @@ vector&lt;<span class="tk-kw">llt</span>&gt; bit;  <span class="tk-cm">// bit[i]
   <h4>把轉移改寫成前綴和</h4>
   <p>由左到右處理，算出 <code>dp[j]</code> 之後，把它累加到「數值 x<sub>j</sub>」對應的位置上。輪到 i 時，所求就是數值小於 x<sub>i</sub> 的所有位置的總和，也就是一段前綴和，前綴和是從開頭到某個位置的累加總和；還沒處理到的元素尚未被記錄，j &lt; i 的限制自然滿足。問題因此轉換成一個支援「單點加值」與「前綴和查詢」的資料結構。</p>
   <h4>座標壓縮</h4>
-  <p>數值最大到 10<sup>9</sup>，無法直接當成陣列索引。座標壓縮把數值依大小換成 1 到 k 的排名，k 是不同數值的個數，大小關係不變，排名就能當成索引。做法是把數值複製一份並排序，用 <code>unique</code> 搭配 <code>erase</code> 去除重複，再用 <code>lower_bound</code> 查出每個數值的位置，位置加一就是排名。<code>unique</code> 只會把不重複的元素移到前面並回傳新的結尾，需要 <code>erase</code> 才會真正刪掉後面多餘的元素。</p>
+  <p>數值最大到 10<sup>9</sup>，無法直接當成陣列索引。座標壓縮把數值依大小換成 1 到 k 的排名，k 是不同數值的個數，大小關係不變，排名就能當成索引。做法是把所有數值放進 <code>map</code> 自動依大小排序並去除重複，再由頭到尾依序編號為 1 到 k，最後直接查出每個數值的排名。</p>
   <h4>BIT</h4>
   <p>BIT 又稱樹狀數組，單點加值與前綴和查詢都只需要 O(log k)。<code>bit[i]</code> 負責一段以 i 結尾、長度為 <code>i &amp; -i</code> 的區間，<code>i &amp; -i</code> 是 i 的二進位表示中最低位的 1 所代表的值。例如 6 的二進位是 110，<code>6 &amp; -6</code> 等於 2，所以 <code>bit[6]</code> 負責第 5 到 6 個位置。</p>
 <div class="diagram">

@@ -188,7 +188,7 @@ def bounds():
     lo, hi = t.bounds(a, b)
     vals, cnt = t.vals, t.count()
     assert (lo, hi) == (2, 4) and t.sum(hi) == 4 and t.sum(lo) == 2 and a not in vals
-    s = Scene('查詢 4 到 6：vals 中小於 4 的有 2 種，不超過 6 的有 4 種，相減剩下索引 3 與 4，也就是薪水 5 與 6 的兩位員工', minw=700)
+    s = Scene('查詢 4 到 6：id 中小於 4 的有 2 種，不超過 6 的有 4 種，相減剩下索引 3 與 4，也就是薪水 5 與 6 的兩位員工', minw=700)
     w, gap, y1 = 64, 14, 146
     unit = w + gap
     ax = s.axis(60, 60 + 7 * unit, 64, 1, 8, name='薪水')
@@ -202,7 +202,7 @@ def bounds():
         c[i].style(style(i))
         s.line(ax.at(v), 90, c.cx(i), y1 - 4, stroke={'bad': C.R, 'ok': C.G, 'dim': C.LINE2}[style(i)], sw=1.8)
         ax.dot(v, color={'bad': C.R, 'ok': C.G, 'dim': C.FAINT}[style(i)], r=6)
-    s.mono(x0 - 16, c[1].cy, 'vals', fs=15, fill=C.INK3, anchor='end')
+    s.mono(x0 - 16, c[1].cy, 'id', fs=15, fill=C.INK3, anchor='end')
     s.label(x0 - 16, y1 + 48, '索引', fs=14, fill=C.MUTED, anchor='end')
     y2 = y1 + 68
     n = s.cells(x0, y2, cnt, size=w, gap=gap, h=32, fs=17)

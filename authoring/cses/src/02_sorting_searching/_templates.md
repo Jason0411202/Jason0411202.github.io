@@ -1,14 +1,17 @@
 ## 座標壓縮
-把每個數值換成它在所有相異值中由小到大的名次，大小與相等關係不變，範圍縮小到 0 到 m-1，之後可用 `vector` 取代 `map`，時間複雜度 O(n log n)。
-呼叫 `compress(a)` 後 `a` 的每個值都換成名次，回傳的 `vals` 是排序去重後的原值，`vals[a[i]]` 可以取回原值。搭配 BIT 這類位置從 1 開始的結構時，名次要再加一。
+把每個數值換成它在所有相異值中由小到大的名次，大小與相等關係不變，範圍縮小到 0 到 m-1，之後可用 `vector` 取代 `map` 查表，時間複雜度 O(n log n)。
+呼叫 `compress(a)` 後 `a` 的每個值都換成名次，回傳的 `vals` 是各名次對應的原值，`vals[a[i]]` 可以取回原值。搭配 BIT 這類位置從 1 開始的結構時，改從 1 開始編號即可。
 ```cpp
-// 把 a 的每個值換成它在 vals 中的索引，回傳排序去重後的 vals
+// 把 a 的每個值換成它在排序去重後的名次，回傳各名次對應的原值
 vector<int> compress(vector<int>& a) {
-    vector<int> vals = a;
-    sort(vals.begin(), vals.end());
-    // unique 只移除相鄰的重複元素，因此先排序
-    vals.erase(unique(vals.begin(), vals.end()), vals.end());
-    for (int i = 0; i < (int)a.size(); i++) a[i] = lower_bound(vals.begin(), vals.end(), a[i]) - vals.begin();
+    map<int, int> id;
+    for (int v : a) id[v] = 0;  // map 自動依大小排序並去除重複
+    vector<int> vals;
+    for (auto& p : id) {
+        p.second = vals.size();
+        vals.push_back(p.first);
+    }
+    for (int& v : a) v = id[v];
     return vals;
 }
 ```

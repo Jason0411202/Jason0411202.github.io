@@ -1,18 +1,15 @@
 ## 座標壓縮
-`compress(v)` 回傳 v 排序並去除重複後的陣列 `vals`，`getId(vals, x)` 回傳 x 在 `vals` 中的名次，名次從 0 開始，排序 O(n log n)，每次查名次 O(log n)。
-用於值最大到 10^9、無法直接當作陣列索引的情況，名次保持原本的大小順序，搭配索引從 1 開始的 BIT 時把名次加一。
-值落在 [a, b] 內的名次，是從 a 的 `lower_bound` 位置到 b 的 `upper_bound` 位置的前一格，a、b 本身不需要出現在 `vals` 中。
+`compress(a)` 回傳 `map<int, int> id`，把 a 中每個不同的值依大小順序對應到 0 到 m-1 的名次，建立 O(n log n)，每次查名次 O(log n)。
+用於值最大到 10^9、無法直接當作陣列索引的情況，名次保持原本的大小順序，搭配索引從 1 開始的 BIT 時改寫成 `++m` 即可從 1 開始編號。
+值落在 [a, b] 內的名次範圍，可用成員函式 `id.lower_bound(a)` 與 `id.upper_bound(b)` 找出邊界，a、b 本身不需要出現在 `id` 中。
 ```cpp
-// 排序並去除重複，vals[i] 是第 i 小的值
-vector<int> compress(vector<int> vals) {
-    sort(vals.begin(), vals.end());
-    vals.erase(unique(vals.begin(), vals.end()), vals.end());
-    return vals;
-}
-
-// x 在 vals 中的名次，從 0 開始，x 必須出現在 vals 中
-int getId(const vector<int>& vals, int x) {
-    return lower_bound(vals.begin(), vals.end(), x) - vals.begin();
+// 建立由值對應到 0 起始名次的 map，鍵自動依大小排序並去除重複
+map<int, int> compress(const vector<int>& a) {
+    map<int, int> id;
+    for (int v : a) id[v] = 0;
+    int m = 0;
+    for (auto& p : id) p.second = m++;
+    return id;
 }
 ```
 

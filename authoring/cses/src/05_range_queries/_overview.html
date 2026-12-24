@@ -433,7 +433,7 @@ void add(int y, int x, int v) {
   <h4>座標壓縮</h4>
   <p>Salary Queries 要用 BIT 統計每種薪水的人數，但薪水最大 10<sup>9</sup>，無法直接當作陣列索引。會出現的薪水只有初始的 n 個與修改後的 q 個，最多 4·10<sup>5</sup> 種。座標壓縮把所有會出現的值排序並去除重複，再以名次代替原本的值：</p>
   <div class="diagram">
-<svg viewBox="0 0 720 250" xmlns="http://www.w3.org/2000/svg" aria-label="座標壓縮把原本的值 8、3、300、3、1000000000 對應到排序去重後的名次 1、0、2、0、3">
+<svg viewBox="0 0 720 250" xmlns="http://www.w3.org/2000/svg" aria-label="座標壓縮把原本的值 8、3、300、3、1000000000 放進 map id 自動排序去重後對應到名次 1、0、2、0、3">
 <defs>
 <marker id="c05-compress-arr1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto"><path d="M 0 0 L 10 5 L 0 10 z" fill="#6b6b7e"/></marker>
 </defs>
@@ -453,7 +453,7 @@ void add(int y, int x, int v) {
 <text x="622" y="34" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">位置 5</text>
 <rect x="572" y="44" width="100" height="36" rx="6" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
 <text x="622" y="67" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" text-anchor="middle" font-weight="700">1000000000</text>
-<text x="126" y="172" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" text-anchor="end">vals</text>
+<text x="126" y="172" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" text-anchor="end">map id</text>
 <rect x="194" y="148" width="100" height="36" rx="6" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.5"/>
 <text x="244" y="171" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" text-anchor="middle" font-weight="700">3</text>
 <text x="244" y="204" font-family="JetBrains Mono, monospace" font-size="12" fill="#7c3aed" text-anchor="middle" font-weight="700">名次 0</text>
@@ -473,17 +473,17 @@ void add(int y, int x, int v) {
 <line x1="622" y1="82" x2="568" y2="144" stroke="#6b6b7e" stroke-width="1.3" marker-end="url(#c05-compress-arr1)"/>
 <text x="406" y="238" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" text-anchor="middle" font-weight="700">壓縮後的陣列：1 0 2 0 3</text>
 </svg>
-    <div class="diagram-caption">圖：每個值換成它在排序去重後的陣列 vals 中的位置，大小順序不變。</div>
+    <div class="diagram-caption">圖：每個值放進 <code>map</code> 自動排序去重並依序編號，大小順序不變。</div>
   </div>
   <div class="code-block">
     <div class="code-block-header"><span class="code-block-lang">cpp</span><button class="code-copy-btn" type="button">複製</button></div>
-<pre><code>// 排序後去除重複，vals 由小到大存放所有不同的值
-sort(vals.begin(), vals.end());
-vals.erase(unique(vals.begin(), vals.end()), vals.end());
-// v 的名次，從 0 開始
-int id = lower_bound(vals.begin(), vals.end(), v) - vals.begin();</code></pre>
+<pre><code>// 放進 map 自動排序並去除重複，再依序編號為 0 到 m - 1
+map&lt;int, int&gt; id;
+for (int v : a) id[v] = 0;
+int m = 0;
+for (auto&amp; p : id) p.second = m++;</code></pre>
   </div>
-  <p><code>unique</code> 把相鄰重複的元素只留一個並往前集中，回傳去重後的結尾位置，排序後搭配 <code>erase</code> 刪除該位置之後的元素即可完成去重。壓縮保持大小順序，因此值落在 [a, b] 內的元素，名次也落在一段連續範圍內：<code>lower_bound</code> 找到第一個 ≥ a 的名次，<code>upper_bound</code> 找到第一個 &gt; b 的名次，兩者之間就是答案的範圍，a、b 本身不需要出現在壓縮後的陣列中。</p>
+  <p><code>map</code> 會自動依鍵由小到大排列並去除重複，走訪一次就能依序編號，之後以 <code>id[v]</code> 即可查出名次。壓縮保持大小順序，因此值落在 [a, b] 內的元素，名次也落在一段連續範圍內：呼叫成員函式 <code>id.lower_bound(a)</code> 找到第一個鍵 ≥ a 的元素，<code>id.upper_bound(b)</code> 找到第一個鍵 &gt; b 的元素，就能決定答案的範圍，a、b 本身不需要出現在 <code>id</code> 中。</p>
   <p>修改後的新薪水要讀完查詢才知道，所以 Salary Queries 必須先讀入全部查詢再壓縮，這是離線處理最基本的用途：事先知道所有會出現的值。Distinct Values Queries II 同樣把初始值與修改用到的新值一起壓縮。</p>
   <h4>依右端點排序</h4>
   <p>有些查詢在固定右端點之後，答案可以寫成某個資料結構上的區間查詢，但資料結構的內容會隨右端點改變。這時把查詢依右端點分組，r 從 1 掃到 n：掃到位置 r 時先更新資料結構，使它對應到右端點為 r 的狀態，再回答所有右端點為 r 的查詢。右端點往右移一格時，若資料結構只需要常數次單點修改，搭配 BIT 的區間求和，每個位置與每筆查詢各花 O(log n)，總時間 O((n + q) log n)。</p>

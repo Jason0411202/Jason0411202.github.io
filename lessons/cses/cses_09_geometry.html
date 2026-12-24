@@ -21,7 +21,7 @@
     <p class="hero-desc">以整數外積判斷方向，處理線段相交、多邊形面積、點與多邊形、凸包、最近點對與掃描線問題。<strong>全程使用整數運算，避免浮點誤差。</strong></p>
     <div class="hero-badges">
       <span class="hero-badge"><span class="dot"></span>第 9 / 14 堂</span>
-      <span class="hero-badge"><span class="dot"></span>約 176 分鐘</span>
+      <span class="hero-badge"><span class="dot"></span>約 177 分鐘</span>
       <span class="hero-badge"><span class="dot"></span>16 題</span>
     </div>
   </div>
@@ -1625,7 +1625,7 @@ vector&lt;Line&gt; tree;  <span class="tk-cm">// tree[v] 是節點 v 保留的�
 <div class="diagram-caption">圖：虛線是 <code>ys</code> 的五個 y 座標，白色格子是單位區間 0 到 3。右側的紫色長條是各矩形的 y 範圍，下方是該矩形覆蓋的第一個單位區間編號 a 與最後一個編號 b。</div>
 </div>
 <p>單位區間的內部沒有任何矩形的上下邊，所以每個矩形不是覆蓋整個單位區間，就是完全沒有覆蓋到。計算覆蓋長度時，只需要知道每個單位區間有沒有被覆蓋，不必再看內部的位置。相異的 y 座標最多 2n 個，單位區間少於 2n 個。</p>
-<p>每個矩形覆蓋編號 a 到 b 的單位區間：a 是 y<sub>1</sub> 在 <code>ys</code> 中的編號，b 是 y<sub>2</sub> 的編號減 1。以 B 為例，y<sub>1</sub> = 1 是 <code>ys[0]</code>，所以 a = 0；y<sub>2</sub> = 4 是 <code>ys[2]</code>，<code>ys[2]</code> 是單位區間 1 的上端，所以 b = 2 - 1 = 1。編號用 <code>lower_bound</code> 求得，這個函式回傳第一個不小於給定值的位置，減去 <code>ys.begin()</code> 就是編號，見第 02 堂〈<a class="inline-link" href="cses_02_sorting_searching.html#c02-binary-search">二分搜與 lower_bound、upper_bound</a>〉。</p>
+<p>每個矩形覆蓋編號 a 到 b 的單位區間：a 是 y<sub>1</sub> 在 <code>ys</code> 中的編號，b 是 y<sub>2</sub> 的編號減 1。以 B 為例，y<sub>1</sub> = 1 是 <code>ys[0]</code>，所以 a = 0；y<sub>2</sub> = 4 是 <code>ys[2]</code>，<code>ys[2]</code> 是單位區間 1 的上端，所以 b = 2 - 1 = 1。程式先用 <code>map&lt;int, int&gt; id</code> 自動把所有 y<sub>1</sub>、y<sub>2</sub> 排序去重，走訪編號的同時把原值存進 <code>ys</code>，之後直接以 <code>id[y1[i]]</code> 與 <code>id[y2[i]] - 1</code> 取得 a 與 b。</p>
 <h4>線段樹的節點記兩個值</h4>
 <p>加入矩形時，單位區間 a 到 b 的覆蓋次數都加 1，移除時都減 1，覆蓋次數大於 0 的單位區間長度相加就是覆蓋長度。一個矩形可能覆蓋將近 2n 個單位區間，逐一修改太慢，因此以單位區間為葉節點建立線段樹，每個節點 v 記兩個值：</p>
 <ul><li><code>counter[v]</code> 是更新時停在節點 v 的矩形數量。更新由根節點往下走，遇到完全落在 a 到 b 之內的節點就停下，只修改這個節點的 <code>counter</code>，所以停在 v 的矩形都完整覆蓋 v 的區間。</li><li><code>len[v]</code> 是節點 v 的區間中，被停在 v 或 v 下方的矩形覆蓋的長度。</li></ul>
@@ -1652,7 +1652,7 @@ vector&lt;Line&gt; tree;  <span class="tk-cm">// tree[v] 是節點 v 保留的�
         </div>
       </details>
       <details class="collapse cses-fold">
-        <summary>AC 程式 <span class="collapse-tag">C++ · 65 行</span></summary>
+        <summary>AC 程式 <span class="collapse-tag">C++ · 68 行</span></summary>
         <div class="collapse-body">
 <div class="code-block">
   <div class="code-block-header"><span class="code-block-lang">cpp</span><button class="code-copy-btn" type="button">複製</button></div>
@@ -1691,20 +1691,23 @@ vector&lt;<span class="tk-kw">int</span>&gt; len;  <span class="tk-cm">// len[v]
     <span class="tk-kw">int</span> n;
     cin &gt;&gt; n;
     vector&lt;<span class="tk-kw">int</span>&gt; <span class="tk-fn">x1</span>(n), <span class="tk-fn">y1</span>(n), <span class="tk-fn">x2</span>(n), <span class="tk-fn">y2</span>(n);
+    map&lt;<span class="tk-kw">int</span>, <span class="tk-kw">int</span>&gt; id;
     <span class="tk-kw">for</span> (<span class="tk-kw">int</span> i = <span class="tk-num">0</span>; i &lt; n; i++) {
         cin &gt;&gt; x1[i] &gt;&gt; y1[i] &gt;&gt; x2[i] &gt;&gt; y2[i];
-        ys.<span class="tk-fn">push_back</span>(y1[i]);
-        ys.<span class="tk-fn">push_back</span>(y2[i]);
+        id[y1[i]] = <span class="tk-num">0</span>;
+        id[y2[i]] = <span class="tk-num">0</span>;
     }
-    <span class="tk-cm">// 座標壓縮，相鄰兩個 y 座標之間是一個單位區間</span>
-    <span class="tk-fn">sort</span>(ys.<span class="tk-fn">begin</span>(), ys.<span class="tk-fn">end</span>());
-    ys.<span class="tk-fn">erase</span>(<span class="tk-fn">unique</span>(ys.<span class="tk-fn">begin</span>(), ys.<span class="tk-fn">end</span>()), ys.<span class="tk-fn">end</span>());
-    <span class="tk-kw">int</span> k = ys.<span class="tk-fn">size</span>() - <span class="tk-num">1</span>;  <span class="tk-cm">// 單位區間的個數</span>
+    <span class="tk-cm">// 座標壓縮，以 map 自動排序去重，相鄰兩個 y 座標之間是一個單位區間</span>
+    <span class="tk-kw">for</span> (<span class="tk-kw">auto</span>&amp; p : id) {
+        p.second = ys.<span class="tk-fn">size</span>();
+        ys.<span class="tk-fn">push_back</span>(p.first);
+    }
+    <span class="tk-kw">int</span> k = (<span class="tk-kw">int</span>)ys.<span class="tk-fn">size</span>() - <span class="tk-num">1</span>;  <span class="tk-cm">// 單位區間的個數</span>
     vector&lt;Event&gt; events;
     <span class="tk-kw">for</span> (<span class="tk-kw">int</span> i = <span class="tk-num">0</span>; i &lt; n; i++) {
         <span class="tk-cm">// 矩形覆蓋單位區間 a 到 b，在 x1 加入、在 x2 移除</span>
-        <span class="tk-kw">int</span> a = <span class="tk-fn">lower_bound</span>(ys.<span class="tk-fn">begin</span>(), ys.<span class="tk-fn">end</span>(), y1[i]) - ys.<span class="tk-fn">begin</span>();
-        <span class="tk-kw">int</span> b = <span class="tk-fn">lower_bound</span>(ys.<span class="tk-fn">begin</span>(), ys.<span class="tk-fn">end</span>(), y2[i]) - ys.<span class="tk-fn">begin</span>() - <span class="tk-num">1</span>;
+        <span class="tk-kw">int</span> a = id[y1[i]];
+        <span class="tk-kw">int</span> b = id[y2[i]] - <span class="tk-num">1</span>;
         events.<span class="tk-fn">push_back</span>({x1[i], a, b, <span class="tk-num">1</span>});
         events.<span class="tk-fn">push_back</span>({x2[i], a, b, -<span class="tk-num">1</span>});
     }
@@ -1792,9 +1795,9 @@ U 2</pre></div><div class="cses-sample"><div class="cses-sample-head">Output</di
 <p>最後一步的交叉點 (0, 2) 是放大後的座標，除以 2 就是二分搜動畫中的 (0, 1)。</p>
 <p>掃描線的事件以 <code>type</code> 區分，加入為 0、查詢為 1、移除為 2，排序時 x 相同再比較 <code>type</code>。因此同一個 x 座標依加入、查詢、移除的順序處理，端點恰好相碰也會算成相交。第一張圖的第二種情況就需要這個順序：第 4 段的左端點與第 1 段都在 x = 0，先加入第 4 段，查詢第 1 段時總和才會是 1。事件順序的說明見技巧總覽〈<a class="inline-link" href="#c09-sweep-line">掃描線：水平與垂直線段的交點</a>〉。</p>
 <h4>以 BIT 計數</h4>
-<p>進行中的水平線段以 BIT 記錄，加入時在該 y 座標加 1，移除時減 1，BIT 的寫法見第 05 堂〈<a class="inline-link" href="cses_05_range_queries.html#c05-bit">BIT</a>〉。放大後的 y 座標可達 2·10<sup>11</sup>，無法直接當成 BIT 的索引，因此把水平線段的 y 座標排序去重後換成 1 到 m 的編號，也就是掃描線動畫右側的編號，見第 02 堂〈<a class="inline-link" href="cses_02_sorting_searching.html#c02-coordinate-compression">座標壓縮</a>〉。垂直線段的範圍 [s, e] 換成編號區間 [lo, hi]，這裡的 <code>lo</code> 與 <code>hi</code> 是事件的欄位，與二分搜的 lo、hi 無關：</p>
-<ul><li><code>lo</code> 是第一個不小於 s 的編號：<code>lower_bound</code> 回傳該元素從 0 起算的位置，加 1 就是編號。</li><li><code>hi</code> 是最後一個不超過 e 的編號：<code>upper_bound</code> 回傳第一個大於 e 的位置，這個從 0 起算的位置恰好等於前一個元素從 1 起算的編號，因此不必加 1。兩個函式的說明見第 02 堂〈<a class="inline-link" href="cses_02_sorting_searching.html#c02-binary-search">二分搜與 lower_bound、upper_bound</a>〉。</li></ul>
-<p>以掃描線動畫第 4 步查詢的第 3 段為例，y 範圍是 [2, 3]，排序去重後的 y 座標是 2、4。第一個不小於 2 的元素是 2，在位置 0，所以 lo = 0 + 1 = 1；第一個大於 3 的元素是 4，在位置 1，所以 hi = 1，只查詢編號 1。</p>
+<p>進行中的水平線段以 BIT 記錄，加入時在該 y 座標加 1，移除時減 1，BIT 的寫法見第 05 堂〈<a class="inline-link" href="cses_05_range_queries.html#c05-bit">BIT</a>〉。放大後的 y 座標可達 2·10<sup>11</sup>，無法直接當成 BIT 的索引，因此把水平線段的 y 座標放進 <code>map&lt;llt, int&gt; id</code> 自動排序去重，再依序編號為 1 到 m，也就是掃描線動畫右側的編號，見第 02 堂〈<a class="inline-link" href="cses_02_sorting_searching.html#c02-coordinate-compression">座標壓縮</a>〉。垂直線段的範圍 [s, e] 換成編號區間 [lo, hi]，這裡的 <code>lo</code> 與 <code>hi</code> 是事件的欄位，與二分搜的 lo、hi 無關：</p>
+<ul><li><code>lo</code> 是第一個不小於 s 的編號：呼叫 <code>id.lower_bound(s)</code> 找到第一個鍵不小於 s 的元素，取它的編號；若回傳 <code>id.end()</code>，代表所有 y 座標都小於 s，<code>lo</code> 設為 m + 1。</li><li><code>hi</code> 是最後一個不超過 e 的編號：呼叫 <code>id.upper_bound(e)</code> 找到第一個鍵大於 e 的元素，它的編號減 1 就是前一個元素的編號；若回傳 <code>id.end()</code>，代表所有 y 座標都不超過 e，<code>hi</code> 設為 m。兩個函式的說明見第 02 堂〈<a class="inline-link" href="cses_02_sorting_searching.html#c02-binary-search">二分搜與 lower_bound、upper_bound</a>〉。</li></ul>
+<p>以掃描線動畫第 4 步查詢的第 3 段為例，y 範圍是 [2, 3]，<code>id</code> 中的鍵 2 對應編號 1、鍵 4 對應編號 2。第一個不小於 2 的是 2，所以 lo = 1；第一個大於 3 的是 4，編號減 1 得到 hi = 1，只查詢編號 1。</p>
 <p>查詢時計算 <code>sum(ev.hi) - sum(ev.lo - 1)</code>，也就是編號落在 [lo, hi] 內的進行中水平線段數量，大於 0 代表交叉。範圍內沒有任何水平線段的 y 座標時，lo = hi + 1，相減的結果為 0。</p>
 <p>排序與座標壓縮在二分搜之前只做一次，每次呼叫 <code>bad(k)</code> 只需依序掃過排好的資料，並跳過編號不小於 k 的指令。</p>
 <h4>停下的確切位置</h4>
@@ -1812,7 +1815,7 @@ U 2</pre></div><div class="cses-sample"><div class="cses-sample-head">Output</di
         </div>
       </details>
       <details class="collapse cses-fold">
-        <summary>AC 程式 <span class="collapse-tag">C++ · 153 行</span></summary>
+        <summary>AC 程式 <span class="collapse-tag">C++ · 156 行</span></summary>
         <div class="collapse-body">
 <div class="code-block">
   <div class="code-block-header"><span class="code-block-lang">cpp</span><button class="code-copy-btn" type="button">複製</button></div>
@@ -1898,7 +1901,7 @@ vector&lt;Event&gt; events;  <span class="tk-cm">// 依 x 座標與 type 排序<
         dist[i + <span class="tk-num">1</span>] = dist[i] + len[i];
     }
     <span class="tk-cm">// 座標放大兩倍，除了第一段之外，起點都沿前進方向移動 1</span>
-    vector&lt;<span class="tk-kw">llt</span>&gt; ys;
+    map&lt;<span class="tk-kw">llt</span>, <span class="tk-kw">int</span>&gt; id;
     <span class="tk-kw">for</span> (<span class="tk-kw">int</span> i = <span class="tk-num">0</span>; i &lt; n; i++) {
         <span class="tk-kw">llt</span> sx = <span class="tk-num">2</span> * px[i], sy = <span class="tk-num">2</span> * py[i];
         <span class="tk-kw">if</span> (i &gt; <span class="tk-num">0</span>) {
@@ -1908,24 +1911,27 @@ vector&lt;Event&gt; events;  <span class="tk-cm">// 依 x 座標與 type 排序<
         <span class="tk-kw">llt</span> ex = <span class="tk-num">2</span> * px[i + <span class="tk-num">1</span>], ey = <span class="tk-num">2</span> * py[i + <span class="tk-num">1</span>];
         <span class="tk-kw">if</span> (dy[i] == <span class="tk-num">0</span>) {
             segs.<span class="tk-fn">push_back</span>({<span class="tk-num">0</span>, sy, <span class="tk-fn">min</span>(sx, ex), <span class="tk-fn">max</span>(sx, ex), i});
-            ys.<span class="tk-fn">push_back</span>(sy);
+            id[sy] = <span class="tk-num">0</span>;
         } <span class="tk-kw">else</span> {
             segs.<span class="tk-fn">push_back</span>({<span class="tk-num">1</span>, sx, <span class="tk-fn">min</span>(sy, ey), <span class="tk-fn">max</span>(sy, ey), i});
         }
     }
-    <span class="tk-cm">// 水平線段的 y 座標壓縮成 1 到 m 的編號</span>
-    <span class="tk-fn">sort</span>(ys.<span class="tk-fn">begin</span>(), ys.<span class="tk-fn">end</span>());
-    ys.<span class="tk-fn">erase</span>(<span class="tk-fn">unique</span>(ys.<span class="tk-fn">begin</span>(), ys.<span class="tk-fn">end</span>()), ys.<span class="tk-fn">end</span>());
-    m = ys.<span class="tk-fn">size</span>();
+    <span class="tk-cm">// 水平線段的 y 座標以 map 自動排序去重，再編號為 1 到 m</span>
+    m = <span class="tk-num">0</span>;
+    <span class="tk-kw">for</span> (<span class="tk-kw">auto</span>&amp; p : id) p.second = ++m;
     <span class="tk-kw">for</span> (<span class="tk-kw">const</span> Seg&amp; sg : segs) {
         <span class="tk-kw">if</span> (sg.dir == <span class="tk-num">0</span>) {
-            <span class="tk-kw">int</span> k = <span class="tk-fn">lower_bound</span>(ys.<span class="tk-fn">begin</span>(), ys.<span class="tk-fn">end</span>(), sg.line) - ys.<span class="tk-fn">begin</span>() + <span class="tk-num">1</span>;
+            <span class="tk-kw">int</span> k = id[sg.line];
             events.<span class="tk-fn">push_back</span>({sg.s, <span class="tk-num">0</span>, k, k, sg.id});
             events.<span class="tk-fn">push_back</span>({sg.e, <span class="tk-num">2</span>, k, k, sg.id});
         } <span class="tk-kw">else</span> {
             <span class="tk-cm">// 編號落在 [lo, hi] 的 y 座標恰好是落在 [s, e] 內的 y 座標</span>
-            <span class="tk-kw">int</span> lo = <span class="tk-fn">lower_bound</span>(ys.<span class="tk-fn">begin</span>(), ys.<span class="tk-fn">end</span>(), sg.s) - ys.<span class="tk-fn">begin</span>() + <span class="tk-num">1</span>;
-            <span class="tk-kw">int</span> hi = <span class="tk-fn">upper_bound</span>(ys.<span class="tk-fn">begin</span>(), ys.<span class="tk-fn">end</span>(), sg.e) - ys.<span class="tk-fn">begin</span>();
+            <span class="tk-kw">auto</span> itL = id.<span class="tk-fn">lower_bound</span>(sg.s);
+            <span class="tk-kw">int</span> lo = m + <span class="tk-num">1</span>;
+            <span class="tk-kw">if</span> (itL != id.<span class="tk-fn">end</span>()) lo = itL-&gt;second;
+            <span class="tk-kw">auto</span> itR = id.<span class="tk-fn">upper_bound</span>(sg.e);
+            <span class="tk-kw">int</span> hi = m;
+            <span class="tk-kw">if</span> (itR != id.<span class="tk-fn">end</span>()) hi = itR-&gt;second - <span class="tk-num">1</span>;
             events.<span class="tk-fn">push_back</span>({sg.line, <span class="tk-num">1</span>, lo, hi, sg.id});
         }
     }
@@ -3412,26 +3418,30 @@ vector&lt;pair&lt;<span class="tk-kw">llt</span>, <span class="tk-kw">llt</span>
 
 <span class="tk-cm">// 水平線段 {y, x1, x2} 與垂直線段 {x, y1, y2} 互相交叉的組數</span>
 <span class="tk-kw">llt</span> <span class="tk-fn">countCrossings</span>(<span class="tk-kw">const</span> vector&lt;array&lt;<span class="tk-kw">int</span>, <span class="tk-num">3</span>&gt;&gt;&amp; hor, <span class="tk-kw">const</span> vector&lt;array&lt;<span class="tk-kw">int</span>, <span class="tk-num">3</span>&gt;&gt;&amp; ver) {
-    <span class="tk-cm">// 水平線段的 y 座標壓縮成 1 到 m 的編號</span>
-    vector&lt;<span class="tk-kw">int</span>&gt; ys;
-    <span class="tk-kw">for</span> (<span class="tk-kw">const</span> <span class="tk-kw">auto</span>&amp; h : hor) ys.<span class="tk-fn">push_back</span>(h[<span class="tk-num">0</span>]);
-    <span class="tk-fn">sort</span>(ys.<span class="tk-fn">begin</span>(), ys.<span class="tk-fn">end</span>());
-    ys.<span class="tk-fn">erase</span>(<span class="tk-fn">unique</span>(ys.<span class="tk-fn">begin</span>(), ys.<span class="tk-fn">end</span>()), ys.<span class="tk-fn">end</span>());
+    <span class="tk-cm">// 水平線段的 y 座標以 map 自動排序去重，再編號為 1 到 m</span>
+    map&lt;<span class="tk-kw">int</span>, <span class="tk-kw">int</span>&gt; id;
+    <span class="tk-kw">for</span> (<span class="tk-kw">const</span> <span class="tk-kw">auto</span>&amp; h : hor) id[h[<span class="tk-num">0</span>]] = <span class="tk-num">0</span>;
+    <span class="tk-kw">int</span> m = <span class="tk-num">0</span>;
+    <span class="tk-kw">for</span> (<span class="tk-kw">auto</span>&amp; p : id) p.second = ++m;
     <span class="tk-cm">// 事件 {x, type, lo, hi}，type 為 0 加入、1 查詢、2 移除，排序後同一個 x 依此順序處理</span>
     vector&lt;array&lt;<span class="tk-kw">int</span>, <span class="tk-num">4</span>&gt;&gt; events;
     <span class="tk-kw">for</span> (<span class="tk-kw">const</span> <span class="tk-kw">auto</span>&amp; h : hor) {
-        <span class="tk-kw">int</span> k = <span class="tk-fn">lower_bound</span>(ys.<span class="tk-fn">begin</span>(), ys.<span class="tk-fn">end</span>(), h[<span class="tk-num">0</span>]) - ys.<span class="tk-fn">begin</span>() + <span class="tk-num">1</span>;
+        <span class="tk-kw">int</span> k = id[h[<span class="tk-num">0</span>]];
         events.<span class="tk-fn">push_back</span>({h[<span class="tk-num">1</span>], <span class="tk-num">0</span>, k, k});
         events.<span class="tk-fn">push_back</span>({h[<span class="tk-num">2</span>], <span class="tk-num">2</span>, k, k});
     }
     <span class="tk-kw">for</span> (<span class="tk-kw">const</span> <span class="tk-kw">auto</span>&amp; v : ver) {
         <span class="tk-cm">// 編號落在 [lo, hi] 的 y 座標恰好是落在 [y1, y2] 內的 y 座標</span>
-        <span class="tk-kw">int</span> lo = <span class="tk-fn">lower_bound</span>(ys.<span class="tk-fn">begin</span>(), ys.<span class="tk-fn">end</span>(), v[<span class="tk-num">1</span>]) - ys.<span class="tk-fn">begin</span>() + <span class="tk-num">1</span>;
-        <span class="tk-kw">int</span> hi = <span class="tk-fn">upper_bound</span>(ys.<span class="tk-fn">begin</span>(), ys.<span class="tk-fn">end</span>(), v[<span class="tk-num">2</span>]) - ys.<span class="tk-fn">begin</span>();
+        <span class="tk-kw">auto</span> itL = id.<span class="tk-fn">lower_bound</span>(v[<span class="tk-num">1</span>]);
+        <span class="tk-kw">int</span> lo = m + <span class="tk-num">1</span>;
+        <span class="tk-kw">if</span> (itL != id.<span class="tk-fn">end</span>()) lo = itL-&gt;second;
+        <span class="tk-kw">auto</span> itR = id.<span class="tk-fn">upper_bound</span>(v[<span class="tk-num">2</span>]);
+        <span class="tk-kw">int</span> hi = m;
+        <span class="tk-kw">if</span> (itR != id.<span class="tk-fn">end</span>()) hi = itR-&gt;second - <span class="tk-num">1</span>;
         events.<span class="tk-fn">push_back</span>({v[<span class="tk-num">0</span>], <span class="tk-num">1</span>, lo, hi});
     }
     <span class="tk-fn">sort</span>(events.<span class="tk-fn">begin</span>(), events.<span class="tk-fn">end</span>());
-    bit.<span class="tk-fn">assign</span>(ys.<span class="tk-fn">size</span>() + <span class="tk-num">1</span>, <span class="tk-num">0</span>);
+    bit.<span class="tk-fn">assign</span>(m + <span class="tk-num">1</span>, <span class="tk-num">0</span>);
     <span class="tk-kw">llt</span> ans = <span class="tk-num">0</span>;  <span class="tk-cm">// 交點數可能超過 int</span>
     <span class="tk-kw">for</span> (<span class="tk-kw">const</span> <span class="tk-kw">auto</span>&amp; e : events) {
         <span class="tk-kw">if</span> (e[<span class="tk-num">1</span>] == <span class="tk-num">0</span>) <span class="tk-fn">add</span>(e[<span class="tk-num">2</span>], <span class="tk-num">1</span>);
@@ -3502,19 +3512,22 @@ vector&lt;<span class="tk-kw">int</span>&gt; len;  <span class="tk-cm">// len[v]
 <span class="tk-cm">// 矩形 {x1, y1, x2, y2} 的聯集面積</span>
 <span class="tk-kw">llt</span> <span class="tk-fn">unionArea</span>(<span class="tk-kw">const</span> vector&lt;array&lt;<span class="tk-kw">int</span>, <span class="tk-num">4</span>&gt;&gt;&amp; rects) {
     ys.<span class="tk-fn">clear</span>();
+    map&lt;<span class="tk-kw">int</span>, <span class="tk-kw">int</span>&gt; id;
     <span class="tk-kw">for</span> (<span class="tk-kw">const</span> <span class="tk-kw">auto</span>&amp; rc : rects) {
-        ys.<span class="tk-fn">push_back</span>(rc[<span class="tk-num">1</span>]);
-        ys.<span class="tk-fn">push_back</span>(rc[<span class="tk-num">3</span>]);
+        id[rc[<span class="tk-num">1</span>]] = <span class="tk-num">0</span>;
+        id[rc[<span class="tk-num">3</span>]] = <span class="tk-num">0</span>;
     }
-    <span class="tk-cm">// 座標壓縮，相鄰兩個 y 座標之間是一個單位區間</span>
-    <span class="tk-fn">sort</span>(ys.<span class="tk-fn">begin</span>(), ys.<span class="tk-fn">end</span>());
-    ys.<span class="tk-fn">erase</span>(<span class="tk-fn">unique</span>(ys.<span class="tk-fn">begin</span>(), ys.<span class="tk-fn">end</span>()), ys.<span class="tk-fn">end</span>());
-    <span class="tk-kw">int</span> k = ys.<span class="tk-fn">size</span>() - <span class="tk-num">1</span>;  <span class="tk-cm">// 單位區間的個數</span>
+    <span class="tk-cm">// 座標壓縮，以 map 自動排序去重，相鄰兩個 y 座標之間是一個單位區間</span>
+    <span class="tk-kw">for</span> (<span class="tk-kw">auto</span>&amp; p : id) {
+        p.second = ys.<span class="tk-fn">size</span>();
+        ys.<span class="tk-fn">push_back</span>(p.first);
+    }
+    <span class="tk-kw">int</span> k = (<span class="tk-kw">int</span>)ys.<span class="tk-fn">size</span>() - <span class="tk-num">1</span>;  <span class="tk-cm">// 單位區間的個數</span>
     <span class="tk-cm">// 事件 {x, d, a, b}，在 x 把單位區間 a 到 b 的覆蓋次數加上 d</span>
     vector&lt;array&lt;<span class="tk-kw">int</span>, <span class="tk-num">4</span>&gt;&gt; events;
     <span class="tk-kw">for</span> (<span class="tk-kw">const</span> <span class="tk-kw">auto</span>&amp; rc : rects) {
-        <span class="tk-kw">int</span> a = <span class="tk-fn">lower_bound</span>(ys.<span class="tk-fn">begin</span>(), ys.<span class="tk-fn">end</span>(), rc[<span class="tk-num">1</span>]) - ys.<span class="tk-fn">begin</span>();
-        <span class="tk-kw">int</span> b = <span class="tk-fn">lower_bound</span>(ys.<span class="tk-fn">begin</span>(), ys.<span class="tk-fn">end</span>(), rc[<span class="tk-num">3</span>]) - ys.<span class="tk-fn">begin</span>() - <span class="tk-num">1</span>;
+        <span class="tk-kw">int</span> a = id[rc[<span class="tk-num">1</span>]];
+        <span class="tk-kw">int</span> b = id[rc[<span class="tk-num">3</span>]] - <span class="tk-num">1</span>;
         events.<span class="tk-fn">push_back</span>({rc[<span class="tk-num">0</span>], <span class="tk-num">1</span>, a, b});
         events.<span class="tk-fn">push_back</span>({rc[<span class="tk-num">2</span>], -<span class="tk-num">1</span>, a, b});
     }

@@ -48,15 +48,18 @@ vector<int> slidingOr(const vector<int>& a, int k) {
 ## 座標壓縮
 `compress(a)` 把 a 的每個值換成 0 到 m-1 的排名，m 是不同值的個數，時間複雜度 O(n log n)。
 回傳的 `vals[r]` 是排名 r 對應的原值，大小與相等關係都保持不變，壓縮後即可用長度 m 的 `vector` 計數。
-BIT 需要從 1 開始的索引時，改用排名加 1。
+BIT 需要從 1 開始的索引時，走訪 `id` 時改從 1 開始編號即可。
 ```cpp
-// 把 a 的每個值換成它在排序去重後的位置，回傳排序去重後的所有值
+// 把 a 的每個值換成它在排序去重後的排名，回傳各排名對應的原值
 vector<int> compress(vector<int>& a) {
-    vector<int> vals = a;
-    sort(vals.begin(), vals.end());
-    vals.erase(unique(vals.begin(), vals.end()), vals.end());
-    // lower_bound 回傳第一個不小於目標的位置，減去 begin 得到從 0 開始的排名
-    for (int& x : a) x = lower_bound(vals.begin(), vals.end(), x) - vals.begin();
+    map<int, int> id;
+    for (int v : a) id[v] = 0;  // map 自動依大小排序並去除重複
+    vector<int> vals;
+    for (auto& p : id) {
+        p.second = vals.size();
+        vals.push_back(p.first);
+    }
+    for (int& v : a) v = id[v];
     return vals;
 }
 ```

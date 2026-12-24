@@ -229,7 +229,6 @@ if (it == a.begin()) {
     <thead><tr><th>題目</th><th>搜尋的對象</th><th>要找的位置</th></tr></thead>
     <tbody>
       <tr><td><a href="#p1091">Concert Tickets</a>、<a href="#p1632">Movie Festival II</a></td><td><code>multiset</code></td><td>不超過某值的最大元素，即成員函式 <code>upper_bound</code> 的前一格</td></tr>
-      <tr><td><a href="#p1141">Playlist</a>、<a href="#p3420">Distinct Values Subarrays</a></td><td>排序去重後的數值</td><td>以 <code>lower_bound</code> 找出數值的名次，即座標壓縮</td></tr>
       <tr><td><a href="#p1073">Towers</a></td><td>始終排序的塔頂</td><td>第一個大於 k 的頂端，即 <code>upper_bound(k)</code>；頂端等於 k 的塔不能放</td></tr>
       <tr><td><a href="#p1163">Traffic Lights</a></td><td>排序後的分隔點</td><td>以 <code>lower_bound</code> 找出紅綠燈的索引</td></tr>
       <tr><td><a href="#p1642">Sum of Four Values</a></td><td>依和排序的兩數和</td><td>以 <code>lower_bound</code> 找出和等於 need 的第一組</td></tr>
@@ -240,24 +239,25 @@ if (it == a.begin()) {
 
 <div class="cses-tech" id="c02-coordinate-compression">
   <h3>座標壓縮</h3>
-  <p>許多做法需要以數值當作陣列的索引，例如用 <code>last[v]</code> 記錄數值 v 上一次出現的位置，或用 <code>vector&lt;bool&gt;</code> 標記 v 是否在視窗內。本章的數值最大到 10<sup>9</sup>，開這麼大的陣列需要數 GB 的記憶體。另一方面，n 個數最多只有 n 種不同的值，而這些做法只需要判斷「是否相等」或「哪個比較大」，與實際的數值無關。</p>
-  <p>座標壓縮把每個數值換成它在「所有不同的值由小到大排列」之中的名次。名次之間的大小關係與相等關係都與原數值相同，範圍卻縮小到 0 到 m-1，其中 m 是不同值的個數，之後就能用長度為 m 的 <code>vector</code> 取代 <code>map</code>。</p>
+  <p>許多做法需要以數值當作陣列的索引，例如用 <code>vector&lt;bool&gt;</code> 標記數值是否在視窗內，或以 BIT 記錄每個數值出現的次數。本章的數值最大到 10<sup>9</sup>，開這麼大的陣列需要數 GB 的記憶體。另一方面，n 個數最多只有 n 種不同的值，而這些做法只需要判斷「是否相等」或「哪個比較大」，與實際的數值無關。</p>
+  <p>座標壓縮把每個數值換成它在「所有不同的值由小到大排列」之中的名次。名次之間的大小關係與相等關係都與原數值相同，範圍卻縮小到 0 到 m-1，其中 m 是不同值的個數，之後就能以長度為 m 的 <code>vector</code> 或 BIT 取代直接對原值建表。</p>
 
   <h4>三個步驟</h4>
   <ol>
-    <li>複製一份數值到 <code>vals</code> 並排序。</li>
-    <li>用 <code>unique</code> 搭配 <code>erase</code> 去除重複。<code>unique</code> 只會移除相鄰的重複元素，因此必須先排序。它把不重複的元素集中到前面並回傳新的結尾，<code>erase</code> 再刪除其後的元素。</li>
-    <li>每個數值用 <code>lower_bound</code> 找出它在 <code>vals</code> 中的索引，這個索引就是名次。</li>
+    <li>把所有數值當作鍵放進 <code>map&lt;int, int&gt; id</code>。<code>map</code> 會自動依鍵由小到大排序並去除重複。</li>
+    <li>由頭到尾走訪 <code>id</code>，依序把每個鍵對應的值設為 0、1、…、m-1。</li>
+    <li>每個數值以 <code>id[v]</code> 換成對應的名次。</li>
   </ol>
 <div class="code-block">
   <div class="code-block-header"><span class="code-block-lang">cpp</span><button class="code-copy-btn" type="button">複製</button></div>
-<pre><code>vector&lt;int&gt; vals = a;
-sort(vals.begin(), vals.end());
-vals.erase(unique(vals.begin(), vals.end()), vals.end());
-for (int i = 0; i &lt; n; i++) a[i] = lower_bound(vals.begin(), vals.end(), a[i]) - vals.begin();</code></pre>
+<pre><code>map&lt;int, int&gt; id;
+for (int v : a) id[v] = 0;
+int m = 0;
+for (auto&amp; p : id) p.second = m++;
+for (int&amp; v : a) v = id[v];</code></pre>
 </div>
 <div class="diagram">
-<svg viewBox="0 0 720 216" xmlns="http://www.w3.org/2000/svg" aria-label="座標壓縮示意圖：原陣列 100 7 2500 7 42 100，排序去重後為 7 42 100 2500，壓縮後為 2 0 3 0 1 2">
+<svg viewBox="0 0 720 216" xmlns="http://www.w3.org/2000/svg" aria-label="座標壓縮示意圖：原陣列 100 7 2500 7 42 100，放入 map id 後依鍵排序去重為 7 42 100 2500 並依序編號 0 到 3，壓縮後為 2 0 3 0 1 2">
 <defs><marker id="c02-mk-cc" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#7c3aed"/></marker></defs>
 <text x="124" y="53" font-family="JetBrains Mono, monospace" font-size="12" fill="#0a0a0f" text-anchor="end">原陣列 a</text>
 <rect x="140" y="30" width="64" height="36" rx="0" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
@@ -272,7 +272,7 @@ for (int i = 0; i &lt; n; i++) a[i] = lower_bound(vals.begin(), vals.end(), a[i]
 <text x="428" y="53" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" text-anchor="middle">42</text>
 <rect x="460" y="30" width="64" height="36" rx="0" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
 <text x="492" y="53" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" text-anchor="middle">100</text>
-<text x="124" y="119" font-family="JetBrains Mono, monospace" font-size="12" fill="#0a0a0f" text-anchor="end">排序去重 vals</text>
+<text x="124" y="119" font-family="JetBrains Mono, monospace" font-size="12" fill="#0a0a0f" text-anchor="end">map id</text>
 <rect x="140" y="96" width="64" height="36" rx="0" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
 <text x="172" y="119" font-family="JetBrains Mono, monospace" font-size="13" fill="#0a0a0f" text-anchor="middle">7</text>
 <text x="172" y="148" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">0</text>
@@ -300,20 +300,20 @@ for (int i = 0; i &lt; n; i++) a[i] = lower_bound(vals.begin(), vals.end(), a[i]
 <text x="492" y="189" font-family="JetBrains Mono, monospace" font-size="13" fill="#7c3aed" text-anchor="middle" font-weight="bold">2</text>
 <line x1="300" y1="68" x2="358" y2="93" stroke="#7c3aed" stroke-width="1.5" marker-end="url(#c02-mk-cc)"/>
 <line x1="356" y1="152" x2="306" y2="163" stroke="#7c3aed" stroke-width="1.5" marker-end="url(#c02-mk-cc)"/>
-<text x="560" y="112" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="start">lower_bound 找到 2500</text>
-<text x="560" y="128" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="start">在 vals 中的索引 3</text>
+<text x="560" y="112" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="start">id[2500] 查出</text>
+<text x="560" y="128" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="start">對應的名次 3</text>
 </svg>
-<div class="diagram-caption">圖：6 個數值只有 4 種，壓縮成 0 到 3 的名次。以 2500 為例，lower_bound 在 vals 中找到索引 3，所以 2500 變成 3，兩個 7 都變成 0。</div>
+<div class="diagram-caption">圖：6 個數值只有 4 種，放入 <code>map</code> 後自動排序去重並依序編號為 0 到 3。以 2500 為例，<code>id[2500]</code> 查出名次 3，兩個 7 都變成 0。</div>
 </div>
 
   <h4>複雜度與注意事項</h4>
   <ul>
-    <li>排序與 n 次 <code>lower_bound</code> 都是 O(n log n)，空間 O(n)。之後每次查表是 O(1)，比每次操作 O(log n) 的 <code>map</code> 快，Playlist 與 Distinct Values Subarrays 都靠這點降低常數。</li>
-    <li>名次從 0 開始。BIT 又稱樹狀數組，它的位置必須從 1 開始，搭配使用時要把名次加一。</li>
-    <li>需要原本的數值時，名次 r 對應的原值就是 <code>vals[r]</code>。壓縮只保留大小順序，計算若需要數值之間的差距，例如距離或總和，必須使用原值。</li>
+    <li>建立 <code>map</code> 與查詢 n 次都是 O(n log n)，走訪編號是 O(m)，空間 O(n)。壓縮後每次存取 <code>vector</code> 是 O(1)，比在主迴圈中反覆操作 <code>set</code> 或 <code>map</code> 快。</li>
+    <li>名次從 0 開始。BIT 又稱樹狀數組，它的位置必須從 1 開始，搭配使用時改寫成 <code>p.second = ++m</code>，名次就是 1 到 m。</li>
+    <li>需要換回原本的數值時，走訪 <code>id</code> 編號的同時把 <code>p.first</code> 放進 <code>vals</code>，名次 r 對應的原值就是 <code>vals[r]</code>。壓縮只保留大小順序，計算若需要數值之間的差距，例如距離或總和，必須使用原值。</li>
     <li>壓縮前必須知道所有會用到的數值。數值在處理過程中才陸續出現時，要先讀完全部輸入再一起壓縮。</li>
   </ul>
-  <p class="cses-related">本章相關題目：<a href="#p1141">Playlist</a>、<a href="#p3420">Distinct Values Subarrays</a>。</p>
+  <p class="cses-related">本章相關題目：<a href="#p1141">Playlist</a>、<a href="#p3420">Distinct Values Subarrays</a>、<a href="#p2169">Nested Ranges Count</a>。</p>
 </div>
 
 <div class="cses-tech" id="c02-greedy">
@@ -593,7 +593,7 @@ for (int r = 0; r &lt; n; r++) {
     <thead><tr><th>題目</th><th>視窗合法的條件</th><th>維護視窗的方式</th><th>答案</th></tr></thead>
     <tbody>
       <tr><td><a href="#p1141">Playlist</a></td><td>元素互不相同</td><td>座標壓縮後以 <code>vector&lt;bool&gt;</code> 標記，出現重複時逐一移出左端</td><td>r - l + 1 的最大值</td></tr>
-      <tr><td><a href="#p3420">Distinct Values Subarrays</a></td><td>元素互不相同</td><td><code>last[v]</code> 記錄上一次出現的位置，左端點直接跳到 <code>max(l, last[x[r]] + 1)</code></td><td>r - l + 1 的總和</td></tr>
+      <tr><td><a href="#p3420">Distinct Values Subarrays</a></td><td>元素互不相同</td><td>與 Playlist 相同，座標壓縮後以 <code>vector&lt;bool&gt;</code> 標記，出現重複時逐一移出左端</td><td>r - l + 1 的總和</td></tr>
       <tr><td><a href="#p1660">Subarray Sums I</a></td><td>總和不超過 x，數值全為正數</td><td>一個變數 <code>sum</code></td><td>總和恰好等於 x 的次數</td></tr>
       <tr><td><a href="#p2428">Distinct Values Subarrays II</a></td><td>相異值不超過 k 種</td><td><code>map</code> 記錄次數，<code>size()</code> 是種類數，次數降為 0 時 <code>erase</code></td><td>r - l + 1 的總和</td></tr>
     </tbody>
@@ -1287,7 +1287,7 @@ int query(int i) {
   <h4>複雜度與注意事項</h4>
   <ul>
     <li>排序、座標壓縮與兩次掃描都是 O(n log n)，BIT 使用 O(n) 的空間。</li>
-    <li>BIT 的位置必須從 1 開始。i = 0 時 <code>i &amp; -i</code> 也是 0，<code>add</code> 會陷入無窮迴圈，因此座標壓縮的名次要加一。</li>
+    <li>BIT 的位置必須從 1 開始。i = 0 時 <code>i &amp; -i</code> 也是 0，<code>add</code> 會陷入無窮迴圈，因此座標壓縮的名次從 1 開始編號。</li>
     <li>兩次掃描之間要把 BIT 清空，例如 <code>bit.assign(m + 1, 0)</code>。</li>
   </ul>
   <p class="cses-related">本章相關題目：<a href="#p2168">Nested Ranges Check</a>、<a href="#p2169">Nested Ranges Count</a>。</p>

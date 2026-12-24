@@ -325,19 +325,20 @@
 
   <h4>三個步驟</h4>
   <ol>
-    <li>複製一份陣列 <code>vals</code> 並排序。</li>
-    <li>用 <code>unique</code> 去除重複的值。<code>unique</code> 把不重複的元素依序移到前面，並回傳這一段的結尾，再用 <code>erase</code> 刪掉後面多餘的部分。<code>unique</code> 只處理相鄰的重複，所以必須先排序。</li>
-    <li>每個值以 <code>lower_bound</code> 在 <code>vals</code> 中二分搜。<code>lower_bound</code> 回傳第一個不小於目標的位置，減去 <code>vals.begin()</code> 就是從 0 開始的排名。</li>
+    <li>把所有值當作鍵放進 <code>map&lt;int, int&gt; id</code>。<code>map</code> 會自動依鍵由小到大排序並去除重複。</li>
+    <li>由頭到尾走訪 <code>id</code>，依序把每個鍵對應的值設為 0、1、…、m-1。</li>
+    <li>每個值以 <code>id[v]</code> 換成對應的排名。</li>
   </ol>
 <div class="code-block">
   <div class="code-block-header"><span class="code-block-lang">cpp</span><button class="code-copy-btn" type="button">複製</button></div>
-<pre><code>vector&lt;<span class="tk-kw">int</span>&gt; vals = x;
-<span class="tk-fn">sort</span>(vals.<span class="tk-fn">begin</span>(), vals.<span class="tk-fn">end</span>());
-vals.<span class="tk-fn">erase</span>(<span class="tk-fn">unique</span>(vals.<span class="tk-fn">begin</span>(), vals.<span class="tk-fn">end</span>()), vals.<span class="tk-fn">end</span>());
-<span class="tk-kw">for</span> (<span class="tk-kw">int</span> i = <span class="tk-num">0</span>; i &lt; n; i++) x[i] = <span class="tk-fn">lower_bound</span>(vals.<span class="tk-fn">begin</span>(), vals.<span class="tk-fn">end</span>(), x[i]) - vals.<span class="tk-fn">begin</span>();</code></pre>
+<pre><code>map&lt;<span class="tk-kw">int</span>, <span class="tk-kw">int</span>&gt; id;
+<span class="tk-kw">for</span> (<span class="tk-kw">int</span> v : x) id[v] = <span class="tk-num">0</span>;
+<span class="tk-kw">int</span> m = <span class="tk-num">0</span>;
+<span class="tk-kw">for</span> (<span class="tk-kw">auto</span>&amp; p : id) p.second = m++;
+<span class="tk-kw">for</span> (<span class="tk-kw">int</span>&amp; v : x) v = id[v];</code></pre>
 </div>
 <div class="diagram">
-<svg viewBox="0 0 720 184" xmlns="http://www.w3.org/2000/svg" aria-label="原始陣列 100 5 1000000000 5 42 經排序去重得到 vals 為 5 42 100 1000000000，每個值換成它在 vals 中的位置，得到 2 0 3 0 1">
+<svg viewBox="0 0 720 184" xmlns="http://www.w3.org/2000/svg" aria-label="原始陣列 100 5 1000000000 5 42 放入 map id 後自動排序去重為 5 42 100 1000000000 並依序編號 0 到 3，每個值換成對應的排名，得到 2 0 3 0 1">
 <defs>
 <marker id="c10-mk-comp" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#6b6b7e"/></marker>
 </defs>
@@ -374,8 +375,8 @@ vals.<span class="tk-fn">erase</span>(<span class="tk-fn">unique</span>(vals.<sp
 <line x1="418.0" y1="78" x2="418.0" y2="126" stroke="#6b6b7e" stroke-width="1" marker-end="url(#c10-mk-comp)"/>
 <line x1="510.0" y1="78" x2="510.0" y2="126" stroke="#6b6b7e" stroke-width="1" marker-end="url(#c10-mk-comp)"/>
 <rect x="214.0" y="90" width="224" height="20" rx="0" fill="#ffffff" stroke="#ffffff" stroke-width="1"/>
-<text x="326.0" y="104" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">lower_bound 找出在 vals 中的位置</text>
-<text x="640" y="30" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">vals（排序去重）</text>
+<text x="326.0" y="104" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">以 id[v] 查出對應的排名</text>
+<text x="640" y="30" font-family="JetBrains Mono, monospace" font-size="11" fill="#6b6b7e" text-anchor="middle">map id（排名｜鍵）</text>
 <rect x="580" y="40" width="30" height="30" rx="0" fill="#ede9fe" stroke="#7c3aed" stroke-width="1"/>
 <text x="595" y="60" font-family="JetBrains Mono, monospace" font-size="12" fill="#7c3aed" text-anchor="middle">0</text>
 <rect x="610" y="40" width="98" height="30" rx="0" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
@@ -393,15 +394,15 @@ vals.<span class="tk-fn">erase</span>(<span class="tk-fn">unique</span>(vals.<sp
 <rect x="610" y="130" width="98" height="30" rx="0" fill="#fafaf8" stroke="#d4d3cc" stroke-width="1"/>
 <text x="659" y="150" font-family="JetBrains Mono, monospace" font-size="12" fill="#0a0a0f" text-anchor="middle">1000000000</text>
 </svg>
-<div class="diagram-caption">圖：座標壓縮。右側的 <code>vals</code> 是排序去重後的值，上方每個值換成它在 <code>vals</code> 中的位置。大小與相等關係不變，值域從 10<sup>9</sup> 縮小到 0 到 3。</div>
+<div class="diagram-caption">圖：座標壓縮。右側是 <code>map</code> 自動排序去重並編號後的對應表，上方每個值以 <code>id[v]</code> 換成對應的排名。大小與相等關係不變，值域從 10<sup>9</sup> 縮小到 0 到 3。</div>
 </div>
 
   <h4>性質與複雜度</h4>
   <ul>
     <li>大小關係不變：x<sub>i</sub> &lt; x<sub>j</sub> 若且唯若壓縮後前者的排名較小，相等的值得到相同的排名。</li>
-    <li>可以換回原值：<code>vals[r]</code> 就是排名 r 對應的原值。Sliding Window Mode 在壓縮後的值中找出眾數，再透過 <code>vals</code> 換回原值輸出。</li>
-    <li>BIT 不使用第 0 格，Sliding Window Inversions 把排名加 1，讓範圍變成 1 到 m，m 是不同值的個數。</li>
-    <li>排序與 n 次二分搜都是 O(n log n)，壓縮後每次存取計數陣列只需 O(1)。</li>
+    <li>可以換回原值：走訪 <code>id</code> 編號的同時把鍵存進 <code>vals</code>，<code>vals[r]</code> 就是排名 r 對應的原值。Sliding Window Mode 在壓縮後的值中找出眾數，再透過 <code>vals</code> 換回原值輸出。</li>
+    <li>BIT 不使用第 0 格，Sliding Window Inversions 改從 1 開始編號，讓範圍變成 1 到 m，m 是不同值的個數。</li>
+    <li>建立 <code>map</code> 與查詢 n 次都是 O(n log n)，壓縮後每次存取計數陣列只需 O(1)。</li>
   </ul>
   <div class="callout callout-success"><div class="callout-icon">✓</div><div class="callout-body"><strong>壓縮後以 vector 計數</strong>用 <code>map</code> 記錄出現次數也能得到正確答案，但每次存取都是 O(log n)，常數也較大。以 Distinct Values 與 Mode 的最大測資實測，<code>map</code> 版本明顯比壓縮後用 <code>vector</code> 計數慢。值域很大、但只需要判斷相等或比較大小時，建議先壓縮再用 <code>vector</code>。</div></div>
   <p class="cses-related">本章相關題目：<a href="#p3222">Sliding Window Distinct Values</a>、<a href="#p3224">Sliding Window Mode</a>、<a href="#p3223">Sliding Window Inversions</a>。</p>
@@ -806,7 +807,7 @@ vals.<span class="tk-fn">erase</span>(<span class="tk-fn">unique</span>(vals.<sp
 </div>
 
   <h4>完整流程</h4>
-  <p>值最大到 10<sup>9</sup>，先做座標壓縮，並把排名加 1 讓範圍變成 1 到 m，因為 BIT 不使用第 0 格。第一個視窗由左到右加入元素，加入 <code>x[i]</code> 時前面已有 i 個元素，其中大於它的有 <code>i - query(x[i])</code> 個，全部累加就是第一個視窗的逆序對數。之後每次右移依序執行：</p>
+  <p>值最大到 10<sup>9</sup>，先做座標壓縮，排名從 1 編號到 m，因為 BIT 不使用第 0 格。第一個視窗由左到右加入元素，加入 <code>x[i]</code> 時前面已有 i 個元素，其中大於它的有 <code>i - query(x[i])</code> 個，全部累加就是第一個視窗的逆序對數。之後每次右移依序執行：</p>
   <ol>
     <li>在 BIT 中刪除 <code>x[i - k]</code>，答案減去 <code>query(x[i - k] - 1)</code>，也就是剩下元素中小於它的個數。</li>
     <li>答案加上 <code>(k - 1) - query(x[i])</code>，也就是剩下 k-1 個元素中大於 <code>x[i]</code> 的個數，再把 <code>x[i]</code> 加入 BIT。</li>

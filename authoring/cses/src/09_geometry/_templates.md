@@ -143,26 +143,30 @@ int sum(int k) {
 
 // 水平線段 {y, x1, x2} 與垂直線段 {x, y1, y2} 互相交叉的組數
 llt countCrossings(const vector<array<int, 3>>& hor, const vector<array<int, 3>>& ver) {
-    // 水平線段的 y 座標壓縮成 1 到 m 的編號
-    vector<int> ys;
-    for (const auto& h : hor) ys.push_back(h[0]);
-    sort(ys.begin(), ys.end());
-    ys.erase(unique(ys.begin(), ys.end()), ys.end());
+    // 水平線段的 y 座標以 map 自動排序去重，再編號為 1 到 m
+    map<int, int> id;
+    for (const auto& h : hor) id[h[0]] = 0;
+    int m = 0;
+    for (auto& p : id) p.second = ++m;
     // 事件 {x, type, lo, hi}，type 為 0 加入、1 查詢、2 移除，排序後同一個 x 依此順序處理
     vector<array<int, 4>> events;
     for (const auto& h : hor) {
-        int k = lower_bound(ys.begin(), ys.end(), h[0]) - ys.begin() + 1;
+        int k = id[h[0]];
         events.push_back({h[1], 0, k, k});
         events.push_back({h[2], 2, k, k});
     }
     for (const auto& v : ver) {
         // 編號落在 [lo, hi] 的 y 座標恰好是落在 [y1, y2] 內的 y 座標
-        int lo = lower_bound(ys.begin(), ys.end(), v[1]) - ys.begin() + 1;
-        int hi = upper_bound(ys.begin(), ys.end(), v[2]) - ys.begin();
+        auto itL = id.lower_bound(v[1]);
+        int lo = m + 1;
+        if (itL != id.end()) lo = itL->second;
+        auto itR = id.upper_bound(v[2]);
+        int hi = m;
+        if (itR != id.end()) hi = itR->second - 1;
         events.push_back({v[0], 1, lo, hi});
     }
     sort(events.begin(), events.end());
-    bit.assign(ys.size() + 1, 0);
+    bit.assign(m + 1, 0);
     llt ans = 0;  // 交點數可能超過 int
     for (const auto& e : events) {
         if (e[1] == 0) add(e[2], 1);
@@ -233,19 +237,22 @@ void update(int v, int l, int r, int ql, int qr, int d) {
 // 矩形 {x1, y1, x2, y2} 的聯集面積
 llt unionArea(const vector<array<int, 4>>& rects) {
     ys.clear();
+    map<int, int> id;
     for (const auto& rc : rects) {
-        ys.push_back(rc[1]);
-        ys.push_back(rc[3]);
+        id[rc[1]] = 0;
+        id[rc[3]] = 0;
     }
-    // 座標壓縮，相鄰兩個 y 座標之間是一個單位區間
-    sort(ys.begin(), ys.end());
-    ys.erase(unique(ys.begin(), ys.end()), ys.end());
-    int k = ys.size() - 1;  // 單位區間的個數
+    // 座標壓縮，以 map 自動排序去重，相鄰兩個 y 座標之間是一個單位區間
+    for (auto& p : id) {
+        p.second = ys.size();
+        ys.push_back(p.first);
+    }
+    int k = (int)ys.size() - 1;  // 單位區間的個數
     // 事件 {x, d, a, b}，在 x 把單位區間 a 到 b 的覆蓋次數加上 d
     vector<array<int, 4>> events;
     for (const auto& rc : rects) {
-        int a = lower_bound(ys.begin(), ys.end(), rc[1]) - ys.begin();
-        int b = lower_bound(ys.begin(), ys.end(), rc[3]) - ys.begin() - 1;
+        int a = id[rc[1]];
+        int b = id[rc[3]] - 1;
         events.push_back({rc[0], 1, a, b});
         events.push_back({rc[2], -1, a, b});
     }
