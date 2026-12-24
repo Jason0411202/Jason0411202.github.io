@@ -63,50 +63,6 @@ def choose():
     return s
 
 
-def order():
-    tops = [1, 3, 6, 7]
-    s = Scene('頂端 1、3、6、7 由小到大排列：k = 4 時第一個大於 4 的 6 換成 4，仍然由小到大；k = 8 時沒有更大的頂端，8 加在尾端')
-    side = lambda v: 12 + 9 * v
-    base, gap, x = 172, 14, 20
-
-    def cube(cx, v, style, low=False):
-        a = side(v)
-        c = s.cell(cx - a / 2, base - a, a, a, v, style, fs=16, rx=4)
-        if low:  # 虛線會經過這個立方體，數字往下移
-            c.t.set(y=a * 0.7)
-
-    for k, title in ((4, '找得到：換掉第一個大於 k 的頂端'), (8, '找不到：加在尾端')):
-        p = bisect_right(tops, k)
-        new = tops[:p] + [k] + tops[p + 1:]
-        assert new == sorted(new)
-        found = p < len(tops)
-        s.label(x, 14, title, fs=15, fw=700, anchor='start')
-        pos, cx = [], x + 12
-        for t in tops + ([] if found else [k]):
-            pos.append(cx + side(t) / 2)
-            cx += side(t) + gap
-        right, y = cx - gap + 12, base - side(k)
-        for j, t in enumerate(tops):
-            if j != p:
-                cube(pos[j], t, 'idle', low=t > k)
-        if found:  # 被換掉的頂端只留下虛線外框
-            a = side(tops[p])
-            s.rect(pos[p] - a / 2, base - a, a, a, fill='none', stroke=C.O, sw=1.8, dash='5 4', rx=4)
-            s.mono(pos[p], base - a - 12, tops[p], fs=16, fill=C.O, fw=700)
-        s.line(x, y, right, y, stroke=C.V, sw=2.2, dash='7 5')
-        s.mono(x, y - 14, f'k = {k}', fs=16, fill=C.V, anchor='start', fw=700)
-        cube(pos[p], k, 'soft')
-        s.line(x, base, right, base, stroke=C.LINE2, sw=2)
-        s.brace(pos[0] - side(tops[0]) / 2, pos[p - 1] + side(tops[p - 1]) / 2, base + 7, f'不大於 {k}', fs=14, color=C.INK3)
-        s.label(pos[p], base + 27, f'{tops[p]} 換成 {k}' if found else '新的塔', fs=14, fill=C.O if found else C.V, fw=600)
-        if found:
-            a = side(tops[-1])
-            s.brace(pos[-1] - a / 2, pos[-1] + a / 2, base + 7, f'大於 {k}', fs=14, color=C.INK3)
-            s.line(right + 26, 6, right + 26, base + 34, stroke=C.LINE, dash='4 5')
-        x = right + 50
-    return s
-
-
 def equal():
     s = Scene('立方體 2、2：upper_bound 找不到大於 2 的頂端而新建一座塔，共 2 座；lower_bound 會找到相等的 2，把一樣大的立方體疊上去')
     a, base = 48, 134
@@ -146,11 +102,10 @@ def run():
         x += a + 16
     s.mono(X[0] - 38, base + 38, 'tops', fs=15, fill=C.MUTED, anchor='end')
     tops = [s.cell(cx - 23, base + 15, 46, 46, '', 'idle', fs=19).hide() for cx in X]
-    index = [s.mono(cx, base + 74, i, fs=13, fill=C.MUTED).hide() for i, cx in enumerate(X)]
-    note = [s.label(cx, base + 97, '', fs=14, fw=600) for cx in X]
+    note = [s.label(cx, base + 78, '', fs=14, fw=600) for cx in X]
     cubes = [_cube(s, cx, base, k) for cx, k in zip(home, K)]
     ptr = s.pointer(home[0], base + 7, 'k').hide()
-    s.step('左邊是依序到來的 5 個立方體，數字是大小。每個立方體不是疊到右邊某座塔的頂端，就是新建一座塔，目標是塔越少越好。`tops` 記錄每座塔的頂端。')
+    s.step('左邊是依序到來的 5 個立方體，數字是大小。每個立方體不是疊到右邊某座塔的頂端，就是新建一座塔，目標是塔越少越好。`tops` 以 `multiset` 記錄每座塔的頂端，自動由小到大排列。')
     towers = []
     for i, k in enumerate(K):
         a, c = _side(k), cubes[i]
@@ -184,18 +139,17 @@ def run():
         c.move(X[j] - a / 2, base - height(towers[j]) - a)
         towers[j].append(i)
         tops[j].text(k).style('soft').show()
-        index[j].show()
-        note[j].set(text='新增' if new else f'{cur[j]} 換成 {k}', fill=C.V)
+        note[j].set(text='新增' if new else f'刪 {cur[j]} 放 {k}', fill=C.V)
         for q in range(j + 1, len(cur)):
             note[q].set(text=f'{cur[q]} > {k}', fill=C.MUTED)
         if not cur:
-            cap = f'第 1 個立方體是 {k}。目前沒有塔，新建一座，`tops` 加入 {k}。'
+            cap = f'第 1 個立方體是 {k}。目前沒有塔，新建一座，`tops` 放入 {k}。'
         elif new:
-            cap = f'{k} 比頂端 {"、".join(map(str, cur))} 大，疊不上去。沒有頂端大於 {k}，所以在右邊新建一座塔，{k} 加到 `tops` 的尾端。'
+            cap = f'{k} 比頂端 {"、".join(map(str, cur))} 大，疊不上去。沒有頂端大於 {k}，所以在右邊新建一座塔，把 {k} 放進 `tops`。'
         elif j == 0:
-            cap = f'頂端 {" 與 ".join(map(str, cur))} 都大於 {k}，兩座塔都放得上去。選第一個大於 {k} 的 {cur[j]}，疊上去之後頂端由 {cur[j]} 換成 {k}。'
+            cap = f'頂端 {" 與 ".join(map(str, cur))} 都大於 {k}，兩座塔都放得上去。選第一個大於 {k} 的 {cur[j]}，從 `tops` 移除 {cur[j]} 再放入 {k}。'
         else:
-            cap = f'頂端 {cur[0]} 比 {k} 小，疊不上去。第一個大於 {k} 的頂端是 {cur[j]}，疊上去之後頂端由 {cur[j]} 換成 {k}。'
+            cap = f'頂端 {cur[0]} 比 {k} 小，疊不上去。第一個大於 {k} 的頂端是 {cur[j]}，從 `tops` 移除 {cur[j]} 再放入 {k}。'
         s.step(cap)
     stacks = [[K[b] for b in t] for t in towers]
     assert stacks == [[3, 2, 1], [8, 5]] and stacks == _stack(K)
@@ -206,6 +160,6 @@ def run():
         tops[j].style('ok')
         for b in t:
             cubes[b].style('ok')
-    s.brace(X[0] - 23, X[1] + 23, base + 88, '`tops` 有 2 個元素，共 2 座塔'.replace('`', ''), color=C.G, fs=15, fw=600)
+    s.brace(X[0] - 23, X[1] + 23, base + 70, '`tops` 有 2 個元素，共 2 座塔'.replace('`', ''), color=C.G, fs=15, fw=600)
     s.step('5 個立方體都放完，`tops` 有 2 個元素，答案是 2 座塔。由下而上分別是 3、2、1 與 8、5。')
     return s
