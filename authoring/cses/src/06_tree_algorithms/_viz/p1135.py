@@ -7,20 +7,24 @@ OUT = [1, 3, 2]
 LOG = 3
 
 
-def _bfs(edges, log=LOG):
-    """與 AC 程式相同：BFS 求父節點與深度，再建倍增表。order 是取出節點的順序。"""
+def _dfs(edges, log=LOG):
+    """與 AC 程式相同：DFS 求父節點與深度，再建倍增表。order 是進入節點的順序。"""
     n = len(edges) + 1
     adj = {v: [] for v in range(1, n + 1)}
     for a, b in edges:
         adj[a].append(b)
         adj[b].append(a)
-    up, dep, order = [[0] * (n + 1) for _ in range(log)], [0] * (n + 1), [1]
-    for v in order:
+    up, dep, order = [[0] * (n + 1) for _ in range(log)], [0] * (n + 1), []
+
+    def go(v, p):
+        up[0][v] = p
+        order.append(v)
         for u in adj[v]:
-            if u != up[0][v]:
-                up[0][u] = v
+            if u != p:
                 dep[u] = dep[v] + 1
-                order.append(u)
+                go(u, v)
+
+    go(1, 0)
     for j in range(1, log):
         for v in range(1, n + 1):
             up[j][v] = up[j - 1][up[j - 1][v]]
@@ -49,7 +53,7 @@ def _both(up, a, b):
 def overlap():
     """自訂的樹橫著畫，深度就是與左端的距離，兩個深度各畫成一條橫條。"""
     edges = [(1, 2), (2, 3), (3, 4), (4, 5), (5, 6), (3, 7), (7, 8)]
-    up, dep, _ = _bfs(edges)
+    up, dep, _ = _dfs(edges)
     a, b, c = 6, 8, 3
     s = Scene('自訂的樹橫著畫：節點 a 的深度 5 與節點 b 的深度 4 都包含根到 LCA 的 2 條邊，各扣掉一次之後剩下 3 加 2 條邊，就是兩點的距離 5')
     x0, gap, ya, yb = 40, 98, 74, 162
@@ -78,10 +82,10 @@ def overlap():
 
 
 def run():
-    up, dep, order = _bfs(EDGES)
+    up, dep, order = _dfs(EDGES)
     kids, par = rooted(EDGES)
     assert order == [1, 2, 3, 4, 5]
-    s = Scene('範例的樹以節點 1 為根求出深度，三筆詢問的 LCA 都是節點 1，距離依序是 1、3、2')
+    s = Scene('範例的樹以節點 1 為根做 DFS 求出深度，三筆詢問的 LCA 都是節點 1，距離依序是 1、3、2')
     g = s.graph(tree_pos(kids, 1, 40, 34, 100, 84), EDGES)
     side = {1: 'right', 2: 'down', 3: 'right', 4: 'down', 5: 'down'}
     tags = {v: g.tag(v, '', side[v], color=C.MUTED) for v in g}
@@ -115,7 +119,7 @@ def run():
     s.step('範例的樹沒有指定根，取節點 1 當根，深度是 0。右側是三筆詢問，依序求出 LCA 與距離。')
 
     def visit(v):
-        """取出節點 v，把還沒拜訪的相鄰節點標成橙色。"""
+        """遞迴處理節點 v，把還沒拜訪的子節點標成橙色。"""
         for u in g:
             g[u].style('on' if u == v else 'warm' if par[u] == v else 'plain')
             if par[u] == v:
@@ -123,12 +127,12 @@ def run():
                 tags[u].set(text=f'深度 {dep[u]}')
 
     visit(1)
-    s.step('BFS 取出節點 1。橙色的節點 2、3 與它相鄰，父節點 `up[0]` 記為 1，深度是 0 + 1 = 1。')
+    s.step('從節點 1 做 DFS。橙色的節點 2、3 與它相鄰，父節點 `up[0]` 記為 1，深度是 0 + 1 = 1。')
     visit(2)
     s.phase(800)
     visit(3)
     assert not kids[2] and not kids[4] and not kids[5]
-    s.step('取出節點 2，相鄰的只有父節點 1，跳過。再取出節點 3，同樣跳過父節點 1，橙色的節點 4、5 的父節點是 3，深度是 1 + 1 = 2。')
+    s.step('先深入節點 2，相鄰的只有父節點 1，跳過並退回。再深入節點 3，跳過父節點 1，橙色的節點 4、5 的父節點是 3，深度是 1 + 1 = 2。')
 
     for k, (a, b) in enumerate(QUERY):
         c, x = _lca(up, dep, a, b)

@@ -133,12 +133,25 @@ function firstMatch(html, pattern) {
   return match ? plainText(match[1]) : '';
 }
 
+function extractMetaTags(html) {
+  const tags = [];
+  const pattern = /<span[^>]*class="[^"]*\bcses-tag\b[^"]*"[^>]*>([\s\S]*?)<\/span>/gi;
+  let match;
+  while ((match = pattern.exec(html))) {
+    const text = plainText(match[1]);
+    if (text) tags.push(text);
+  }
+  return tags;
+}
+
 export function parseLessonHtml(html, lessonPath) {
   const { hasArticle, sections } = extractSections(html);
   const units = sections.filter((section) => isUnit(lessonPath, section)).map((section) => {
     const eyebrow = firstMatch(section.html, /<span[^>]*class="[^"]*\bsection-eyebrow\b[^"]*"[^>]*>([\s\S]*?)<\/span>/i);
     const heading = firstMatch(section.html, /<h2\b[^>]*>([\s\S]*?)<\/h2>/i);
-    const { label, tags } = splitEyebrow(eyebrow);
+    const { label, tags: eyebrowTags } = splitEyebrow(eyebrow);
+    const metaTags = extractMetaTags(section.html);
+    const tags = metaTags.length ? metaTags : eyebrowTags;
     return { id: unitId(lessonPath, section.id), anchor: section.id, title: unitTitle(heading, eyebrow), label, tags };
   });
   return { hasArticle, units };

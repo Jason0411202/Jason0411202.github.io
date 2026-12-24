@@ -171,7 +171,10 @@ function prepareSection(section, { baseUrl, anchor, hideTags }) {
     }
   }
   if (hideTags) {
+    for (const fold of section.querySelectorAll('.cses-tags-fold')) fold.remove();
     for (const tag of section.querySelectorAll('.cses-tag')) tag.remove();
+  } else {
+    for (const fold of section.querySelectorAll('details.cses-tags-fold')) fold.open = true;
   }
   // 窄螢幕上寬表格改為在自己的範圍內橫向捲動，不讓整頁出現水平捲軸。
   for (const table of section.querySelectorAll('table')) {

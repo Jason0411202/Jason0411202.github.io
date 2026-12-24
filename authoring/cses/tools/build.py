@@ -44,6 +44,31 @@ if os.path.exists(os.path.join(W, 'statements', 'limits.json')):
 STATUS = {}
 if os.path.exists(os.path.join(W, 'status.json')):
     STATUS = json.load(open(os.path.join(W, 'status.json'), encoding='utf-8'))
+RATINGS = {}
+if os.path.exists(os.path.join(W, 'ratings.json')):
+    RATINGS = json.load(open(os.path.join(W, 'ratings.json'), encoding='utf-8'))
+
+
+def cf_tier(r):
+    if r < 1200:
+        return 'cf-newbie', 'Newbie'
+    if r < 1400:
+        return 'cf-pupil', 'Pupil'
+    if r < 1600:
+        return 'cf-specialist', 'Specialist'
+    if r < 1900:
+        return 'cf-expert', 'Expert'
+    if r < 2100:
+        return 'cf-cm', 'Candidate Master'
+    if r < 2300:
+        return 'cf-master', 'Master'
+    if r < 2400:
+        return 'cf-im', 'International Master'
+    if r < 2600:
+        return 'cf-gm', 'Grandmaster'
+    if r < 3000:
+        return 'cf-igm', 'International Grandmaster'
+    return 'cf-lgm', 'Legendary Grandmaster'
 
 TOTAL = len(CH)
 # 分段上線：published.json 的 chapters 列出已上線的章節（頁面只連到這些章節），
@@ -169,7 +194,24 @@ def render_problem(c, p, meta):
     tid = p['id']
     lim = LIM.get(tid, {})
     st = STATUS.get(tid, {})
-    tags = ''.join(f'<span class="cses-tag">{html.escape(t)}</span>' for t in meta['tags'])
+    tag_items = []
+    rating = RATINGS.get(tid)
+    if rating is not None:
+        cf_cls, cf_name = cf_tier(rating)
+        tag_items.append(
+            f'<span class="cses-tag cses-cf {cf_cls}" '
+            f'title="Codeforces 估計難度：{cf_name}">CF {rating}</span>'
+        )
+    for t in meta['tags']:
+        tag_items.append(f'<span class="cses-tag">{html.escape(t)}</span>')
+    tags = ''
+    if tag_items:
+        tags = (
+            '<details class="cses-tags-fold">'
+            '<summary>標籤</summary>'
+            f'<span class="cses-tags">{"".join(tag_items)}</span>'
+            '</details>'
+        )
     limit = ''
     if lim.get('time'):
         limit = f'<span class="cses-limit">時限 {html.escape(lim["time"])} · 記憶體 {html.escape(lim.get("memory", ""))}</span>'
@@ -220,7 +262,7 @@ def render_problem(c, p, meta):
     if st and st.get('verdict') != 'ACCEPTED':
         pending = ('<div class="callout callout-warn"><div class="callout-icon">!</div><div class="callout-body">'
                    '<strong>尚未 AC</strong>以下的解題思路與程式尚未通過 CSES 全部測資，內容僅供參考。</div></div>')
-    eyebrow = f'第 {p["k"]:02d} 題 · ' + ' · '.join(html.escape(t) for t in meta['tags'])
+    eyebrow = f'第 {p["k"]:02d} 題'
     nlines = meta['code'].count('\n')
     h = f'''    <section id="p{tid}" class="cses-problem">
       <span class="section-eyebrow">{eyebrow}</span>
@@ -396,7 +438,7 @@ def build(c):
     reading = ('<div class="callout callout-info"><div class="callout-icon">i</div><div class="callout-body">'
                '<strong>閱讀方式</strong>'
                f'本堂收錄 CSES「{html.escape(c["en"])}」全部 {len(c["problems"])} 題，順序與 CSES 題目列表相同。'
-               f'每題的「解題思路」與「AC 程式」預設摺疊，可先自行思考再展開對照{tail_note}'
+               f'每題的「標籤」、「解題思路」與「AC 程式」預設摺疊，可先自行思考再展開對照{tail_note}'
                f'{io_note(nn)}{anim_note(probs_html)}</div></div>')
     # 有逐步動畫的章節才載入播放器
     player = '<script src="cses_player.js"></script>\n' if '<cses-anim' in ''.join(probs_html) else ''

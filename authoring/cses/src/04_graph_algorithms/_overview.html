@@ -265,7 +265,7 @@ while (!q.empty()) {
     <tbody>
       <tr><td><a href="#p1192">Counting Rooms</a></td><td>網格上的 BFS，計算連通分量數</td><td>從每個還沒走過的地板格啟動一次 BFS，啟動的次數就是房間數</td></tr>
       <tr><td><a href="#p1666">Building Roads</a></td><td>DFS 找出所有連通分量</td><td>每個連通分量取一個代表點，相鄰兩個代表點之間各建一條道路</td></tr>
-      <tr><td><a href="#p1682">Flight Routes Check</a></td><td>原圖與反向圖各做一次 BFS</td><td>任何一次沒有走到的城市，就與城市 1 構成一組答案</td></tr>
+      <tr><td><a href="#p1682">Flight Routes Check</a></td><td>原圖與反向圖各做一次 DFS</td><td>任何一次沒有走到的城市，就與城市 1 構成一組答案</td></tr>
     </tbody>
   </table>
   <div class="callout callout-warn"><div class="callout-icon">!</div><div class="callout-body"><strong>遞迴深度與重複放入佇列</strong>遞迴 DFS 的深度可能等於點數。CSES 的堆疊空間足以容納 10<sup>5</sup> 到 2·10<sup>5</sup> 層，但 1000×1000 的網格可能有 10<sup>6</sup> 層，Counting Rooms 因此改用 BFS；本機測試深層遞迴時，Linux 預設 8 MB 的堆疊可能不夠，需先執行 <code>ulimit -s unlimited</code>。另外，BFS 要在點放進佇列時就標記，若等到取出時才標記，同一個點可能被好幾個鄰居重複放入佇列。</div></div>
@@ -409,7 +409,7 @@ while (!q.empty()) {
   <h3>二分圖判定</h3>
   <p>若能把圖的點分成兩組，使每條邊的兩端都在不同組，這張圖就稱為二分圖。換個說法，就是用兩種顏色替點著色，使每條邊兩端的顏色都不同。Building Teams 要把學生分成兩隊、朋友不能同隊，正是判斷朋友關係圖是否為二分圖。暴力枚舉每個點的隊伍需要 2<sup>n</sup> 種分法，n = 10<sup>5</sup> 時不可能完成。</p>
   <h4>核心想法：顏色是被迫的</h4>
-  <p>在一個連通分量中任選一個點塗成顏色 1，它的鄰居就只能塗顏色 2，鄰居的鄰居又只能塗顏色 1，顏色沿著邊一路被決定，沒有任何選擇的空間。因此用 BFS 或 DFS 走訪，替每個還沒塗色的鄰居塗上相反的顏色；若遇到已經塗色而且與自己同色的鄰居，就代表無法分成兩組。</p>
+  <p>在一個連通分量中任選一個點塗成顏色 1，它的鄰居就只能塗顏色 2，鄰居的鄰居又只能塗顏色 1，顏色沿著邊一路被決定，沒有任何選擇的空間。因此用 DFS 或 BFS 走訪，替每個還沒塗色的鄰居塗上相反的顏色；若遇到已經塗色而且與自己同色的鄰居，就代表無法分成兩組。</p>
 <div class="diagram">
 <svg viewBox="0 0 720 240" xmlns="http://www.w3.org/2000/svg" aria-label="二分圖的兩色著色，以及奇環造成的顏色衝突">
 <text x="180" y="20" text-anchor="middle" font-family="Syne, sans-serif" font-size="13" fill="#0a0a0f" font-weight="700">可以分成兩組：二分圖</text>
@@ -446,9 +446,9 @@ while (!q.empty()) {
   <p>出現衝突時確實無解：起點的顏色一旦決定，同一個連通分量中所有點的顏色都是被迫的，起點改塗另一種顏色只會讓整個連通分量的顏色互換，衝突依然存在。從結構來看，衝突代表圖中有一個長度為奇數的環，沿著環交替著色，繞一圈回到起點時顏色必然對不上；反過來，沒有奇數長度環的圖一定是二分圖。</p>
   <h4>實作細節</h4>
   <ul>
-    <li>圖可能不連通，要從每個還沒塗色的點各啟動一次 BFS，不同連通分量的顏色互不影響，沒有任何邊的點自成一個連通分量。</li>
+    <li>圖可能不連通，要從每個還沒塗色的點各啟動一次 DFS，不同連通分量的顏色互不影響，沒有任何邊的點自成一個連通分量。</li>
     <li><code>color</code> 以 0 代表還沒塗色，顏色 1 與 2 互換可以寫成 <code>3 - color[u]</code>，不需要另外寫判斷式。</li>
-    <li>時間與 BFS 相同，是 O(n+m)。</li>
+    <li>時間與 DFS 相同，是 O(n+m)。</li>
   </ul>
   <div class="callout callout-info"><div class="callout-icon">i</div><div class="callout-body"><strong>二分圖的其他用途</strong>許多問題的圖天生就是二分圖，例如男生與女生、工人與工作。在二分圖上求最多能配成幾對，是本章最後的<a href="#c04-matching">二分圖最大匹配</a>。</div></div>
   <p class="cses-related">本章相關題目：<a href="#p1668">Building Teams</a>。</p>
@@ -720,7 +720,7 @@ for (int i = 0; i &lt; n; i++) x = parent[x];</code></pre>
     </div>
   </details>
   <h4>最長路徑與正環</h4>
-  <p>求最長路徑時，把比較方向反過來，以 <code>dist[a] + c &gt; dist[b]</code> 鬆弛，初始值改為代表尚未抵達的 <code>LLONG_MIN</code>，負環的角色就換成正環：第 n 輪仍能更新的點 b，代表它的值沒有上限。若題目只問某個終點 t 的答案，還要確認 b 能走到 t，值沒有上限的點走不到 t 時不影響答案；能走到 t 的點，在反向圖上從 t 做一次 BFS 即可求出。</p>
+  <p>求最長路徑時，把比較方向反過來，以 <code>dist[a] + c &gt; dist[b]</code> 鬆弛，初始值改為代表尚未抵達的 <code>LLONG_MIN</code>，負環的角色就換成正環：第 n 輪仍能更新的點 b，代表它的值沒有上限。若題目只問某個終點 t 的答案，還要確認 b 能走到 t，值沒有上限的點走不到 t 時不影響答案；能走到 t 的點，在反向圖上從 t 做一次 DFS 即可求出。</p>
   <p>Bellman-Ford 共 n 輪、每輪檢查 m 條邊，時間 O(nm)，邊串列與距離陣列共佔 O(n+m) 的空間。CSES 這兩題 n ≤ 2500、m ≤ 5000，約 1.25·10<sup>7</sup> 次鬆弛。</p>
   <h4>本章題目</h4>
   <table>
@@ -1189,7 +1189,7 @@ void dfs2(int u, int c) {
   <table>
     <thead><tr><th>題目</th><th>用到的技巧</th><th>關鍵</th></tr></thead>
     <tbody>
-      <tr><td><a href="#p1682">Flight Routes Check</a></td><td>判斷整張圖是否強連通</td><td>原圖與反向圖各從城市 1 做一次 BFS，沒有走到的城市與城市 1 構成一組答案</td></tr>
+      <tr><td><a href="#p1682">Flight Routes Check</a></td><td>判斷整張圖是否強連通</td><td>原圖與反向圖各從城市 1 做一次 DFS，沒有走到的城市與城市 1 構成一組答案</td></tr>
       <tr><td><a href="#p1683">Planets and Kingdoms</a></td><td>Kosaraju 演算法</td><td>王國的編號就是 SCC 的編號</td></tr>
       <tr><td><a href="#p1684">Giant Pizza</a></td><td>在蘊含圖上求 SCC</td><td>SCC 的編號順序就是拓撲順序，見 <a href="#c04-2sat">2-SAT</a></td></tr>
       <tr><td><a href="#p1686">Coin Collector</a></td><td>縮點後在 DAG 上 DP</td><td>每個 SCC 的硬幣總和當作點權，依編號由大到小計算</td></tr>

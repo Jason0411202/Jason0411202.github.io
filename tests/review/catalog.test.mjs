@@ -229,6 +229,20 @@ test('parseLessonHtml：沒有 lesson-article 的頁面沒有單位', () => {
   assert.equal(result.units.length, 0);
 });
 
+test('parseLessonHtml：CSES 摺疊標籤可從 .cses-tag 取得', () => {
+  const html = `<article class="lesson-article">
+  <section id="p1068" class="cses-problem">
+    <span class="section-eyebrow">第 01 題</span>
+    <h2>Weird Algorithm</h2>
+    <div class="cses-meta"><details class="cses-tags-fold"><summary>標籤</summary><span class="cses-tags"><span class="cses-tag cses-cf cf-newbie">CF 800</span><span class="cses-tag">模擬</span></span></details></div>
+  </section>
+</article>`;
+  const result = parseLessonHtml(html, 'lessons/cses/cses_01_introductory.html');
+  assert.deepEqual(result.units, [
+    { id: 'cses/1068', anchor: 'p1068', title: 'Weird Algorithm', label: '第 01 題', tags: ['CF 800', '模擬'] }
+  ]);
+});
+
 test('decodeEntities：數字與具名 entity，未知的保持原樣', () => {
   assert.equal(decodeEntities('&lt;a&gt; &amp; &#39;x&#39; &#x4e2d; &nbsp;&unknown;'), "<a> & 'x' 中  &unknown;");
 });

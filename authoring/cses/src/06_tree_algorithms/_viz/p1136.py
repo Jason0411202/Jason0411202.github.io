@@ -84,11 +84,16 @@ def marks():
 def run():
     kids, par = rooted(EDGES)
     n = len(EDGES) + 1
-    order = [1]
-    for v in order:
-        order += kids[v]
-    assert order == [1, 2, 3, 4, 5]
-    s = Scene('範例的三條路徑各放四個標記，再依 BFS 順序倒序把每個節點的值加到父節點，得到 3 1 3 1 1')
+    post = []
+
+    def collect(v):
+        for u in kids[v]:
+            collect(u)
+            post.append(u)
+
+    collect(1)
+    assert post == [2, 4, 5, 3]
+    s = Scene('範例的三條路徑各放四個標記，再以 DFS 由下往上把子節點的標記總和加回父節點，得到 3 1 3 1 1')
     pos = tree_pos(kids, 1, 60, 92, 108, 78)
     pos[0] = (pos[1][0], 18)
     g = s.graph(pos, EDGES)
@@ -96,17 +101,14 @@ def run():
     side = {0: 'right', 1: 'right', 2: 'down', 3: 'right', 4: 'down', 5: 'down'}
     tags = {v: g.tag(v, '0', side[v], fs=16, color=C.MUTED) for v in g}
     x0, w, step = 420, 46, 52
-    s.label(x0 - 14, 24, '路徑', fs=14, fill=C.MUTED, anchor='end')
-    s.label(x0 - 14, 66, 'LCA', fs=14, fill=C.MUTED, anchor='end')
-    ask = [s.cell(x0 + 88 * k, 6, 76, 36, f'{a} {b}', 'plain', 17) for k, (a, b) in enumerate(PATHS)]
-    top = [s.cell(x0 + 88 * k, 50, 76, 32, '', 'plain', 16) for k in range(len(PATHS))]
-    s.mono(x0 - 14, 137, 'order', fs=15, fill=C.MUTED, anchor='end')
-    seq = [s.cell(x0 + step * k, 118, w, 38, v, 'plain', 17) for k, v in enumerate(order)]
-    ptr = s.pointer(seq[-1].cx, 162, 'i').hide()
-    s.label(x0 - 14, 227, '答案', fs=14, fill=C.MUTED, anchor='end')
-    out = [s.cell(x0 + step * k, 208, w, 38, '', 'plain', 17) for k in range(n)]
+    s.label(x0 - 14, 44, '路徑', fs=14, fill=C.MUTED, anchor='end')
+    s.label(x0 - 14, 86, 'LCA', fs=14, fill=C.MUTED, anchor='end')
+    ask = [s.cell(x0 + 88 * k, 26, 76, 36, f'{a} {b}', 'plain', 17) for k, (a, b) in enumerate(PATHS)]
+    top = [s.cell(x0 + 88 * k, 70, 76, 32, '', 'plain', 16) for k in range(len(PATHS))]
+    s.label(x0 - 14, 195, '答案', fs=14, fill=C.MUTED, anchor='end')
+    out = [s.cell(x0 + step * k, 176, w, 38, '', 'plain', 17) for k in range(n)]
     for k in range(n):
-        s.mono(out[k].cx, 258, k + 1, fs=13, fill=C.MUTED)
+        s.mono(out[k].cx, 226, k + 1, fs=13, fill=C.MUTED)
     diff, badges = [0] * (n + 1), []
 
     def edges_on(path, name):
@@ -117,7 +119,7 @@ def run():
         x, y = pos[v]
         badges.append(s.cell(x - 60 - 36 * k, y - 11, 32, 22, f'{d:+d}', 'warmfill' if d > 0 else 'tealfill', 14, 11))
 
-    s.step('範例的樹以節點 1 為根，根的上方是虛擬節點 0。節點旁的數字是標記值 `diff`，一開始都是 0。右側的 `order` 是 BFS 的拜訪順序。')
+    s.step('範例的樹以節點 1 為根，根的上方是虛擬節點 0。節點旁的數字是標記值 `diff`，一開始都是 0。')
     for k, (a, b) in enumerate(PATHS):
         for q in badges:
             q.hide()
@@ -145,19 +147,14 @@ def run():
         q.hide()
     for q in ask:
         q.style('plain')
-    ptr.show()
     done = set()
-    for i in range(n - 1, 0, -1):
-        v = order[i]
+    for idx, v in enumerate(post):
         p = par[v]
         for u in g:
             g[u].style('dim' if u == 0 else 'on' if u == v else 'ok' if u in done else 'plain')
             tags[u].set(fill=C.G if u in done else C.FAINT if u == 0 else C.INK)
         for x, q in EDGES:
             g.edge(x, q).style('warm' if q == v else 'idle')
-        for k, q in enumerate(seq):
-            q.style('on' if k == i else 'dim' if k > i else 'plain')
-        ptr.move(seq[i].cx)
         out[v - 1].text(diff[v]).style('ok')
         fly = s.cell(pos[v][0] - 16, pos[v][1] - 11, 32, 22, f'{diff[v]:+d}', 'warmfill', 14, 11).hide()
         s.phase(30)
@@ -171,18 +168,15 @@ def run():
         g[p].style('warm')
         tags[p].set(text=diff[p], fill=C.O)
         tags[v].set(fill=C.G)
-        lead = '全部標記完後依 `order` 倒序處理。' if i == n - 1 else ''
+        lead = '全部標記完後呼叫 `sumDiff(1, 0)`，依 DFS 返回順序由下往上累加。' if idx == 0 else ''
         why = ' 沒有子節點' if not kids[v] else f' 的子節點 {"、".join(map(str, kids[v]))} 都已經加進來'
-        s.step(f'{lead}節點 {v}{why}，答案是 {diff[v]}。把它加到父節點 {p}，`diff[{p}]` = {old} + {diff[v]} = {diff[p]}。')
+        s.step(f'{lead}節點 {v}{why}，答案是 {diff[v]}。返回時加到父節點 {p}，`diff[{p}]` = {old} + {diff[v]} = {diff[p]}。')
         fly.hide()
     assert diff[1:] == OUT and diff[0] == -3
     for u in g:
         g[u].style('ok' if u else 'dim')
         tags[u].set(fill=C.G if u else C.FAINT)
     edges_on((), 'idle')
-    for k, q in enumerate(seq):
-        q.style('dim')
-    ptr.hide()
     out[0].text(diff[1]).style('ok')
-    s.step(f'節點 1 是根，不必再往上加，答案是 {diff[1]}。輸出 3 1 3 1 1。`diff[0]` 是 {diff[0]}，它是虛擬節點，不會輸出。')
+    s.step(f'節點 1 是根，兩個子節點都已加回來，答案是 {diff[1]}。輸出 3 1 3 1 1。`diff[0]` 是 {diff[0]}，不會輸出。')
     return s

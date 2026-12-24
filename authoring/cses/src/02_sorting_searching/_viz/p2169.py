@@ -37,55 +37,81 @@ class _Seg:
         return self
 
 
-def minus():
-    ranks, r, m = [2, 5, 3, 1, 4, 3], 3, 5
-    t, less = len(ranks), sum(v < r for v in ranks)
-    assert (t, less) == (6, 2) and t - less == sum(v >= r for v in ranks) == 4
-    s = Scene('已記錄 6 個右端點，目前區間的排名是 3：排名小於 3 的有 2 個，6 - 2 = 4，剩下排名是 3、3、4、5 的四個都不小於 3')
-    x0, w, gap, base, h = 40, 74, 18, 166, 34
-    left = lambda v: x0 + (v - 1) * (w + gap)
-    s.rect(left(1) - 9, base - 92, left(r - 1) + w + 18 - left(1), 138, fill=C.PAPER2, stroke=C.LINE2, sw=1.4, rx=10)
-    s.rect(left(r) - 7, base - 92, left(m) + w + 16 - left(r), 138, fill=C.GL, stroke=C.G, sw=1.6, rx=10)
-    s.line(left(1) - 4, base, left(m) + w + 4, base, stroke=C.LINE2, sw=2)
-    high = {v: 0 for v in range(1, m + 1)}
-    for v in ranks:
-        s.cell(left(v) + 8, base - (high[v] + 1) * (h + 5), w - 16, h, v, 'black' if v < r else 'ok', fs=17)
-        high[v] += 1
-    for v in range(1, m + 1):
-        s.mono(left(v) + w / 2, base + 22, v, fs=17, fw=700, fill=C.V if v == r else C.INK3)
-    for v, c, a, b in ((1, C.INK3, f'排名小於 {r}', f'query({r - 1}) = {less} 個'), (r, C.G, f'排名大於等於 {r}', f'{t} - {less} = {t - less} 個')):
-        s.label(left(v) - 8, 24, a, fs=15, fw=500, fill=c, anchor='start')
-        s.label(left(v) - 8, 50, b, fs=17, fw=700, fill=c, anchor='start')
-    s.pointer(left(r) + w / 2, base + 52, '')
-    s.label(left(r) + w / 2, base + 78, f'目前區間的排名 r[i] = {r}', fs=15, fw=700, fill=C.V)
-    s.label(left(m) + w + 22, base + 22, '排名', fs=14, fill=C.MUTED, anchor='start')
+def count():
+    vals, y = [2, 4, 6, 6, 7, 9], 6
+    n = len(vals)
+    less_y = sum(v < y for v in vals)
+    ge_y = n - less_y
+    le_y = sum(v < y + 1 for v in vals)
+    gt_y = n - le_y
+    assert (n, less_y, ge_y, le_y, gt_y) == (6, 2, 4, 4, 2)
+    assert ge_y == sum(v >= y for v in vals) and le_y == sum(v <= y for v in vals)
+
+    s = Scene('集合 seen 中有 6 個右端點 2、4、6、6、7、9，目前右端點為 6：算被幾個包含時以 order_of_key(6) 扣掉小於 6 的 2 個得 4；算包含幾個時以 order_of_key(7) 數出小於 7 的 4 個，兩個 6 在兩種查詢中都落在綠色範圍')
+    s.label(14, 14, f'目前區間的右端點 y[i] = {y}，seen 已有 {n} 個右端點（由小到大）', fs=15, fw=700, anchor='start')
+
+    x0, w, gap, h = 118, 50, 10, 40
+    pitch = w + gap
+    cx = lambda k: x0 + k * pitch
+    cut1 = cx(less_y) - gap / 2          # 分界：小於 6 | 大於等於 6
+    cut2 = cx(le_y) - gap / 2            # 分界：小於 7（不大於 6）| 大於 6
+    box_l, box_r = x0 - 8, cx(n - 1) + w + 8
+
+    # 上排：算被幾個包含（右端點 >= y）
+    y1 = 80
+    s.label(box_l - 12, y1 + 11, '被幾個包含', fs=15, fw=700, anchor='end')
+    s.label(box_l - 12, y1 + 31, f'右端點 ≥ {y}', fs=13, fill=C.MUTED, anchor='end')
+    s.rect(box_l, y1 - 8, cut1 - 3 - box_l, h + 16, fill=C.PAPER2, stroke=C.LINE2, sw=1.4, rx=8)
+    s.rect(cut1 + 3, y1 - 8, box_r - (cut1 + 3), h + 16, fill=C.GL, stroke=C.G, sw=1.6, rx=8)
+    s.line(cut1, y1 - 22, cut1, y1 + h + 16, stroke=C.V, sw=2, dash='5 4')
+    s.label((box_l + cut1 - 3) / 2, y1 - 22, f'小於 {y}（{less_y} 個）', fs=13, fw=600, fill=C.INK3)
+    s.label((cut1 + 3 + box_r) / 2, y1 - 22, f'大於等於 {y}（{ge_y} 個）', fs=13, fw=700, fill=C.G)
+    for k, v in enumerate(vals):
+        s.cell(cx(k), y1, w, h, v, 'black' if v < y else 'ok', fs=18)
+    s.mono(box_r + 18, y1 + 10, f'size() - order_of_key({y})', fs=14, fw=600, fill=C.INK3, anchor='start')
+    s.mono(box_r + 18, y1 + 32, f'= {n} - {less_y} = {ge_y}', fs=16, fw=700, fill=C.G, anchor='start')
+
+    # 下排：算包含幾個（右端點 <= y，即 < y + 1）
+    y2 = 192
+    s.label(box_l - 12, y2 + 11, '包含幾個', fs=15, fw=700, anchor='end')
+    s.label(box_l - 12, y2 + 31, f'右端點 ≤ {y}', fs=13, fill=C.MUTED, anchor='end')
+    s.rect(box_l, y2 - 8, cut2 - 3 - box_l, h + 16, fill=C.GL, stroke=C.G, sw=1.6, rx=8)
+    s.rect(cut2 + 3, y2 - 8, box_r - (cut2 + 3), h + 16, fill=C.PAPER2, stroke=C.LINE2, sw=1.4, rx=8)
+    s.line(cut2, y2 - 22, cut2, y2 + h + 16, stroke=C.V, sw=2, dash='5 4')
+    s.label((box_l + cut2 - 3) / 2, y2 - 22, f'小於 {y + 1}，即不大於 {y}（{le_y} 個）', fs=13, fw=700, fill=C.G)
+    s.label((cut2 + 3 + box_r) / 2, y2 - 22, f'大於 {y}（{gt_y} 個）', fs=13, fw=600, fill=C.INK3)
+    for k, v in enumerate(vals):
+        s.cell(cx(k), y2, w, h, v, 'ok' if v <= y else 'black', fs=18)
+    s.mono(box_r + 18, y2 + 10, f'order_of_key({y} + 1)', fs=14, fw=600, fill=C.INK3, anchor='start')
+    s.mono(box_r + 18, y2 + 32, f'= order_of_key({y + 1}) = {le_y}', fs=16, fw=700, fill=C.G, anchor='start')
+
+    # 指出兩個相等的 6 兩次都在綠色範圍內
+    eq_l, eq_r = cx(less_y), cx(le_y - 1) + w
+    s.brace(eq_l, eq_r, y2 + h + 16, f'相等的 {y} 兩次都算進綠色', color=C.V, fs=14, fw=600)
     return s
 
 
 def run():
     n = len(SEG)
     ys = sorted({q[1] for q in SEG})
-    rank = [ys.index(q[1]) + 1 for q in SEG]
     m = len(ys)
     order = sorted(range(n), key=lambda i: (SEG[i][0], -SEG[i][1]))
-    assert ys == [4, 6, 8] and rank == [2, 1, 3, 2] and order == [0, 1, 3, 2]
-    s = Scene('範例的四個區間：掃描時把右端點換成排名後逐一記錄，由前往後以 t - query(r - 1) 算出被幾個包含，由後往前以 query(r) 算出包含幾個')
+    assert ys == [4, 6, 8] and order == [0, 1, 3, 2]
+    s = Scene('範例的四個區間：排序後掃描兩次，把右端點放進 seen，由前往後以 size() - order_of_key(y) 算出被幾個包含，由後往前以 order_of_key(y + 1) 算出包含幾個')
     y0, pitch, h, base = 40, 38, 30, 276
     ax = _Scale(84, 420, 1, 8)
     s.label(30, 12, '編號', fs=14, fill=C.MUTED)
     s.label(502, 12, '包含幾個', fs=14, fill=C.MUTED)
     s.label(592, 12, '被幾個包含', fs=14, fill=C.MUTED)
-    # 計數範圍的底色：灰色是要扣掉的，綠色是要留下的
-    lo, edge = ax.at(ys[0]) - 44, lambda v: (ax.at(ys[v - 1]) + ax.at(ys[v])) / 2 if v < m else ax.at(ys[-1]) + 44
+    # 計數範圍的底色：灰色是不計入的，綠色是計入答案的
+    lo = ax.at(ys[0]) - 40
+    edge = lambda k: (ax.at(ys[k]) + ax.at(ys[k + 1])) / 2 if k + 1 < m else ax.at(ys[-1]) + 38
     band = [s.rect(lo, base - 64, 10, 102, fill=C.PAPER2, stroke=C.LINE2, sw=1.4, rx=8).hide(),
             s.rect(lo, base - 64, 10, 102, fill=C.GL, stroke=C.G, sw=1.6, rx=8).hide()]
-    s.line(lo, base, edge(m), base, stroke=C.LINE2, sw=2)
-    s.label(lo - 14, base - 14, '已記錄', fs=14, fill=C.MUTED, anchor='end')
-    s.label(lo - 14, base + 19, '排名', fs=14, fill=C.MUTED, anchor='end')
-    rank_ = [s.cell(ax.at(v) - 18, base + 5, 36, 26, k + 1, 'plain', fs=16) for k, v in enumerate(ys)]
-    s.label(lo - 14, base + 52, '右端點', fs=14, fill=C.MUTED, anchor='end')
-    for v in ys:
-        s.mono(ax.at(v), base + 52, v, fs=15, fill=C.MUTED)
+    s.line(lo, base, edge(m - 1), base, stroke=C.LINE2, sw=2)
+    s.mono(lo - 14, base - 16, 'seen', fs=15, fw=700, fill=C.MUTED, anchor='end')
+    s.label(lo - 14, base + 19, '右端點', fs=14, fill=C.MUTED, anchor='end')
+    val_cells = [s.cell(ax.at(v) - 18, base + 5, 36, 26, v, 'plain', fs=16) for v in ys]
     rows = []
     for t, i in enumerate(order):
         g = s.g(0, y0 + t * pitch)
@@ -96,13 +122,16 @@ def run():
         rows.append(g)
     row = {g.i: g for g in rows}
     drop = s.line(ax.at(8), 0, ax.at(8), 1, stroke=C.V, sw=2, dash='5 4').hide()
-    calc = [s.mono(482, base - 40, '', fs=16, fw=700, anchor='start', fill=C.INK3), s.mono(482, base - 14, '', fs=16, fw=700, anchor='start', fill=C.G)]
-    s.step('四個區間已依左端點排序，橫條兩端的數字是端點。右端點只有 4、6、8 三種，由小到大換成排名 1、2、3，列在下方。右邊兩欄要填入個數。')
-    stack = {v: [] for v in range(1, m + 1)}
+    calc = [s.mono(472, base - 38, '', fs=14, fw=600, anchor='start', fill=C.INK3),
+            s.mono(472, base - 12, '', fs=15, fw=700, anchor='start', fill=C.G)]
+    s.step('四個區間已依左端點排序，橫條兩端的數字是端點。下方是 `seen` 記錄的右端點分布，右邊兩欄要填入個數。')
+
+    seen_vals = []
+    stack = {v: [] for v in ys}
     contained, contains = [0] * n, [0] * n
 
-    def query(i):
-        return sum(len(stack[v]) for v in range(1, i + 1))
+    def order_of_key(x):
+        return sum(v < x for v in seen_vals)
 
     def rest():
         for g in rows:
@@ -112,7 +141,7 @@ def run():
         for b in band:
             b.hide()
         drop.hide()
-        for c in rank_:
+        for c in val_cells:
             c.style('plain')
         for q in stack.values():
             for b in q:
@@ -121,63 +150,67 @@ def run():
             c.set(text='')
 
     def record(i):
-        """把區間 i 的右端點記錄到排名軸上。"""
-        v = rank[i]
+        """把區間 i 的右端點放入 seen。"""
+        v = SEG[i][1]
         w = 62
-        x, y = ax.at(SEG[i][1]) - w, row[i].pos[1] + 3
+        x, y = ax.at(v) - w, row[i].pos[1] + 3
         b = s.cell(x, y, w, 24, _name(SEG[i]), 'teal', fs=14).hide()
         b.who = i
         s.phase(30)
-        b.show().move(ax.at(SEG[i][1]) - w / 2, base - 4 - (len(stack[v]) + 1) * 27)
+        b.show().move(ax.at(v) - w / 2, base - 4 - (len(stack[v]) + 1) * 27)
         stack[v].append(b)
+        seen_vals.append(v)
         row[i].bar.style('plain')
         s.phase(620)
 
     def show_band(k, a, b):
-        """底色蓋住排名 a 到 b，a > b 時不顯示。"""
+        """底色蓋住 ys[a..b]，a > b 時不顯示。"""
         if a > b:
             band[k].hide()
             return
-        x1 = lo if a == 1 else edge(a - 1)
+        x1 = lo if a == 0 else edge(a - 1)
         band[k].set(x=x1 + 3, width=edge(b) - x1 - 6).show()
 
     def look(i):
-        """標出目前的區間與它的排名。"""
+        """標出目前的區間與它的右端點。"""
         row[i].bar.style('soft')
-        x = ax.at(SEG[i][1])
+        v = SEG[i][1]
+        x = ax.at(v)
         drop.set(x1=x, x2=x, y1=row[i].pos[1] + h, y2=base - 68).show()
-        rank_[rank[i] - 1].style('on')
+        val_cells[ys.index(v)].style('on')
         s.phase(460)
 
     for g in rows:
         g.bar.style('dim')
     capsf = {
-        0: '第一次掃描由前往後，算每個區間被幾個包含。[1, 6] 前面有 t = 0 個區間，還沒有任何記錄，答案是 0。',
-        1: '先記錄 [1, 6] 的排名 2，再看排名 1 的 [2, 4]。t = 1，沒有比 1 小的排名，`query(0)` = 0，剩下綠色的 1 個包含它。',
-        3: '再記錄 [2, 4]。[3, 6] 的排名是 2，t = 2，扣掉灰色範圍的 `query(1)` = 1 個，剩下綠色的 [1, 6] 包含它。',
-        2: '再記錄 [3, 6]。[4, 8] 的排名是 3，t = 3，三個記錄的排名都比 3 小，全部扣掉，答案是 0。',
+        0: '第一次掃描由前往後，算每個區間被幾個包含。[1, 6] 之前 `seen` 是空的，答案是 0。',
+        1: '把 [1, 6] 的右端點 6 放入 `seen`。看 [2, 4]：小於 4 的有 0 個，1 - 0 = 1，綠色的 [1, 6] 包含它。',
+        3: '放入 [2, 4] 的 4。看 [3, 6]：灰色範圍小於 6 的有 1 個，2 - 1 = 1，綠色的 [1, 6] 包含它。',
+        2: '放入 [3, 6] 的 6，兩個 6 並存。看 [4, 8]：三個右端點都小於 8，3 - 3 = 0。',
     }
     for t, i in enumerate(order):
         rest()
         if t:
             record(order[t - 1])
         look(i)
-        r = rank[i]
-        less = query(r - 1)
-        got = t - less
+        v = SEG[i][1]
+        k = ys.index(v)
+        less = order_of_key(v)
+        got = len(seen_vals) - less
         contained[i] = got
         assert got == sum(_inside(SEG[i], SEG[j]) for j in range(n) if j != i)
-        show_band(0, 1, r - 1)
-        show_band(1, r, m)
-        for v in range(1, m + 1):
-            for b in stack[v]:
-                b.style('black' if v < r else 'ok')
-                assert (v >= r) == _inside(SEG[i], SEG[b.who])
-        calc[0].set(text=f't - query({r - 1})')
-        calc[1].set(text=f'= {t} - {less} = {got}')
+        show_band(0, 0, k - 1)
+        show_band(1, k, m - 1)
+        for val, q in stack.items():
+            for b in q:
+                b.style('black' if val < v else 'ok')
+                assert (val >= v) == _inside(SEG[i], SEG[b.who])
+        calc[0].set(text=f'size() - order_of_key({v})')
+        calc[1].set(text=f'= {len(seen_vals)} - {less} = {got}')
         row[i].res[1].style('ok' if got else 'soft').text(got)
         s.step(capsf[i])
-    # 清空記錄，開始第二次掃描
+
+    # 清空 seen，開始第二次掃描
     rest()
     for g in rows:
         g.bar.style('dim')
@@ -185,11 +218,12 @@ def run():
         for b in q:
             b.hide()
         q.clear()
+    seen_vals.clear()
     capsb = {
-        2: '清空記錄，第二次掃描由後往前，算每個區間包含幾個。[4, 8] 後面沒有區間，`query(3)` = 0。',
-        3: '記錄 [4, 8] 的排名 3。[3, 6] 的排名是 2，綠色範圍是排名 1 到 2，裡面沒有任何記錄，`query(2)` = 0。',
-        1: '再記錄 [3, 6] 的排名 2。[2, 4] 的排名是 1，綠色範圍只有排名 1，裡面沒有任何記錄，`query(1)` = 0。',
-        0: '再記錄 [2, 4] 的排名 1。[1, 6] 的排名是 2，綠色範圍內有 [2, 4] 與 [3, 6]，`query(2)` = 2，它包含這兩個區間。',
+        2: '清空 `seen`，第二次掃描由後往前，算每個區間包含幾個。[4, 8] 之後沒有區間，`order_of_key(9)` = 0。',
+        3: '放入 [4, 8] 的 8。看 [3, 6]：綠色範圍小於 7 的沒有任何記錄，`order_of_key(7)` = 0。',
+        1: '放入 [3, 6] 的 6。看 [2, 4]：綠色範圍小於 5 的沒有任何記錄，`order_of_key(5)` = 0。',
+        0: '放入 [2, 4] 的 4。看 [1, 6]：綠色範圍小於 7 的有 [2, 4] 與 [3, 6]，`order_of_key(7)` = 2，它包含這兩個區間。',
     }
     for t in range(n - 1, -1, -1):
         i = order[t]
@@ -199,19 +233,22 @@ def run():
         else:
             s.phase(420)
         look(i)
-        r = rank[i]
-        got = query(r)
+        v = SEG[i][1]
+        k = ys.index(v)
+        got = order_of_key(v + 1)
         contains[i] = got
         assert got == sum(_inside(SEG[j], SEG[i]) for j in range(n) if j != i)
-        show_band(1, 1, r)
-        for v in range(1, m + 1):
-            for b in stack[v]:
-                b.style('ok' if v <= r else 'black')
-                assert (v <= r) == _inside(SEG[b.who], SEG[i])
-        calc[0].set(text='')
-        calc[1].set(text=f'query({r}) = {got}')
+        show_band(1, 0, k)
+        show_band(0, k + 1, m - 1)
+        for val, q in stack.items():
+            for b in q:
+                b.style('ok' if val <= v else 'black')
+                assert (val <= v) == _inside(SEG[b.who], SEG[i])
+        calc[0].set(text=f'order_of_key({v} + 1)')
+        calc[1].set(text=f'= order_of_key({v + 1}) = {got}')
         row[i].res[0].style('ok' if got else 'soft').text(got)
         s.step(capsb[i])
+
     assert contains == [2, 0, 0, 0] and contained == [0, 1, 0, 1]
     rest()
     for q in stack.values():

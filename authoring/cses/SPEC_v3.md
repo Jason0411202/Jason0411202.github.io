@@ -173,7 +173,7 @@ playwright install --with-deps chromium
 
 - 每章先完成 2–3 題當樣板，把該章會重複用到的畫法（第 03 章的 DP 表格、第 04 章的節點與邊）寫成 `tools/viz.py` 的共用函式，再分組進行。分組可以沿用 `plans/groups.json`。
 - `viz.py` 只新增，不改既有行為。改過之後先複製第 01 章的 `_svg/`、`_anim/`，重跑 `python tools/make_viz.py 01`，兩者必須逐位元組相同。
-- 第 02 章的程式用 pbds（`order_of_key` 等）處理名次與個數，這是刻意的選擇。解說照程式寫，不要改成 BIT 或線段樹，也不要在第 02 章介紹 BIT，需要時連到第 05 章。唯一的例外是 2169 與總覽的巢狀區間一節，AC 程式本來就使用 BIT。
+- 第 02 章的程式用 pbds（`find_by_order`、`order_of_key` 等）處理名次與個數，這是刻意的選擇。解說照程式寫，不要改成 BIT 或線段樹，也不要在第 02 章介紹 BIT，需要時連到第 05 章。
 - 內文是公開教材，不出現「公司」「內部」「我們」這類綁定組織或個人的說法。
 - 分組的 agent 只寫自己題目的 md 與 `_viz/`，不執行沒有設定 `CSES_OUT` 的 `build.py`（它會直接寫進 repo）。
 - Windows 主控台預設不是 UTF-8，在 Windows 執行工具前先 `export PYTHONIOENCODING=utf-8`。

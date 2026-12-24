@@ -1,21 +1,21 @@
-from collections import deque
-
 from viz import *
 
 N = 4
 FLIGHTS = [(1, 2), (2, 3), (3, 1), (1, 4), (3, 4)]
 
 
-def _bfs(adj):
-    """與 AC 程式相同：從 1 出發，回傳走到的城市與每次走過的航線 [(從哪裡, 走到哪裡)]。"""
-    vis, q, used = {1}, deque([1]), []
-    while q:
-        u = q.popleft()
+def _dfs(adj):
+    """與 AC 程式相同：從 1 出發做 DFS，回傳走到的城市與每次走過的航線 [(從哪裡, 走到哪裡)]。"""
+    vis, used = set(), []
+
+    def go(u):
+        vis.add(u)
         for v in adj[u]:
             if v not in vis:
-                vis.add(v)
                 used.append((u, v))
-                q.append(v)
+                go(v)
+
+    go(1)
     return vis, used
 
 
@@ -34,9 +34,9 @@ def _reach(s, t):
     return t in seen
 
 
-V1, USED1 = _bfs(G)
-V2, USED2 = _bfs(RG)
-assert V1 == {1, 2, 3, 4} and USED1 == [(1, 2), (1, 4), (2, 3)]
+V1, USED1 = _dfs(G)
+V2, USED2 = _dfs(RG)
+assert V1 == {1, 2, 3, 4} and USED1 == [(1, 2), (2, 3), (3, 4)]
 assert V2 == {1, 2, 3} and USED2 == [(1, 3), (3, 2)]
 assert all((v in V2) == _reach(v, 1) for v in G)          # 反向圖上從 1 走得到 v，等價於原圖上 v 走得到 1
 assert not _reach(4, 1) and not _reach(4, 2)              # 程式的 4 1 與範例的 4 2 都合法
@@ -109,8 +109,8 @@ def _aim(e, back, head=9):
 
 
 def run():
-    """範例推演：原圖 BFS、反轉所有航線、反向圖 BFS。"""
-    s = Scene('範例的四座城市：原圖上從 1 出發走到 2、4、3，條件一成立；所有航線反轉後從 1 出發只走到 3 與 2，城市 4 沒有走到，條件二不成立，輸出 NO 與 4 1')
+    """範例推演：原圖 DFS、反轉所有航線、反向圖 DFS。"""
+    s = Scene('範例的四座城市：原圖上從 1 出發沿 DFS 走到 2、3、4，條件一成立；所有航線反轉後從 1 出發只走到 3 與 2，城市 4 沒有走到，條件二不成立，輸出 NO 與 4 1')
     pos = {1: (60, 82), 4: (214, 82), 2: (60, 216), 3: (214, 216)}
     title = s.pill(137, 22, '原圖', 'black', fs=16, h=32, w=88)
     g = s.graph(pos, FLIGHTS, directed=True, r=22, fs=19, edge='ink')
@@ -132,12 +132,12 @@ def run():
 
     g[1].style('on')
     cond[0].style('soft')
-    s.step('圓圈是城市，箭頭是單向航線，右側是要檢查的兩個條件。先檢查條件一：從城市 1 出發做 BFS，走到的城市標成紫色。')
+    s.step('圓圈是城市，箭頭是單向航線，右側是要檢查的兩個條件。先檢查條件一：從城市 1 出發做 DFS，走到的城市標成紫色。')
     for e in USED1[:2]:
         go(*e)
-    s.step('城市 1 的航線通往 2 與 4，兩座都是第一次走到，標成紫色。')
+    s.step('沿著 1 的第一條航線走到 2，再從 2 往下走到 3，標成紫色。')
     go(*USED1[2])
-    s.step('2 的航線通往 3，走到 3。4 沒有出發的航線，3 的航線通往 1 與 4，都已經走過，第一次 BFS 結束。')
+    s.step('從 3 走到 4；4 沒有出發的航線，退回 3、2、1 後其餘鄰居都已走過，第一次 DFS 結束。')
     cond[0].style('ok')
     status[0][0].show()
     s.step('四座城市都是紫色，從 1 走得到每座城市，條件一成立。')
@@ -157,9 +157,9 @@ def run():
     g[1].style('on')
     s.phase(420)
     go(*USED2[0])
-    s.step('在反向圖上同樣從城市 1 出發做 BFS。1 的航線只通往 3，走到 3。')
+    s.step('在反向圖上同樣從城市 1 出發做 DFS。1 的航線只通往 3，走到 3。')
     go(*USED2[1])
-    s.step('3 的航線通往 2，走到 2。2 的航線只通往 1，已經走過，第二次 BFS 結束。')
+    s.step('從 3 繼續走到 2。2 的航線只通往 1，已經走過，第二次 DFS 結束。')
     g[4].style('bad')
     cond[1].style('bad')
     status[1][1].show()

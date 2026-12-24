@@ -1,29 +1,33 @@
-"""1131 Tree Diameter：最遠點是直徑的端點，兩次 BFS 求出直徑。"""
+"""1131 Tree Diameter：最遠點是直徑的端點，兩次 DFS 求出直徑。"""
 from viz import C, Scene, rooted, tree_pos
 
 EDGES = [(1, 2), (1, 3), (3, 4), (3, 5)]
 OUT = 3
 
 
-def _bfs(edges, s):
-    """與 AC 程式相同的 BFS，鄰居依輸入順序走訪，回傳 (距離, 依距離分組的節點, 父節點)。"""
+def _dfs(edges, s):
+    """與 AC 程式相同的 DFS，鄰居依輸入順序走訪，回傳 (距離, 拜訪順序, 父節點)。"""
     adj = {}
     for a, b in edges:
         adj.setdefault(a, []).append(b)
         adj.setdefault(b, []).append(a)
-    dist, par, q = {s: 0}, {s: None}, [s]
-    for u in q:
+    dist, par, order = {s: 0}, {s: None}, []
+
+    def go(u, p):
+        order.append(u)
         for v in adj[u]:
-            if v not in dist:
-                dist[v], par[v] = dist[u] + 1, u
-                q.append(v)
-    layers = [[v for v in q if dist[v] == d] for d in range(max(dist.values()) + 1)]
-    return dist, layers, par
+            if v == p:
+                continue
+            dist[v], par[v] = dist[u] + 1, u
+            go(v, u)
+
+    go(s, None)
+    return dist, order, par
 
 
 def _path(edges, a, b):
     """a 到 b 依序經過的節點。"""
-    par, out = _bfs(edges, b)[2], [a]
+    par, out = _dfs(edges, b)[2], [a]
     while out[-1] != b:
         out.append(par[out[-1]])
     return out
@@ -33,8 +37,8 @@ def swap():
     """自訂的樹：把直徑上 w 到 b 的一段換成 w 到 x。"""
     line = ['a', 'p1', 'c', 'p3', 'w', 'p5', 'b']
     edges = list(zip(line, line[1:])) + [('c', 's'), ('w', 'q'), ('q', 'x')]
-    dist = _bfs(edges, 's')[0]
-    D = max(max(_bfs(edges, v)[0].values()) for v in line + ['s', 'q', 'x'])
+    dist = _dfs(edges, 's')[0]
+    D = max(max(_dfs(edges, v)[0].values()) for v in line + ['s', 'q', 'x'])
     assert len(_path(edges, 'a', 'b')) - 1 == D == 6
     assert dist['x'] == dist['b'] == max(dist.values()) == 5
     s = Scene('自訂的樹，a 到 b 是長度 6 的直徑，x 是離 s 最遠的節點；把直徑上 w 到 b 的一段換成 w 到 x，得到的 a 到 x 長度也是 6')
@@ -73,7 +77,7 @@ def swap():
     g['x'].style('soft')
     for v in ('x', 'b'):
         tags[v].set(fill=C.O)
-    s.step('自訂例子：橫線 a 到 b 是一條直徑，長度 6，空白的圓圈是其他節點。旁邊的數字是與 s 的距離，x 與 b 的 5 最大，BFS 取其中的 x 當作最遠點。')
+    s.step('自訂例子：橫線 a 到 b 是一條直徑，長度 6，空白的圓圈是其他節點。旁邊的數字是與 s 的距離，x 與 b 的 5 最大，DFS 取其中的 x 當作最遠點。')
     sw, wx, wb = (len(P(*e)) - 1 for e in (('s', 'w'), ('w', 'x'), ('w', 'b')))
     assert (sw, wx, wb) == (3, 2, 2)
     paint((P('s', 'w'), 'teal'), (P('w', 'x'), 'on'), (P('w', 'b'), 'warm'))
@@ -110,37 +114,51 @@ def swap():
 def run():
     n = len(EDGES) + 1
     kids, _ = rooted(EDGES)
-    s = Scene('範例的兩次 BFS：從節點 1 出發，最遠的是距離 2 的節點 4 與 5；再從節點 4 出發，最遠的是距離 3 的節點 2，直徑是 3')
+    s = Scene('範例的兩次 DFS：從節點 1 出發，最遠的是距離 2 的節點 4 與 5；再從節點 4 出發，最遠的是距離 3 的節點 2，直徑是 3')
     g = s.graph(tree_pos(kids, 1, 60, 40, 92, 84), EDGES)
     side = {1: 'right', 2: 'left', 3: 'right', 4: 'left', 5: 'right'}
     tags = {v: g.tag(v, '', side[v], fs=17) for v in g}
     mark = s.mono(g.pos[4][0], g.pos[4][1] + 34, 'x', fs=17, fill=C.G, fw=700).hide()
-    rows = [s.arr(372, y, [''] * n, name=name, size=48) for y, name in ((34, 'd1'), (140, 'd2'))]
-    heads = [s.label(372, y - 16, t, fs=14, fill=C.MUTED, anchor='start') for y, t in ((34, '與節點 1 的距離'), (140, '與節點 x 的距離'))]
+    rows = [s.arr(372, y, [''] * n, name=name, size=48) for y, name in ((34, '第1次'), (140, '第2次'))]
+    heads = [s.label(372, y - 16, t, fs=14, fill=C.MUTED, anchor='start') for y, t in ((34, '從節點 1 出發的 dist'), (140, '從節點 x 出發的 dist'))]
     note = s.mono(372, 232, '', fs=16, anchor='start', fw=600)
 
-    def bfs(start, row, caps):
-        """逐層往外走，每一層一步。"""
-        dist, layers, par = _bfs(EDGES, start)
+    def dfs_anim(start, row, groups):
+        """依 DFS 順序分組推進，groups 是 [(節點清單, 說明)]。"""
+        dist, order, par = _dfs(EDGES, start)
+        assert [v for grp, _ in groups for v in grp] == order
+        seen = set()
         for v in g:
             tags[v].set(text='')
-        for d, layer in enumerate(layers):
-            for v in g:
-                g[v].style('on' if v in layer else 'soft' if v in dist and dist[v] < d else 'plain')
-                tags[v].set(fill=C.O if v in layer else C.MUTED)
-            for a, b in EDGES:
-                g.edge(a, b).style('on' if (par[a] == b and a in layer) or (par[b] == a and b in layer) else 'idle')
-            for v in g:
-                known = dist[v] <= d
-                row[v].text(dist[v] if known else -1).style('warm' if v in layer else 'plain' if known else 'dim')
-            for v in layer:
-                tags[v].set(text=d)
-            s.step(caps[d])
+            row[v].text(0).style('dim')
+        for grp, cap in groups:
+            for idx, cur in enumerate(grp):
+                seen.add(cur)
+                for v in g:
+                    g[v].style('on' if v == cur else 'soft' if v in seen else 'plain')
+                    tags[v].set(fill=C.O if v == cur else C.MUTED)
+                for a, b in EDGES:
+                    e_new = (par[a] == b and a == cur) or (par[b] == a and b == cur)
+                    e_seen = (par[a] == b and a in seen) or (par[b] == a and b in seen)
+                    g.edge(a, b).style('on' if e_new else 'ink' if e_seen else 'idle')
+                for v in g:
+                    if v == cur:
+                        row[v].text(dist[v]).style('warm')
+                    elif v in seen:
+                        row[v].text(dist[v]).style('plain')
+                    else:
+                        row[v].text(0).style('dim')
+                tags[cur].set(text=dist[cur])
+                if idx + 1 < len(grp):
+                    s.phase(520)
+            s.step(cap)
         return [dist[v] for v in range(1, n + 1)]
 
-    d1 = bfs(1, rows[0], ['第一次 BFS 從節點 1 出發，節點 1 與自己的距離是 0。節點旁的數字是與起點的距離，同時記錄在 `d1`；尚未走到的節點在 `d1` 中是 -1。',
-                          '往外走一層：節點 2、3 與節點 1 相鄰，距離是 0 + 1 = 1。',
-                          '再往外走一層：節點 4、5 由節點 3 走到，距離是 1 + 1 = 2。所有節點都走過，第一次 BFS 結束。'])
+    d1 = dfs_anim(1, rows[0], [
+        ([1], '第一次 DFS 從節點 1 出發，把 `dist` 清成 0，節點 1 與自己的距離是 0。節點旁的數字與右側陣列同步顯示距離。'),
+        ([2], '沿第一個鄰居走進節點 2，距離是 0 + 1 = 1。節點 2 只有父節點 1，跳過不回頭，退回節點 1。'),
+        ([3, 4, 5], '從節點 1 走進節點 3（距離 1），再依序深入節點 4 與 5（距離都是 2）。所有節點都走過，第一次 DFS 結束。'),
+    ])
     far = max(d1)
     x = d1.index(far) + 1
     assert (far, x) == (2, 4) and [i for i, v in enumerate(d1, 1) if v == far] == [4, 5]
@@ -152,13 +170,14 @@ def run():
         g.edge(a, b).style('idle')
     mark.show()
     note.set(text='x = 4')
-    s.step('`d1` 的最大值是 2，節點 4 與 5 都一樣遠。`max_element` 回傳最前面的一個，所以 x = 4，也就是某一條直徑的端點。')
+    s.step('`dist` 的最大值是 2，節點 4 與 5 都一樣遠。`max_element` 回傳最前面的一個，所以 x = 4，也就是某一條直徑的端點。')
     for c in rows[0]:
         c.style('dim')
-    d2 = bfs(x, rows[1], ['第二次 BFS 改從 x = 4 出發，距離重新計算，填入 `d2`：節點 4 是 0，其他節點尚未走到，都是 -1。',
-                          '往外走一層：節點 4 只與節點 3 相鄰，距離是 1。',
-                          '再往外走一層：由節點 3 走到節點 1 與 5，距離是 2。節點 4 的距離已經是 0，不是 -1，所以不會走回去。',
-                          '再往外走一層：由節點 1 走到節點 2，距離是 3。所有節點都走過，第二次 BFS 結束。'])
+    d2 = dfs_anim(x, rows[1], [
+        ([4], '第二次 DFS 改從 x = 4 出發，`dist` 清成 0，節點 4 與自己的距離是 0。'),
+        ([3, 1, 2], '從節點 4 走進節點 3（距離 1），跳過父節點 4 後沿著 3 → 1 → 2 一路深入，距離依序是 2 與 3。'),
+        ([5], '節點 2 與 1 都沒有其他鄰居，退回節點 3 再走進節點 5，距離是 1 + 1 = 2。第二次 DFS 結束。'),
+    ])
     ans = max(d2)
     y = d2.index(ans) + 1
     path = _path(EDGES, x, y)
@@ -170,5 +189,5 @@ def run():
     for a, b in EDGES:
         g.edge(a, b).style('ok' if a in path and b in path else 'idle')
     note.set(text=f'直徑 = {ans}')
-    s.step('`d2` 的最大值是節點 2 的 3，就是直徑，與範例相同。綠色是對應的路徑 4–3–1–2，共 3 條邊。')
+    s.step('`dist` 的最大值是節點 2 的 3，就是直徑，與範例相同。綠色是對應的路徑 4–3–1–2，共 3 條邊。')
     return s

@@ -19,39 +19,32 @@ void dfs(int u, int p) {
 }
 ```
 
-## 樹直徑（兩次 BFS）
-`diameter(a, b)` 回傳樹直徑的長度，並把一條直徑的兩個端點存進 a 與 b，共做兩次 BFS，時間複雜度 O(n)。
+## 樹直徑（兩次 DFS）
+`diameter(a, b)` 回傳樹直徑的長度，並把一條直徑的兩個端點存進 a 與 b，共做兩次 DFS，時間複雜度 O(n)。
 使用前設定 `n` 與 `adj`，節點編號為 1 到 n。
-節點 u 的最遠距離等於 u 到 a 與 u 到 b 的較大值，需要時再呼叫 `bfs(a)` 與 `bfs(b)` 求出。
+節點 u 的最遠距離等於 u 到 a 與 u 到 b 的較大值，需要時再對 a 與 b 各做一次 `dfs` 求出。
 ```cpp
 int n;
 vector<vector<int>> adj;
 
-// 從 s 出發做 BFS，回傳 s 到每個節點的距離
-vector<int> bfs(int s) {
-    vector<int> dist(n + 1, -1);  // -1 代表尚未走到
-    queue<int> q;
-    dist[s] = 0;
-    q.push(s);
-    while (!q.empty()) {
-        int u = q.front();
-        q.pop();
-        for (int v : adj[u]) {
-            if (dist[v] != -1) continue;  // 已經走過，父節點也包含在內
-            dist[v] = dist[u] + 1;
-            q.push(v);
-        }
+// 從 u 出發做 DFS，p 是父節點，把起點到每個節點的距離寫進 dist
+void dfs(int u, int p, vector<int>& dist) {
+    for (int v : adj[u]) {
+        if (v == p) continue;  // 樹上沒有環，不走回父節點即可
+        dist[v] = dist[u] + 1;
+        dfs(v, u, dist);
     }
-    return dist;
 }
 
 // 回傳直徑長度，並把直徑的兩個端點存進 a 與 b
 int diameter(int& a, int& b) {
     // 從節點 1 出發的最遠點是某一條直徑的端點
-    vector<int> d1 = bfs(1);
+    vector<int> d1(n + 1, 0);
+    dfs(1, 0, d1);
     a = max_element(d1.begin() + 1, d1.end()) - d1.begin();
     // 從 a 出發的最遠點與 a 構成一條直徑
-    vector<int> da = bfs(a);
+    vector<int> da(n + 1, 0);
+    dfs(a, 0, da);
     b = max_element(da.begin() + 1, da.end()) - da.begin();
     return da[b];
 }
@@ -90,29 +83,30 @@ void dfs2(int u, int p) {
 ```
 
 ## 倍增 LCA（第 k 個祖先、LCA、兩點距離）
-`build(n, root)` 以 BFS 求出深度並建立倍增表，時間 O(n log n)，之後 `kth(x, k)`、`lca(a, b)`、`dist(a, b)` 每次 O(log n)。
+`build(n, root)` 以 DFS 求出深度並建立倍增表，時間 O(n log n)，之後 `kth(x, k)`、`lca(a, b)`、`dist(a, b)` 每次 O(log n)。
 使用前把每條邊的兩個方向存進 `adj`，節點編號為 1 到 n，`kth` 在祖先不存在時回傳 0。
-`LOG` 要滿足 2^LOG 大於最大深度，n ≤ 2·10^5 時取 18，以 BFS 建表不需要遞迴，鏈狀的樹也能直接使用。
+`LOG` 要滿足 2^LOG 大於最大深度，n ≤ 2·10^5 時取 18，本機測試鏈狀樹時需以 `ulimit -s unlimited` 放寬 stack。
 ```cpp
 const int LOG = 18;  // 2^LOG 要大於最大深度，n ≤ 2·10^5 時取 18
 vector<vector<int>> adj;
 vector<vector<int>> up;  // up[j][v] 是 v 往上 2^j 層的祖先，0 代表超出根節點
 vector<int> depth;
 
-// 以 root 為根做 BFS 求出父節點與深度，再依 j 由小到大填倍增表
+// 以 root 為根做 DFS，求出每個節點的父節點與深度
+void dfs(int v, int p) {
+    up[0][v] = p;
+    for (int u : adj[v]) {
+        if (u == p) continue;  // 樹上沒有環，不走回父節點即可
+        depth[u] = depth[v] + 1;
+        dfs(u, v);
+    }
+}
+
+// 求出父節點與深度，再依 j 由小到大填倍增表
 void build(int n, int root) {
     up.assign(LOG, vector<int>(n + 1, 0));
     depth.assign(n + 1, 0);
-    vector<int> order = {root};  // BFS 順序，同時當作佇列
-    for (int i = 0; i < (int)order.size(); i++) {
-        int v = order[i];
-        for (int u : adj[v]) {
-            if (u == up[0][v]) continue;  // 樹上已拜訪過的鄰居只有父節點
-            up[0][u] = v;
-            depth[u] = depth[v] + 1;
-            order.push_back(u);
-        }
-    }
+    dfs(root, 0);
     // 往上 2^j 層等於連續兩次往上 2^(j-1) 層
     for (int j = 1; j < LOG; j++) {
         for (int v = 1; v <= n; v++) up[j][v] = up[j - 1][up[j - 1][v]];

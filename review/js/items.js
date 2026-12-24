@@ -249,10 +249,23 @@ function detailHtml(row) {
     </div>`;
 }
 
+function cfTagClass(tag) {
+  const match = /^CF\s+(\d+)$/.exec(tag);
+  if (!match) return '';
+  const r = Number(match[1]);
+  if (r < 1200) return ' rv-cf cf-newbie';
+  if (r < 1400) return ' rv-cf cf-pupil';
+  if (r < 1600) return ' rv-cf cf-specialist';
+  if (r < 1900) return ' rv-cf cf-expert';
+  if (r < 2100) return ' rv-cf cf-cm';
+  if (r < 2400) return ' rv-cf cf-master';
+  return ' rv-cf cf-gm';
+}
+
 function rowHtml(row) {
   const open = expanded.has(row.id);
   const tags = row.unit && !ctx.settings.hide_tags && row.unit.tags.length
-    ? `<span class="rv-tags">${row.unit.tags.map((tag) => `<span class="rv-tag">${escapeHtml(tag)}</span>`).join('')}</span>`
+    ? `<span class="rv-tags">${row.unit.tags.map((tag) => `<span class="rv-tag${cfTagClass(tag)}">${escapeHtml(tag)}</span>`).join('')}</span>`
     : '';
   const open_link = row.unit
     ? `<a class="rv-icon-btn rv-row-open" data-act="open" href="${escapeHtml(unitUrl(row.unit))}" target="_blank" rel="noopener" title="開啟原文" aria-label="開啟原文：${escapeHtml(row.title)}">${ICONS.external}</a>`

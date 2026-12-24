@@ -1,6 +1,6 @@
 ## 座標壓縮
 把每個數值換成它在所有相異值中由小到大的名次，大小與相等關係不變，範圍縮小到 0 到 m-1，之後可用 `vector` 取代 `map` 查表，時間複雜度 O(n log n)。
-呼叫 `compress(a)` 後 `a` 的每個值都換成名次，回傳的 `vals` 是各名次對應的原值，`vals[a[i]]` 可以取回原值。搭配 BIT 這類位置從 1 開始的結構時，改從 1 開始編號即可。
+呼叫 `compress(a)` 後 `a` 的每個值都換成名次，回傳的 `vals` 是各名次對應的原值，`vals[a[i]]` 可以取回原值。
 ```cpp
 // 把 a 的每個值換成它在排序去重後的名次，回傳各名次對應的原值
 vector<int> compress(vector<int>& a) {
@@ -132,27 +132,6 @@ vector<llt> windowMin(const vector<llt>& a, int k) {
     }
     return res;
 }
-```
-
-## BIT
-BIT 又稱樹狀數組，支援單點加值與前綴總和查詢，兩者都是 O(log n)，用於 Nested Ranges Count。
-位置必須從 1 開始，`i` 為 0 時 `i & -i` 也是 0，`add` 會陷入無窮迴圈。區間 [l, r] 的總和為 `query(r) - query(l - 1)`。
-```cpp
-struct BIT {
-    int n;
-    vector<llt> bit;  // bit[i] 是位置 i - lowbit(i) + 1 到 i 的總和
-    BIT(int n) : n(n), bit(n + 1, 0) {}
-    // 位置 i 加上 v
-    void add(int i, llt v) {
-        for (; i <= n; i += i & -i) bit[i] += v;
-    }
-    // 位置 1 到 i 的總和
-    llt query(int i) {
-        llt sum = 0;
-        for (; i > 0; i -= i & -i) sum += bit[i];
-        return sum;
-    }
-};
 ```
 
 ## 線段樹找第 k 名
